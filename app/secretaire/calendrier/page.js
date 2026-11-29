@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { dateAujourdhuiQuebec, limitesJourQuebec } from "@/lib/temps";
 import { chargerReglagesDisponibilites } from "@/lib/disponibilites";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import EnTete from "../../components/EnTete";
 import CalendrierClient from "./CalendrierClient";
 
@@ -40,7 +41,8 @@ export default async function Calendrier(props) {
       where: { date: { gte: debut, lte: fin } },
       orderBy: { date: "asc" },
       // Fichiers joints : noms seulement, jamais leur contenu
-      include: { fichiers: { select: { id: true, nom: true }, orderBy: { creeLe: "asc" } } },
+      // Bon créé : son véhicule, dessiné comme dans l'atelier (en-tête, carte)
+      include: { fichiers: { select: { id: true, nom: true }, orderBy: { creeLe: "asc" } }, bon: { select: { vehiculeId: true } } },
     }),
     prisma.periodeIndisponible.findMany({
       where: { debut: { lte: fin }, fin: { gte: debut } },
@@ -66,6 +68,7 @@ export default async function Calendrier(props) {
         capacite={reglages.capacite}
         dateSelectionnee={dateStr}
         nomEntreprise={(await obtenirInfosEntreprise()).nomEntreprise}
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
       />
     </div>
   );

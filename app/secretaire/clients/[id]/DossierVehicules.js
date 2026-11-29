@@ -7,7 +7,7 @@ import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "../../
 import ChampsVehicule, { VEHICULE_VIDE } from "../../../components/ChampsVehicule";
 import { libelleVehicule, identifiantsVehicule, valeursFormulaireVehicule } from "@/lib/vehicules";
 import { ETATS_VEHICULE } from "@/lib/garageVisuel";
-import { TuileVehicule } from "./ChezLeClient";
+import TuileVehicule from "../../../components/TuileVehicule";
 
 // Dossier véhicule sur la fiche client : tous les véhicules du client, avec
 // ajout, modification et suppression (bloquée si le véhicule figure sur un bon).
