@@ -1166,3 +1166,8 @@ html[data-theme="light"] {
   color: #fff;
   box-shadow: 0 3px 0 color-mix(in srgb, var(--marque) 55%, #000), 0 6px 14px color-mix(in srgb, var(--marque) 25%, transparent);
 }
+
+/* Talon de paie (app/gerant/paie/TalonPaie.js) : à l'impression, sans ombre ni coins */
+@media print {
+  .talon { box-shadow: none !important; border-radius: 0 !important; margin: 0 auto !important; }
+}

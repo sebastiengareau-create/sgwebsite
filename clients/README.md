@@ -78,6 +78,15 @@ on décide quand et à qui une modification s'applique.
   dans l'appli de chaque installation, sans changer le profil — ex. Paie
   (paie de démonstration à charger ou retirer dans Administrateur : employés
   fictifs, heures, lots comptabilisés et un lot en brouillon, `lib/paieDemo.js` ;
+  **talon de paie** (`app/gerant/paie/TalonPaie.js`, un par paie ou tous
+  ceux d'un lot, un par page) : en-tête de l'entreprise et période,
+  l'employé avec son **taux horaire** ou son **salaire fixe** (par paie, et
+  par année s'il correspond encore à la fiche), brut, retenues et net en
+  chiffres, gains détaillés — heures × taux, heures supplémentaires à taux
+  et demi, fériés, boni —, retenues de la paie et de l'année, cumulatifs ;
+  taux et salaire fixe retrouvés des montants de la paie
+  (`remunerationPaie`, `lib/talonPaie.js`, vérifié par `npm run test:paie`),
+  donc exacts pour toute paie, même ancienne ;
   fin d'année dans Paie → T4 et RL-1 (`/gerant/paie/fin-annee`) : déclaration T4
   en XML pour le Transfert de fichiers par Internet de l'ARC, validée selon le
   schéma 1-27-1 (`lib/finAnnee.js`), copies T4 des employés en PDF
