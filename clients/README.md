@@ -533,6 +533,19 @@ on décide quand et à qui une modification s'applique.
   recevoir), puces, boutons « Voir les N avec un solde » et Rappels
   d'entretien ; filtres en puces à retirer ; dernier véhicule de chaque
   client en vignette dessinée (`TuileVehicule`).
+- **Accueil des Fournisseurs** (`/gerant/fournisseurs`) : en tête, sous le
+  ciel du moment, **le parc des fournisseurs** (`ParcFournisseurs.js`) — un
+  entrepôt par fournisseur actif, les plus actifs d'abord (en retard, à
+  payer, commandes en route, achats de l'année — `parcFournisseurs`,
+  `lib/fournisseurVisuel.js`, vérifié par `npm run test:comptabilite`), son
+  enseigne dans sa couleur (`couleurFournisseur`, la même que sur sa fiche),
+  pastille « $ » rouge en retard, ambre à payer ; son camion sur la route
+  quand des commandes sont en chemin vers notre local, au bout de la route ;
+  un clic ouvre sa fiche (5 au bureau, 3 au téléphone). Phrase, puces
+  (actifs, à payer, en retard, commandes en route, achats de l'année) et
+  boutons Comptes à payer et Commandes de pièces. Liste : entrepôt en
+  vignette à sa couleur (`TuileEntrepot`, point rouge ou ambre), à payer et
+  en retard, commandes en route, achats de l'année.
 - **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : en tête, sous le
   ciel du moment (`LivraisonFournisseur.js`), son **entrepôt** (toit en dents
   de scie, enseigne à son nom dans une couleur tirée de son identifiant,

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import ParcFournisseurs, { TuileEntrepot } from "./ParcFournisseurs";
+import { parcFournisseurs, phraseFournisseurs } from "@/lib/fournisseurVisuel";
 import BoutonImporterFichier from "../../components/BoutonImporterFichier";
 import SelectProvince from "../../components/SelectProvince";
 import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
@@ -12,9 +14,9 @@ import { adresseComplete, PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
+import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
 
-export default function FournisseursClient({ fournisseurs, peutImporter }) {
+export default function FournisseursClient({ fournisseurs, peutImporter, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
   const [recherche, setRecherche] = useState("");
@@ -30,10 +32,36 @@ export default function FournisseursClient({ fournisseurs, peutImporter }) {
   const actifs = fournisseurs.filter((f) => f.actif);
   const avecSolde = fournisseurs.filter((f) => f.aPayer > 0.005);
   const totalAPayer = avecSolde.reduce((s, f) => s + f.aPayer, 0);
+  // En-tête : le parc des fournisseurs, notre local au bout de la route
+  const enRetard = fournisseurs.reduce((s, f) => s + (f.enRetard || 0), 0);
+  const nbEnRetard = fournisseurs.filter((f) => f.enRetard > 0.005).length;
+  const enRoute = fournisseurs.reduce((s, f) => s + (f.enRoute || 0), 0);
+  const achatsAnnee = fournisseurs.reduce((s, f) => s + (f.achatsAnnee || 0), 0);
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="🏢" titre="Fournisseurs" sousTitre="Touche un fournisseur pour voir sa fiche complète — coordonnées, historique de dépenses." />
+      {visuel && (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={visuel} badge="🏢 FOURNISSEURS"
+            phrase={phraseFournisseurs({ nbActifs: actifs.length, aPayer: totalAPayer, nbAPayer: avecSolde.length, enRetard, enRoute })}
+            puces={[
+              `🏢 ${actifs.length} actif${actifs.length > 1 ? "s" : ""}`,
+              avecSolde.length > 0 ? `💳 ${argent(totalAPayer)} à payer` : "✅ Rien à payer",
+              nbEnRetard > 0 && `⏰ ${nbEnRetard} en retard`,
+              enRoute > 0 && `🚚 ${enRoute} commande${enRoute > 1 ? "s" : ""} en route`,
+              achatsAnnee > 0.005 && `🧾 ${argent(achatsAnnee)} d'achats cette année`,
+            ].filter(Boolean)}
+            scene={<ParcFournisseurs fournisseurs={parcFournisseurs(fournisseurs)} visuel={visuel} nomEntreprise={nomEntreprise} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              <Link href="/gerant/comptabilite/comptes-a-payer" className="contact-ciel plein">💳 Comptes à payer</Link>
+              <Link href="/secretaire/inventaire/commandes" className="contact-ciel">🛒 Commandes de pièces</Link>
+              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche un entrepôt pour ouvrir la fiche</span>
+            </div>
+          </HeroRue>
+        </div>
+      )}
 
       {/* Formulaire ouvert : il a son propre bouton Annuler */}
       {afficherFormulaire ? (
@@ -47,25 +75,7 @@ export default function FournisseursClient({ fournisseurs, peutImporter }) {
         </div>
       )}
 
-      <GrilleChiffres>
-        <CarteChiffre
-          titre="À payer" montant={argent(totalAPayer)}
-          couleur={avecSolde.length > 0 ? "var(--danger)" : "var(--success)"} teinte={avecSolde.length > 0 ? "var(--danger)" : "var(--success)"}
-          href="/gerant/comptabilite/comptes-a-payer"
-          note={avecSolde.length === 0 ? "Aucune facture fournisseur impayée" : `À ${avecSolde.length} fournisseur${avecSolde.length > 1 ? "s" : ""} · voir les comptes à payer`}
-        />
-        <CarteChiffre
-          titre="Fournisseurs" montant={String(actifs.length)} teinte="var(--bleu)"
-          note={fournisseurs.length > actifs.length ? `Actifs · ${fournisseurs.length - actifs.length} désactivé${fournisseurs.length - actifs.length > 1 ? "s" : ""}` : "Actifs"}
-        />
-      </GrilleChiffres>
 
-      <GroupeLiens
-        titre="Au quotidien" teinte={TEINTES.ambre}
-        liens={[
-          { href: "/gerant/comptabilite/comptes-a-payer", icone: "presse", label: "Comptes à payer", detail: "Saisir et payer les factures fournisseurs" },
-        ]}
-      />
       <GroupeLiens
         titre="Rapports" teinte={TEINTES.vert}
         liens={[
@@ -87,7 +97,7 @@ export default function FournisseursClient({ fournisseurs, peutImporter }) {
         </div>
 
         {fournisseursFiltres.length > 0 && (
-          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--accent)" }}>
+          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
             <span style={{ flex: 1 }}>{fournisseursFiltres.length} fournisseur{fournisseursFiltres.length > 1 ? "s" : ""}</span>
             <span>Dépenses</span>
           </div>
@@ -95,22 +105,24 @@ export default function FournisseursClient({ fournisseurs, peutImporter }) {
         {fournisseursFiltres.map((f, i) => (
           <Link key={f.id} href={`/gerant/fournisseurs/${f.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: f.actif ? 1 : 0.55 }}>
-              <Avatar nom={f.nom} alerte={f.aPayer > 0.005} titreAlerte="Facture à payer" />
+              <TuileEntrepot id={f.id} alerte={f.enRetard > 0.005 ? "#e5484d" : f.aPayer > 0.005 ? "#e0a526" : null} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nom}</div>
                 <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {f.numero && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>#{f.numero}{" · "}</span>}
                   {[f.telephone, f.courriel, adresseComplete(f)].filter(Boolean).join(" · ") || "Aucune coordonnée"}
                 </div>
-                {(f.aPayer > 0.005 || !f.actif) && (
+                {(f.aPayer > 0.005 || f.enRoute > 0 || !f.actif) && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 5 }}>
-                    {f.aPayer > 0.005 && <Pastille couleur="var(--danger)" fond="var(--danger-fond)">{argent(f.aPayer)} à payer</Pastille>}
+                    {f.aPayer > 0.005 && <Pastille couleur="var(--danger)" fond="var(--danger-fond)">{argent(f.aPayer)} à payer{f.enRetard > 0.005 ? ` · ${argent(f.enRetard)} en retard` : ""}</Pastille>}
+                    {f.enRoute > 0 && <Pastille couleur="var(--bleu)" fond="var(--bleu-fond)">🚚 {f.enRoute} commande{f.enRoute > 1 ? "s" : ""} en route</Pastille>}
                     {!f.actif && <Pastille couleur="var(--text-muted)" fond="var(--surface-alt)">Désactivé</Pastille>}
                   </div>
                 )}
               </div>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
-                <Icone nom="presse" taille={14} /> {f._count.depenses}
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icone nom="presse" taille={14} /> {f._count.depenses}</span>
+                {f.achatsAnnee > 0.005 && <span style={{ fontVariantNumeric: "tabular-nums" }}>{argent(f.achatsAnnee)} cette année</span>}
               </span>
               <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
             </div>

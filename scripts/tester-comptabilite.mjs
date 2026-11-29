@@ -15,7 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
-const { achatsParAnnee, phraseFournisseur } = await import("../lib/fournisseurVisuel.js");
+const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
@@ -120,6 +120,18 @@ test("fournisseur : phrase de l'en-tête", () => {
   assert.equal(t(phraseFournisseur({ soldeDu: 1200, nbImpayees: 3, enRetard: 450, nbEnRetard: 1, enRoute: 2 })), "1 200,00 $ à payer, dont 450,00 $ en retard (1 facture). 2 commandes en route.");
   assert.equal(t(phraseFournisseur({ soldeDu: 300, nbImpayees: 2 })), "300,00 $ à payer (2 factures), rien en retard.");
   assert.equal(t(phraseFournisseur({ achatsAnnee: 5400, enRoute: 1 })), "Compte à jour · 5 400,00 $ d'achats depuis le 1er janvier. 1 commande en route.");
+});
+
+test("fournisseurs : les plus actifs d'abord, phrase de l'accueil", () => {
+  const f = (id, o) => ({ id, nom: id, actif: true, aPayer: 0, enRetard: 0, enRoute: 0, achatsAnnee: 0, ...o });
+  const parc = parcFournisseurs([
+    f("calme", { achatsAnnee: 50 }), f("route", { enRoute: 2 }), f("du", { aPayer: 300 }), f("retard", { aPayer: 100, enRetard: 100 }),
+    f("ferme", { actif: false, aPayer: 999 }), f("gros", { aPayer: 900 }),
+  ]);
+  assert.deepEqual(parc.map((x) => x.id), ["retard", "gros", "du", "route", "calme"]);
+  assert.equal(couleurFournisseur("abc"), couleurFournisseur("abc"));
+  assert.equal(t(phraseFournisseurs({ nbActifs: 12, aPayer: 3840, nbAPayer: 4, enRetard: 812.4, enRoute: 2 })), "12 fournisseurs actifs · 3 840,00 $ à payer à 4, dont 812,40 $ en retard · 2 commandes en route.");
+  assert.equal(phraseFournisseurs({ nbActifs: 1 }), "1 fournisseur actif · rien à payer.");
 });
 
 console.log(`\n${reussis} tests réussis`);
