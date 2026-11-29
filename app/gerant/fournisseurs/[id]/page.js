@@ -6,6 +6,10 @@ import FournisseurDetailClient from "./FournisseurDetailClient";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 import NavigationFiches from "../../../components/NavigationFiches";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { STATUTS_EN_ATTENTE } from "@/lib/commandesFournisseurs";
+import { achatsParAnnee } from "@/lib/fournisseurVisuel";
 
 export default async function FicheFournisseur(props) {
   const params = await props.params;
@@ -32,7 +36,7 @@ export default async function FicheFournisseur(props) {
   const aujourdhui = dateAujourdhuiQuebec();
   const maintenant = new Date(`${aujourdhui}T12:00:00Z`);
   const debutAnnee = new Date(`${aujourdhui.slice(0, 4)}-01-01T00:00:00Z`);
-  const [enRetard, achatsAnnee] = await Promise.all([
+  const [enRetard, achatsAnnee, toutes, enRoute, entreprise] = await Promise.all([
     prisma.depense.aggregate({
       where: { fournisseurId: fournisseur.id, statut: "IMPAYEE", dateEcheance: { lt: maintenant } },
       _sum: { montant: true }, _count: true,
@@ -41,6 +45,11 @@ export default async function FicheFournisseur(props) {
       where: { fournisseurId: fournisseur.id, dateFacture: { gte: debutAnnee } },
       _sum: { montant: true }, _count: true,
     }),
+    // Historique par année : toutes ses factures (date et montant seulement)
+    prisma.depense.findMany({ where: { fournisseurId: fournisseur.id }, select: { dateFacture: true, montant: true } }),
+    // En-tête : son camion en route quand des commandes sont envoyées
+    prisma.commandeFournisseur.count({ where: { fournisseurId: fournisseur.id, statut: { in: STATUTS_EN_ATTENTE } } }),
+    obtenirInfosEntreprise(),
   ]);
 
   return (
@@ -50,6 +59,7 @@ export default async function FicheFournisseur(props) {
         fournisseur={fournisseur} soldeDu={impayees._sum.montant || 0} nbImpayees={impayees._count}
         enRetard={enRetard._sum.montant || 0} nbEnRetard={enRetard._count}
         achatsAnnee={achatsAnnee._sum.montant || 0} nbAchatsAnnee={achatsAnnee._count}
+        parAnnee={achatsParAnnee(toutes)} enRoute={enRoute} nomEntreprise={entreprise.nomEntreprise} visuel={momentQuebec()}
       />
       <NavigationFiches cle="fournisseurs" idCourant={fournisseur.id} base="/gerant/fournisseurs" voisinsParDefaut={voisinsFiche(ordre.map((f) => f.id), fournisseur.id)} />
     </div>
