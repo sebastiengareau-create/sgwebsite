@@ -1125,6 +1125,10 @@ html[data-theme="light"] {
   background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque)) !important;
   color: #fff !important;
 }
+/* Carte d'un bon (liste et tableau des bons) : se soulève au survol */
+.carte-bon > div { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.carte-bon:hover > div { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1); }
+@media (prefers-reduced-motion: reduce) { .carte-bon > div { transition: none; } .carte-bon:hover > div { transform: none; } }
 /* Boutons 3D de l'appli, dans la couleur du portail */
 .portail .bouton-3d {
   background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque));

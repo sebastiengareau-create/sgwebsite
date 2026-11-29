@@ -6,7 +6,7 @@ import BanderoleBo from "../components/BanderoleBo";
 import DossiersParMois, { DossiersParMoisACharger } from "../components/DossiersParMois";
 import { dateBon, bonEstAVenir, regrouperParJour, cleMoisQuebec, heureQuebec, dateCourteQuebec, cleJourQuebec } from "@/lib/regroupementDates";
 import { correspondRecherche } from "@/lib/recherche";
-import { Icone, BoutonPlein, Pastille } from "../components/StyleSection";
+import { Icone, BoutonPlein, Pastille, FOND_MARQUE } from "../components/StyleSection";
 import { separerPiecesSoumission, ligneDePieceSoumission } from "@/lib/piecesSoumission";
 
 const STATUTS = {
@@ -182,7 +182,7 @@ function TableauBons({ bons, ouvert, moisACharger, nombreACharger, chargerMois }
         const { recents, anciens } = separerFactures(bonsColonne);
         const dossiersACharger = cle === "TERMINE" ? moisACharger : [];
         return (
-          <div key={cle} style={{ flex: "1 1 0", minWidth: 170, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 10 }}>
+          <div key={cle} style={{ flex: "1 1 0", minWidth: 170, background: `linear-gradient(180deg, ${infos.color}1f 0%, var(--surface) 90px)`, border: "1px solid var(--border)", borderTop: `4px solid ${infos.color}`, borderRadius: 16, padding: 10 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 4px 10px", borderBottom: `2px solid ${infos.color}`, marginBottom: 10 }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: infos.color }} />
               <span style={{ fontSize: 14, fontWeight: 800 }}>{infos.label}</span>
@@ -216,7 +216,7 @@ function CarteBonCompacte({ b }) {
   const infos = infosEtape(etape(b));
   const { taches, premiere } = contenuBon(b);
   return (
-    <Link href={`/bons/${b.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+    <Link href={`/bons/${b.id}`} className="carte-bon" style={{ textDecoration: "none", color: "inherit" }}>
       <div style={{ position: "relative", overflow: "hidden", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: "9px 10px 9px 14px" }}>
         <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: infos.color }} />
         <BanderoleBo bon={b} compact style={{ marginBottom: 6 }} />
@@ -243,8 +243,9 @@ function CarteBon({ b }) {
   const date = new Date(dateClassement(b));
   const { taches, premiere, nbPieces } = contenuBon(b);
   return (
-    <Link href={`/bons/${b.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "stretch", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 12 }}>
+    <Link href={`/bons/${b.id}`} className="carte-bon" style={{ textDecoration: "none", color: "inherit" }}>
+      <div style={{ position: "relative", overflow: "hidden", display: "flex", gap: 12, alignItems: "stretch", background: `linear-gradient(100deg, ${infos.color}14 0%, var(--surface) 34%)`, border: "1px solid var(--border)", borderRadius: 16, padding: "12px 12px 12px 16px" }}>
+        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: infos.color }} />
         <PastilleDate date={date} couleur={infos.color} heure={b.datePrevue ? heureQuebec(b.datePrevue) : null} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -300,7 +301,7 @@ function BoutonVue({ actif, onClick, icone, children }) {
       onClick={onClick}
       style={{
         display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, padding: "7px 12px", borderRadius: 9, border: "none", cursor: "pointer",
-        background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)",
+        background: actif ? FOND_MARQUE : "transparent", color: actif ? "#fff" : "var(--text-muted)",
       }}
     >
       <Icone nom={icone} taille={15} />
@@ -312,8 +313,8 @@ function BoutonVue({ actif, onClick, icone, children }) {
 function EtatVide() {
   return (
     <div style={{ textAlign: "center", padding: "30px 16px", background: "var(--surface)", border: "1px dashed var(--border)", borderRadius: 16 }}>
-      <span style={{ display: "inline-flex", width: 52, height: 52, borderRadius: 14, background: "rgba(232,163,61,0.16)", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
-        <Icone nom="outils" taille={26} couleur="var(--accent-ombre)" />
+      <span style={{ display: "inline-flex", width: 52, height: 52, borderRadius: 14, background: FOND_MARQUE, alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
+        <Icone nom="outils" taille={26} couleur="#fff" />
       </span>
       <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 14 }}>Pas encore de bon de commande.</p>
       <BoutonPlein href="/secretaire/nouveau">Créer le premier</BoutonPlein>
@@ -328,13 +329,13 @@ function FiltrePill({ actif, onClick, label, nombre, couleur }) {
       style={{
         flex: "1 1 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
         fontSize: 13, fontWeight: 700, padding: "8px 10px", borderRadius: 9, whiteSpace: "nowrap", cursor: "pointer", border: "none",
-        background: actif ? "var(--accent)" : "transparent",
-        color: actif ? "#221f18" : "var(--text-muted)",
+        background: actif ? FOND_MARQUE : "transparent",
+        color: actif ? "#fff" : "var(--text-muted)",
       }}
     >
-      {couleur && <span style={{ width: 7, height: 7, borderRadius: "50%", background: actif ? "#221f18" : couleur }} />}
+      {couleur && <span style={{ width: 7, height: 7, borderRadius: "50%", background: actif ? "#fff" : couleur }} />}
       {label}
-      <span style={{ fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: actif ? "rgba(0,0,0,0.12)" : "var(--surface-alt)" }}>{nombre}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.22)" : "var(--surface-alt)" }}>{nombre}</span>
     </button>
   );
 }

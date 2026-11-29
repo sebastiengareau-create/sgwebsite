@@ -64,6 +64,10 @@ export function Icone({ nom, taille = 22, couleur = "currentColor" }) {
 }
 
 // Teintes des groupes de liens — chaque groupe a la sienne pour se repérer.
+// Fond d'un choix actif (onglet, filtre) dans la couleur de la déclinaison
+// (--marque, app/layout.js), texte blanc
+export const FOND_MARQUE = "linear-gradient(120deg, color-mix(in srgb, var(--marque, var(--accent)) 80%, #000), var(--marque, var(--accent)))";
+
 export const TEINTES = {
   ambre: { couleur: "var(--accent-ombre)", fond: "rgba(232,163,61,0.16)" },
   bleu: { couleur: "var(--bleu)", fond: "var(--bleu-fond)" },
