@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import EquipeIllustree from "./EquipeIllustree";
+import { couleurRole, auTravail, formaterHeures, phraseEquipe, texteEtat, roleAuPluriel } from "@/lib/equipeVisuel";
 import BoutonImporterFichier from "../../components/BoutonImporterFichier";
 import SelectProvince from "../../components/SelectProvince";
 import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
@@ -11,9 +13,9 @@ import { useOrdreFiches } from "../../components/NavigationFiches";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
+import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
 
-export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignables, peutImporter }) {
+export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignables, peutImporter, etats = {}, heures = {}, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [afficherFormulaire, setAfficherFormulaire] = useState(searchParams.get("nouveau") === "1");
@@ -26,21 +28,46 @@ export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignab
   const inactifs = filtres.filter((e) => !e.actif);
   useOrdreFiches("employes", [...actifs, ...(voirInactifs ? inactifs : [])].map((e) => e.id));
 
-  // Une teinte par rôle (dans l'ordre où ils apparaissent), pour les repérer
+  // Une couleur fixe par rôle (lib/equipeVisuel.js) : la même que les
+  // vêtements des personnages de l'en-tête
   const tousActifs = employes.filter((e) => e.actif);
-  const rolesPresents = [...new Set(employes.map((e) => e.role))];
-  const PALETTE = [TEINTES.ambre, TEINTES.bleu, TEINTES.vert, TEINTES.rouge, TEINTES.neutre];
-  const teinteRole = (role) => PALETTE[rolesPresents.indexOf(role) % PALETTE.length];
-  const parRole = rolesPresents
-    .map((r) => [r, tousActifs.filter((e) => e.role === r).length])
-    .filter(([, n]) => n > 0)
-    .map(([r, n]) => `${nomsRoles[r] || r} → ${n}`)
-    .join(" · ");
+  const teinteRole = (role) => ({ couleur: couleurRole(role), fond: `color-mix(in srgb, ${couleurRole(role)} 14%, transparent)` });
   const nbInactifs = employes.length - tousActifs.length;
+
+  // En-tête : l'équipe devant le local, ceux au travail d'abord
+  const presents = tousActifs.filter((e) => auTravail(etats[e.id]));
+  const personnes = [...tousActifs]
+    .sort((a, b) => Number(!!etats[b.id]) - Number(!!etats[a.id]) || Number(auTravail(etats[b.id])) - Number(auTravail(etats[a.id])))
+    .map((e) => ({ id: e.id, nom: e.nom, role: e.role, etat: etats[e.id]?.etat || null, detail: etats[e.id]?.detail || "" }));
+  const totalHeures = tousActifs.reduce((t, e) => t + (heures[e.id] || 0), 0);
+  const parRole = [...new Set(tousActifs.map((e) => e.role))]
+    .map((r) => { const n = tousActifs.filter((e) => e.role === r).length; return `${n} ${roleAuPluriel(nomsRoles[r] || r, n)}`; })
+    .join(" · ");
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="👥" titre="Gestion des employés" sousTitre="Touche un employé pour voir sa fiche complète — coordonnées, rémunération, historique de paie." />
+      {visuel && (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={visuel} badge="👥 ÉQUIPE" phrase={phraseEquipe({ nbActifs: tousActifs.length, presents: presents.map((e) => e.nom) })}
+            puces={[
+              presents.length > 0 ? `🟢 ${presents.length} au travail` : "⚪ Personne au travail",
+              `🕐 ${formaterHeures(totalHeures)} poinçonnées cette semaine`,
+              parRole && `👥 ${parRole}`,
+            ].filter(Boolean)}
+            scene={<EquipeIllustree personnes={personnes} visuel={visuel} nomEntreprise={nomEntreprise} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              {nbInactifs > 0 && (
+                <button type="button" className={`contact-ciel${voirInactifs ? " plein" : ""}`} onClick={() => setVoirInactifs((v) => !v)}>
+                  {voirInactifs ? "Cacher" : "Voir"} les {nbInactifs} compte{nbInactifs > 1 ? "s" : ""} désactivé{nbInactifs > 1 ? "s" : ""}
+                </button>
+              )}
+              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche un employé pour ouvrir sa fiche</span>
+            </div>
+          </HeroRue>
+        </div>
+      )}
 
       {/* Formulaire ouvert : il a son propre bouton Annuler */}
       {afficherFormulaire ? (
@@ -54,20 +81,6 @@ export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignab
         </div>
       )}
 
-      <GrilleChiffres>
-        <CarteChiffre
-          titre="Employés actifs" montant={String(tousActifs.length)} teinte="var(--bleu)"
-          note={parRole || "Aucun compte actif"}
-        />
-        {nbInactifs > 0 && (
-          <CarteChiffre
-            titre="Comptes désactivés" montant={String(nbInactifs)} couleur="var(--text-muted)" teinte="var(--text-muted)"
-            actif={voirInactifs}
-            onClick={() => setVoirInactifs((v) => !v)}
-            note={voirInactifs ? "Affichés dans la liste · touche pour les cacher" : "Touche pour les voir dans la liste"}
-          />
-        )}
-      </GrilleChiffres>
 
       <GroupeLiens
         titre="Rapports" teinte={TEINTES.vert}
@@ -89,7 +102,7 @@ export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignab
         </div>
 
         {actifs.length > 0 && <EnteteListe titre={`${actifs.length} actif${actifs.length > 1 ? "s" : ""}`} droite="Rôle" />}
-        {actifs.map((e, i) => <CarteEmploye key={e.id} employe={e} moi={moi} nomsRoles={nomsRoles} teinte={teinteRole(e.role)} premier={i === 0} />)}
+        {actifs.map((e, i) => <CarteEmploye key={e.id} employe={e} moi={moi} nomsRoles={nomsRoles} teinte={teinteRole(e.role)} premier={i === 0} etat={etats[e.id]} heures={heures[e.id] || 0} />)}
         {employes.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun employé encore.</p>}
         {employes.length > 0 && actifs.length === 0 && inactifs.length === 0 && (
           <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun employé ne correspond à « {recherche} ».</p>
@@ -119,7 +132,7 @@ export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignab
   );
 }
 
-function EnteteListe({ titre, droite, couleur = "var(--accent)" }) {
+function EnteteListe({ titre, droite, couleur = "var(--marque, var(--accent))" }) {
   return (
     <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: `2px solid ${couleur}` }}>
       <span style={{ flex: 1 }}>{titre}</span>
@@ -128,11 +141,14 @@ function EnteteListe({ titre, droite, couleur = "var(--accent)" }) {
   );
 }
 
-function CarteEmploye({ employe: e, moi, nomsRoles, teinte, premier }) {
+function CarteEmploye({ employe: e, moi, nomsRoles, teinte, premier, etat, heures = 0 }) {
   return (
     <Link href={`/gerant/employes/${e.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: premier ? "none" : "1px solid var(--border)", opacity: e.actif ? 1 : 0.55 }}>
-        <Avatar nom={e.nom} couleur={teinte.couleur} />
+        <span style={{ position: "relative", flexShrink: 0, display: "inline-flex" }}>
+          <Avatar nom={e.nom} couleur={teinte.couleur} />
+          {etat && <span title={etat.detail} style={{ position: "absolute", right: -2, bottom: -2, width: 13, height: 13, borderRadius: "50%", background: etat.etat === "PAUSE" ? "#e0a526" : "#2f9e57", border: "2px solid var(--surface)" }} />}
+        </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {e.nom} {e.id === moi && <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 500 }}>(toi)</span>}
@@ -141,9 +157,15 @@ function CarteEmploye({ employe: e, moi, nomsRoles, teinte, premier }) {
             {e.numeroEmploye && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>#{e.numeroEmploye}{" · "}</span>}
             {[e.assignation, e.telephone].filter(Boolean).join(" · ") || e.courriel}
           </div>
+          {etat && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: etat.etat === "PAUSE" ? "#b0700a" : "var(--success)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {texteEtat(etat)}
+            </div>
+          )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
           <Pastille couleur={teinte.couleur} fond={teinte.fond}>{nomsRoles[e.role] || e.role}</Pastille>
+          {e.actif && heures > 0 && <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{formaterHeures(heures)} cette semaine</span>}
           {!e.actif && <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--danger)" }}>Désactivé</span>}
         </div>
         <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
