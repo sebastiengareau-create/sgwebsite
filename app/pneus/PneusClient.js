@@ -6,8 +6,11 @@ import { libelleVehicule } from "@/lib/vehicules";
 import { MESSAGES_TEXTO } from "@/lib/textos";
 import {
   STATUTS_JEU, SAISONS, JANTES, ETATS_JEU, CONDITIONS_RECU_DEFAUT, libelleJeu, libelleJeuMinuscule, saisonAVenir, estARappeler, dejaRappele,
-  evaluerJeu, occupationPlan, progressionSaison, estOublie, entreLe, emplacementsRangee,
+  evaluerJeu, occupationPlan, progressionSaison, estOublie, entreLe, emplacementsRangee, compteARebours, racksEntrepot,
 } from "@/lib/pneusCalculs";
+import HeroRue from "../components/HeroRue";
+import EntrepotPneus, { COULEURS_SAISONS } from "./EntrepotPneus";
+import { FOND_MARQUE } from "../components/StyleSection";
 import { Icone, TEINTES, Pastille } from "../components/StyleSection";
 import BoutonTexto from "../components/BoutonTexto";
 import { PastilleEtat } from "./EtatJeu";
@@ -27,7 +30,7 @@ const parEmplacement = (a, b) => String(a.emplacement || "").localeCompare(Strin
 const parClient = (a, b) => a.client.nom.localeCompare(b.client.nom, "fr-CA");
 const pluriel = (n, mot, motPluriel = `${mot}s`) => `${n} ${n > 1 ? motPluriel : mot}`;
 
-export default function PneusClient({ jeux: jeuxInitiaux, reglages: reglagesInitiaux, peutRegler, nomEntreprise, courrielPret }) {
+export default function PneusClient({ jeux: jeuxInitiaux, reglages: reglagesInitiaux, peutRegler, nomEntreprise, courrielPret, visuel = null, aujourdhui = "" }) {
   const [jeux, setJeux] = useState(jeuxInitiaux);
   const [reglages, setReglages] = useState(reglagesInitiaux);
   const [onglet, setOnglet] = useState("entrepot");
@@ -78,22 +81,53 @@ export default function PneusClient({ jeux: jeuxInitiaux, reglages: reglagesInit
   };
   const liste = (listes[onglet] || []).filter(filtre);
 
+  // En-tête : l'entrepôt, ses racks et le calendrier de la saison
+  const compte = aujourdhui ? compteARebours(aVenir, aujourdhui) : null;
+  const racks = racksEntrepot(occupation, entrepot, new Set(aRemplacer.map((j) => j.id)));
+  function ouvrirOnglet(cle) {
+    setOnglet(cle);
+    requestAnimationFrame(() => document.getElementById("onglets-pneus")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   const marquerRappele = (ids) => setJeux((js) => js.map((j) => (ids.includes(j.id) ? { ...j, rappelLe: new Date().toISOString() } : j)));
 
   return (
     <div className="conteneur-page">
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-        <span style={{ flexShrink: 0, width: 44, height: 44, borderRadius: 12, background: TEINTES.bleu.fond, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-          <Icone nom="pneu" taille={22} couleur={TEINTES.bleu.couleur} />
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.01em", margin: 0 }}>Entreposage de pneus</h1>
-          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{pluriel(entrepot.length, "jeu", "jeux")} à l&apos;entrepôt · {poses.length} sur les véhicules</div>
+      {visuel && compte ? (
+        <div style={{ marginBottom: 14 }}>
+          <HeroRue
+            visuel={visuel} badge="🛞 ENTREPOSAGE DE PNEUS"
+            phrase={`${compte.phrase} ${progression.total ? `${aVenir.titre} : ${progression.faits} sur ${progression.total} fait${progression.faits > 1 ? "s" : ""}, ${pluriel(progression.restants, "jeu", "jeux")} encore à l'entrepôt.` : `${pluriel(entrepot.length, "jeu", "jeux")} à l'entrepôt.`}`}
+            jauge={progression.total ? { valeur: progression.faits / progression.total, tout: progression.restants === 0, libelle: `${aVenir.titre} : ${progression.faits} sur ${progression.total}` } : null}
+            puces={[
+              `🛞 ${pluriel(entrepot.length, "jeu", "jeux")} à l'entrepôt${aPlan ? ` · ${pluriel(occupation.libres, "place libre", "places libres")}` : ""}`,
+              restantARappeler.length > 0 && `📞 ${restantARappeler.length} à rappeler`,
+              aRemplacer.length > 0 && `🔴 ${aRemplacer.length} à remplacer`,
+              oublies.length > 0 && `⏳ ${pluriel(oublies.length, "oublié")}`,
+              poses.length > 0 && `🚗 ${poses.length} sur les véhicules`,
+            ].filter(Boolean)}
+            scene={<EntrepotPneus racks={racks} compte={compte} visuel={visuel} onOuvrir={() => ouvrirOnglet(aPlan ? "plan" : "entrepot")} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              <Link href="/pneus/nouveau" className="contact-ciel plein">＋ Nouveau jeu</Link>
+              {restantARappeler.length > 0 && <button type="button" className="contact-ciel" onClick={() => ouvrirOnglet("rappels")}>📞 Rappeler les {restantARappeler.length}</button>}
+              {aRemplacer.length > 0 && <button type="button" className="contact-ciel" onClick={() => ouvrirOnglet("remplacer")}>🔴 Pneus neufs à proposer</button>}
+              <button type="button" className="contact-ciel" onClick={() => ouvrirOnglet(aPlan ? "plan" : peutRegler ? "reglages" : "entrepot")}>🗺️ {aPlan ? "Plan de l'entrepôt" : "Définir le plan"}</button>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 10, fontSize: 12.5, fontWeight: 600, textShadow: "none" }}>
+              {Object.entries(COULEURS_SAISONS).map(([cle, couleur]) => (
+                <span key={cle} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 12, height: 9, borderRadius: 2, background: couleur, border: "1px solid #fff" }} />{SAISONS[cle].libelle}</span>
+              ))}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 12, height: 9, borderRadius: 2, background: "#e5484d", border: "1px solid #fff" }} />À remplacer</span>
+            </div>
+          </HeroRue>
         </div>
-        <Link href="/pneus/nouveau" className="bouton-3d" style={{ padding: "10px 14px", borderRadius: 10, fontSize: 13.5, fontWeight: 800, textDecoration: "none", whiteSpace: "nowrap" }}>
-          + Nouveau jeu
-        </Link>
-      </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0, flex: 1 }}>Entreposage de pneus</h1>
+          <Link href="/pneus/nouveau" className="bouton-3d" style={{ padding: "10px 14px", borderRadius: 10, fontSize: 13.5, fontWeight: 800, textDecoration: "none" }}>+ Nouveau jeu</Link>
+        </div>
+      )}
 
       {/* Suivi : l'entrepôt, la saison, les ventes à proposer */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 8, marginBottom: 14 }}>
@@ -126,7 +160,7 @@ export default function PneusClient({ jeux: jeuxInitiaux, reglages: reglagesInit
         />
       )}
 
-      <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+      <div id="onglets-pneus" role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12, scrollMarginTop: 90 }}>
         {onglets.map((o) => (
           <button key={o.cle} type="button" role="tab" aria-selected={onglet === o.cle} onClick={() => setOnglet(o.cle)} style={puce(onglet === o.cle)}>
             {o.libelle}
@@ -582,9 +616,11 @@ function exporterCsv(jeux, etats) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+// Onglet ou filtre choisi : dans la couleur de la déclinaison
 const puce = (actif) => ({
   fontSize: 13, fontWeight: 700, padding: "7px 12px", borderRadius: 999, cursor: "pointer",
-  border: `1px solid ${actif ? "var(--text)" : "var(--border)"}`, background: actif ? "var(--text)" : "var(--surface)", color: actif ? "var(--bg)" : "var(--text)",
+  border: `1px solid ${actif ? "transparent" : "var(--border)"}`, background: actif ? FOND_MARQUE : "var(--surface)", color: actif ? "#fff" : "var(--text)",
+  boxShadow: actif ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
 });
 const petitBouton = { fontSize: 12.5, fontWeight: 700, padding: "6px 10px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", textDecoration: "none" };
 const panneau = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 14px" };

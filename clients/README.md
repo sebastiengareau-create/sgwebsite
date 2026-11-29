@@ -367,6 +367,16 @@ on décide quand et à qui une modification s'applique.
   QR qui ouvrent la fiche du jeu. **Plan de l'entrepôt** (rangées et nombre de
   places, `pneus_entrepot` : places A-01, A-02…) : grille colorée par saison,
   places libres proposées dans les formulaires, place déjà prise refusée.
+  En tête, **l'entrepôt de pneus** en coupe sous le ciel du moment
+  (`app/pneus/EntrepotPneus.js`) : un rack par rangée du plan
+  (`racksEntrepot`), une pile de pneus par place occupée, étiquette à la
+  couleur de la saison (rouge « ! » à remplacer), places libres en
+  pointillé, un clic ouvre le plan ; au mur, le **calendrier du compte à
+  rebours** (`compteARebours` : J-N avant le 1er décembre, pneus d'hiver
+  obligatoires jusqu'au 15 mars, retour aux pneus d'été le 16 mars) ; jauge
+  de l'avancement de la saison, puces et actions (Nouveau jeu, Rappeler les
+  N, Pneus neufs à proposer, Plan) ; onglets dans la couleur de la
+  déclinaison.
   Tableau de bord : avancement du changement de saison, jeux à remplacer
   (pneus neufs à proposer, texto prérempli), jeux oubliés (plus d'un an à
   l'entrepôt), liste en CSV. Sur le bon, « Changement de saison » pose le jeu
@@ -513,6 +523,16 @@ on décide quand et à qui une modification s'applique.
   seulement si le chiffre de contrôle concorde, jamais un bout de texte
   collé ; O et Q lus pour 0, I pour 1, positions 9 et 15 à 17 en chiffres)
   et confirmé avant d'être inscrit.
+- **Accueil des Clients** (`/secretaire/clients`) : en tête, sous le ciel du
+  moment, **les villages des clients** (`VillagesClients.js`,
+  `lib/clientsVisuel.js`, vérifié par `npm run test:garage`) — notre local au
+  bout de la route, puis une grappe de maisons par ville (selon son nombre de
+  clients ; accents et majuscules confondus, `cleVille`) avec son panneau
+  (nom, nombre) ; un clic filtre la liste sur cette ville (5 villes au
+  bureau, 3 au téléphone). Phrase (clients, villes, nouveaux du mois, à
+  recevoir), puces, boutons « Voir les N avec un solde » et Rappels
+  d'entretien ; filtres en puces à retirer ; dernier véhicule de chaque
+  client en vignette dessinée (`TuileVehicule`).
 - **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : en tête, sous le
   ciel du moment (`LivraisonFournisseur.js`), son **entrepôt** (toit en dents
   de scie, enseigne à son nom dans une couleur tirée de son identifiant,

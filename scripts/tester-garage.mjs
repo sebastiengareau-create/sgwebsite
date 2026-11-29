@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
 const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
@@ -262,6 +263,27 @@ test("comptoir : une fiche par bon ouvert, chrono d'abord, planifiés par date",
   const t = (x) => x.replace(/\u00a0/g, " ");
   assert.equal(t(phraseComptoir({ fiches, factureAujourdhui: 1250 })), "6 bons ouverts (2 en cours, 1 prêt à facturer) · 1 250,00 $ facturés aujourd'hui.");
   assert.equal(phraseComptoir({ fiches: [] }), "Aucun bon ouvert · rien de facturé aujourd'hui pour l'instant.");
+});
+
+test("clients : villages par ville, accents et majuscules confondus", () => {
+  const c = (ville) => ({ ville });
+  const { villes, sansVille } = villagesDesClients([
+    ...Array.from({ length: 12 }, () => c("Saint-Jean-sur-Richelieu")), c("saint-jean-sur-richelieu "),
+    c("Chambly"), c("Chambly"), c("Chambly"), c("Iberville"), c(""), c(null), c("Montréal"), c("Montreal"),
+  ], { maisons: 6 });
+  assert.equal(sansVille, 2);
+  assert.deepEqual(villes.map((v) => [v.ville, v.nb, v.maisons]), [["Saint-Jean-sur-Richelieu", 13, 6], ["Chambly", 3, 1], ["Montréal", 2, 1], ["Iberville", 1, 1]]);
+  assert.equal(cleVille("  Saint-Hyacinthe "), "saint-hyacinthe");
+});
+
+test("clients : nouveaux du mois et phrase de l'en-tête", () => {
+  const t = (x) => x.replace(/\u00a0/g, " ");
+  // Le 1er novembre à 3 h UTC est encore le 31 octobre au Québec
+  const clients = [{ creeLe: "2026-11-03T15:00:00Z" }, { creeLe: "2026-11-01T03:00:00Z" }, { creeLe: "2026-10-20T15:00:00Z" }];
+  assert.equal(nouveauxDuMois(clients, "2026-11"), 1);
+  assert.equal(t(phraseClients({ nb: 240, nouveaux: 6, aRecevoir: 1820.5, nbSolde: 4, villes: 12 })), "240 clients dans 12 villes, dont 6 nouveaux ce mois-ci · 1 820,50 $ à recevoir de 4 clients.");
+  assert.equal(phraseClients({ nb: 1, villes: 1 }), "1 client · aucun solde à recevoir.");
+  assert.match(phraseClients({ nb: 0 }), /^Aucun client/);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

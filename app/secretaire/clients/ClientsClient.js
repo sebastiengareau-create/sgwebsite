@@ -3,7 +3,11 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import TuileVehicule from "../../components/TuileVehicule";
+import VillagesClients from "./VillagesClients";
+import { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } from "@/lib/clientsVisuel";
+import { CLIENT } from "@/lib/client";
 import BoutonImporterFichier from "../../components/BoutonImporterFichier";
 import ChampsVehicule, { VEHICULE_VIDE } from "../../components/ChampsVehicule";
 import SelectProvince from "../../components/SelectProvince";
@@ -14,19 +18,21 @@ import { ligneVille, PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
+import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar, FOND_MARQUE } from "../../components/StyleSection";
 
 // Clients affichés d'un coup, puis par tranche avec « Afficher plus » : des
 // milliers de fiches à l'écran alourdissent la page, surtout sur cellulaire.
 // La recherche et les filtres portent toujours sur tous les clients.
 const TRANCHE = 100;
 
-export default function ClientsClient({ clients, peutImporter, nouveauInitial }) {
+export default function ClientsClient({ clients, peutImporter, nouveauInitial, nomEntreprise = "", moisCourant = "", visuel = null }) {
   const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [nombreAffiches, setNombreAffiches] = useState(TRANCHE);
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
   const [seulementSolde, setSeulementSolde] = useState(false);
+  // Ville choisie dans l'en-tête (un village), ou null
+  const [ville, setVille] = useState(null);
 
   // « Nouveau client » du bouton « + » (?nouveau=1) : ouvre le formulaire,
   // puis retire le paramètre de l'adresse.
@@ -42,6 +48,7 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
 
   const clientsFiltres = clients.filter((c) => {
     if (seulementSolde && !(c.soldeDu > 0.005)) return false;
+    if (ville && cleVille(c.ville) !== ville) return false;
     if (!FILTRES[filtre].garde(c)) return false;
     const q = recherche.trim().toLowerCase();
     if (!q) return true;
@@ -56,9 +63,43 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
   const avecVehicule = clients.filter((c) => c.vehicules.length > 0).length;
   const avecGarantie = clients.filter((c) => c.garantieProlongee).length;
 
+  // En-tête : les villages des clients, notre local au bout de la route
+  const vr = CLIENT.typeVehicules === "vr";
+  const { villes } = villagesDesClients(clients);
+  const nouveaux = nouveauxDuMois(clients, moisCourant);
+  function voirListe() {
+    setNombreAffiches(TRANCHE);
+    requestAnimationFrame(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="🧑‍🤝‍🧑" titre="Clients" sousTitre="Touche un client pour voir sa fiche complète — coordonnées, bons de commande, soumissions." />
+      {visuel && (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={visuel} badge="🧑‍🤝‍🧑 CLIENTS"
+            phrase={phraseClients({ nb: clients.length, nouveaux, aRecevoir: totalARecevoir, nbSolde: avecSolde.length, villes: villes.length })}
+            puces={[
+              `👥 ${clients.length} client${clients.length > 1 ? "s" : ""}`,
+              nouveaux > 0 && `🆕 ${nouveaux} ce mois-ci`,
+              avecSolde.length > 0 ? `💳 ${argent(totalARecevoir)} à recevoir` : "✅ Aucun solde à recevoir",
+              `${vr ? "🚐" : "🚗"} ${avecVehicule} avec ${vr ? "VR" : "véhicule"}`,
+              avecGarantie > 0 && `🛡️ ${avecGarantie} garantie${avecGarantie > 1 ? "s" : ""} prolongée${avecGarantie > 1 ? "s" : ""}`,
+            ].filter(Boolean)}
+            scene={<VillagesClients villages={villes} visuel={visuel} nomEntreprise={nomEntreprise} villeActive={ville} onChoisir={(cle) => { setVille((v) => (v === cle ? null : cle)); voirListe(); }} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              {avecSolde.length > 0 && (
+                <button type="button" className={`contact-ciel${seulementSolde ? " plein" : ""}`} onClick={() => { setSeulementSolde((v) => !v); voirListe(); }}>
+                  💳 {seulementSolde ? "Tous les clients" : avecSolde.length > 1 ? `Voir les ${avecSolde.length} avec un solde` : "Voir le client avec un solde"}
+                </button>
+              )}
+              <Link href="/secretaire/clients/rappels" className="contact-ciel">🔔 Rappels d&apos;entretien</Link>
+              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche une ville pour voir ses clients</span>
+            </div>
+          </HeroRue>
+        </div>
+      )}
 
       {/* Formulaire ouvert : il a son propre bouton Annuler */}
       {afficherFormulaire ? (
@@ -72,28 +113,6 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
         </div>
       )}
 
-      <GrilleChiffres>
-        <CarteChiffre
-          titre="À recevoir" montant={argent(totalARecevoir)}
-          couleur={avecSolde.length > 0 ? "var(--danger)" : "var(--success)"} teinte={avecSolde.length > 0 ? "var(--danger)" : "var(--success)"}
-          actif={seulementSolde}
-          onClick={avecSolde.length > 0 ? () => { setSeulementSolde((v) => !v); setNombreAffiches(TRANCHE); } : undefined}
-          note={avecSolde.length === 0
-            ? "Aucune facture impayée"
-            : `De ${avecSolde.length} client${avecSolde.length > 1 ? "s" : ""} · ${seulementSolde ? "touche pour voir tous les clients" : "touche pour ne voir qu'eux"}`}
-        />
-        <CarteChiffre
-          titre="Clients" montant={String(clients.length)} teinte="var(--bleu)"
-          note={`${avecVehicule} avec véhicule${avecGarantie > 0 ? ` · ${avecGarantie} avec garantie prolongée` : ""}`}
-        />
-      </GrilleChiffres>
-
-      <GroupeLiens
-        titre="Relance" teinte={TEINTES.ambre}
-        liens={[
-          { href: "/secretaire/clients/rappels", icone: "cloche", label: "Rappels d'entretien", detail: "Clients dont le véhicule n'est pas revenu depuis un moment" },
-        ]}
-      />
 
       <GroupeLiens
         titre="Rapports" teinte={TEINTES.vert}
@@ -103,7 +122,22 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
         ]}
       />
 
+      <div id="liste-clients" style={{ scrollMarginTop: 90 }} />
       <Panneau titre={seulementSolde ? "Clients avec un solde" : "Clients"}>
+        {(ville || seulementSolde) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            {ville && (
+              <button type="button" onClick={() => setVille(null)} style={puceFiltre}>
+                📍 {villes.find((v) => v.cle === ville)?.ville || ville} <span aria-hidden="true">✕</span>
+              </button>
+            )}
+            {seulementSolde && (
+              <button type="button" onClick={() => setSeulementSolde(false)} style={puceFiltre}>
+                💳 Avec un solde <span aria-hidden="true">✕</span>
+              </button>
+            )}
+          </div>
+        )}
         <div style={{ position: "relative", marginBottom: 10 }}>
           <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
             <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
@@ -123,7 +157,7 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
         </div>
 
         {clientsFiltres.length > 0 && (
-          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--accent)" }}>
+          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
             <span style={{ flex: 1 }}>{clientsFiltres.length} client{clientsFiltres.length > 1 ? "s" : ""}</span>
             <span>Dossier</span>
           </div>
@@ -151,12 +185,13 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                   <Icone nom="presse" taille={14} /> {c._count.bons} bon{c._count.bons !== 1 ? "s" : ""}
                 </span>
-                {c.vehicules.length > 0 && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <Icone nom="vehicule" taille={14} /> {c.vehicules.length}
-                  </span>
-                )}
+                {c.vehicules.length > 1 && <span>{c.vehicules.length} {vr ? "VR" : "véhicules"}</span>}
               </div>
+              {c.vehicules[0] && (
+                <span title={libelleVehicule(c.vehicules[0]) || undefined} style={{ display: "inline-flex" }}>
+                  <TuileVehicule cle={c.vehicules[0].id} vr={vr} taille={40} />
+                </span>
+              )}
               <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
             </div>
           </Link>
@@ -183,6 +218,12 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
   );
 }
 
+const puceFiltre = {
+  display: "inline-flex", alignItems: "center", gap: 7, padding: "6px 12px", borderRadius: 999, cursor: "pointer",
+  fontSize: 13, fontWeight: 700, color: "var(--text)", border: "1.5px solid var(--marque, var(--accent))",
+  background: "color-mix(in srgb, var(--marque, var(--accent)) 12%, var(--surface))",
+};
+
 // Filtres de la liste : clients qui ont déjà eu des bons, qui ont un
 // véhicule au dossier, ou les deux
 const FILTRES = {
@@ -199,12 +240,12 @@ function FiltrePill({ actif, onClick, label, nombre }) {
       style={{
         display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: actif ? 700 : 600,
         padding: "8px 14px", borderRadius: 9, whiteSpace: "nowrap", cursor: "pointer", border: "none",
-        background: actif ? "var(--surface)" : "transparent", color: actif ? "var(--text)" : "var(--text-muted)",
-        boxShadow: actif ? "0 1px 3px rgba(0,0,0,0.10)" : "none",
+        background: actif ? FOND_MARQUE : "transparent", color: actif ? "#fff" : "var(--text-muted)",
+        boxShadow: actif ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
       }}
     >
       {label}
-      <span style={{ fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: actif ? "rgba(232,163,61,0.18)" : "var(--surface-alt)", color: actif ? "var(--accent-ombre)" : "var(--text-muted)" }}>{nombre}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.25)" : "var(--surface-alt)", color: actif ? "#fff" : "var(--text-muted)" }}>{nombre}</span>
     </button>
   );
 }
