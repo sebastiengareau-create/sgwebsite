@@ -12,7 +12,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TEINTES, BoutonContour } from "../../../components/StyleSection";
-import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
+import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, URL_FORMULAIRE_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
 import { dateLisible, nomsLocataires } from "@/lib/immobilierCalculs";
 import { Section, BoutonTexte, Erreur, champStyle, labelStyle, boutonPrincipal, aujourdhui, lien } from "../../ui";
 
@@ -141,7 +141,8 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <BoutonContour href={`/immobilier/baux/${bail.id}/tal`} icone="globe">Remplir côte à côte</BoutonContour>
-            <a href={URL_BAIL_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>ou ouvrir la plateforme dans un onglet ↗</a>
+            <a href={URL_FORMULAIRE_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>ou ouvrir le formulaire dans un onglet ↗</a>
+            <a href={URL_BAIL_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>Page d'information du TAL ↗</a>
           </div>
           <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Côte à côte : la fiche à gauche, avec le menu, et la plateforme du TAL à droite — copier, coller, puis déposer le bail signé, sans changer d'onglet.</p>
           <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>2</span> Recopier les renseignements du bail</p>
