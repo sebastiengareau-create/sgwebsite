@@ -241,8 +241,9 @@ on décide quand et à qui une modification s'applique.
   (document `BAIL_FORMULAIRE`, offert pour tout bail de
   logement : section « Bail officiel » et « Générer un document », où il
   remplace l'ancien bail aide-mémoire) ; une autre version du
-  formulaire demandera son gabarit et ses positions. En option, la
-  plateforme du TAL (`lib/bailTal.js` : le bail
+  formulaire demandera son gabarit et ses positions — c'est l'**autre
+  choix**, replié sous le premier. **Premier choix** de la section « Bail
+  officiel » : la plateforme du TAL (`lib/bailTal.js` : le bail
   se remplit et se signe sur la plateforme du TAL — formulaire obligatoire,
   toujours à jour, acheté par le propriétaire — ; fiche des données du bail
   dans l'ordre des sections A à H, un bouton « Copier » par case, loyer le
