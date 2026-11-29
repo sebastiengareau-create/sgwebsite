@@ -3,18 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 
 // Formats lus : le QR des étiquettes de l'appli, les codes des fabricants
-// (UPC/EAN) et ceux des fournisseurs (code 128/39).
-const FORMATS_NATIFS = ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "data_matrix"];
+// (UPC/EAN) et ceux des fournisseurs (code 128/39) ; pour le NIV, le code 39
+// du cadre de porte, le Data Matrix du pare-brise et le PDF417 des certificats.
+const FORMATS_NATIFS = ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "data_matrix", "pdf417"];
 
 // Fenêtre plein écran qui ouvre la caméra arrière et rend le premier code lu.
 // Le lecteur intégré au navigateur (BarcodeDetector, Android/Chrome) est
 // utilisé quand il existe ; sinon (iPhone) la librairie ZXing prend le relais.
 // Un champ permet aussi de taper le code, ou de le saisir avec une douchette
 // USB/Bluetooth, qui se comporte comme un clavier.
-export default function ScannerCodeBarres({ titre = "Scanner un code", onDetecte, onFermer }) {
+// onDetecte peut rendre un message (texte) : le code lu ne convient pas, la
+// caméra reste ouverte et le message s'affiche. consigne : texte sous l'image.
+// actionSecondaire { libelle, onClick } : bouton au bas de la fenêtre.
+export default function ScannerCodeBarres({ titre = "Scanner un code", consigne, actionSecondaire, onDetecte, onFermer }) {
   const videoRef = useRef(null);
   const [erreur, setErreur] = useState("");
   const [saisie, setSaisie] = useState("");
+  const [refus, setRefus] = useState("");
   const termine = useRef(false);
   const rappel = useRef(onDetecte);
   rappel.current = onDetecte;
@@ -27,10 +32,11 @@ export default function ScannerCodeBarres({ titre = "Scanner un code", onDetecte
 
     function detecte(texte) {
       if (termine.current || !texte) return;
+      const message = rappel.current(texte);
+      if (typeof message === "string") { setRefus(message); return; }
       termine.current = true;
       navigator.vibrate?.(80);
       arreter();
-      rappel.current(texte);
     }
 
     function arreter() {
@@ -94,8 +100,9 @@ export default function ScannerCodeBarres({ titre = "Scanner un code", onDetecte
     e.preventDefault();
     const texte = saisie.trim();
     if (!texte || termine.current) return;
+    const message = onDetecte(texte);
+    if (typeof message === "string") { setRefus(message); return; }
     termine.current = true;
-    onDetecte(texte);
   }
 
   return (
@@ -119,8 +126,9 @@ export default function ScannerCodeBarres({ titre = "Scanner un code", onDetecte
           )}
         </div>
         <p style={{ color: erreur ? "#ff9a8a" : "rgba(255,255,255,0.75)", fontSize: 12.5, margin: "10px 0" }}>
-          {erreur || "Place le QR de l'étiquette ou le code-barres de la boîte dans le cadre."}
+          {erreur || consigne || "Place le QR de l'étiquette ou le code-barres de la boîte dans le cadre."}
         </p>
+        {refus && <p style={{ color: "#ffd27a", fontSize: 12.5, margin: "0 0 10px" }}>⚠️ {refus}</p>}
 
         <form onSubmit={validerSaisie} style={{ display: "flex", gap: 6 }}>
           <input
@@ -132,6 +140,16 @@ export default function ScannerCodeBarres({ titre = "Scanner un code", onDetecte
           />
           <button type="submit" className="bouton-3d" style={{ padding: "0 16px", borderRadius: 8, fontWeight: 700, fontSize: 13 }}>OK</button>
         </form>
+        {actionSecondaire && (
+          <button
+            type="button"
+            onClick={actionSecondaire.onClick}
+            className="bouton-3d-sombre"
+            style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 8, fontWeight: 700, fontSize: 13.5 }}
+          >
+            {actionSecondaire.libelle}
+          </button>
+        )}
       </div>
     </div>
   );

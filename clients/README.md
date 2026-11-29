@@ -484,6 +484,18 @@ on décide quand et à qui une modification s'applique.
   cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
+- **NIV scanné au téléphone** (formulaire du véhicule, `ChampsVehicule.js`) :
+  bouton « 📷 Scanner » à côté du NIV — la caméra lit le code-barres de
+  l'étiquette du cadre de porte (code 39, préfixe « I » enlevé), le code du
+  pare-brise ou du certificat (Data Matrix, QR, PDF417) ; le NIV en est tiré
+  (`nivDepuisCode`, `lib/vehicules.js`, vérifié par `npm run test:garage`)
+  puis décodé tout seul. Un autre code laisse la caméra ouverte avec un
+  message. Sans code-barres, « Photographier la plaquette du pare-brise »
+  (`PhotoNiv.js`) : la photo est lue par Google Cloud Vision
+  (`/api/vehicules/niv/photo`, clé de Google — adresses, API « Cloud Vision
+  API » à activer), sinon par Tesseract.js dans le téléphone ; le NIV est
+  tiré du texte (`nivDepuisTexte` : O et Q lus pour 0, I pour 1, chiffre de
+  contrôle) et confirmé avant d'être inscrit.
 - **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
   client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
   aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que

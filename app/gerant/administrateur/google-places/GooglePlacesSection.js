@@ -43,7 +43,8 @@ export default function GooglePlacesSection({ configInitiale }) {
           sont suggérées (d'après le code postal et la liste des municipalités). La clé se crée dans Google Cloud Console
           (projet avec facturation, API « Places API (New) » activée) ; Google offre chaque mois un nombre de recherches
           gratuites avant de facturer. Active aussi l'API « Street View Static API » sur la même clé : les immeubles et
-          bâtiments sans photo montrent alors la vue de la rue de leur adresse.
+          bâtiments sans photo montrent alors la vue de la rue de leur adresse. Et l'API « Cloud Vision API » : le NIV
+          se lit sur la photo de la plaquette du pare-brise (sans elle, le téléphone le lit lui-même, moins bien).
         </p>
         {config.variable && !config.cleEnregistree && (
           <p style={{ fontSize: 12, color: "var(--success)", marginBottom: 12 }}>
