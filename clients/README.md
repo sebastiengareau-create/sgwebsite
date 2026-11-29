@@ -320,7 +320,12 @@ on décide quand et à qui une modification s'applique.
   `app/copropriete/ui.js`. Code postal « J3B 6V5 » et province « QC » à
   l'enregistrement (`normaliserFicheAdresse`, `lib/adresse.js`) ; une
   ancienne adresse écrite d'un bloc est répartie dans ses cases à
-  l'ouverture de la fiche.
+  l'ouverture de la fiche. **Fiches par blocs** (immeuble, logement,
+  locataire, bail, bâtiment, unité, copropriétaire) : `groupe` des champs
+  de `ChampsFormulaire`, `TitreGroupe` pour le bail (durée et loyer, loyer
+  comprend, locataires, mentions du bail complet repliées par section du TAL
+  — B, D, E, F et G, caution — avec le nombre de mentions remplies, notes
+  internes).
   **Inspection numérique** (active par défaut, `lib/inspections.js`) :
   inspection multipoint lancée depuis le bon, avec une grille complète, rapide
   ou VR selon le type de véhicules du profil (`lib/grillesInspection.js`),
