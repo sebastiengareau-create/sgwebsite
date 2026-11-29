@@ -1,17 +1,17 @@
 "use client";
 
-// Bail officiel : le formulaire obligatoire rempli par l'appli et signé en ligne
-// (lib/pdfBailFormulaire.js) ; en option, la plateforme du TAL (lib/bailTal.js) :
-// le bail se remplit et se signe sur
-// la plateforme du TAL ; la fiche reprend les données du bail dans l'ordre
+// Bail officiel : en premier choix, la plateforme du TAL (lib/bailTal.js) :
+// le bail se remplit et se signe sur la plateforme du TAL ; la fiche reprend les données du bail dans l'ordre
 // du formulaire, avec un bouton « Copier » par case ; le PDF signé se dépose
 // ensuite ici (documents du bail, catégorie BAIL_TAL, visible au locataire).
 // Mode côte à côte (fiche à gauche, plateforme à droite) : tal/CoteACote.js.
+// Autre choix : le formulaire obligatoire rempli par l'appli et signé en
+// ligne (lib/pdfBailFormulaire.js).
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { TEINTES, BoutonContour } from "../../../components/StyleSection";
+import { TEINTES } from "../../../components/StyleSection";
 import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, URL_FORMULAIRE_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
 import { dateLisible, nomsLocataires } from "@/lib/immobilierCalculs";
 import { Section, BoutonTexte, Erreur, champStyle, labelStyle, boutonPrincipal, aujourdhui, lien } from "../../ui";
@@ -120,45 +120,61 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
         sousTitre="Aucun bail signé ici"
         droite={<BoutonTexte onClick={() => setDepot((v) => !v)}>{depot ? "Annuler" : "Préparer ou déposer"}</BoutonTexte>}
       >
-        <p style={{ ...texte, margin: 0 }}>Prépare le bail sur le formulaire officiel et fais-le signer en ligne, ou dépose le bail déjà signé (PDF, ou papier numérisé) pour le garder ici et le montrer au locataire.</p>
+        <p style={{ ...texte, margin: 0 }}>Remplis le bail sur la plateforme du TAL (ou fais remplir le formulaire par l'appli), ou dépose le bail déjà signé (PDF, ou papier numérisé) pour le garder ici et le montrer au locataire.</p>
         {depot && <PreparerOuDeposer bail={bail} officiel={officiel} locateur={locateur} onFini={() => setDepot(false)} />}
       </Section>
     );
   }
 
   return (
-    <Section titre={TITRE} icone="presse" teinte={TEINTES.ambre} sousTitre="Le formulaire obligatoire, rempli par l'appli et signé en ligne">
+    <Section titre={TITRE} icone="presse" teinte={TEINTES.ambre} sousTitre="Le formulaire obligatoire, rempli et signé sur la plateforme du TAL">
       <div style={etape}>
-        <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} />
+        <PlateformeTal bail={bail} />
+        <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>2</span> Recopier les renseignements du bail</p>
+        <Fiche bail={bail} officiel={officiel} locateur={locateur} ouvertAuDepart={false} />
+        <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>3</span> Déposer le bail signé</p>
+        <Depot bail={bail} />
       </div>
       <details style={{ ...etape, marginBottom: 0 }}>
-        <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Option : remplir et signer sur la plateforme du TAL</summary>
+        <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
         <div style={{ marginTop: 12 }}>
-          <p style={titreEtape}><span style={numero}>1</span> Remplir et signer sur la plateforme du TAL</p>
-          <p style={texte}>
-            Le formulaire du TAL, toujours à jour, s'achète et se remplit en ligne. Chaque partie signe à partir de son courriel.
-            Le TAL ne garde le bail que {JOURS_CONSERVATION_TAL} jours : télécharge-le et dépose-le ici dès qu'il est signé.
-          </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <BoutonContour href={`/immobilier/baux/${bail.id}/tal`} icone="globe">Remplir côte à côte</BoutonContour>
-            <a href={URL_FORMULAIRE_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>ou ouvrir le formulaire dans un onglet ↗</a>
-            <a href={URL_BAIL_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>Page d'information du TAL ↗</a>
-          </div>
-          <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Côte à côte : la fiche à gauche, avec le menu, et la plateforme du TAL à droite — copier, coller, puis déposer le bail signé, sans changer d'onglet.</p>
-          <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>2</span> Recopier les renseignements du bail</p>
-          <Fiche bail={bail} officiel={officiel} locateur={locateur} />
-          <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>3</span> Déposer le bail signé</p>
-          <Depot bail={bail} />
+          <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} />
         </div>
       </details>
     </Section>
   );
 }
 
+// Premier choix : le formulaire du TAL, rempli et signé sur sa plateforme
+// (mode côte à côte : tal/CoteACote.js)
+function PlateformeTal({ bail }) {
+  return (
+    <>
+      <p style={titreEtape}><span style={numero}>1</span> Remplir et signer sur la plateforme du TAL</p>
+      <p style={texte}>
+        Le formulaire officiel du TAL, toujours à jour, s'achète et se remplit en ligne. Chaque partie signe à partir de son courriel.
+        Le TAL ne garde le bail que {JOURS_CONSERVATION_TAL} jours : télécharge-le et dépose-le ici dès qu'il est signé.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Link href={`/immobilier/baux/${bail.id}/tal`} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", display: "inline-block", textDecoration: "none" }}>🏛️ Remplir le bail du TAL côte à côte</Link>
+        <a href={URL_FORMULAIRE_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>ou ouvrir le formulaire dans un onglet ↗</a>
+        <a href={URL_BAIL_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>Page d'information du TAL ↗</a>
+      </div>
+      <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Côte à côte : la fiche à gauche, avec le menu, et la plateforme du TAL à droite — copier, coller, puis déposer le bail signé, sans changer d'onglet.</p>
+    </>
+  );
+}
+
 function PreparerOuDeposer({ bail, officiel, locateur, onFini }) {
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={etape}><FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} onFini={onFini} /></div>
+      <div style={etape}><PlateformeTal bail={bail} /></div>
+      <details style={etape}>
+        <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
+        <div style={{ marginTop: 12 }}>
+          <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} onFini={onFini} />
+        </div>
+      </details>
       <div style={{ ...etape, marginBottom: 0 }}>
         <p style={titreEtape}>Ou déposer un bail déjà signé</p>
         <Depot bail={bail} onFini={onFini} />
@@ -202,7 +218,7 @@ function FormulaireRempli({ bail, officiel, locateur, onFini }) {
         {" · "}<Link href="/immobilier/locateur" style={{ ...lien, fontWeight: 700 }}>Fiche du locateur (adresse, téléphones…)</Link>
       </p>
       {formulaireEchu()
-        ? <p style={{ ...texte, color: "var(--danger)", fontWeight: 700 }}>Ce formulaire (Régie du logement) n'est plus valide pour un bail conclu après le 31 décembre 2026 : utilise la plateforme du TAL ci-dessous.</p>
+        ? <p style={{ ...texte, color: "var(--danger)", fontWeight: 700 }}>Ce formulaire (Régie du logement) n'est plus valide pour un bail conclu après le 31 décembre 2026 : utilise la plateforme du TAL, plus haut.</p>
         : <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)" }}>Formulaire de la Régie du logement : valide pour les baux conclus jusqu'au 31 décembre 2026.</p>}
       {alertes.length > 0 && (
         <ul style={{ fontSize: 12.5, color: "var(--danger)", fontWeight: 600, margin: "0 0 10px 18px", padding: 0 }}>
@@ -222,10 +238,10 @@ function FormulaireRempli({ bail, officiel, locateur, onFini }) {
 }
 
 // La fiche à recopier, section par section
-export function Fiche({ bail, officiel, locateur }) {
+export function Fiche({ bail, officiel, locateur, ouvertAuDepart = true }) {
   const sections = ficheBailTal({ bail, entreprise: locateur, locateur: locateur.fiche, loyerAncien: officiel.loyerAncien });
   const { vides, alertes } = manquesFiche(sections);
-  const [ouvert, setOuvert] = useState(true);
+  const [ouvert, setOuvert] = useState(ouvertAuDepart);
   return (
     <>
       <p style={texte}>Les données du bail, dans l'ordre des sections du formulaire. Touche « Copier » puis colle dans la case du TAL.</p>
