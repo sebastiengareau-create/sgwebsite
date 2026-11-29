@@ -1,0 +1,26 @@
+"use client";
+
+import { AtelierIllustre } from "../components/AtelierIllustre";
+import { FermeIllustree } from "../components/FermeIllustree";
+import { RueIllustree } from "../components/RueIllustree";
+import { SECTEUR } from "@/lib/marque";
+import { ATELIER_CONNEXION, VENTE_CONNEXION, TROUPEAU_CONNEXION, RUE_IMMOBILIER, RUE_COPROPRIETE, infosRue } from "@/lib/sceneConnexion";
+
+// Dessin de la page de connexion, selon la déclinaison : les mêmes scènes que
+// les tableaux de bord, peuplées d'éléments inventés et sans lien
+// (lib/sceneConnexion.js). cle : distingue la grande et la petite scène.
+export default function SceneConnexion({ variante, moment, saison, mois, nomEntreprise, hauteurMax = 260, hauteurMin = 120, cle }) {
+  const commun = { moment, saison, hauteurMax, hauteurMin };
+  if (variante === "ferme") return <FermeIllustree betes={TROUPEAU_CONNEXION} cle={`connexion-${cle}`} {...commun} />;
+  if (variante === "immobilier" || variante === "copropriete") {
+    const rue = variante === "copropriete" ? RUE_COPROPRIETE : RUE_IMMOBILIER;
+    return <RueIllustree immeubles={rue} infos={infosRue(rue)} {...commun} />;
+  }
+  const vr = variante === "premium";
+  return (
+    <AtelierIllustre
+      portes={ATELIER_CONNEXION.portes} cour={ATELIER_CONNEXION.cour} aVendre={vr ? VENTE_CONNEXION : []} vr={vr}
+      nomEntreprise={nomEntreprise} mois={mois} couleurEnseigne={SECTEUR.couleur} maxPortes={3} cle={`connexion-${cle}`} {...commun}
+    />
+  );
+}

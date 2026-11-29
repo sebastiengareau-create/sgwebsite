@@ -13,7 +13,7 @@
 import { useRouter } from "next/navigation";
 import { graine } from "@/lib/immobilierVisuel";
 import { ETATS_BETE } from "@/lib/elevageVisuel";
-import { cielDe, melanger, assombrir, eclaircir, Arbre, NEIGE } from "./RueIllustree";
+import { cielDe, melanger, assombrir, eclaircir, Arbre, NEIGE, Lien } from "./RueIllustree";
 
 const H = 262;
 const HORIZON = 126; // pied des collines
@@ -48,8 +48,8 @@ function Bete({ b, x, y, echelle, sens, ciel, href, onOuvrir }) {
   const contour = nuit ? "rgba(255,255,255,0.28)" : "none";
   const e = b.etat && ETATS_BETE[b.etat];
   return (
-    <a href={href} className="bete-ferme" onClick={(ev) => { ev.preventDefault(); onOuvrir(href); }} aria-label={b.texte}>
-      <title>{b.texte}</title>
+    <Lien href={href} className="bete-ferme" onClick={(ev) => { ev.preventDefault(); onOuvrir(href); }} aria-label={b.texte}>
+      {b.texte && <title>{b.texte}</title>}
       <ellipse cx={x} cy={y} rx={19 * echelle} ry={3.2 * echelle} fill="#000" opacity={0.16} />
       <g transform={`translate(${x} ${y}) scale(${sens * echelle} ${echelle})`} stroke={contour} strokeWidth={0.8}>
         {/* Pattes */}
@@ -77,7 +77,7 @@ function Bete({ b, x, y, echelle, sens, ciel, href, onOuvrir }) {
           <text x={x} y={y - 40 * echelle + 2.6} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#fff" style={{ pointerEvents: "none" }}>{e.signe}</text>
         </g>
       )}
-    </a>
+    </Lien>
   );
 }
 
@@ -175,7 +175,7 @@ export function FermeIllustree({ betes, moment, saison, hrefDe, hauteurMax = 240
       {touffes.map(([x, y], i) => <path key={i} d={`M${x} ${y} l-2 -4 M${x} ${y} l0 -5 M${x} ${y} l2 -4`} stroke={teinte(champ.herbe)} strokeWidth={1.1} opacity={0.7} />)}
       {(saison === "ete" || saison === "automne") && <Balles x={largeur - 120} y={HORIZON + 26} />}
       <Grange x={22} ciel={ciel} saison={saison} neige={neige} halo={`url(#halo-ferme-${cle})`} />
-      {places.map((p) => <Bete key={p.b.id} {...p} ciel={ciel} href={hrefDe(p.b)} onOuvrir={(h) => router.push(h)} />)}
+      {places.map((p) => <Bete key={p.b.id} {...p} ciel={ciel} href={hrefDe ? hrefDe(p.b) : null} onOuvrir={(h) => router.push(h)} />)}
       {/* Clôture de perches */}
       <g>
         <line x1={-2400} y1={CLOTURE - 14} x2={largeur + 2400} y2={CLOTURE - 14} stroke={teinte("#8a6a4a")} strokeWidth={2.2} />

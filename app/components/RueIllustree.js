@@ -102,6 +102,13 @@ function repartir(rangee, travees) {
 
 // ---------- Morceaux de décor ----------
 
+// Lien d'un élément de scène ; sans href, un simple dessin (scène
+// décorative, ex. la page de connexion)
+export function Lien({ href, children, ...props }) {
+  if (!href) return <g aria-hidden="true">{children}</g>;
+  return <a href={href} {...props}>{children}</a>;
+}
+
 function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne }) {
   const e = ETATS_FENETRE[etat] || ETATS_FENETRE.VACANT;
   const cadre = moderne ? "#363b46" : melanger("#f4eee3", ciel.ombre[0], ciel.ombre[1] * 0.8);
@@ -359,15 +366,15 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
     : <rect x={x - 4} y={haut - CORNICHE - 4} width={p.largeur + 8} height={5} rx={2.5} fill={neige} />);
 
   return (
-    <a href={href} className={href ? "immeuble-rue" : undefined} onClick={(e) => { if (onOuvrir) { e.preventDefault(); onOuvrir(href); } }} aria-label={href ? `Ouvrir ${im.nom}` : undefined}>
-      <title>{im.nom}</title>
+    <Lien href={href} className="immeuble-rue" onClick={(e) => { if (onOuvrir) { e.preventDefault(); onOuvrir(href); } }} aria-label={`Ouvrir ${im.nom}`}>
+      {im.nom && <title>{im.nom}</title>}
       {facade}
       {ombre}
       {entree}
       {fenetres}
       {balcons}
       {neigeToit}
-    </a>
+    </Lien>
   );
 }
 
@@ -446,7 +453,7 @@ export function RueIllustree({ immeubles, infos, moment, saison, hrefDe, max = 6
       {defs}
       <Decor de={-2400} a={largeur + 2400} sol={sol} ciel={ciel} saison={saison} alea={alea} />
       <Plantations points={points} sol={sol} ciel={ciel} saison={saison} alea={alea} />
-      {blocs.map((b) => <Immeuble key={b.im.id} im={b.im} p={b.p} x={b.x} sol={sol} ciel={ciel} saison={saison} infos={infos} href={hrefDe(b.im)} onOuvrir={(h) => router.push(h)} />)}
+      {blocs.map((b) => <Immeuble key={b.im.id} im={b.im} p={b.p} x={b.x} sol={sol} ciel={ciel} saison={saison} infos={infos} href={hrefDe ? hrefDe(b.im) : null} onOuvrir={(h) => router.push(h)} />)}
     </svg>
   );
 }
