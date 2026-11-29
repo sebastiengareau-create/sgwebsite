@@ -491,11 +491,15 @@ on décide quand et à qui une modification s'applique.
   (`nivDepuisCode`, `lib/vehicules.js`, vérifié par `npm run test:garage`)
   puis décodé tout seul. Un autre code laisse la caméra ouverte avec un
   message. Sans code-barres, « Photographier la plaquette du pare-brise »
-  (`PhotoNiv.js`) : la photo est lue par Google Cloud Vision
-  (`/api/vehicules/niv/photo`, clé de Google — adresses, API « Cloud Vision
-  API » à activer), sinon par Tesseract.js dans le téléphone ; le NIV est
-  tiré du texte (`nivDepuisTexte` : O et Q lus pour 0, I pour 1, chiffre de
-  contrôle) et confirmé avant d'être inscrit.
+  (`PhotoNiv.js`) : caméra en direct avec une **bande à viser**, seule la
+  bande est lue (le reste du pare-brise donnait de faux NIV) — par Google
+  Cloud Vision (`/api/vehicules/niv/photo`, clé de Google — adresses, API
+  « Cloud Vision API » à activer), sinon par Tesseract.js dans le téléphone
+  (bande agrandie, noir et blanc, à l'endroit et inversée) ; le NIV est tiré
+  du texte (`nivDepuisTexte` : un mot de 17 caractères, ou des mots voisins
+  seulement si le chiffre de contrôle concorde, jamais un bout de texte
+  collé ; O et Q lus pour 0, I pour 1, positions 9 et 15 à 17 en chiffres)
+  et confirmé avant d'être inscrit.
 - **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
   client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
   aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que
