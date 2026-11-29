@@ -1,4 +1,7 @@
 :root {
+  /* Fond d'un choix actif (onglet, filtre) : la couleur de la déclinaison
+     (--marque, posée dans app/layout.js), texte blanc */
+  --fond-marque: linear-gradient(120deg, color-mix(in srgb, var(--marque, var(--accent)) 80%, #000), var(--marque, var(--accent)));
   --bg: #17150f;
   --surface: #201f1d;
   --border: #2c2a24;
@@ -1124,6 +1127,14 @@ html[data-theme="light"] {
 .portail .onglet[aria-pressed="true"] {
   background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque)) !important;
   color: #fff !important;
+}
+/* Cartes cliquables communes (StyleSection.js) : se soulèvent au survol */
+.carte-lien, .carte-chiffre-lien, .bouton-plein { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.carte-lien:hover, .carte-chiffre-lien:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1); }
+.bouton-plein:hover { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .carte-lien, .carte-chiffre-lien, .bouton-plein { transition: none; }
+  .carte-lien:hover, .carte-chiffre-lien:hover, .bouton-plein:hover { transform: none; }
 }
 /* Carte d'un bon (liste et tableau des bons) : se soulève au survol */
 .carte-bon > div { transition: transform 0.15s ease, box-shadow 0.15s ease; }

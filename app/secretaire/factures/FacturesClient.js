@@ -203,7 +203,7 @@ export default function FacturesClient({ factures, moisAnciens, totaux, comptesT
               style={{
                 flex: "1 1 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                 fontSize: 13, fontWeight: 700, padding: "8px 10px", borderRadius: 9, whiteSpace: "nowrap", cursor: "pointer", border: "none",
-                background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)",
+                background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)",
               }}
             >
               {couleur && <span style={{ width: 7, height: 7, borderRadius: "50%", background: actif ? "#221f18" : couleur }} />}

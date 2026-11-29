@@ -121,7 +121,7 @@ function OngletsFiche({ onglets, valeur, onChange }) {
             style={{
               flex: "1 1 105px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, fontFamily: "inherit",
               fontSize: 13.5, fontWeight: 700, padding: "10px 8px", borderRadius: 10, border: "none", cursor: "pointer", whiteSpace: "nowrap",
-              background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)",
+              background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)",
             }}
           >
             {o.label}

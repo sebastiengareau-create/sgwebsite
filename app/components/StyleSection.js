@@ -68,6 +68,36 @@ export function Icone({ nom, taille = 22, couleur = "currentColor" }) {
 // (--marque, app/layout.js), texte blanc
 export const FOND_MARQUE = "linear-gradient(120deg, color-mix(in srgb, var(--marque, var(--accent)) 80%, #000), var(--marque, var(--accent)))";
 
+// Tuile d'icône pleine (icône blanche sur la couleur de la teinte, reflet
+// en haut à gauche), comme les tuiles du menu ; une teinte « discrète »
+// (neutre) garde son fond pâle et son icône de couleur
+export function styleTuile(teinte, taille, rayon) {
+  const base = { flexShrink: 0, width: taille, height: taille, borderRadius: rayon, display: "inline-flex", alignItems: "center", justifyContent: "center" };
+  if (teinte.discret) return { ...base, background: teinte.fond };
+  return {
+    ...base,
+    background: `linear-gradient(145deg, rgba(255,255,255,0.3), rgba(255,255,255,0) 58%), ${teinte.couleur}`,
+    boxShadow: `0 4px 10px color-mix(in srgb, ${teinte.couleur} 30%, transparent), inset 0 -1px 0 rgba(0,0,0,0.12)`,
+  };
+}
+export const couleurIconeTuile = (teinte) => (teinte.discret ? teinte.couleur : "#fff");
+
+// Avatar d'une personne ou d'une entreprise : l'initiale sur une couleur
+// tirée du nom (toujours la même pour un même nom) ; alerte : pastille rouge
+// (solde dû, facture à payer…) ; couleur : imposée (ex. celle du rôle)
+const COULEURS_AVATAR = ["#e07338", "#3b82f6", "#10b981", "#8b5cf6", "#ec4899", "#f59e0b", "#14b8a6", "#6366f1", "#0ea5e9", "#84cc16"];
+export function Avatar({ nom, taille = 40, alerte, titreAlerte, couleur: imposee }) {
+  let h = 0;
+  for (const c of String(nom || "?")) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  const couleur = imposee || COULEURS_AVATAR[h % COULEURS_AVATAR.length];
+  return (
+    <span style={{ position: "relative", flexShrink: 0, width: taille, height: taille, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(taille * 0.42), fontWeight: 800, color: "#fff", background: `linear-gradient(135deg, ${couleur}, color-mix(in srgb, ${couleur} 60%, #fff))`, boxShadow: `0 3px 8px color-mix(in srgb, ${couleur} 30%, transparent)` }}>
+      {String(nom || "?").trim().charAt(0).toUpperCase() || "?"}
+      {alerte && <span title={titreAlerte} aria-label={titreAlerte} style={{ position: "absolute", right: -1, bottom: -1, width: Math.round(taille * 0.32), height: Math.round(taille * 0.32), borderRadius: "50%", background: "var(--danger)", border: "2px solid var(--surface)" }} />}
+    </span>
+  );
+}
+
 export const TEINTES = {
   ambre: { couleur: "var(--accent-ombre)", fond: "rgba(232,163,61,0.16)" },
   bleu: { couleur: "var(--bleu)", fond: "var(--bleu-fond)" },
@@ -78,12 +108,13 @@ export const TEINTES = {
 
 export function CarteChiffre({ titre, montant, couleur = "var(--text)", note, teinte, href, onClick, actif }) {
   const contenu = (
-    <div style={{
-      position: "relative", overflow: "hidden", background: "var(--surface)", border: `1px solid ${actif ? "var(--accent)" : "var(--border)"}`,
-      borderRadius: 18, padding: "18px 20px", boxShadow: actif ? "0 0 0 2px rgba(232,163,61,0.25)" : "0 1px 2px rgba(0,0,0,0.04)", height: "100%", boxSizing: "border-box",
+    <div className={href || onClick ? "carte-chiffre-lien" : undefined} style={{
+      position: "relative", overflow: "hidden", border: `1px solid ${actif ? "var(--marque, var(--accent))" : "var(--border)"}`,
+      background: teinte ? `linear-gradient(150deg, color-mix(in srgb, ${teinte} 11%, var(--surface)) 0%, var(--surface) 72%)` : "var(--surface)",
+      borderRadius: 18, padding: "18px 20px", boxShadow: actif ? "0 0 0 3px color-mix(in srgb, var(--marque, var(--accent)) 25%, transparent)" : "0 1px 2px rgba(0,0,0,0.04)", height: "100%", boxSizing: "border-box",
     }}>
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte }} />
-      <div style={{ position: "absolute", right: -30, top: -30, width: 110, height: 110, borderRadius: "50%", background: teinte, opacity: 0.08 }} />
+      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: teinte }} />
+      <div style={{ position: "absolute", right: -30, top: -30, width: 110, height: 110, borderRadius: "50%", background: teinte, opacity: 0.12 }} />
       <div style={{ fontSize: 13, color: "var(--text-muted)", fontWeight: 600 }}>{titre}</div>
       <div style={{ fontSize: 30, fontWeight: 800, color: couleur, letterSpacing: "-0.02em", margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
         {montant}
@@ -115,27 +146,27 @@ function LienOuBouton({ href, onClick, target, style, children, ...rest }) {
   return <button type="button" onClick={onClick} style={{ cursor: "pointer", font: "inherit", textAlign: "left", ...style }} {...rest}>{children}</button>;
 }
 
-// Bouton à bordure dorée (ex. « État des résultats », « Bilan »).
+// Bouton à bordure de la couleur de la déclinaison (ex. « État des résultats », « Bilan »).
 export function BoutonContour({ href, onClick, target, icone, actif, children, style }) {
   return (
     <LienOuBouton href={href} onClick={onClick} target={target} style={{
       display: "inline-flex", alignItems: "center", gap: 10, padding: "11px 18px", borderRadius: 12,
-      border: "1.5px solid var(--accent)", background: actif ? "rgba(232,163,61,0.16)" : "var(--surface)", color: "var(--text)",
+      border: "1.5px solid color-mix(in srgb, var(--marque, var(--accent)) 60%, var(--border))", background: actif ? "color-mix(in srgb, var(--marque, var(--accent)) 14%, var(--surface))" : "var(--surface)", color: "var(--text)",
       fontSize: 14, fontWeight: 700, ...style,
     }}>
-      {icone && <Icone nom={icone} taille={18} couleur="var(--accent-ombre)" />}
+      {icone && <Icone nom={icone} taille={18} couleur="var(--marque, var(--accent-ombre))" />}
       {children}
     </LienOuBouton>
   );
 }
 
-// Bouton plein doré (action principale de la page).
+// Bouton plein dans la couleur de la déclinaison (action principale de la page).
 export function BoutonPlein({ href, onClick, target, icone = "plus", children }) {
   return (
-    <LienOuBouton href={href} onClick={onClick} target={target} style={{
+    <LienOuBouton href={href} onClick={onClick} target={target} className="bouton-plein" style={{
       display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 18px", borderRadius: 12,
-      border: "1.5px solid var(--accent)", background: "var(--accent)", color: "#221f18",
-      fontSize: 14, fontWeight: 700,
+      border: "none", background: FOND_MARQUE, color: "#fff",
+      fontSize: 14, fontWeight: 700, boxShadow: "0 6px 14px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)",
     }}>
       {icone && <Icone nom={icone} taille={18} />}
       {children}
@@ -158,13 +189,13 @@ export function TitreGroupe({ couleur, children, droite }) {
 // Carte-lien : icône teintée, titre, détail, flèche. Bouton si `onClick` sans `href`.
 export function CarteLien({ href, onClick, target, icone, label, detail, teinte = TEINTES.ambre, droite }) {
   return (
-    <LienOuBouton href={href} onClick={onClick} target={target} style={{
+    <LienOuBouton href={href} onClick={onClick} target={target} className="carte-lien" style={{
       display: "flex", alignItems: "center", gap: 14, padding: 16, borderRadius: 16, width: "100%", boxSizing: "border-box",
-      background: teinte.discret ? "var(--surface-alt)" : "var(--surface)", border: "1px solid var(--border)",
+      background: teinte.discret ? "var(--surface-alt)" : `linear-gradient(150deg, ${teinte.fond} 0%, var(--surface) 60%)`, border: "1px solid var(--border)",
       color: "var(--text)",
     }}>
-      <span style={{ flexShrink: 0, width: 46, height: 46, borderRadius: 12, background: teinte.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Icone nom={icone} couleur={teinte.couleur} />
+      <span style={styleTuile(teinte, 46, 13)}>
+        <Icone nom={icone} couleur={couleurIconeTuile(teinte)} />
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 15, fontWeight: 700 }}>{label}</span>
@@ -243,8 +274,8 @@ export function Pastille({ couleur, fond, children }) {
 export function TitrePanneau({ icone, teinte = TEINTES.ambre, titre, sousTitre, droite }) {
   return (
     <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
-      <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: 12, background: teinte.fond, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-        <Icone nom={icone} taille={20} couleur={teinte.couleur} />
+      <span style={styleTuile(teinte, 40, 12)}>
+        <Icone nom={icone} taille={20} couleur={couleurIconeTuile(teinte)} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.25 }}>{titre}</div>

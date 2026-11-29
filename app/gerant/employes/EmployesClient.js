@@ -11,7 +11,7 @@ import { useOrdreFiches } from "../../components/NavigationFiches";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
 
 export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignables, peutImporter }) {
   const router = useRouter();
@@ -132,12 +132,7 @@ function CarteEmploye({ employe: e, moi, nomsRoles, teinte, premier }) {
   return (
     <Link href={`/gerant/employes/${e.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: premier ? "none" : "1px solid var(--border)", opacity: e.actif ? 1 : 0.55 }}>
-        <div style={{
-          width: 40, height: 40, borderRadius: "50%", flexShrink: 0, background: teinte.fond,
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: teinte.couleur,
-        }}>
-          {e.nom.charAt(0).toUpperCase()}
-        </div>
+        <Avatar nom={e.nom} couleur={teinte.couleur} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {e.nom} {e.id === moi && <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 500 }}>(toi)</span>}
@@ -268,7 +263,7 @@ function FormulaireCreation({ onCree, onAnnuler, nomsRoles, rolesAssignables }) 
           {[["HORAIRE", "Payé à l'heure"], ["SALAIRE", "Salarié"]].map(([code, libelle]) => {
             const actif = typeRemuneration === code;
             return (
-              <button key={code} type="button" onClick={() => setTypeRemuneration(code)} style={{ padding: "9px 6px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)" }}>
+              <button key={code} type="button" onClick={() => setTypeRemuneration(code)} style={{ padding: "9px 6px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)" }}>
                 {libelle}
               </button>
             );
