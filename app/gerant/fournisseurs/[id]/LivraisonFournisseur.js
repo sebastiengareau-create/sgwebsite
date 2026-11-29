@@ -9,15 +9,10 @@
 import { useRouter } from "next/navigation";
 import { cielDe, melanger, NEIGE, Arbre } from "../../../components/RueIllustree";
 import { graine } from "@/lib/immobilierVisuel";
+import { couleurFournisseur } from "@/lib/fournisseurVisuel";
 
-const COULEURS = ["#2f6fbf", "#2f9e57", "#c2410c", "#8b5cf6", "#0e9aa7", "#b45309", "#be185d"];
-
-export function couleurFournisseur(id) {
-  const alea = graine(`fournisseur-${id}`);
-  return COULEURS[Math.floor(alea() * COULEURS.length)];
-}
-
-function Camion({ x, sol, couleur, teinte, texte, sens = 1 }) {
+// Le camion d'un fournisseur (aussi dans l'accueil des Fournisseurs)
+export function Camion({ x, sol, couleur, teinte, texte, sens = 1 }) {
   return (
     <g transform={`translate(${x} ${sol}) scale(${sens} 1)`}>
       <ellipse cx={0} cy={1} rx={66} ry={3.5} fill="#000" opacity={0.2} />
