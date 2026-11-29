@@ -138,6 +138,17 @@ test("NIV photographié : texte de la plaquette avec ses erreurs de lecture", ()
   assert.equal(nivDepuisTexte("AIRBAG SRS"), null);
 });
 
+test("NIV photographié : le reste de la photo ne donne pas de faux NIV", () => {
+  // Avant : tout le texte collé donnait un faux NIV et « URHE0JC043821MADE »
+  assert.deepEqual(nivDepuisTexte("AS1 M50 DOT28\nFORD\nSAFETY GLASS\n1FTFW1ET9DFC10312\nLAMINATED"), { niv: "1FTFW1ET9DFC10312", controle: true });
+  assert.deepEqual(nivDepuisTexte("TOYOTA\nAIRBAG\nSRS\n2T1BURHEXJC043821\nMADE IN CANADA 43R-001234"), { niv: "2T1BURHEXJC043821", controle: true });
+  assert.deepEqual(nivDepuisTexte("PILKINGTON DOT 15 M3H AS1 1HGCM82633A004352 E43R000012"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("VIN:1HGCM82633A004352"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("1HGCM82633A0043S2"), { niv: "1HGCM82633A004352", controle: true });
+  assert.equal(nivDepuisTexte("LAMINATEDSAFETYGL"), null);
+  assert.equal(nivDepuisTexte("SAFETY GLASS LAMINATED TEMPERED AS1 AS2 DOT 28 M50 43R 001234 E1 FORD MOTOR"), null);
+});
+
 test("calendrier : heure, nom court et places du jour dans l'ordre, sans les annulés", () => {
   assert.equal(heureRdv("2026-11-30T14:00:00Z"), "9 h 00"); // 9 h à Montréal (UTC−5)
   assert.equal(heureRdv("2026-07-02T18:30:00Z"), "14 h 30"); // UTC−4 l'été
