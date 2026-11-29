@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, LigneDetail, stylePanneau } from "../../../components/StyleSection";
+import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, TitreGroupe, BoutonAction, LigneDetail, stylePanneau } from "../../../components/StyleSection";
+import HeroRue from "../../../components/HeroRue";
+import BoutonTexto from "../../../components/BoutonTexto";
+import ChezLeClient, { TuileVehicule } from "./ChezLeClient";
+import { vehiculesDuClient, phraseClient } from "@/lib/garageVisuel";
+import { CLIENT } from "@/lib/client";
 import SelectProvince from "../../../components/SelectProvince";
 import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../../components/ChampsAdresse";
 import { ligneVille } from "@/lib/adresse";
@@ -23,8 +28,10 @@ const ETATS_SOUMISSION = {
 const JOUR_MS = 86400000;
 
 const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
+const anneeDe = (d) => new Intl.DateTimeFormat("fr-CA", { year: "numeric", timeZone: "America/Toronto" }).format(new Date(d));
+const QUAND_RDV = new Intl.DateTimeFormat("fr-CA", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 
-export default function ClientDetailClient({ client, peutRedigerLettre, comptesTresorerie = [], peutModifierCredit = false, peutAccorderGeste = false, portail = null }) {
+export default function ClientDetailClient({ client, peutRedigerLettre, comptesTresorerie = [], peutModifierCredit = false, peutAccorderGeste = false, portail = null, enChrono = {}, prochainRdv = null, visuel = null }) {
   const router = useRouter();
   const [modeEdition, setModeEdition] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -91,35 +98,49 @@ export default function ClientDetailClient({ client, peutRedigerLettre, comptesT
     peutRedigerLettre && { href: `/gerant/documents?destinataire=CLIENT&pour=${client.id}`, icone: "document", label: "Lettre" },
   ].filter(Boolean);
 
+  // En-tête : chez le client, ses véhicules (à l'atelier d'abord)
+  const vr = CLIENT.typeVehicules === "vr";
+  const vehiculesScene = vehiculesDuClient(client.vehicules, client.bons, enChrono);
+  const nbAtelier = vehiculesScene.filter((v) => v.etat).length;
+  const phrase = phraseClient({ vehicules: vehiculesScene, depuis: new Date(client.creeLe), derniereVisite: client.bons[0] ? new Date(client.bons[0].creeLe) : null });
+  const prenom = String(client.nom || "").trim().split(/\s+/)[0];
+  const puces = [
+    soldeDu > 0.005 ? `💳 ${argent(soldeDu)} à payer` : "✅ Compte à jour",
+    nbAtelier > 0 && `🔧 ${nbAtelier} ${vr ? "VR" : `véhicule${nbAtelier > 1 ? "s" : ""}`} à l'atelier`,
+    prochainRdv && `📅 ${QUAND_RDV.format(new Date(prochainRdv))}`,
+    soldeCredit > 0.005 && `💙 ${argent(soldeCredit)} de crédit`,
+    client.garantieProlongee && `🛡️ Garantie prolongée #${client.garantieProlongee}`,
+  ].filter(Boolean);
+
+  // Historique des bons, par année (le plus récent en haut)
+  const annees = [];
+  for (const b of client.bons) {
+    const a = anneeDe(b.creeLe);
+    if (annees.at(-1)?.annee !== a) annees.push({ annee: a, bons: [] });
+    annees.at(-1).bons.push(b);
+  }
+
   return (
     <div className="conteneur-page">
       <Link href="/secretaire/clients" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux clients</Link>
 
-      {/* Carte profil */}
-      <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: "20px 20px 20px 24px", marginTop: 10, marginBottom: 14 }}>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: "var(--accent)" }} />
-        <span style={{ position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: "var(--accent)", opacity: 0.08 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: TEINTES.ambre.couleur, flexShrink: 0 }}>
-            {client.nom.charAt(0).toUpperCase()}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.01em" }}>{client.nom}</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
-              {client.numero && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", marginRight: 6 }}>#{client.numero}</span>}
-              Client depuis le {dateCourte(client.creeLe)}
+      {/* En-tête : chez le client, sous le ciel du moment */}
+      <div style={{ marginTop: 10, marginBottom: 14 }}>
+        {visuel ? (
+          <HeroRue
+            visuel={visuel} titre={client.nom} phrase={phrase} puces={puces}
+            badge={`👤 CLIENT${client.numero ? ` #${client.numero}` : ""}`}
+            scene={<ChezLeClient vehicules={vehiculesScene} vr={vr} visuel={visuel} nom={client.nom} cle={client.id} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+              {contacts.filter((c) => c.icone === "telephone").map((c) => <a key={c.label} href={c.href} className="contact-ciel plein"><Icone nom={c.icone} taille={16} /> {c.label}</a>)}
+              <BoutonTexto telephone={client.telephone} message={`Bonjour ${prenom}, `} clientId={client.id} className="contact-ciel" style={{}} />
+              {contacts.filter((c) => c.icone !== "telephone").map((c) => <a key={c.label} href={c.href} className="contact-ciel"><Icone nom={c.icone} taille={16} /> {c.label}</a>)}
+              {!modeEdition && <button type="button" className="contact-ciel" onClick={() => setModeEdition(true)}><Icone nom="crayon" taille={16} /> Modifier</button>}
             </div>
-            {client.garantieProlongee && (
-              <div style={{ marginTop: 6 }}>
-                <Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>Garantie prolongée #{client.garantieProlongee}</Pastille>
-              </div>
-            )}
-          </div>
-        </div>
-        {contacts.length > 0 && (
-          <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${contacts.length}, 1fr)`, gap: 8, marginTop: 16 }}>
-            {contacts.map((c) => <BoutonAction key={c.label} href={c.href} icone={c.icone}>{c.label}</BoutonAction>)}
-          </div>
+          </HeroRue>
+        ) : (
+          <div style={{ ...stylePanneau, fontSize: 21, fontWeight: 800 }}>{client.nom}</div>
         )}
       </div>
 
@@ -214,26 +235,37 @@ export default function ClientDetailClient({ client, peutRedigerLettre, comptesT
 
           <SectionCreditClient clientId={client.id} credits={client.credits} comptesTresorerie={comptesTresorerie} peutModifier={peutModifierCredit} peutAccorderGeste={peutAccorderGeste} />
 
-          <DossierVehicules clientId={client.id} vehicules={client.vehicules} />
+          <DossierVehicules clientId={client.id} vehicules={client.vehicules} vr={vr} aLAtelier={Object.fromEntries(vehiculesScene.filter((v) => v.etat).map((v) => [v.id, v]))} />
 
           <div style={stylePanneau}>
-            <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Bons de travail" sousTitre={client.bons.length === 0 ? "Aucun bon encore." : `${client.bons.length} bon${client.bons.length !== 1 ? "s" : ""}, le plus récent en haut`} />
-            {client.bons.map((b, i) => {
-              const etat = etatBon(b);
+            <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Historique des bons" sousTitre={client.bons.length === 0 ? "Aucun bon encore." : `${client.bons.length} bon${client.bons.length !== 1 ? "s" : ""}, le plus récent en haut`} />
+            {annees.map(({ annee, bons }) => {
+              const facture = bons.reduce((t, b) => t + (b.facture?.totalAvecTaxes || 0), 0);
               return (
-                <Link key={b.id} href={`/bons/${b.id}`} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--text)", padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 700 }}>Bon #{b.numero}</span>
-                      <Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>
-                    </div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {dateCourte(b.creeLe)}{b.vehicule && ` · ${libelleVehicule(b.vehicule) || b.vehicule.plaque}`}
-                    </div>
+                <div key={annee} style={{ marginTop: 14 }}>
+                  <TitreGroupe couleur="var(--marque, var(--accent))" droite={<span style={{ fontSize: 12.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{bons.length} bon{bons.length > 1 ? "s" : ""}{facture ? ` · ${argent(facture)}` : ""}</span>}>{annee}</TitreGroupe>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {bons.map((b) => {
+                      const etat = etatBon(b);
+                      return (
+                        <Link key={b.id} href={`/bons/${b.id}`} className="ligne-bon-client" style={{ "--teinte": etat.couleur }}>
+                          <TuileVehicule cle={b.vehicule?.id || b.id} vr={vr} taille={44} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                              <span style={{ fontSize: 14, fontWeight: 700 }}>Bon #{b.numero}</span>
+                              <Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>
+                            </div>
+                            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {dateCourte(b.creeLe)}{b.vehicule && ` · ${libelleVehicule(b.vehicule) || b.vehicule.plaque}`}
+                            </div>
+                          </div>
+                          {b.facture && <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(b.facture.totalAvecTaxes)}</span>}
+                          <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
+                        </Link>
+                      );
+                    })}
                   </div>
-                  {b.facture && <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(b.facture.totalAvecTaxes)}</span>}
-                  <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
-                </Link>
+                </div>
               );
             })}
           </div>

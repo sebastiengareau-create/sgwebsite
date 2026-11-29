@@ -879,6 +879,20 @@ html[data-theme="light"] {
   .atelier-large { display: none; }
   .atelier-etroite { display: block; }
 }
+/* Scène en deux tailles : grande sur un écran large, plus petite au téléphone (fiche client) */
+.scene-etroite { display: none !important; }
+@media (max-width: 699px) {
+  .scene-large { display: none !important; }
+  .scene-etroite { display: block !important; }
+}
+/* Fiche client : boutons de contact posés sur le ciel de l'en-tête */
+.contact-ciel { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; color: #fff; text-decoration: none; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.32); backdrop-filter: blur(4px); cursor: pointer; text-shadow: none; transition: background 0.15s ease, transform 0.15s ease; }
+.contact-ciel:hover, .contact-ciel:focus-visible { background: rgba(255,255,255,0.28); transform: translateY(-1px); }
+.contact-ciel.plein { background: #fff; color: #1f2430; border-color: #fff; }
+/* Fiche client : un bon de l'historique, bordé de la couleur de son état */
+.ligne-bon-client { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 10px; border-radius: 14px; text-decoration: none; color: var(--text); border: 1px solid var(--border); border-left: 4px solid var(--teinte); background: linear-gradient(100deg, color-mix(in srgb, var(--teinte) 8%, var(--surface)), var(--surface) 65%); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.ligne-bon-client:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1); }
+@media (prefers-reduced-motion: reduce) { .ligne-bon-client { transition: none; } .ligne-bon-client:hover { transform: none; } }
 /* Comptabilité : piles de pièces des 12 derniers mois, 6 au téléphone */
 .piles-etroite { display: none !important; }
 @media (max-width: 699px) {

@@ -16,15 +16,16 @@ const puce = { display: "inline-flex", alignItems: "center", gap: 5, padding: "3
 // jauge : { valeur (0 à 1), tout, libelle } ou null ; puces : [texte…] ;
 // immeubles, infos, hrefDe : la rue ; plus : lien au-delà de 6 immeubles ;
 // scene : autre dessin à la place de la rue (ex. la ferme, FermeIllustree.js) ;
-// children : sous les puces (ex. le choix du mois de la Vue d'ensemble)
-export default function HeroRue({ visuel, badge, phrase, jauge, puces = [], immeubles = [], infos, hrefDe, plus, scene, children }) {
+// children : sous les puces (ex. le choix du mois de la Vue d'ensemble) ;
+// titre : à la place de la salutation (ex. le nom du client sur sa fiche)
+export default function HeroRue({ visuel, badge, titre, phrase, jauge, puces = [], immeubles = [], infos, hrefDe, plus, scene, children }) {
   return (
     <section style={{ position: "relative", overflow: "hidden", borderRadius: 20, marginBottom: 8, border: "1px solid var(--border)", boxShadow: "0 12px 30px rgba(40, 20, 90, 0.18)" }}>
       <CielIllustre moment={visuel.moment} saison={visuel.saison} />
       <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: VOILES[visuel.moment] || VOILES.jour }} />
       <div style={{ position: "relative", padding: "18px 20px 6px", color: "#fff", textShadow: "0 1px 10px rgba(10,5,30,0.35)" }}>
         <span style={{ ...puce, fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textShadow: "none" }}>{badge}</span>
-        <h1 style={{ fontSize: 26, lineHeight: 1.2, margin: "10px 0 4px", color: "#fff" }}>{visuel.salutation}{visuel.prenom ? ` ${visuel.prenom}` : ""}</h1>
+        <h1 style={{ fontSize: 26, lineHeight: 1.2, margin: "10px 0 4px", color: "#fff" }}>{titre ?? `${visuel.salutation}${visuel.prenom ? ` ${visuel.prenom}` : ""}`}</h1>
         <p style={{ margin: 0, fontSize: 14.5, maxWidth: 520, color: "rgba(255,255,255,0.95)" }}>{phrase}</p>
         {jauge && (
           <div role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(jauge.valeur * 100)} aria-label={jauge.libelle} style={{ width: "min(100%, 380px)", height: 8, borderRadius: 999, background: "rgba(255,255,255,0.22)", marginTop: 10, overflow: "hidden" }}>
