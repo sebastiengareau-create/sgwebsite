@@ -111,6 +111,16 @@ a { color: inherit; }
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--accent-ombre), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
+/* Bouton « + » flottant (BoutonFlottantNouveau.js) et ses choix : dans la
+   couleur de la déclinaison (--marque, app/layout.js), texte blanc */
+.bouton-flottant .bouton-3d {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--marque, var(--accent)) 72%, #fff), var(--marque, var(--accent)));
+  color: #fff;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--marque, var(--accent)) 60%, #000), 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 35%, transparent);
+}
+.bouton-flottant .bouton-3d:active {
+  box-shadow: 0 0 0 color-mix(in srgb, var(--marque, var(--accent)) 60%, #000), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
 .bouton-3d-sombre {
   background: linear-gradient(180deg, var(--border), var(--surface));
   color: var(--text);
