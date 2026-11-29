@@ -16,6 +16,7 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
+const { nivDepuisCode } = await import("../lib/vehicules.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -114,6 +115,17 @@ test("fiche client : phrase de l'en-tête", () => {
   assert.equal(phraseClient({ vehicules: [v("TRAVAIL"), v("ATTENTE", "Kia"), v("PRET", "Ford")] }), "Honda Civic 2019 : sur le pont, les travaux avancent (et 2 autres à l'atelier).");
   assert.equal(phraseClient({ vehicules: [v(null)], depuis: new Date("2024-03-10T15:00:00Z"), derniereVisite: new Date("2026-11-12T15:00:00Z") }), "Client depuis mars 2024 · dernière visite le 12 novembre 2026.");
   assert.equal(phraseClient({ vehicules: [], depuis: new Date("2026-11-02T15:00:00Z"), derniereVisite: null }), "Client depuis novembre 2026 · aucune visite encore.");
+});
+
+test("NIV scanné : code-barres de la porte, préfixe I, code 2D", () => {
+  assert.equal(nivDepuisCode("1HGCM82633A004352"), "1HGCM82633A004352");
+  assert.equal(nivDepuisCode("I1HGCM82633A004352"), "1HGCM82633A004352");
+  assert.equal(nivDepuisCode("1hgcm82633a004352 "), "1HGCM82633A004352");
+  assert.equal(nivDepuisCode("VIN:1HGCM82633A004352;MDL:ACCORD"), "1HGCM82633A004352");
+  assert.equal(nivDepuisCode("XX1HGCM82633A004352YY"), "1HGCM82633A004352");
+  assert.equal(nivDepuisCode("WVWZZZ1JZXW000001"), "WVWZZZ1JZXW000001");
+  assert.equal(nivDepuisCode("0123456789012"), null);
+  assert.equal(nivDepuisCode("ABCDEFGHIJKLMNOPQRSTU"), null);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

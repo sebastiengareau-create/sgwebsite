@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LONGUEUR_NIV, LONGUEUR_MAX_PLAQUE, nettoyerNiv, nettoyerPlaque, validerNiv } from "@/lib/vehicules";
+import { LONGUEUR_NIV, LONGUEUR_MAX_PLAQUE, nettoyerNiv, nettoyerPlaque, validerNiv, nivDepuisCode } from "@/lib/vehicules";
+import ScannerCodeBarres from "./ScannerCodeBarres";
 import { estVr, LIBELLE_VERSION } from "@/lib/client";
 
 // Formulaire du dossier véhicule, réutilisé partout (création client, fiche
 // client, nouveau bon). Quatre listes en cascade — année → marque → modèle →
 // version — alimentées par /api/vehicules/catalogue, chacune avec « Autre… »
 // pour entrer une valeur absente du catalogue ; puis le NIV (exactement 17
-// caractères, décodable), la plaque et le kilométrage.
+// caractères, décodable — tapé ou scanné à la caméra du téléphone, puis
+// décodé tout seul), la plaque et le kilométrage.
 //
 // valeur : { annee, marque, modele, version, niv, plaque, kilometrage } —
 // onChange reçoit l'objet complet mis à jour. sansKilometrage : les
@@ -33,6 +35,7 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
   const [modeles, setModeles] = useState(null);
   const [versions, setVersions] = useState(null);
   const [decodage, setDecodage] = useState({ enCours: false, message: "" });
+  const [scannerOuvert, setScannerOuvert] = useState(false);
 
   useEffect(() => {
     chargerListe({}).then((d) => setAnnees(d?.annees || []));
@@ -73,9 +76,9 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
 
   const nomsMarques = marques ? [...marques.populaires, ...marques.autres].map((m) => m.nom) : null;
 
-  async function decoderNiv() {
+  async function decoderNiv(niv = v.niv) {
     setDecodage({ enCours: true, message: "" });
-    const res = await fetch(`/api/vehicules/niv?niv=${encodeURIComponent(v.niv)}`);
+    const res = await fetch(`/api/vehicules/niv?niv=${encodeURIComponent(niv)}`);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
       setDecodage({ enCours: false, message: d.erreur || "Décodage impossible." });
@@ -83,6 +86,7 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
     }
     const trouve = [d.annee, d.marque, d.modele, d.version].filter(Boolean);
     maj({
+      niv,
       annee: d.annee ? String(d.annee) : v.annee,
       marque: d.marque || v.marque,
       modele: d.modele || (d.marque && d.marque !== v.marque ? "" : v.modele),
@@ -94,6 +98,16 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
         ? `NIV décodé${d.source === "local" ? " (hors ligne — année et marque seulement)" : ""} : ${trouve.join(" ")}`
         : "Ce NIV n'a rien donné — choisis le véhicule dans les listes.",
     });
+  }
+
+  // Code lu par la caméra : le NIV est inscrit puis décodé ; un autre code
+  // (pièce, plaque…) laisse la caméra ouverte avec un message.
+  function nivScanne(texte) {
+    const niv = nivDepuisCode(texte);
+    if (!niv) return "Ce code ne contient pas de NIV — vise le code-barres de l'étiquette du cadre de porte.";
+    setScannerOuvert(false);
+    maj({ niv });
+    decoderNiv(niv);
   }
 
   const verifNiv = validerNiv(v.niv);
@@ -163,7 +177,17 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
         />
         <button
           type="button"
-          onClick={decoderNiv}
+          onClick={() => setScannerOuvert(true)}
+          className="bouton-3d-sombre"
+          style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap" }}
+          title="Scanner le code-barres du NIV avec la caméra"
+          aria-label="Scanner le NIV"
+        >
+          📷 Scanner
+        </button>
+        <button
+          type="button"
+          onClick={() => decoderNiv()}
           disabled={!nivComplet || decodage.enCours}
           className="bouton-3d-sombre"
           style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap", opacity: nivComplet ? 1 : 0.5 }}
@@ -175,6 +199,14 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
       {v.niv && verifNiv.erreur && <p style={messageErreur}>{verifNiv.erreur}</p>}
       {v.niv && verifNiv.avertissement && <p style={messageAvertissement}>⚠️ {verifNiv.avertissement}</p>}
       {decodage.message && <p style={messageInfo}>{decodage.message}</p>}
+      {scannerOuvert && (
+        <ScannerCodeBarres
+          titre="Scanner le NIV"
+          consigne="Vise le code-barres de l'étiquette dans le cadre de la porte du conducteur (ou le code du pare-brise, du certificat d'immatriculation)."
+          onDetecte={nivScanne}
+          onFermer={() => setScannerOuvert(false)}
+        />
+      )}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <div style={{ flex: "0 1 180px", minWidth: 0 }}>

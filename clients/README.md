@@ -484,6 +484,13 @@ on décide quand et à qui une modification s'applique.
   cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
+- **NIV scanné au téléphone** (formulaire du véhicule, `ChampsVehicule.js`) :
+  bouton « 📷 Scanner » à côté du NIV — la caméra lit le code-barres de
+  l'étiquette du cadre de porte (code 39, préfixe « I » enlevé), le code du
+  pare-brise ou du certificat (Data Matrix, QR, PDF417) ; le NIV en est tiré
+  (`nivDepuisCode`, `lib/vehicules.js`, vérifié par `npm run test:garage`)
+  puis décodé tout seul. Un autre code laisse la caméra ouverte avec un
+  message.
 - **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
   client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
   aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que
