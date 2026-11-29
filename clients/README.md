@@ -250,7 +250,10 @@ on décide quand et à qui une modification s'applique.
   côte** (`/immobilier/baux/<id>/tal`, `CoteACote.js`) : notre menu et la
   fiche à gauche, la plateforme du TAL dans sa propre fenêtre posée sur la
   zone de droite (le site du TAL ne peut pas s'afficher dans un cadre), dépôt
-  du bail signé au bas de la fiche — un onglet au téléphone ; le PDF signé
+  du bail signé au bas de la fiche — un onglet au téléphone ; si le TAL
+  ouvre la plateforme dans un onglet plein écran, « Ramener ici » reprend
+  son adresse dans la zone de droite et la plateforme est retenue sur cet
+  ordinateur pour s'ouvrir directement la fois suivante ; le PDF signé
   se dépose ensuite dans les documents du bail, catégorie `BAIL_TAL`,
   visible au locataire, ou se fait signer en ligne ici s'il ne l'est pas ;
   une reconduction ne demande pas de nouveau formulaire ; nouveau bail sans
