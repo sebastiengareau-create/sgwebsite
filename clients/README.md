@@ -509,6 +509,21 @@ on décide quand et à qui une modification s'applique.
   Modifier. Véhicules du dossier en vignette dessinée (`TuileVehicule`) avec
   leur passage à l'atelier, historique des bons par année (nombre et total
   facturé), chaque bon bordé de la couleur de son état.
+- **Calendrier des rendez-vous** (`/secretaire/calendrier`) : en tête, le
+  **stationnement de l'atelier** sous le ciel du moment
+  (`StationnementDuJour.js`, `lib/calendrierVisuel.js`, vérifié par
+  `npm run test:garage`) — une place réservée par rendez-vous du jour
+  affiché, l'heure sur le poteau : verte quand le bon est créé (le véhicule
+  y est garé, même dessin et même couleur que dans l'atelier), ambre quand
+  l'heure est passée sans bon, bleue à venir ; au sol « RÉSERVÉ » et le
+  prénom du client ; un clic ouvre le rendez-vous (8 places au bureau, 6 en
+  VR, 3 au téléphone) ; phrase du jour (le prochain rendez-vous), puces
+  (aujourd'hui, semaine, à transformer en bon, réservés en ligne,
+  indisponibilités). Grille avec la ligne « maintenant » dans la colonne
+  d'aujourd'hui, blocs en dégradé de la couleur du service, bordés de vert
+  quand le bon est créé ; choix de vue et de jour dans la couleur de la
+  déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
+  avec la vignette du véhicule une fois le bon créé.
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 
@@ -135,6 +136,30 @@ test("NIV photographié : texte de la plaquette avec ses erreurs de lecture", ()
   assert.deepEqual(nivDepuisTexte("MADE IN CANADA\n1HGCM8263\n3A004352"), { niv: "1HGCM82633A004352", controle: true });
   assert.deepEqual(nivDepuisTexte("1HGCM82634A004352"), { niv: "1HGCM82634A004352", controle: false });
   assert.equal(nivDepuisTexte("AIRBAG SRS"), null);
+});
+
+test("calendrier : heure, nom court et places du jour dans l'ordre, sans les annulés", () => {
+  assert.equal(heureRdv("2026-11-30T14:00:00Z"), "9 h 00"); // 9 h à Montréal (UTC−5)
+  assert.equal(heureRdv("2026-07-02T18:30:00Z"), "14 h 30"); // UTC−4 l'été
+  assert.equal(nomCourt("Denis Ouellet"), "Denis O.");
+  assert.equal(nomCourt("Marie-Ève de la Roche"), "Marie-Ève R.");
+  assert.equal(nomCourt("Garage"), "Garage");
+  const rdvs = [
+    { id: "c", date: "2026-11-30T19:00:00Z", statut: "CONFIRME", clientNom: "Luc Roy", motif: "Pneus d'hiver — luc@exemple.com" },
+    { id: "a", date: "2026-11-30T13:00:00Z", statut: "CONFIRME", bonId: "b1", bon: { vehiculeId: "v9" }, clientNom: "Ana Lee", motif: "Changement d'huile" },
+    { id: "x", date: "2026-11-30T14:00:00Z", statut: "ANNULE", clientNom: "Zoé Roy", motif: "Freins" },
+    { id: "b", date: "2026-11-30T15:00:00Z", statut: "CONFIRME", clientNom: "Paul Côté", motif: "Inspection (remarque)" },
+  ];
+  const places = placesDuJour(rdvs, new Date("2026-11-30T17:00:00Z"));
+  assert.deepEqual(places.map((p) => [p.id, p.etat]), [["a", "ARRIVE"], ["b", "ATTENDU"], ["c", "A_VENIR"]]);
+  assert.equal(places[0].cle, "v9"); // le véhicule du bon : même couleur que dans l'atelier
+  assert.equal(places[1].cle, "b"); // sans bon : la clé du rendez-vous
+  assert.equal(places[1].motif, "Inspection");
+  assert.equal(places[2].motif, "Pneus d'hiver");
+  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places, rdvs }), "Aujourd'hui : 3 rendez-vous · le prochain à 14 h 00, Luc Roy (Pneus d'hiver).");
+  assert.equal(phraseJour({ jour: "2026-12-03", aujourdhui: "2026-11-30", places, rdvs }), "Jeudi 3 décembre : 3 rendez-vous.");
+  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: [] }), "Aucun rendez-vous aujourd'hui.");
+  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: places.slice(0, 2), rdvs }), "Aujourd'hui : 2 rendez-vous, tous passés.");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

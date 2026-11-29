@@ -2,13 +2,17 @@
 
 import BoutonTexto from "../../components/BoutonTexto";
 import { MESSAGES_TEXTO, quandRendezVous } from "@/lib/textos";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import TuileVehicule from "../../components/TuileVehicule";
+import StationnementDuJour from "./StationnementDuJour";
+import { placesDuJour, phraseJour } from "@/lib/calendrierVisuel";
+import { CLIENT } from "@/lib/client";
 import FichiersRendezVous from "../../components/FichiersRendezVous";
 import { QUESTION_BON_NON_FACTURE } from "@/lib/bonsNonFactures";
-import { Icone, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonContour, Panneau, Pastille, TitreGroupe } from "../../components/StyleSection";
+import { Icone, BoutonPlein, BoutonContour, Panneau, Pastille, TitreGroupe, FOND_MARQUE } from "../../components/StyleSection";
 
 const JOURS_LABEL = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 const DEBUT_GRILLE = 7; // 7h — élargie au besoin selon les heures d'ouverture
@@ -122,12 +126,27 @@ function construireCouleursMotifs(rendezVous) {
   return carte;
 }
 
-export default function CalendrierClient({ jours, rendezVous, indisponibles, heuresParJour, capacite, dateSelectionnee, nomEntreprise = "" }) {
+// Couleur de l'état d'un rendez-vous : celle de la plaque de sa place dans
+// l'en-tête (StationnementDuJour.js)
+const COULEURS_ETAT = { ARRIVE: "var(--success)", ATTENDU: "#d08a12", A_VENIR: "#3b74c9", ANNULE: "var(--danger)" };
+const etatRdv = (r, maintenant) => (r.statut === "ANNULE" ? "ANNULE" : r.bonId ? "ARRIVE" : new Date(r.date) <= maintenant ? "ATTENDU" : "A_VENIR");
+
+export default function CalendrierClient({ jours, rendezVous, indisponibles, heuresParJour, capacite, dateSelectionnee, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const [jourActif, setJourActif] = useState(jours.includes(dateSelectionnee) ? dateSelectionnee : jours[0]);
   const [vue, setVue] = useState("grille"); // "grille" | "liste"
   const [rdvSelectionneId, setRdvSelectionneId] = useState(null);
   const [afficherFormIndispo, setAfficherFormIndispo] = useState(false);
+  // L'heure qui avance : places de l'en-tête (attendu, à venir) et ligne
+  // « maintenant » de la grille, posée après le chargement seulement
+  const [maintenant, setMaintenant] = useState(null);
+  useEffect(() => {
+    const maj = () => setMaintenant(new Date());
+    maj();
+    const minuterie = setInterval(maj, 60000);
+    return () => clearInterval(minuterie);
+  }, []);
+  const instant = maintenant || new Date();
 
   const rdvParJour = {};
   for (const j of jours) rdvParJour[j] = [];
@@ -156,9 +175,47 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
     ? `${debutSem.getDate()} au ${finSem.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}`
     : `${debutSem.toLocaleDateString("fr-CA", { day: "numeric", month: "short" })} au ${finSem.toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" })}`;
 
+  // En-tête : les places réservées du jour affiché dans le stationnement
+  const vr = CLIENT.typeVehicules === "vr";
+  const rdvJourActif = rdvParJour[jourActif] || [];
+  const places = placesDuJour(rdvJourActif, instant);
+  const jourLabel = new Date(`${jourActif}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+  function choisirRdv(id) {
+    if (vue === "grille") {
+      setRdvSelectionneId(id);
+      requestAnimationFrame(() => document.getElementById("detail-rdv")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    } else {
+      document.getElementById(`rdv-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
   return (
     <div style={{ padding: 16, maxWidth: vue === "grille" ? 1100 : 560, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
-      <BandeauSection icone="📅" titre="Calendrier" sousTitre="Rendez-vous et disponibilités de l'atelier." />
+      {visuel && (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={visuel} badge="📅 CALENDRIER"
+            phrase={phraseJour({ jour: jourActif, aujourdhui, places, rdvs: rdvJourActif })}
+            puces={[
+              semaineCourante && `📅 ${nbAujourdhui} aujourd'hui`,
+              `🗓️ ${actifsSemaine.length} cette semaine`,
+              aTransformer > 0 ? `🔧 ${aTransformer} à transformer en bon` : actifsSemaine.length > 0 && "✅ Tous ont leur bon",
+              nbWeb > 0 && `🌐 ${nbWeb} réservé${nbWeb > 1 ? "s" : ""} en ligne`,
+              indisponibles.length > 0 && `⛔ ${indisponibles.length} indisponibilité${indisponibles.length > 1 ? "s" : ""}`,
+            ].filter(Boolean)}
+            scene={<StationnementDuJour places={places} vr={vr} visuel={visuel} nomEntreprise={nomEntreprise} onChoisir={choisirRdv} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginTop: 12, fontSize: 12.5, fontWeight: 600, textShadow: "none" }}>
+              <span style={{ opacity: 0.9 }}>Places réservées · {jourLabel}</span>
+              {[["ARRIVE", "Bon créé"], ["ATTENDU", "Attendu"], ["A_VENIR", "À venir"]].map(([e, l]) => (
+                <span key={e} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ width: 16, height: 10, borderRadius: 3, background: COULEURS_ETAT[e], border: "1px solid #fff" }} />{l}
+                </span>
+              ))}
+            </div>
+          </HeroRue>
+        </div>
+      )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
         <BoutonPlein href="/secretaire/calendrier/nouveau" icone="plus">Nouveau rendez-vous</BoutonPlein>
@@ -174,23 +231,6 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
         </div>
       )}
 
-      <GrilleChiffres>
-        <CarteChiffre
-          titre={semaineCourante ? "Aujourd'hui" : "Cette semaine-là"}
-          montant={String(semaineCourante ? nbAujourdhui : actifsSemaine.length)}
-          teinte="var(--accent)"
-          note={semaineCourante ? `rendez-vous · ${actifsSemaine.length} dans la semaine` : "rendez-vous dans la semaine affichée"}
-        />
-        <CarteChiffre
-          titre="À transformer en bon" montant={String(aTransformer)}
-          couleur={aTransformer > 0 ? "var(--bleu)" : "var(--success)"} teinte={aTransformer > 0 ? "var(--bleu)" : "var(--success)"}
-          note={aTransformer > 0 ? "Rendez-vous de la semaine sans bon de travail" : "Tous les rendez-vous ont leur bon"}
-        />
-        <CarteChiffre
-          titre="Réservés en ligne" montant={String(nbWeb)} teinte="var(--success)"
-          note="Cette semaine, sur le site web"
-        />
-      </GrilleChiffres>
 
       <Panneau
         titre={libelleSemaine}
@@ -210,8 +250,8 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
               <button key={cle} onClick={() => setVue(cle)} style={{
                 display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: vue === cle ? 700 : 600,
                 padding: "7px 14px", borderRadius: 9, border: "none", cursor: "pointer",
-                background: vue === cle ? "var(--surface)" : "transparent", color: vue === cle ? "var(--text)" : "var(--text-muted)",
-                boxShadow: vue === cle ? "0 1px 3px rgba(0,0,0,0.10)" : "none",
+                background: vue === cle ? FOND_MARQUE : "transparent", color: vue === cle ? "#fff" : "var(--text-muted)",
+                boxShadow: vue === cle ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
               }}>
                 <Icone nom={icone} taille={15} /> {label}
               </button>
@@ -239,18 +279,19 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
               couleursMotifs={couleursMotifs}
               rdvSelectionneId={rdvSelectionneId}
               onSelectionner={setRdvSelectionneId}
+              maintenant={maintenant}
             />
             {rdvSelectionneId && (() => {
               const rdvSelectionne = rendezVous.find((r) => r.id === rdvSelectionneId);
               if (!rdvSelectionne) return null;
               return (
-                <div style={{ marginTop: 16 }}>
-                  <TitreGroupe couleur="var(--accent)" droite={
+                <div id="detail-rdv" style={{ marginTop: 16, scrollMarginTop: 90 }}>
+                  <TitreGroupe couleur="var(--marque, var(--accent))" droite={
                     <button onClick={() => setRdvSelectionneId(null)} aria-label="Fermer" style={{ ...boutonNav, width: 32, height: 32 }}>✕</button>
                   }>
                     Détail du rendez-vous
                   </TitreGroupe>
-                  <CarteRendezVous rdv={rdvSelectionne} nomEntreprise={nomEntreprise} onChange={() => router.refresh()} />
+                  <CarteRendezVous rdv={rdvSelectionne} nomEntreprise={nomEntreprise} onChange={() => router.refresh()} etat={etatRdv(rdvSelectionne, instant)} vr={vr} />
                 </div>
               );
             })()}
@@ -269,13 +310,13 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
                     onClick={() => setJourActif(j)}
                     style={{
                       display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "8px 2px", borderRadius: 9, border: "none", cursor: "pointer",
-                      background: actif ? "var(--surface)" : "transparent", boxShadow: actif ? "0 1px 3px rgba(0,0,0,0.10)" : "none",
-                      color: estAujourdhui ? "var(--accent-ombre)" : actif ? "var(--text)" : "var(--text-muted)",
+                      background: actif ? FOND_MARQUE : "transparent", boxShadow: actif ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
+                      color: actif ? "#fff" : estAujourdhui ? "var(--marque, var(--accent-ombre))" : "var(--text-muted)",
                     }}
                   >
                     <span style={{ fontSize: 11, fontWeight: 600 }}>{JOURS_LABEL[new Date(`${j}T12:00:00`).getDay()]}</span>
                     <span style={{ fontSize: 16, fontWeight: 800 }}>{jourNum}</span>
-                    <span style={{ minHeight: 16, fontSize: 10.5, fontWeight: 700, padding: nbRdv ? "0 6px" : 0, borderRadius: 999, background: nbRdv ? "rgba(232,163,61,0.18)" : "transparent", color: "var(--accent-ombre)" }}>
+                    <span style={{ minHeight: 16, fontSize: 10.5, fontWeight: 700, padding: nbRdv ? "0 6px" : 0, borderRadius: 999, background: nbRdv ? (actif ? "rgba(255,255,255,0.25)" : "color-mix(in srgb, var(--marque, var(--accent)) 18%, transparent)") : "transparent", color: actif ? "#fff" : "var(--marque, var(--accent-ombre))" }}>
                       {nbRdv > 0 ? nbRdv : ""}
                     </span>
                   </button>
@@ -294,7 +335,7 @@ export default function CalendrierClient({ jours, rendezVous, indisponibles, heu
               ))}
               {rdvDuJour.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun rendez-vous ce jour-là.</p>}
               {rdvDuJour.map((r) => (
-                <CarteRendezVous key={r.id} rdv={r} nomEntreprise={nomEntreprise} onChange={() => router.refresh()} />
+                <CarteRendezVous key={r.id} rdv={r} nomEntreprise={nomEntreprise} onChange={() => router.refresh()} etat={etatRdv(r, instant)} vr={vr} />
               ))}
             </div>
           </>
@@ -407,7 +448,7 @@ function FormulaireIndisponibilite({ dateParDefaut, onCree }) {
   );
 }
 
-function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleursMotifs, rdvSelectionneId, onSelectionner }) {
+function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleursMotifs, rdvSelectionneId, onSelectionner, maintenant }) {
   // La grille couvre au moins 7h–19h, élargie si l'atelier ouvre plus tôt ou ferme plus tard.
   const plages = Object.values(heuresParJour).filter(Boolean);
   const debutGrille = Math.min(DEBUT_GRILLE, ...plages.map((h) => Math.floor(heureDecimale(h.ouverture))));
@@ -448,9 +489,11 @@ function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleu
           const estAujourdhui = j === new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
           return (
             <div key={j} style={{ flex: "1 1 0", minWidth: 100, borderRight: "1px solid var(--border)", position: "relative" }}>
-              <div style={{ height: 40, borderBottom: estAujourdhui ? "2px solid var(--accent)" : "1px solid var(--border)", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: estAujourdhui ? "rgba(232,163,61,0.12)" : "var(--surface-alt)" }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>{JOURS_LABEL[new Date(`${j}T12:00:00`).getDay()]}</span>
-                <span style={{ fontSize: 15, fontWeight: 800, color: estAujourdhui ? "var(--accent-ombre)" : "var(--text)" }}>{jourNum}</span>
+              <div style={{ height: 40, borderBottom: estAujourdhui ? "2px solid var(--marque, var(--accent))" : "1px solid var(--border)", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: estAujourdhui ? "color-mix(in srgb, var(--marque, var(--accent)) 14%, var(--surface))" : "var(--surface-alt)" }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: estAujourdhui ? "var(--marque, var(--accent-ombre))" : "var(--text-muted)" }}>{JOURS_LABEL[new Date(`${j}T12:00:00`).getDay()]}</span>
+                {estAujourdhui
+                  ? <span style={{ fontSize: 13.5, fontWeight: 800, color: "#fff", background: FOND_MARQUE, borderRadius: 999, minWidth: 26, height: 26, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 6px", boxSizing: "border-box" }}>{jourNum}</span>
+                  : <span style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{jourNum}</span>}
               </div>
               <div style={{ position: "relative", height: hauteurTotale }}>
                 {heures.map((h, i) => (
@@ -477,6 +520,16 @@ function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleu
                     </div>
                   );
                 })}
+                {/* Maintenant : une ligne dans la colonne d'aujourd'hui */}
+                {estAujourdhui && maintenant && (() => {
+                  const h = heureQuebec(maintenant);
+                  if (h < debutGrille || h > finGrille) return null;
+                  return (
+                    <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: (h - debutGrille) * HAUTEUR_HEURE, height: 0, borderTop: "2px solid #e5484d", zIndex: 2, pointerEvents: "none" }}>
+                      <span style={{ position: "absolute", left: -5, top: -6, width: 10, height: 10, borderRadius: 999, background: "#e5484d" }} />
+                    </div>
+                  );
+                })()}
                 {rdvs.map((r) => {
                   const top = positionPourDate(r.date);
                   const hauteur = Math.max(20, (r.dureeMinutes / 60) * HAUTEUR_HEURE - 2);
@@ -493,14 +546,18 @@ function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleu
                       title={`${source.titre} — ${r.clientNom}${r.pieceJointe ? " — pièce jointe" : ""}${r.bonId ? " — transformé en bon de travail" : ""}`}
                       onClick={() => onSelectionner(selectionne ? null : r.id)}
                       style={{
-                        position: "absolute", top, height: hauteur, background: couleur, borderRadius: 8,
+                        position: "absolute", top, height: hauteur, borderRadius: 8,
+                        background: `linear-gradient(160deg, color-mix(in srgb, ${couleur} 70%, #fff), ${couleur})`,
                         left: `calc(${(col / nbCols) * 100}% + 2px)`, width: `calc(${100 / nbCols}% - 4px)`,
-                        padding: "3px 5px", overflow: "hidden", cursor: "pointer", textAlign: "left",
-                        border: selectionne ? "2px solid var(--text)" : "none", boxShadow: "0 1px 3px rgba(0,0,0,0.18)",
+                        padding: "3px 5px 3px 7px", overflow: "hidden", cursor: "pointer", textAlign: "left",
+                        border: "none", borderLeft: `3px solid ${r.bonId ? "#1f8f4e" : "rgba(0,0,0,0.25)"}`,
+                        outline: selectionne ? "2px solid var(--text)" : "none", outlineOffset: 1,
+                        boxShadow: selectionne ? "0 6px 14px rgba(0,0,0,0.25)" : "0 1px 3px rgba(0,0,0,0.18)", zIndex: selectionne ? 3 : 1,
                       }}
                     >
                       <div style={{ fontSize: 10.5, fontWeight: 700, color: "#17150f", lineHeight: 1.25 }}>{r.bonId && "✔️ "}{r.pieceJointe && "📎 "}{source.icone} {heureTxt} {r.clientNom}</div>
                       {hauteur > 32 && <div style={{ fontSize: 10, color: "#17150f", opacity: 0.85, lineHeight: 1.25 }}>{cle}</div>}
+                      {hauteur > 46 && r.vehiculeInfo && <div style={{ fontSize: 10, color: "#17150f", opacity: 0.7, lineHeight: 1.25 }}>{r.vehiculeInfo}</div>}
                     </button>
                   );
                 })}
@@ -513,7 +570,7 @@ function GrilleSemaine({ jours, rdvParJour, indisponibles, heuresParJour, couleu
   );
 }
 
-function CarteRendezVous({ rdv, onChange, compact, nomEntreprise }) {
+function CarteRendezVous({ rdv, onChange, compact, nomEntreprise, etat = "A_VENIR", vr = false }) {
   const router = useRouter();
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -566,16 +623,21 @@ function CarteRendezVous({ rdv, onChange, compact, nomEntreprise }) {
     router.push(`/bons/${bonId}`);
   }
 
-  const teinte = annule ? "var(--danger)" : converti ? "var(--success)" : "var(--accent)";
+  const teinte = COULEURS_ETAT[etat] || "var(--accent)";
   const source = infosSource(rdv);
   return (
-    <div style={{
-      position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16,
+    <div id={`rdv-${rdv.id}`} style={{
+      position: "relative", overflow: "hidden", border: "1px solid var(--border)", borderRadius: 16, scrollMarginTop: 90,
+      background: `linear-gradient(110deg, color-mix(in srgb, ${teinte} 8%, var(--surface)), var(--surface) 60%)`,
       padding: "14px 16px 14px 20px", opacity: annule ? 0.6 : 1, boxShadow: compact ? "0 6px 16px rgba(0,0,0,0.5)" : "none",
     }}>
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte }} />
+      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: teinte }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{heure}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          {rdv.bon?.vehiculeId && <TuileVehicule cle={rdv.bon.vehiculeId} vr={vr} taille={40} />}
+          <span style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{heure}</span>
+          {etat === "ATTENDU" && <Pastille couleur="#b0700a" fond="rgba(224,165,38,0.16)">Attendu</Pastille>}
+        </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span title={source.titre} style={{ fontSize: 11.5, fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: "var(--bg)", color: "var(--text-muted)" }}>
             {source.icone} {source.label}
@@ -617,7 +679,7 @@ function CarteRendezVous({ rdv, onChange, compact, nomEntreprise }) {
         <div style={{ marginTop: 10 }}><Pastille couleur="var(--danger)" fond="var(--danger-fond)">Annulé</Pastille></div>
       ) : (
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <button onClick={() => convertir()} disabled={enCours} style={{ ...boutonAction, background: "var(--accent)", borderColor: "var(--accent)", color: "#221f18" }}>
+          <button onClick={() => convertir()} disabled={enCours} style={{ ...boutonAction, background: FOND_MARQUE, borderColor: "transparent", color: "#fff" }}>
             <Icone nom="presse" taille={16} /> Créer le bon
           </button>
           {/* Rappel par texto, sans abonnement (lib/textos.js) */}
