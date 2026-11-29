@@ -15,6 +15,7 @@
 //   <RueIllustree>    la rue entière (tableau de bord)
 //   <FacadeIllustree> un seul immeuble, pour une carte ou une vignette
 
+import { COULEURS_PASTILLE, LIBELLES_PASTILLE } from "@/lib/memosCalculs";
 import { useRouter } from "next/navigation";
 import { rangeesImmeuble, graine } from "@/lib/immobilierVisuel";
 
@@ -110,8 +111,9 @@ export function Lien({ href, children, ...props }) {
 }
 
 // vous : repère 📍 au-dessus de la fenêtre (le logement de la personne, dans
-// son portail)
-function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne, vous }) {
+// son portail) ; rappel : pastille 🔔 d'un rappel de mémo ouvert (RETARD,
+// DU, A_VENIR — lib/memosCalculs.js, avecRappels)
+function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne, vous, rappel }) {
   const e = ETATS_FENETRE[etat] || ETATS_FENETRE.VACANT;
   const cadre = moderne ? "#363b46" : melanger("#f4eee3", ciel.ombre[0], ciel.ombre[1] * 0.8);
   const hauteur = haute ? h + 7 : h;
@@ -132,6 +134,28 @@ function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne, vous }) {
       )}
       {!haute && <rect x={x - 2} y={y + hauteur + 1} width={l + 4} height={2.5} fill={cadre} opacity={0.9} />}
       {vous && <Repere x={x + l / 2} y={y - 6} />}
+      {rappel && <PastilleRappel x={x + l} y={y} code={rappel} />}
+    </g>
+  );
+}
+
+// Ligne « 🔔 Rappel aujourd'hui » d'une case du plan par étages
+export function LigneRappel({ rappel }) {
+  return (
+    <span title={rappel.texte} style={{ fontSize: 12, fontWeight: 700, color: COULEURS_PASTILLE[rappel.code], overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      🔔 {rappel.nombre > 1 ? `${rappel.nombre} rappels` : "Rappel"} {LIBELLES_PASTILLE[rappel.code]}
+    </span>
+  );
+}
+
+// Pastille d'un rappel de mémo ouvert : une cloche sur un rond de la couleur
+// de son urgence, au coin de la fenêtre
+export function PastilleRappel({ x, y, code }) {
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <circle cx={x} cy={y} r={8} fill={COULEURS_PASTILLE[code] || COULEURS_PASTILLE.DU} stroke="#fff" strokeWidth={1.8} />
+      <path d={`M${x - 3.6} ${y + 1.8} Q${x - 3.6} ${y - 3.9} ${x} ${y - 4.2} Q${x + 3.6} ${y - 3.9} ${x + 3.6} ${y + 1.8} L${x + 4.5} ${y + 2.9} L${x - 4.5} ${y + 2.9} Z`} fill="#fff" />
+      <circle cx={x} cy={y + 4.3} r={1.3} fill="#fff" />
     </g>
   );
 }
@@ -146,7 +170,7 @@ function Repere({ x, y }) {
   );
 }
 
-function Vitrine({ x, y, l, h, etat, info, ciel, auvent }) {
+function Vitrine({ x, y, l, h, etat, info, ciel, auvent, rappel }) {
   const e = ETATS_FENETRE[etat] || ETATS_FENETRE.VACANT;
   const rayures = Math.max(3, Math.round((l + 14) / 8));
   const lr = (l + 14) / rayures;
@@ -166,6 +190,7 @@ function Vitrine({ x, y, l, h, etat, info, ciel, auvent }) {
           fill={i % 2 ? "#fbf6ee" : auvent}
         />
       ))}
+      {rappel && <PastilleRappel x={x + l - 2} y={y + 4} code={rappel} />}
     </g>
   );
 }
@@ -221,6 +246,7 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
   const etatDe = (l) => infos[l.id]?.etat || "VACANT";
   const texteDe = (l) => infos[l.id]?.texte || `Logement ${l.numero}`;
   const vousDe = (l) => Boolean(infos[l.id]?.vous);
+  const rappelDe = (l) => infos[l.id]?.rappel || null;
   const maison = im.type === "MAISON";
   const plex = im.type === "PLEX" || im.type === "AUTRE";
   const fenL = 18;
@@ -272,7 +298,7 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
     for (const [l, debut, fin] of repartir(rangee, p.travees)) {
       if (commerces) {
         const gx = x0 + debut * TRAVEE + 3;
-        fenetres.push(<Vitrine key={l.id} x={gx} y={hautEtage + 18} l={(fin - debut + 1) * TRAVEE - 6} h={RC - 18 - 5} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} auvent={AUVENTS[Math.floor(alea() * AUVENTS.length)]} />);
+        fenetres.push(<Vitrine key={l.id} x={gx} y={hautEtage + 18} l={(fin - debut + 1) * TRAVEE - 6} h={RC - 18 - 5} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} auvent={AUVENTS[Math.floor(alea() * AUVENTS.length)]} rappel={rappelDe(l)} />);
         continue;
       }
       for (let t = debut; t <= fin; t++) {
@@ -281,7 +307,7 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
         // Porte-fenêtre sur le balcon : la première travée de chaque logement
         // d'un plex, et chaque unité en copropriété au-dessus du rez-de-chaussée
         const haute = (plex && r > 0 && t === debut && fin > debut) || (condo && r > 0);
-        fenetres.push(<Fenetre key={`${l.id}-${t}`} x={fx} y={fy} l={fenL} h={fenH} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} haute={haute} moderne={condo} vous={vousDe(l) && t === debut} />);
+        fenetres.push(<Fenetre key={`${l.id}-${t}`} x={fx} y={fy} l={fenL} h={fenH} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} haute={haute} moderne={condo} vous={vousDe(l) && t === debut} rappel={t === fin ? rappelDe(l) : null} />);
       }
     }
   });

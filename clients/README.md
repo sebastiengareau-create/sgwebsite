@@ -357,9 +357,25 @@ on décide quand et à qui une modification s'applique.
   (`/immobilier/memos`, `/copropriete/memos`, `PageMemos.js`) : recherche,
   filtres par type, immeuble ou bâtiment, administrateur, « Mes rappels »,
   rappels à faire ou à venir, nouveau mémo et « Joindre quelqu'un » ;
-  `?memo=<id>` (lien de la cloche) met ce mémo en tête. Mémos de
-  démonstration chargés et retirés avec le parc et la copropriété de
-  démonstration.
+  `?memo=<id>` (lien de la cloche) met ce mémo en tête. **Écrire à tous**
+  (envoi groupé, `app/components/EnvoiGroupe.js`, `envoyerGroupe`,
+  `/api/memos/groupe`) : depuis la fiche de l'immeuble ou du bâtiment, ou
+  la page Mémos (un immeuble, un bâtiment ou tous) — aux locataires des baux
+  en cours, ou aux copropriétaires actuels (locataires et occupants des
+  unités à cocher à part) ; modèles (coupure d'eau, travaux, entrée dans les
+  logements, assemblée, déneigement, avis général — `MODELES_AVIS`),
+  `{prénom}` remplacé pour chacun, crochets [date] à remplir signalés ; par
+  courriel de l'appli et texto des Textos automatiques, sinon le courriel du
+  téléphone avec les adresses en copie cachée. Un seul mémo « Avis à tous »
+  (type `AVIS`) le note dans le dossier de chacun — rattaché à l'immeuble ou
+  au bâtiment et à chaque destinataire —, avec le résultat de chaque envoi
+  (`MemoGestion.resultats` : envoyé, copie cachée, échec, sans coordonnées).
+  **Pastilles** 🔔 sur la rue illustrée, les cartes et les façades : la
+  fenêtre d'un logement ou d'une unité avec un rappel de mémo ouvert (rouge
+  en retard, ambre aujourd'hui, bleu à venir — `rappelsFenetres`,
+  `avecRappels`), aussi dans la légende et le plan par étages (« 🔔 Rappel
+  aujourd'hui »). Mémos de démonstration (et un avis à tous) chargés et
+  retirés avec le parc et la copropriété de démonstration.
   **Adresses de l'Immobilier et de la Copropriété** (immeubles, locataires,
   locateur, bâtiments, adresse postale des copropriétaires) : au format des
   fiches client et fournisseur — Adresse, App. au besoin, Ville, Province,

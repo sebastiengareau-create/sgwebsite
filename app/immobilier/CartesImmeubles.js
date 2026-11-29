@@ -5,6 +5,7 @@
 // (RueIllustree.js) ; puis un carré par logement de la couleur de son état, les
 // loyers du mois et ce qui demande de l'attention.
 
+import { PastilleRappel } from "../components/RueIllustree";
 import { useState } from "react";
 import Link from "next/link";
 import { TYPES_IMMEUBLE, argent, trouver, bailActuel, nomsLocataires, nomLogement, tauxOccupation } from "@/lib/immobilierCalculs";
@@ -36,6 +37,8 @@ export function LegendeEtats({ infos, clair, libelles = {} }) {
   const compte = {};
   for (const { etat } of Object.values(infos)) compte[etat] = (compte[etat] || 0) + 1;
   const ordre = ["OK", "SURVEILLER", "RETARD", "VACANT", "SANS"].filter((e) => compte[e]);
+  // Pastilles 🔔 des rappels de mémos ouverts (lib/memosCalculs.js, avecRappels)
+  const rappels = Object.values(infos).filter((i) => i.rappel).length;
   if (ordre.length === 0) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: clair ? "rgba(255,255,255,0.88)" : "var(--text-muted)" }}>
@@ -45,6 +48,12 @@ export function LegendeEtats({ infos, clair, libelles = {} }) {
           {libelles[e] || ETATS_FENETRE[e].label} ({compte[e]})
         </span>
       ))}
+      {rappels > 0 && (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <svg width={14} height={14} viewBox="-9 -9 18 18" aria-hidden="true"><PastilleRappel x={0} y={0} code="DU" /></svg>
+          Rappel de mémo ({rappels})
+        </span>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { rappelsDus } from "@/lib/memos";
+import { rappelsDus, rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../components/EnTete";
 import { momentQuebec } from "@/lib/immobilierVisuel";
@@ -34,7 +34,7 @@ export default async function TableauBordCopro() {
     prisma.paiementCopro.aggregate({ where: { date: { gte: new Date(Date.UTC(a, m - 1, 1)), lt: new Date(Date.UTC(a, m, 1)) } }, _sum: { montant: true } }),
     vueRueDisponible(),
   ]);
-  const rappelsMemos = await rappelsDus("COPRO", session);
+  const [rappelsMemos, rappelsFen] = await Promise.all([rappelsDus("COPRO", session), rappelsFenetres("COPRO", session)]);
   const duCeMois = Object.fromEntries(chargesDuMois.map((c) => [c.uniteId, c._sum.montant || 0]));
   const paye = Object.fromEntries(sommePaiements.map((p) => [p.uniteId, p._sum.montant || 0]));
   const soldes = sommeCharges.map((c) => ({ uniteId: c.uniteId, solde: Math.round(((c._sum.montant || 0) - (paye[c.uniteId] || 0)) * 100) / 100 }));
@@ -43,7 +43,7 @@ export default async function TableauBordCopro() {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments, duCeMois, periode, vueRue, rappelsMemos })}
+        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments, duCeMois, periode, vueRue, rappelsMemos, rappelsFen })}
         percuCeMois={paiementsDuMois._sum.montant || 0}
         // Rue illustrée : ciel du moment au Québec, salutation par le prénom
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}

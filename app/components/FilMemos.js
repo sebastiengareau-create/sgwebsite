@@ -12,8 +12,9 @@ import Link from "next/link";
 import { Icone, stylePanneau, TitrePanneau } from "./StyleSection";
 import { champStyle, labelStyle, boutonLien, Erreur, useApi } from "../elevage/ui";
 import { lienTexto } from "@/lib/textos";
+import EnvoiGroupe from "./EnvoiGroupe";
 import {
-  TYPES_MEMO, TYPES_LIEN, typeMemo, etatRappel, trierMemos, dateHeureMemo, resumeFil, estPersonne, jourQuebec, fusionnerLiens, liensAffiches,
+  TYPES_MEMO, TYPES_LIEN, typeMemo, etatRappel, trierMemos, dateHeureMemo, resumeFil, estPersonne, jourQuebec, fusionnerLiens, liensAffiches, resumeResultats, personnaliser,
 } from "@/lib/memosCalculs";
 
 export const TEINTE_MODULE = {
@@ -248,9 +249,12 @@ export function CarteMemo({ module, memo: m, cible = null, onContact, onModifier
   const { appeler, enCours, erreur } = useApi();
   const t = typeMemo(m.type);
   const rappel = etatRappel(m);
+  // Envoi groupé : ses destinataires sont dans le résultat, pas en puces
+  const groupe = Array.isArray(m.resultats);
+  const ici = (l) => cible && l.type === cible.type && l.cibleId === cible.id;
   // Sur la fiche d'une personne, ses boutons sont déjà en tête du fil
-  const personnes = m.liens.filter((l) => estPersonne(module, l.type) && !l.retire && (l.telephone || l.courriel) && !(cible && l.type === cible.type && l.cibleId === cible.id));
-  const liens = liensAffiches(module, m.liens, cible);
+  const personnes = groupe ? [] : m.liens.filter((l) => estPersonne(module, l.type) && !l.retire && (l.telephone || l.courriel) && !ici(l));
+  const liens = groupe ? m.liens.filter((l) => TYPES_LIEN[module][l.type]?.lieu && !ici(l)) : liensAffiches(module, m.liens, cible);
   const patch = (corps) => appeler(`/api/memos/${m.id}`, "PATCH", { module, ...corps });
   return (
     <article id={`memo-${m.id}`} style={{
@@ -277,7 +281,9 @@ export function CarteMemo({ module, memo: m, cible = null, onContact, onModifier
             })}
           </div>
         )}
-        <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.texte}</p>
+        {groupe && m.sujet && <div style={{ margin: "6px 0 0", fontSize: 13.5, fontWeight: 800 }}>{m.sujet}</div>}
+        <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{groupe ? personnaliser(m.texte, null) : m.texte}</p>
+        {groupe && <ResultatsGroupe resultats={m.resultats} module={module} telephone={m.envoi === "OUVERT"} />}
         {rappel && (
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 }}>
             <span style={{
@@ -307,13 +313,50 @@ export function CarteMemo({ module, memo: m, cible = null, onContact, onModifier
             <button type="button" disabled={enCours} onClick={() => { if (window.confirm("Supprimer ce mémo ?")) appeler(`/api/memos/${m.id}?module=${module}`, "DELETE"); }} style={{ ...boutonLien, color: "var(--danger)", fontWeight: 700 }}>Supprimer</button>
           </span>
         </div>
-        {(m.modifieLe || m.envoi) && (
+        {(m.modifieLe || (m.envoi && !groupe)) && (
           <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
-            {[m.envoi && ENVOIS[m.envoi], m.modifieLe && `modifié le ${dateHeureMemo(m.modifieLe)}${m.modifiePar ? ` par ${m.modifiePar}` : ""}`].filter(Boolean).join(" · ")}
+            {[m.envoi && !groupe && ENVOIS[m.envoi], m.modifieLe && `modifié le ${dateHeureMemo(m.modifieLe)}${m.modifiePar ? ` par ${m.modifiePar}` : ""}`].filter(Boolean).join(" · ")}
           </div>
         )}
       </div>
     </article>
+  );
+}
+
+// Résultat d'un envoi groupé : le résumé, et chaque destinataire au besoin
+const ETATS_ENVOI = { ENVOYE: ["envoyé", "var(--success)"], OUVERT: ["copie cachée", "var(--bleu)"], ECHEC: ["échec", "var(--danger)"], SANS: ["aucun", "var(--text-muted)"] };
+function ResultatsGroupe({ resultats, module, telephone }) {
+  const [ouvert, setOuvert] = useState(false);
+  const r = resumeResultats(resultats);
+  const etat = (code, icone) => {
+    if (!code) return null;
+    const [label, couleur] = ETATS_ENVOI[code] || ["—", "var(--text-muted)"];
+    return <span style={{ color: couleur, fontWeight: 700, whiteSpace: "nowrap" }}>{icone} {label}</span>;
+  };
+  return (
+    <div style={{ marginTop: 8, padding: "7px 10px", borderRadius: 10, background: TEINTE_MODULE[module].fond, fontSize: 12.5 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px" }}>
+        <span style={{ fontWeight: 700 }}>📣 {r.texte}{telephone ? " (courriel du téléphone)" : ""}</span>
+        <button type="button" onClick={() => setOuvert((x) => !x)} aria-expanded={ouvert} style={{ ...boutonLien, fontSize: 12, fontWeight: 700, color: "var(--accent-ombre)" }}>{ouvert ? "Masquer" : "Voir les destinataires"}</button>
+      </div>
+      {ouvert && (
+        <div style={{ marginTop: 6, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3 }}>
+          {resultats.map((x) => {
+            const href = TYPES_LIEN[module][x.type]?.href?.(x.cibleId);
+            return (
+              <div key={`${x.type}:${x.cibleId}`} style={{ display: "flex", flexWrap: "wrap", gap: "0 10px", alignItems: "baseline" }}>
+                <span style={{ minWidth: 0, flex: "1 1 160px" }}>
+                  {href ? <Link href={href} style={{ color: "var(--text)", fontWeight: 700 }}>{x.nom}</Link> : <strong>{x.nom}</strong>}
+                  <span style={{ color: "var(--text-muted)" }}> · {x.detail}</span>
+                </span>
+                {etat(x.courriel, "✉️")}{etat(x.texto, "💬")}
+                {x.erreur && <span style={{ flexBasis: "100%", fontSize: 11.5, color: "var(--danger)" }}>{x.erreur}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -328,19 +371,29 @@ export default function FilMemos({ module, cible, libelle, memos, contacts = [],
   const [edition, setEdition] = useState(null);
   const [envoi, setEnvoi] = useState(null);
   const [tout, setTout] = useState(false);
+  const [groupe, setGroupe] = useState(false);
   const fiche = { type: cible.type, cibleId: cible.id, libelle };
+  // Fiche d'un immeuble ou d'un bâtiment : écrire à tous ceux qui y habitent
+  const lieu = TYPES_LIEN[module][cible.type]?.lieu ? { id: cible.id, nom: libelle } : null;
   const suggeres = contacts.filter((c) => !(c.type === cible.type && c.cibleId === cible.id));
   const tries = trierMemos(memos);
   const affiches = tout ? tries : tries.slice(0, VISIBLES);
-  const ouvrirContact = (canal, personne) => { setEnvoi({ canal, personne }); setFormulaire(false); setEdition(null); };
+  const ouvrirContact = (canal, personne) => { setEnvoi({ canal, personne }); setFormulaire(false); setEdition(null); setGroupe(false); };
   const commun = { module, personnes, administrateurs, moi };
 
   return (
     <section id="memos" style={stylePanneau} aria-label="Mémos internes">
       <TitrePanneau
         icone="crayon" teinte={TEINTE_MODULE[module]} titre="Mémos internes" sousTitre={resumeFil(memos)}
-        droite={<button type="button" onClick={() => { setFormulaire((v) => !v); setEdition(null); setEnvoi(null); }} style={boutonModule(module)}>{formulaire ? "Annuler" : "+ Mémo"}</button>}
+        droite={<button type="button" onClick={() => { setFormulaire((v) => !v); setEdition(null); setEnvoi(null); setGroupe(false); }} style={boutonModule(module)}>{formulaire ? "Annuler" : "+ Mémo"}</button>}
       />
+      {lieu && !groupe && (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 10px", borderRadius: 12, background: TEINTE_MODULE[module].fond, marginBottom: 12 }}>
+          <span style={{ minWidth: 0, fontSize: 13 }}>Coupure d'eau, travaux, {module === "IMMO" ? "entrée dans les logements" : "assemblée"}… <strong>un message à tous les {module === "IMMO" ? "locataires" : "copropriétaires"}</strong>, noté dans le dossier de chacun.</span>
+          <button type="button" onClick={() => { setGroupe(true); setFormulaire(false); setEnvoi(null); setEdition(null); }} style={boutonPetit(TEINTE_MODULE[module].couleur)}>📣 Écrire à tous</button>
+        </div>
+      )}
+      {lieu && groupe && <EnvoiGroupe module={module} lieu={lieu} textosDirects={textosDirects} courrielConfigure={courrielConfigure} onFini={() => setGroupe(false)} />}
       {contacts.some((c) => c.telephone || c.courriel) && (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginBottom: 12 }}>
           {contacts.filter((c) => c.telephone || c.courriel).map((c) => (

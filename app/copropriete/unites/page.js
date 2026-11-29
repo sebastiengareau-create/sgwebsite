@@ -1,3 +1,4 @@
+import { rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import { exigerAccesCopro, simple } from "../acces";
@@ -39,7 +40,7 @@ export default async function UnitesCopro(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <UnitesClient {...simple({ unites, batiments, espaces, soldes, vueRue, duCeMois, demandesDe })} visuel={momentQuebec()} ongletInitial={searchParams?.onglet} />
+      <UnitesClient {...simple({ unites, batiments, espaces, soldes, vueRue, duCeMois, demandesDe, rappelsFen: await rappelsFenetres("COPRO", session) })} visuel={momentQuebec()} ongletInitial={searchParams?.onglet} />
     </div>
   );
 }

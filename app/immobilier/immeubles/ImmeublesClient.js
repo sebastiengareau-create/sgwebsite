@@ -1,5 +1,6 @@
 "use client";
 
+import { avecRappels } from "@/lib/memosCalculs";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
@@ -24,13 +25,13 @@ export const champsImmeuble = [
   { nom: "notes", label: "Notes", type: "long", lignes: 2, groupe: "Notes" },
 ];
 
-export default function ImmeublesClient({ immeubles, comptes, reparations, vueRue, visuel }) {
+export default function ImmeublesClient({ immeubles, comptes, reparations, vueRue, visuel, rappelsFen = {} }) {
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [recherche, setRecherche] = useState("");
   const q = recherche.trim().toLowerCase();
   const affiches = immeubles.filter((i) => !q || correspondRecherche(q, i.nom, i.adresse, i.ville));
-  const infos = infosLogements(immeubles, comptes);
+  const infos = avecRappels(infosLogements(immeubles, comptes), rappelsFen);
   return (
     <div className="conteneur-page">
       <BandeauImmo icone="🏘️" titre="Immeubles" sousTitre="Ton parc immobilier : immeubles, logements et locaux." />
