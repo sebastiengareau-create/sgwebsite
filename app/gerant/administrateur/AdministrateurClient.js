@@ -318,7 +318,7 @@ function Segments({ options, valeur, onChange, disabled }) {
             key={cle} type="button" onClick={() => onChange(cle)} disabled={disabled}
             style={{
               flex: 1, padding: "10px 12px", borderRadius: 9, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700,
-              background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)",
+              background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)",
             }}
           >
             {libelle}

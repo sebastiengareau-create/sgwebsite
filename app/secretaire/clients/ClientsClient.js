@@ -14,7 +14,7 @@ import { ligneVille, PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
 
 // Clients affichés d'un coup, puis par tranche avec « Afficher plus » : des
 // milliers de fiches à l'écran alourdissent la page, surtout sur cellulaire.
@@ -131,14 +131,7 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial })
         {clientsFiltres.slice(0, nombreAffiches).map((c, i) => (
           <Link key={c.id} href={`/secretaire/clients/${c.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-              <div style={{
-                width: 40, height: 40, borderRadius: "50%", flexShrink: 0,
-                background: c.soldeDu > 0.005 ? "var(--danger-fond)" : "rgba(232,163,61,0.16)",
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800,
-                color: c.soldeDu > 0.005 ? "var(--danger)" : "var(--accent-ombre)",
-              }}>
-                {c.nom.charAt(0).toUpperCase()}
-              </div>
+              <Avatar nom={c.nom} alerte={c.soldeDu > 0.005} titreAlerte="Solde à payer" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {c.nom}

@@ -422,8 +422,8 @@ function Choix({ actif, onClick, grand, children }) {
       type="button" onClick={onClick}
       style={{
         padding: "10px 8px", borderRadius: 12, fontSize: grand ? 15 : 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-        color: actif ? "#221f18" : "var(--text)", background: actif ? "var(--accent)" : "var(--surface)",
-        border: `1.5px solid ${actif ? "var(--accent)" : "var(--border)"}`,
+        color: actif ? "#fff" : "var(--text)", background: actif ? "var(--fond-marque)" : "var(--surface)",
+        border: `1.5px solid ${actif ? "transparent" : "var(--border)"}`,
       }}
     >
       {children}

@@ -12,7 +12,7 @@ import { adresseComplete, PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
 
 export default function FournisseursClient({ fournisseurs, peutImporter }) {
   const router = useRouter();
@@ -95,14 +95,7 @@ export default function FournisseursClient({ fournisseurs, peutImporter }) {
         {fournisseursFiltres.map((f, i) => (
           <Link key={f.id} href={`/gerant/fournisseurs/${f.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: f.actif ? 1 : 0.55 }}>
-              <div style={{
-                width: 40, height: 40, borderRadius: 12, flexShrink: 0,
-                background: f.aPayer > 0.005 ? "var(--danger-fond)" : TEINTES.bleu.fond,
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800,
-                color: f.aPayer > 0.005 ? "var(--danger)" : TEINTES.bleu.couleur,
-              }}>
-                {f.nom.charAt(0).toUpperCase()}
-              </div>
+              <Avatar nom={f.nom} alerte={f.aPayer > 0.005} titreAlerte="Facture à payer" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nom}</div>
                 <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
