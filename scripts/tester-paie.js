@@ -1,12 +1,13 @@
 // Vérifie le moteur de paie (lib/paie.js) contre les exemples chiffrés du
-// guide TP-1015.F (2026-01) de Revenu Québec, annexes 1 à 3.
+// guide TP-1015.F (2026-01) de Revenu Québec, annexes 1 à 3, et les
+// valeurs de 2027 publiées dans le guide T4127 (124e édition).
 //
 //   node scripts/tester-paie.js
 //
 // Aucune base de données n'est lue : seule la fonction de calcul est testée.
 process.env.DATABASE_URL ||= "postgresql://test:test@localhost:5432/test";
 const assert = require("node:assert/strict");
-const { calculerPaie, exemptionsEmploye } = require("../lib/paie");
+const { calculerPaie, exemptionsEmploye, tauxPourAnnee } = require("../lib/paie");
 const { calculerHeuresPeriode } = require("../lib/heuresPaie");
 const { joursFeriesQuebec, joursFeriesEntre } = require("../lib/joursFeries");
 const { retenuesPourPaie, cumulRetenuesAnnee } = require("../lib/retenuesPaie");
@@ -362,6 +363,43 @@ test("Employé payé pour tout l'horaire : le férié est déjà payé, pas d'in
   const r = calculerHeuresPeriode({ entrees: [], debutStr: "2026-05-17", finStr: "2026-05-23", horaire, horaireComplet: true, feries });
   egal(r.heuresRegulieres, 37, "tout l'horaire");
   egal(r.heuresFeries, 0, "indemnité");
+});
+
+// ---- 2027 : T4127, 124e édition (le guide TP-1015.F de 2027 n'est pas encore publié) ----
+test("2027 — table incomplète tant que l'impôt du Québec n'est pas publié", () => {
+  const t = tauxPourAnnee(2027);
+  assert.equal(t.anneeTaux, 2027);
+  assert.equal(t.tauxAJour, false);
+  assert.ok(t.aConfirmer.QC, "impôt du Québec à confirmer");
+  assert.ok(!t.aConfirmer.RRQ && !t.aConfirmer.RQAP && !t.aConfirmer.AE && !t.aConfirmer.FED, "parties publiées");
+  assert.equal(tauxPourAnnee(2026).tauxAJour, true);
+  assert.deepEqual(tauxPourAnnee(2026).aConfirmer, {});
+  assert.equal(tauxPourAnnee(2028).anneeTaux, 2027);
+  assert.equal(tauxPourAnnee(2028).tauxAJour, false);
+});
+test("2027 — RRQ : 6,30 % jusqu'au MGA de 76 700 $, maximum 4 611,60 $ ; RRQ2 maximum 428 $", () => {
+  egal(calculerPaie(4000, "BIHEBDOMADAIRE", {}, 2027).rrqEmploye, 243.52, "C");
+  egal(calculerPaie(4000, "BIHEBDOMADAIRE", { rrq: 4600, gains: 73000 }, 2027).rrqEmploye, 11.60, "C au maximum");
+  const r = calculerPaie(4000, "BIHEBDOMADAIRE", { rrq: 4611.60, rrq2: 400, gains: 84000 }, 2027);
+  egal(r.rrqEmploye, 0, "C");
+  egal(r.rrq2Employe, 28, "C2 au maximum");
+});
+test("2027 — assurance-emploi au Québec : 1,29 %, maximum 913,32 $ ; employeur 1,4 fois", () => {
+  const r = calculerPaie(2000, "BIHEBDOMADAIRE", {}, 2027);
+  egal(r.aeEmploye, 25.80, "AE");
+  egal(r.aeEmployeur, 36.12, "AE employeur");
+  egal(calculerPaie(2000, "BIHEBDOMADAIRE", { ae: 910 }, 2027).aeEmploye, 3.32, "AE au maximum");
+});
+test("2027 — RQAP : maximum assurable 106 000 $, maximum de l'employé 455,80 $", () => {
+  egal(calculerPaie(2000, "BIHEBDOMADAIRE", {}, 2027).rqapEmploye, 8.60, "RQAP");
+  egal(calculerPaie(5000, "BIHEBDOMADAIRE", { rqap: 450 }, 2027).rqapEmploye, 5.80, "RQAP au maximum");
+});
+test("2027 — fédéral : montant personnel de base de 16 879 $ et seuils indexés", () => {
+  egal(calculerPaie(16400 / 26, "BIHEBDOMADAIRE", {}, 2027).impotFederal, 0, "impôt fédéral 2027");
+  // Seuils et montants indexés : moins d'impôt fédéral au même salaire (25 000 $)
+  const r26 = calculerPaie(25000 / 26, "BIHEBDOMADAIRE", {}, 2026);
+  const r27b = calculerPaie(25000 / 26, "BIHEBDOMADAIRE", {}, 2027);
+  assert.ok(r27b.impotFederal < r26.impotFederal, "moins d'impôt fédéral en 2027 qu'en 2026 au même salaire");
 });
 
 console.log(`\n${reussis} test(s) réussi(s)${process.exitCode ? " — des tests ont échoué" : ""}.`);
