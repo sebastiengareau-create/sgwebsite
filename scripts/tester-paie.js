@@ -11,6 +11,7 @@ const { calculerPaie, exemptionsEmploye, tauxPourAnnee } = require("../lib/paie"
 const { calculerHeuresPeriode } = require("../lib/heuresPaie");
 const { joursFeriesQuebec, joursFeriesEntre } = require("../lib/joursFeries");
 const { retenuesPourPaie, cumulRetenuesAnnee } = require("../lib/retenuesPaie");
+const { finAnneeReference, anneesService, tauxVacancesLegal, tauxVacancesApplique, debutTauxAnciennete } = require("../lib/vacances");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -363,6 +364,37 @@ test("Employé payé pour tout l'horaire : le férié est déjà payé, pas d'in
   const r = calculerHeuresPeriode({ entrees: [], debutStr: "2026-05-17", finStr: "2026-05-23", horaire, horaireComplet: true, feries });
   egal(r.heuresRegulieres, 37, "tout l'horaire");
   egal(r.heuresFeries, 0, "indemnité");
+});
+
+// ---- Vacances selon l'ancienneté (LNT, art. 66 à 69 ; lib/vacances.js) ----
+test("Vacances — année de référence du 1er mai au 30 avril", () => {
+  assert.equal(finAnneeReference("2026-05-01"), "2027-04-30");
+  assert.equal(finAnneeReference("2026-11-29"), "2027-04-30");
+  assert.equal(finAnneeReference("2027-04-30"), "2027-04-30");
+  assert.equal(finAnneeReference("2027-01-15"), "2027-04-30");
+  assert.equal(anneesService("2023-08-15", "2026-08-14"), 2);
+  assert.equal(anneesService("2023-08-15", "2026-08-15"), 3);
+});
+test("Vacances — 6 % pour tout le salaire de l'année de référence où l'employé atteint 3 ans", () => {
+  // Embauché le 15 août 2023 : 3 ans le 15 août 2026, avant le 30 avril 2027
+  assert.equal(tauxVacancesLegal("2023-08-15", "2026-04-30"), 4); // année de référence 2025-2026 : 2 ans et 8 mois
+  assert.equal(tauxVacancesLegal("2023-08-15", "2026-05-14"), 6); // année 2026-2027 : 3 ans et 8 mois au 30 avril 2027
+  assert.equal(debutTauxAnciennete("2023-08-15"), "2026-05-01");
+  // Embauché le 1er mai 2024 : 3 ans le 1er mai 2027, donc 6 % dès l'année 2027-2028
+  assert.equal(tauxVacancesLegal("2024-05-01", "2027-04-30"), 4);
+  assert.equal(tauxVacancesLegal("2024-05-01", "2027-05-01"), 6);
+  assert.equal(debutTauxAnciennete("2024-05-01"), "2027-05-01");
+  // Date d'embauche enregistrée à minuit UTC (champ date) : même journée
+  assert.equal(tauxVacancesLegal(new Date("2023-08-15"), "2026-05-14"), 6);
+});
+test("Vacances — taux de la fiche gardé s'il est plus élevé ; sans date d'embauche, la fiche seulement", () => {
+  assert.deepEqual(tauxVacancesApplique({ tauxVacances: 4, dateEmbauche: "2020-01-10" }, "2026-11-29"), { taux: 6, tauxFiche: 4, tauxLegal: 6, selonAnciennete: true });
+  assert.equal(tauxVacancesApplique({ tauxVacances: 8, dateEmbauche: "2020-01-10" }, "2026-11-29").taux, 8);
+  assert.equal(tauxVacancesApplique({ tauxVacances: 4, dateEmbauche: "2025-01-10" }, "2026-11-29").taux, 4);
+  const sansDate = tauxVacancesApplique({ tauxVacances: 4, dateEmbauche: null }, "2026-11-29");
+  assert.equal(sansDate.taux, 4);
+  assert.equal(sansDate.tauxLegal, null);
+  assert.equal(sansDate.selonAnciennete, false);
 });
 
 // ---- 2027 : T4127, 124e édition (le guide TP-1015.F de 2027 n'est pas encore publié) ----
