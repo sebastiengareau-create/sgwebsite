@@ -11,7 +11,7 @@ import { TEINTES, TitrePanneau, stylePanneau } from "../components/StyleSection"
 import {
   Formulaire, ChampsFormulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Recherche, CarteListe, ListeFichiers, EnvoiFichiers,
   Retour, valeursDe, champStyle, labelStyle, boutonPrincipal, grille2, Champ, Erreur, useApi, Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui,
-  champsAdresse,
+  champsAdresse, TitreGroupe,
 } from "../copropriete/ui";
 import {
   TYPES_LOGEMENT, SERVICES_BAIL, CATEGORIES_DOCUMENTS, CATEGORIES_REPARATION, PRIORITES, STATUTS_REPARATION, CATEGORIES_DEPENSE, MODES_PAIEMENT, TYPES_CHARGE,
@@ -25,7 +25,7 @@ export { nomLogement };
 export {
   Formulaire, ChampsFormulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Recherche, CarteListe, ListeFichiers, EnvoiFichiers,
   Retour, valeursDe, champStyle, labelStyle, boutonPrincipal, grille2, Champ, Erreur, useApi, Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui,
-  champsAdresse,
+  champsAdresse, TitreGroupe,
 };
 
 // Icône et teinte d'une section d'après son titre, pour que tous les écrans
@@ -249,17 +249,18 @@ export function Solde({ solde, court, compte }) {
 
 // ---------- Champs des formulaires ----------
 
+// Fiche du logement, par blocs (ChampsFormulaire : groupe)
 export const champsLogement = (immeubles) => [
-  ...(immeubles ? [{ nom: "immeubleId", label: "Immeuble", type: "choix", options: immeubles.map((i) => ({ code: i.id, label: i.nom })) }] : []),
-  { nom: "numero", label: "Numéro", placeholder: "1, 201, Local A…" },
+  ...(immeubles ? [{ nom: "immeubleId", label: "Immeuble", type: "choix", options: immeubles.map((i) => ({ code: i.id, label: i.nom })), pleineLargeur: true, groupe: "Logement" }] : []),
+  { nom: "numero", label: "Numéro", placeholder: "1, 201, Local A…", groupe: "Logement" },
   { nom: "type", label: "Type", type: "choix", options: TYPES_LOGEMENT, defaut: "LOGEMENT" },
   { nom: "pieces", label: "Pièces", placeholder: "4 ½" },
   { nom: "etage", label: "Étage" },
   { nom: "superficie", label: "Superficie (pi²)", type: "nombre" },
   { nom: "loyerVise", label: "Loyer demandé ($ / mois)", type: "argent", placeholder: "pour la prochaine location" },
-  { nom: "adresseCivique", label: "Adresse du logement, si différente", placeholder: "plex : 314 rue Champlain" },
-  { nom: "numeroLogementRq", label: "N° de logement Revenu Québec (relevé 31, case A)" },
-  { nom: "notes", label: "Notes", type: "long", lignes: 2 },
+  { nom: "adresseCivique", label: "Adresse du logement, si différente de l'immeuble", placeholder: "plex : 314 rue Champlain", pleineLargeur: true, groupe: "Adresse et relevé 31" },
+  { nom: "numeroLogementRq", label: "N° de logement Revenu Québec (relevé 31, case A)", pleineLargeur: true },
+  { nom: "notes", label: "Notes", type: "long", lignes: 2, groupe: "Notes" },
 ];
 
 // Fiche du locataire, par blocs (ChampsFormulaire : groupe)
@@ -360,34 +361,37 @@ export function FormulaireReparation({ immeubles, locataires, fixe = {}, onFini 
 
 // Mentions du bail complet (sections B à G du formulaire du TAL) : facultatives,
 // elles remplissent le bail de logement généré
+// Mentions du bail complet, par blocs dans l'ordre des sections du
+// formulaire du TAL (B, D, E, F et G), puis la caution
 export const champsMentionsBail = (v) => [
-  { nom: "stationnementExterieur", label: "Stationnement extérieur : nombre de places", type: "nombre" },
+  { nom: "stationnementExterieur", label: "Stationnement extérieur : nombre de places", type: "nombre", groupe: "B — Stationnement et dépendances" },
   { nom: "stationnementExterieurEmplacement", label: "Emplacement(s) extérieur(s) (ex. P-4)" },
   { nom: "stationnementInterieur", label: "Stationnement intérieur : nombre de places", type: "nombre" },
   { nom: "stationnementInterieurEmplacement", label: "Emplacement(s) intérieur(s) (ex. garage, place 12)" },
   { nom: "accessoires", label: "Autres accessoires et dépendances (casier, remise, usage de la cour…)", pleineLargeur: true },
-  { nom: "usageMixte", label: "Usage aussi professionnel ou commercial (section B)", type: "case" },
-  { nom: "modePaiement", label: "Mode de paiement du loyer", type: "choix", vide: "—", options: MODES_PAIEMENT },
-  { nom: "lieuPaiement", label: "Lieu du paiement (si autre que virement)" },
+  { nom: "usageMixte", label: "Usage aussi professionnel ou commercial", type: "case" },
+  { nom: "modePaiement", label: "Mode de paiement du loyer", type: "choix", vide: "—", options: MODES_PAIEMENT, groupe: "D — Paiement du loyer" },
   { nom: "premierPaiementLe", label: "Date du premier paiement", type: "date" },
-  { nom: "chauffage", label: "Chauffage du logement", type: "choix", vide: "—", options: CHAUFFAGES },
+  { nom: "lieuPaiement", label: "Lieu du paiement (si autre que virement)", pleineLargeur: true },
+  { nom: "chequesPostdates", label: "Le locataire accepte de remettre des chèques postdatés", type: "case" },
+  { nom: "chauffage", label: "Chauffage du logement", type: "choix", vide: "—", options: CHAUFFAGES, groupe: "E — Services et conditions" },
+  { nom: "reglementRemisLe", label: "Règlement de l'immeuble remis le (vide : aucun)", type: "date" },
   { nom: "animaux", label: "Animaux", type: "choix", vide: "—", options: ANIMAUX },
   { nom: "fumeur", label: "Tabac et cannabis", type: "choix", vide: "—", options: FUMEUR },
-  { nom: "reglementRemisLe", label: "Règlement de l'immeuble remis le (vide : aucun)", type: "date" },
-  { nom: "loyerAncien", label: "Loyer le plus bas des 12 mois avant le bail ($, section G)", type: "argent" },
-  { nom: "loyerAncienNote", label: "Précision sur ce loyer (logement non loué, services différents…)", pleineLargeur: true },
-  { nom: "caution", label: "Caution (garant) : nom et coordonnées", pleineLargeur: true },
-  { nom: "chequesPostdates", label: "Le locataire accepte de remettre des chèques postdatés", type: "case" },
   { nom: "assuranceResponsabilite", label: "Assurance responsabilité civile exigée du locataire", type: "case" },
   { nom: "travauxPromis", label: "Travaux et réparations que le locateur s'engage à faire (et quand)", type: "long", lignes: 2 },
-  { nom: "conditions", label: "Autres services, conditions et restrictions (imprimés au bail, section E)", type: "long", lignes: 3 },
-  { nom: "immeubleNeuf", label: "Immeuble prêt pour l'habitation depuis 5 ans ou moins (section F : pas de fixation du loyer par le TAL)", type: "case" },
+  { nom: "conditions", label: "Autres services, conditions et restrictions (imprimés au bail)", type: "long", lignes: 3 },
+  { nom: "immeubleNeuf", label: "Immeuble prêt pour l'habitation depuis 5 ans ou moins (pas de fixation du loyer par le TAL)", type: "case", groupe: "F et G — Loyer" },
   ...(v.immeubleNeuf ? [{ nom: "hausseMaximaleF", label: "Hausse de loyer maximale pendant ces 5 ans (ex. 3 % par année)", pleineLargeur: true }] : []),
+  { nom: "loyerAncien", label: "Loyer le plus bas des 12 mois avant le bail ($)", type: "argent" },
+  { nom: "loyerAncienNote", label: "Précision sur ce loyer (logement non loué, services différents…)", pleineLargeur: true },
+  { nom: "caution", label: "Nom et coordonnées de la caution (garant)", pleineLargeur: true, groupe: "Caution" },
 ];
 const CHAMPS_MENTIONS = champsMentionsBail({ immeubleNeuf: true });
 
-// Nouveau bail ou modification : dates, loyer, services inclus, locataires
-// (déjà inscrits ou nouveau), mentions du bail complet. initial : bail à modifier.
+// Nouveau bail ou modification, par blocs : durée et loyer, services
+// inclus, locataires (déjà inscrits ou nouveau), mentions du bail complet
+// (repliées, par section du TAL), notes internes. initial : bail à modifier.
 export function FormulaireBail({ logementId, locataires, initial, loyerSuggere, onFini, cadre = true }) {
   const { appeler, enCours, erreur, setErreur } = useApi();
   const modif = Boolean(initial);
@@ -413,8 +417,10 @@ export function FormulaireBail({ logementId, locataires, initial, loyerSuggere, 
     ...(indetermine ? [] : [{ nom: "dateFin", label: "Fin du bail", type: "date" }]),
     { nom: "loyer", label: "Loyer mensuel ($)", type: "argent" },
     { nom: "jourPaiement", label: "Payable le (jour du mois)", type: "nombre" },
-    { nom: "notes", label: "Notes internes (jamais imprimées au bail)", type: "long", lignes: 2 },
   ];
+  // Mentions remplies, montrées quand le bloc est replié
+  const nbMentions = CHAMPS_MENTIONS.filter((c) => (c.type === "case" ? v[c.nom] === true : String(v[c.nom] ?? "").trim() !== "")).length;
+  const caseStyle = { display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" };
 
   async function envoyer() {
     if (choisis.size === 0 && !nouveau.nom.trim()) return setErreur("Inscris au moins un locataire.");
@@ -430,30 +436,21 @@ export function FormulaireBail({ logementId, locataires, initial, loyerSuggere, 
 
   const contenu = (
     <>
-      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginBottom: 10, cursor: "pointer" }}>
+      <TitreGroupe premier>Durée et loyer</TitreGroupe>
+      <label style={{ ...caseStyle, marginBottom: 10 }}>
         <input type="checkbox" checked={indetermine} onChange={(e) => setIndetermine(e.target.checked)} /> Bail à durée indéterminée
       </label>
       <ChampsFormulaire champs={champs} valeurs={v} maj={maj} />
-      <label style={labelStyle}>Le loyer comprend</label>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginBottom: 12 }}>
+      <TitreGroupe>Le loyer comprend</TitreGroupe>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginBottom: 12 }}>
         {SERVICES_BAIL.map((s) => (
-          <label key={s.code} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+          <label key={s.code} style={caseStyle}>
             <input type="checkbox" checked={services.has(s.code)} onChange={() => basculer(services, setServices, s.code)} /> {s.label}
           </label>
         ))}
       </div>
-      <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
-        <button type="button" onClick={() => setMentions((x) => !x)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: "var(--text)", width: "100%", textAlign: "left" }}>
-          {mentions ? "▾" : "▸"} Mentions du bail complet (sections B à G du formulaire du TAL)
-        </button>
-        {mentions && (
-          <div style={{ marginTop: 10 }}>
-            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 10px" }}>Facultatives : elles remplissent le bail de logement généré (Générer un document → Bail de logement). Aucun dépôt de garantie ne peut être exigé au Québec.</p>
-            <ChampsFormulaire champs={champsMentionsBail(v)} valeurs={v} maj={maj} />
-          </div>
-        )}
-      </div>
-      <label style={labelStyle}>Locataires (colocataires : en cocher plusieurs)</label>
+      <TitreGroupe>Locataires</TitreGroupe>
+      <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 6px" }}>Colocataires : en cocher plusieurs.</div>
       {locataires.length > 0 && (
         <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 10, padding: "6px 10px", marginBottom: 10 }}>
           {locataires.map((l) => (
@@ -469,6 +466,23 @@ export function FormulaireBail({ logementId, locataires, initial, loyerSuggere, 
         <Champ label="Téléphone"><input type="tel" value={nouveau.telephone} onChange={(e) => setNouveau((n) => ({ ...n, telephone: e.target.value }))} onBlur={(e) => setNouveau((n) => ({ ...n, telephone: formaterTelephone(e.target.value) }))} style={champStyle} /></Champ>
         <Champ label="Courriel"><input type="email" value={nouveau.courriel} onChange={(e) => setNouveau((n) => ({ ...n, courriel: e.target.value }))} style={champStyle} /></Champ>
       </div>
+      <TitreGroupe droite={
+        <button type="button" onClick={() => setMentions((x) => !x)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 12, fontWeight: 700, color: "var(--accent)", textTransform: "none", letterSpacing: 0 }}>
+          {mentions ? "Replier ▴" : `${nbMentions > 0 ? `${nbMentions} remplie${nbMentions > 1 ? "s" : ""} · ` : ""}Afficher ▾`}
+        </button>
+      }>
+        Mentions du bail complet (sections B à G du TAL)
+      </TitreGroupe>
+      {mentions ? (
+        <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 10px" }}>Facultatives : elles remplissent le bail officiel et la fiche de la plateforme du TAL. Aucun dépôt de garantie ne peut être exigé au Québec.</p>
+          <ChampsFormulaire champs={champsMentionsBail(v)} valeurs={v} maj={maj} />
+        </div>
+      ) : (
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 12px" }}>Stationnement, paiement, chauffage, animaux, règlement de l'immeuble, loyer des 12 derniers mois, caution…</p>
+      )}
+      <TitreGroupe>Notes internes</TitreGroupe>
+      <Champ label="Jamais imprimées au bail"><textarea value={v.notes} onChange={(e) => maj("notes", e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
       <Erreur texte={erreur} />
       <button type="button" onClick={envoyer} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "…" : modif ? "Enregistrer le bail" : "Créer le bail"}</button>
     </>

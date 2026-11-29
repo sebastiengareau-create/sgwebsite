@@ -18,15 +18,16 @@ import {
   NavCopro, Section, Formulaire, Onglets, Recherche, CarteListe, Vide, BoutonTexte, BoutonSupprimer, Tableau, cellule, celluleDroite, valeursDe, champsAdresse,
 } from "../ui";
 
+// Fiche de l'unité, par blocs (ChampsFormulaire : groupe)
 export const champsUnite = (batiments) => [
-  { nom: "numero", label: "Numéro d'unité" },
+  ...(batiments.length > 0 ? [{ nom: "batimentId", label: "Bâtiment", type: "choix", vide: "—", options: batiments.map((b) => ({ code: b.id, label: b.nom })), pleineLargeur: true, groupe: "Unité" }] : []),
+  { nom: "numero", label: "Numéro d'unité", groupe: "Unité" },
   { nom: "type", label: "Type", type: "choix", options: TYPES_UNITE, defaut: "LOGEMENT" },
-  ...(batiments.length > 0 ? [{ nom: "batimentId", label: "Bâtiment", type: "choix", vide: "—", options: batiments.map((b) => ({ code: b.id, label: b.nom })) }] : []),
-  { nom: "quotePart", label: "Quote-part (%)", type: "nombre", placeholder: "ex. 2,345" },
   { nom: "etage", label: "Étage" },
   { nom: "superficie", label: "Superficie (pi²)", type: "nombre" },
+  { nom: "quotePart", label: "Quote-part (%)", type: "nombre", placeholder: "ex. 2,345", groupe: "Quote-part et cadastre" },
   { nom: "numeroLot", label: "Numéro de lot (cadastre)" },
-  { nom: "notes", label: "Notes", type: "long", lignes: 2 },
+  { nom: "notes", label: "Notes", type: "long", lignes: 2, groupe: "Notes" },
 ];
 
 export const champsEspace = (batiments, unites) => [

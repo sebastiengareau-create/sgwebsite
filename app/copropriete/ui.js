@@ -112,6 +112,17 @@ export function champsAdresse({ adresse = "adresse", app, ville = "ville", provi
 const grilleGroupe = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0 10px", alignItems: "end" };
 const titreGroupe = { fontSize: 11.5, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-muted)", margin: "6px 0 6px", paddingTop: 8, borderTop: "1px solid var(--border)" };
 
+// Titre d'un bloc de fiche, pour les fiches montées à la main (ex. le bail),
+// pareil à ceux de ChampsFormulaire ; droite : bouton ou compte à droite
+export function TitreGroupe({ children, premier = false, droite }) {
+  return (
+    <div style={{ ...titreGroupe, ...(premier ? { borderTop: "none", paddingTop: 0 } : {}), display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+      <span>{children}</span>
+      {droite}
+    </div>
+  );
+}
+
 export function ChampsFormulaire({ champs, valeurs, maj }) {
   if (champs.some((c) => c.groupe)) {
     const groupes = [];
