@@ -7,7 +7,8 @@ import {
   argent, dateLisible, soldeBail, releveBail, trouver, libelle, taille, servicesLisibles, adresseLogement, nomLogement, ajouterMois, dureeMois,
 } from "@/lib/immobilierCalculs";
 import { Onglets, PastilleCode, ChampsFormulaire, Erreur, boutonPrincipal, labelStyle } from "@/app/copropriete/ui";
-import BandeauSection from "@/app/components/BandeauSection";
+import EnTetePortail from "@/app/components/EnTetePortail";
+import { RueIllustree } from "@/app/components/RueIllustree";
 import CaseSignature from "@/app/components/CaseSignature";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 
@@ -44,7 +45,7 @@ const jour = (n) => (n === 1 ? "1er" : String(n));
 // Moment précis (signature, demande) : la journée au Québec
 const jourQc = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [] }) {
+export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [], immeubles = [], visuel }) {
   const [onglet, setOnglet] = useState("LOGEMENT");
   const actifs = baux.filter((b) => b.statut === "ACTIF");
   // Anciens baux : seulement s'il y reste un solde
@@ -54,16 +55,24 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
   const avisAttente = actifs.filter((b) => b.avisEnvoyeLe && !b.reponseAvis && b.dateFin);
   // L'avis de modification à signer se répond dans le bloc de l'avis
   const docsASigner = aSigner.filter((d) => !(d.document.genre === "AVIS_MODIFICATION" && avisAttente.some((b) => b.id === d.document.bailId)));
+  // En tête : son immeuble sous le ciel du moment, son logement marqué d'un 📍
+  const siens = new Set(actifs.map((b) => b.logement.id));
+  const infos = Object.fromEntries(immeubles.flatMap((im) => im.logements.map((lg) => [lg.id, siens.has(lg.id) ? { etat: "OK", vous: true, texte: "Votre logement" } : { etat: "OK", texte: "" }])));
+  const bail = actifs[0];
+  const phrase = bail ? adresseLogement(bail.logement) : "Votre espace locataire.";
+  const puces = [
+    solde > 0.005 ? `💳 ${argent(solde)} à payer` : "✅ Compte à jour",
+    ...(bail ? [`📅 Loyer de ${argent(bail.loyer)} le ${jour(bail.jourPaiement || 1)} du mois`] : []),
+    ...(ouvertes ? [`🛠️ ${ouvertes} réparation${ouvertes > 1 ? "s" : ""} en cours`] : []),
+    ...(docsASigner.length ? [`✍️ ${docsASigner.length} à signer`] : []),
+  ];
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
-      <div className="conteneur-page">
-        <BandeauSection icone="🏠" titre={`Bonjour ${locataire.nom}`} sousTitre={`${entreprise.nom} · Espace locataire`}>
-          {(entreprise.telephone || entreprise.courriel) && (
-            <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 12.5, margin: "6px 0 0" }}>
-              Propriétaire : {[entreprise.telephone, entreprise.courriel].filter(Boolean).join(" · ")}
-            </p>
-          )}
-        </BandeauSection>
+      <div className="portail-page">
+        <EnTetePortail
+          entreprise={entreprise} espace="Espace locataire" visuel={{ ...visuel, prenom: String(locataire.nom || "").trim().split(/\s+/)[0] }}
+          badge="🏠 ESPACE LOCATAIRE" phrase={phrase} puces={puces}
+          scene={immeubles.length > 0 && <RueIllustree immeubles={immeubles} infos={infos} moment={visuel.moment} saison={visuel.saison} hauteurMax={210} />}
+        />
 
         <div className="grille-trois" style={{ marginBottom: 20 }}>
           <CarteChiffre
@@ -76,7 +85,7 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
         </div>
 
         {docsASigner.length > 0 && (
-          <Bloc icone="document" teinte={TEINTES.ambre} titre={docsASigner.length > 1 ? `${docsASigner.length} documents à signer` : "Document à signer"} sousTitre="Lisez-le et signez-le en ligne" style={{ border: "1.5px solid var(--accent)" }}>
+          <Bloc icone="document" teinte={TEINTES.ambre} titre={docsASigner.length > 1 ? `${docsASigner.length} documents à signer` : "Document à signer"} sousTitre="Lisez-le et signez-le en ligne" style={{ border: "1.5px solid var(--marque)" }}>
             {docsASigner.map((d, i) => (
               <a key={d.id} href={`/signature/${d.jeton}`} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)", textDecoration: "none", color: "var(--text)" }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
@@ -105,7 +114,6 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
           <Icone nom="cadenas" taille={14} couleur="var(--text-muted)" /> Ce lien vous est personnel : ne le partagez pas.
         </p>
       </div>
-    </div>
   );
 }
 
@@ -141,14 +149,14 @@ function ReponseAvis({ bail, jeton, nomLocataire }) {
     router.refresh();
   }
   return (
-    <Bloc icone="cloche" teinte={TEINTES.ambre} titre="Avis de modification de votre bail" sousTitre={`Reçu le ${dateLisible(bail.avisEnvoyeLe)} · réponse attendue d'ici le ${dateLisible(limite)}`} style={{ border: "1.5px solid var(--accent)" }}>
+    <Bloc icone="cloche" teinte={TEINTES.ambre} titre="Avis de modification de votre bail" sousTitre={`Reçu le ${dateLisible(bail.avisEnvoyeLe)} · réponse attendue d'ici le ${dateLisible(limite)}`} style={{ border: "1.5px solid var(--marque)" }}>
       <p style={{ fontSize: 13.5, margin: "0 0 10px" }}>
         À compter du <strong>{dateLisible(debut)}</strong>, votre loyer passerait de <strong>{argent(bail.loyer)}</strong> à <strong>{argent(bail.nouveauLoyer ?? bail.loyer)}</strong> par mois. Sans réponse d'ici un mois après la réception de l'avis, vous êtes réputé accepter.
       </p>
       <div style={{ display: "grid", gap: 8, marginBottom: 12 }} role="radiogroup">
         {options.map((c) => (
-          <label key={c.code} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 11, borderRadius: 12, cursor: "pointer", background: "var(--bg)", border: `1.5px solid ${choix === c.code ? "var(--accent)" : "var(--border)"}` }}>
-            <input type="radio" name={`avis-${bail.id}`} checked={choix === c.code} onChange={() => setChoix(c.code)} style={{ width: 19, height: 19, marginTop: 1, accentColor: "var(--accent)" }} />
+          <label key={c.code} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 11, borderRadius: 12, cursor: "pointer", background: "var(--bg)", border: `1.5px solid ${choix === c.code ? "var(--marque)" : "var(--border)"}` }}>
+            <input type="radio" name={`avis-${bail.id}`} checked={choix === c.code} onChange={() => setChoix(c.code)} style={{ width: 19, height: 19, marginTop: 1, accentColor: "var(--marque)" }} />
             <span>
               <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{c.label}</span>
               {c.detail && <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{c.detail}</span>}
@@ -358,7 +366,7 @@ function NouvelleDemande({ actifs, jeton, onFini, onAnnuler }) {
     onFini(data.numero);
   }
   return (
-    <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
+    <div style={{ ...stylePanneau, border: "1.5px solid var(--marque)" }}>
       <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Nouvelle demande de réparation" sousTitre="Décrivez le problème : le propriétaire vous répondra ici." />
       <ChampsFormulaire champs={champs} valeurs={valeurs} maj={maj} />
       <label style={labelStyle}>Photos (jusqu'à 6)</label>

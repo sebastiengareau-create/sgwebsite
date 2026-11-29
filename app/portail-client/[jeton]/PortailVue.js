@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { ETATS_POINT } from "@/lib/grillesInspection";
+import { CLIENT } from "@/lib/client";
+import { SECTEUR } from "@/lib/marque";
+import EnTetePortail from "@/app/components/EnTetePortail";
+import { AtelierIllustre } from "@/app/components/AtelierIllustre";
+import { TEINTES, TitrePanneau, stylePanneau } from "@/app/components/StyleSection";
 
 const FUSEAU = "America/Toronto";
 const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: FUSEAU });
@@ -10,29 +15,59 @@ const argent = (n) => Number(n || 0).toLocaleString("fr-CA", { style: "currency"
 const date = (iso) => (iso ? DATE.format(new Date(iso)) : "");
 const STATUTS_BON = { EN_ATTENTE: "Prévu", EN_COURS: "En cours" };
 
-const carte = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 16, marginBottom: 14 };
-const titre = { fontSize: 16, fontWeight: 800, margin: "0 0 10px" };
 const ligne = { padding: "10px 0", borderTop: "1px solid var(--border)" };
 const discret = { fontSize: 12.5, color: "var(--text-muted)" };
-const boutonPlein = { display: "inline-block", padding: "9px 14px", borderRadius: 10, fontSize: 13.5, fontWeight: 700, textDecoration: "none", background: "var(--accent)", color: "#221f18" };
-const boutonContour = { display: "inline-block", padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700, textDecoration: "none", border: "1px solid var(--border)", color: "var(--text)" };
+const QUAND_COURT = new Intl.DateTimeFormat("fr-CA", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: FUSEAU });
 
-// Le dossier du client : d'abord ce qui demande son attention, puis ses
-// travaux, rendez-vous, véhicules, factures et coordonnées
-export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVous }) {
+// Bloc du dossier : tuile d'icône, titre, contenu (comme les autres portails)
+function Bloc({ id, icone, teinte = TEINTES.ambre, titre, sousTitre, accent, children }) {
+  return (
+    <section aria-labelledby={id} style={{ ...stylePanneau, ...(accent && { border: "1.5px solid var(--marque)", boxShadow: "0 8px 20px color-mix(in srgb, var(--marque) 14%, transparent)" }) }}>
+      <div id={id}><TitrePanneau icone={icone} teinte={teinte} titre={titre} sousTitre={sousTitre} /></div>
+      {children}
+    </section>
+  );
+}
+
+// Le dossier du client : en tête, son atelier illustré (ses véhicules aux
+// portes quand ils sont en travaux, dans la cour quand ils sont prévus) ;
+// puis ce qui demande son attention, ses travaux, rendez-vous, véhicules,
+// factures et coordonnées
+export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVous, entreprise, visuel }) {
   const prenom = String(d.client.nom || "").trim().split(/\s+/)[0];
   const soumissionsARepondre = d.soumissions.filter((s) => s.aRepondre);
   const inspectionsARepondre = d.inspections.filter((i) => i.aRepondre);
   const rienAFaire = d.aPayer.length === 0 && soumissionsARepondre.length === 0 && inspectionsARepondre.length === 0;
   const totalDu = d.aPayer.reduce((s, f) => s + f.solde, 0);
+  const vr = CLIENT.typeVehicules === "vr";
+  const nomVehicule = vr ? "VR" : "véhicule";
+
+  // Ses véhicules à l'atelier : en travaux aux portes, prévus dans la cour
+  const aLAtelier = (b) => ({ id: b.id, cle: b.id, etat: b.statut === "EN_COURS" ? "COURS" : "ATTENTE", texte: [b.vehicule || `Bon ${b.numero}`, STATUTS_BON[b.statut]].filter(Boolean).join(" · ") });
+  const portes = d.enCours.filter((b) => b.statut === "EN_COURS").slice(0, 3).map(aLAtelier);
+  const cour = d.enCours.filter((b) => b.statut !== "EN_COURS").slice(0, 3).map(aLAtelier);
+  const enTravaux = d.enCours.find((b) => b.statut === "EN_COURS");
+  const prevu = d.enCours.find((b) => b.statut !== "EN_COURS");
+  const phrase = enTravaux
+    ? `${enTravaux.vehicule ? `Votre ${enTravaux.vehicule}` : `Votre ${nomVehicule}`} est à l'atelier : les travaux sont en cours.`
+    : prevu ? `${prevu.vehicule ? `Votre ${prevu.vehicule}` : `Votre ${nomVehicule}`} est attendu à l'atelier.`
+    : "Votre dossier, à jour en tout temps.";
+  const aRepondre = soumissionsARepondre.length + inspectionsARepondre.length;
+  const puces = [
+    totalDu > 0.005 ? `💳 ${argent(totalDu)} à payer` : "✅ Compte à jour",
+    ...(d.enCours.length ? [`🔧 ${d.enCours.length} ${nomVehicule}${!vr && d.enCours.length > 1 ? "s" : ""} à l'atelier`] : []),
+    ...(aRepondre ? [`✍️ ${aRepondre} à approuver`] : []),
+    ...(d.rendezVous[0] ? [`📅 ${QUAND_COURT.format(new Date(d.rendezVous[0].date))}`] : []),
+  ];
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>Bonjour {prenom}</h1>
-      <p style={{ ...discret, margin: "0 0 16px" }}>Votre dossier, à jour en tout temps. Ce lien vous est personnel : ne le partagez pas.</p>
+      <EnTetePortail
+        entreprise={entreprise} espace="Mon dossier" visuel={{ ...visuel, prenom }} badge={vr ? "🚐 MON DOSSIER" : "🔧 MON DOSSIER"} phrase={phrase} puces={puces}
+        scene={<AtelierIllustre portes={portes} cour={cour} vr={vr} nomEntreprise={entreprise.nom} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} couleurEnseigne={SECTEUR.couleur} maxPortes={3} cle="portail" hauteurMax={220} />}
+      />
 
-      <section style={{ ...carte, borderColor: rienAFaire ? "var(--border)" : "var(--accent)" }} aria-labelledby="a-faire">
-        <h2 id="a-faire" style={titre}>{rienAFaire ? "Rien à faire pour l'instant ✓" : "À faire"}</h2>
+      <Bloc id="a-faire" accent={!rienAFaire} icone={rienAFaire ? "crochet" : "alerte"} teinte={rienAFaire ? TEINTES.vert : TEINTES.ambre} titre={rienAFaire ? "Rien à faire pour l'instant" : "À faire"} sousTitre={rienAFaire ? "Tout est en ordre de votre côté." : "Ce qui attend votre réponse ou votre paiement"}>
         {d.aPayer.length > 0 && (
           <div>
             <div style={{ fontSize: 14, marginBottom: 6 }}>Solde à payer : <b>{argent(totalDu)}</b></div>
@@ -44,8 +79,8 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
                 </div>
                 <div style={discret}>{date(f.date)}{f.vehicule ? ` · ${f.vehicule}` : ""}{f.solde < f.total - 0.005 ? ` · total ${argent(f.total)}` : ""}</div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                  {f.lienPaiement && <a href={f.lienPaiement} style={boutonPlein}>Payer en ligne</a>}
-                  <a href={`/api/portail-client/${jeton}/factures/${f.id}`} target="_blank" rel="noopener noreferrer" style={boutonContour}>Voir la facture (PDF)</a>
+                  {f.lienPaiement && <a href={f.lienPaiement} className="portail-bouton">Payer en ligne</a>}
+                  <a href={`/api/portail-client/${jeton}/factures/${f.id}`} target="_blank" rel="noopener noreferrer" className="portail-bouton-contour">Voir la facture (PDF)</a>
                 </div>
               </div>
             ))}
@@ -55,21 +90,20 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
           <div key={s.id} style={ligne}>
             <b>Soumission {s.numero}</b> — en attente de votre réponse
             <div style={discret}>{date(s.date)}{s.vehicule ? ` · ${s.vehicule}` : ""}</div>
-            <a href={s.lien} style={{ ...boutonPlein, marginTop: 8 }}>Consulter et répondre</a>
+            <a href={s.lien} className="portail-bouton" style={{ marginTop: 8 }}>Consulter et répondre</a>
           </div>
         ))}
         {inspectionsARepondre.map((i) => (
           <div key={i.id} style={ligne}>
             <b>Rapport d&apos;inspection</b> — travaux recommandés à approuver
             <div style={discret}>{date(i.date)}{i.vehicule ? ` · ${i.vehicule}` : ""}</div>
-            <a href={i.lien} style={{ ...boutonPlein, marginTop: 8 }}>Voir le rapport</a>
+            <a href={i.lien} className="portail-bouton" style={{ marginTop: 8 }}>Voir le rapport</a>
           </div>
         ))}
-      </section>
+      </Bloc>
 
       {d.enCours.length > 0 && (
-        <section style={carte} aria-labelledby="en-cours">
-          <h2 id="en-cours" style={titre}>Travaux en cours</h2>
+        <Bloc id="en-cours" icone="outils" teinte={TEINTES.bleu} titre="Travaux en cours" sousTitre={`Vos ${nomVehicule}${vr ? "" : "s"} à l'atelier`}>
           {d.enCours.map((b, n) => (
             <div key={b.id} style={{ ...ligne, ...(n === 0 && { borderTop: "none", paddingTop: 0 }) }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
@@ -80,11 +114,10 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
               {b.taches.length > 0 && <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13.5 }}>{b.taches.map((t, i) => <li key={i}>{t}</li>)}</ul>}
             </div>
           ))}
-        </section>
+        </Bloc>
       )}
 
-      <section style={carte} aria-labelledby="rendez-vous">
-        <h2 id="rendez-vous" style={titre}>Rendez-vous</h2>
+      <Bloc id="rendez-vous" icone="calendrier" teinte={TEINTES.vert} titre="Rendez-vous">
         {d.rendezVous.length === 0 ? (
           <p style={{ ...discret, margin: 0 }}>Aucun rendez-vous à venir.</p>
         ) : d.rendezVous.map((r, n) => (
@@ -94,14 +127,13 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
           </div>
         ))}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
-          {lienRendezVous && <a href={lienRendezVous} target="_blank" rel="noopener noreferrer" style={boutonContour}>Prendre rendez-vous</a>}
+          {lienRendezVous && <a href={lienRendezVous} target="_blank" rel="noopener noreferrer" className="portail-bouton">Prendre rendez-vous</a>}
           {telephone && <span style={discret}>Pour déplacer un rendez-vous : <a href={`tel:${telephone.replace(/[^\d+]/g, "")}`} style={{ color: "var(--text)" }}>{telephone}</a></span>}
         </div>
-      </section>
+      </Bloc>
 
       {d.vehicules.length > 0 && (
-        <section style={carte} aria-labelledby="vehicules">
-          <h2 id="vehicules" style={titre}>Mes véhicules</h2>
+        <Bloc id="vehicules" icone="vehicule" teinte={TEINTES.ambre} titre={vr ? "Mes VR" : "Mes véhicules"}>
           {d.vehicules.map((v, n) => (
             <div key={v.id} style={{ ...ligne, ...(n === 0 && { borderTop: "none", paddingTop: 0 }) }}>
               <b>{v.libelle}</b>
@@ -127,11 +159,10 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
           {d.pneusSansVehicule.length > 0 && (
             <div style={{ ...discret, ...ligne }}>🛞 Pneus entreposés chez nous : {d.pneusSansVehicule.map((j) => j.libelle).join(" · ")}<PneusARemplacer jeux={d.pneusSansVehicule} /></div>
           )}
-        </section>
+        </Bloc>
       )}
 
-      <section style={carte} aria-labelledby="factures">
-        <h2 id="factures" style={titre}>Factures</h2>
+      <Bloc id="factures" icone="document" teinte={TEINTES.bleu} titre="Factures" sousTitre="En PDF, à consulter ou à imprimer">
         {d.factures.length === 0 ? (
           <p style={{ ...discret, margin: 0 }}>Aucune facture pour l&apos;instant.</p>
         ) : d.factures.map((f, n) => (
@@ -147,21 +178,24 @@ export default function PortailVue({ jeton, donnees: d, telephone, lienRendezVou
             <span aria-hidden style={{ color: "var(--text-muted)" }}>PDF ↗</span>
           </a>
         ))}
-      </section>
+      </Bloc>
 
       {d.inspections.length > 0 && (
-        <section style={carte} aria-labelledby="inspections">
-          <h2 id="inspections" style={titre}>Rapports d&apos;inspection</h2>
+        <Bloc id="inspections" icone="loupe" teinte={TEINTES.vert} titre="Rapports d'inspection">
           {d.inspections.map((i, n) => (
             <a key={i.id} href={i.lien} style={{ display: "block", textDecoration: "none", color: "var(--text)", ...ligne, ...(n === 0 && { borderTop: "none", paddingTop: 0 }) }}>
               <b>{i.titre || "Inspection"}</b>
               <span style={{ ...discret, display: "block" }}>{date(i.date)}{i.vehicule ? ` · ${i.vehicule}` : ""}</span>
             </a>
           ))}
-        </section>
+        </Bloc>
       )}
 
       <Coordonnees jeton={jeton} client={d.client} telephone={telephone} />
+      <p style={{ ...discret, textAlign: "center", margin: "18px 0 0" }}>
+        {entreprise.lignes?.length > 0 && <>{entreprise.nom} · {entreprise.lignes.join(" · ")}<br /></>}
+        🔒 Ce lien vous est personnel : ne le partagez pas.
+      </p>
     </div>
   );
 }
@@ -183,8 +217,7 @@ function Coordonnees({ jeton, client, telephone }) {
   }
 
   return (
-    <section style={carte} aria-labelledby="coordonnees">
-      <h2 id="coordonnees" style={titre}>Mes coordonnées</h2>
+    <Bloc id="coordonnees" icone="personne" teinte={TEINTES.neutre} titre="Mes coordonnées">
       <div style={{ fontSize: 14, lineHeight: 1.6 }}>
         <div>{client.nom}</div>
         {client.telephone && <div>{client.telephone}</div>}
@@ -197,7 +230,7 @@ function Coordonnees({ jeton, client, telephone }) {
         <span>Recevoir par courriel les rappels d&apos;entretien et nos promotions</span>
       </label>
       {message && <p role={message.erreur ? "alert" : "status"} style={{ fontSize: 12.5, margin: "6px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
-    </section>
+    </Bloc>
   );
 }
 

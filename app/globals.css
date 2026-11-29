@@ -1034,3 +1034,100 @@ html[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) {
   .connexion-bouton, .connexion-champ { transition: none; }
 }
+
+/* ---------- Portails (client du garage, locataire, copropriétaire) ----------
+   app/components/EnTetePortail.js : --marque du portail (couleur de son
+   module), barre de l'entreprise, boutons pleins dans cette couleur. */
+.portail { min-height: 100vh; background: var(--bg); padding: 14px 14px 48px; }
+.portail-page { max-width: 760px; margin: 0 auto; }
+.portail-barre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+  position: relative;
+  overflow: hidden;
+}
+.portail-barre::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--marque-degrade);
+}
+.portail-logo {
+  flex-shrink: 0;
+  width: 54px;
+  height: 46px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.portail-nom { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portail-espace { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--marque); }
+.portail-action {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.portail-action:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--marque) 25%, transparent); }
+@media (max-width: 599px) {
+  .portail-action { width: 38px; padding: 0; justify-content: center; }
+  .portail-action-texte { display: none; }
+}
+/* Bouton plein et bouton contour des portails */
+.portail-bouton {
+  display: inline-block;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque));
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--marque) 30%, transparent);
+}
+.portail-bouton-contour {
+  display: inline-block;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1.5px solid color-mix(in srgb, var(--marque) 45%, var(--border));
+  color: var(--text);
+  background: var(--surface);
+}
+/* Onglet choisi (Onglets, app/elevage/ui.js), dans la couleur du portail */
+.portail .onglet[aria-pressed="true"] {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque)) !important;
+  color: #fff !important;
+}
+/* Boutons 3D de l'appli, dans la couleur du portail */
+.portail .bouton-3d {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque));
+  color: #fff;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--marque) 55%, #000), 0 6px 14px color-mix(in srgb, var(--marque) 25%, transparent);
+}

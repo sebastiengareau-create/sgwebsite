@@ -7,7 +7,8 @@ import {
   argent, pourcent, dateLisible, soldeUnite, releveUnite, trouver, libelle, taille, nomUnite,
 } from "@/lib/coproprieteCalculs";
 import { Onglets, PastilleCode, ChampsFormulaire, Erreur, boutonPrincipal, labelStyle } from "@/app/copropriete/ui";
-import BandeauSection from "@/app/components/BandeauSection";
+import EnTetePortail from "@/app/components/EnTetePortail";
+import { RueIllustree } from "@/app/components/RueIllustree";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 
 // Panneau titré avec icône (le portail a ses propres panneaux : les
@@ -41,21 +42,27 @@ const ONGLETS = [
   { code: "DEMANDES", label: "Demandes" },
 ];
 
-export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes }) {
+export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], visuel }) {
   const [onglet, setOnglet] = useState("ACCUEIL");
   const avis = documents.filter((d) => d.categorie === "AVIS").slice(0, 3);
   const soldeTotal = proprietes.reduce((t, p) => t + soldeUnite(p.unite), 0);
   const ouvertes = demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte).length;
+  // En tête : son bâtiment sous le ciel du moment, ses unités marquées d'un 📍
+  const siennes = new Set(proprietes.map((p) => p.unite.id));
+  const infos = Object.fromEntries(rue.flatMap((b) => b.logements.map((u) => [u.id, siennes.has(u.id) ? { etat: "OK", vous: true, texte: "Votre unité" } : { etat: "OK", texte: "" }])));
+  const unites = proprietes.map((p) => `${p.unite.type === "LOGEMENT" ? "Unité" : libelle(TYPES_UNITE, p.unite.type)} ${p.unite.numero}${p.unite.batiment ? ` · ${p.unite.batiment.nom}` : ""}`);
+  const puces = [
+    soldeTotal > 0.005 ? `💳 ${argent(soldeTotal)} à payer` : "✅ Compte à jour",
+    ...(ouvertes ? [`🛠️ ${ouvertes} demande${ouvertes > 1 ? "s" : ""} en cours`] : []),
+    ...(avis.length ? [`📣 ${avis.length} avis récent${avis.length > 1 ? "s" : ""}`] : []),
+  ];
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
-      <div className="conteneur-page">
-        <BandeauSection icone="🏢" titre={`Bonjour ${coproprietaire.nom}`} sousTitre={`${entreprise.nom} · Espace copropriétaire`}>
-          {(entreprise.telephone || entreprise.courriel) && (
-            <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 12.5, margin: "6px 0 0" }}>
-              Administration : {[entreprise.telephone, entreprise.courriel].filter(Boolean).join(" · ")}
-            </p>
-          )}
-        </BandeauSection>
+      <div className="portail-page">
+        <EnTetePortail
+          entreprise={entreprise} espace="Espace copropriétaire" visuel={{ ...visuel, prenom: String(coproprietaire.nom || "").trim().split(/\s+/)[0] }}
+          badge="🏢 ESPACE COPROPRIÉTAIRE" phrase={unites.length ? unites.join(" · ") : "Votre espace copropriétaire."} puces={puces}
+          scene={rue.length > 0 && <RueIllustree immeubles={rue} infos={infos} moment={visuel.moment} saison={visuel.saison} hauteurMax={220} />}
+        />
 
         <div className="grille-trois" style={{ marginBottom: 20 }}>
           <CarteChiffre
@@ -76,7 +83,6 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
           <Icone nom="cadenas" taille={14} couleur="var(--text-muted)" /> Ce lien vous est personnel : ne le partagez pas.
         </p>
       </div>
-    </div>
   );
 }
 
@@ -293,7 +299,7 @@ function NouvelleDemande({ proprietes, jeton, onFini, onAnnuler }) {
   }
 
   return (
-    <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
+    <div style={{ ...stylePanneau, border: "1.5px solid var(--marque)" }}>
       <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Nouvelle demande" sousTitre="Décrivez le problème : l'administration vous répondra ici." />
       <ChampsFormulaire champs={champs} valeurs={valeurs} maj={maj} />
       <label style={labelStyle}>Photos (jusqu'à 6)</label>
