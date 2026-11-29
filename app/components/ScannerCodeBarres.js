@@ -14,7 +14,8 @@ const FORMATS_NATIFS = ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_12
 // USB/Bluetooth, qui se comporte comme un clavier.
 // onDetecte peut rendre un message (texte) : le code lu ne convient pas, la
 // caméra reste ouverte et le message s'affiche. consigne : texte sous l'image.
-export default function ScannerCodeBarres({ titre = "Scanner un code", consigne, onDetecte, onFermer }) {
+// actionSecondaire { libelle, onClick } : bouton au bas de la fenêtre.
+export default function ScannerCodeBarres({ titre = "Scanner un code", consigne, actionSecondaire, onDetecte, onFermer }) {
   const videoRef = useRef(null);
   const [erreur, setErreur] = useState("");
   const [saisie, setSaisie] = useState("");
@@ -139,6 +140,16 @@ export default function ScannerCodeBarres({ titre = "Scanner un code", consigne,
           />
           <button type="submit" className="bouton-3d" style={{ padding: "0 16px", borderRadius: 8, fontWeight: 700, fontSize: 13 }}>OK</button>
         </form>
+        {actionSecondaire && (
+          <button
+            type="button"
+            onClick={actionSecondaire.onClick}
+            className="bouton-3d-sombre"
+            style={{ width: "100%", marginTop: 10, padding: "12px", borderRadius: 8, fontWeight: 700, fontSize: 13.5 }}
+          >
+            {actionSecondaire.libelle}
+          </button>
+        )}
       </div>
     </div>
   );

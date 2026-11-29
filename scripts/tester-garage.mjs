@@ -16,7 +16,7 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
-const { nivDepuisCode } = await import("../lib/vehicules.js");
+const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -126,6 +126,15 @@ test("NIV scanné : code-barres de la porte, préfixe I, code 2D", () => {
   assert.equal(nivDepuisCode("WVWZZZ1JZXW000001"), "WVWZZZ1JZXW000001");
   assert.equal(nivDepuisCode("0123456789012"), null);
   assert.equal(nivDepuisCode("ABCDEFGHIJKLMNOPQRSTU"), null);
+});
+
+test("NIV photographié : texte de la plaquette avec ses erreurs de lecture", () => {
+  assert.deepEqual(nivDepuisTexte("1HGCM82633A004352"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("1HG CM8 2633 AOO4352"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("IHGCM82633A0O4352"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("MADE IN CANADA\n1HGCM8263\n3A004352"), { niv: "1HGCM82633A004352", controle: true });
+  assert.deepEqual(nivDepuisTexte("1HGCM82634A004352"), { niv: "1HGCM82634A004352", controle: false });
+  assert.equal(nivDepuisTexte("AIRBAG SRS"), null);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

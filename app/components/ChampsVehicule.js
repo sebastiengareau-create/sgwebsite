@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { LONGUEUR_NIV, LONGUEUR_MAX_PLAQUE, nettoyerNiv, nettoyerPlaque, validerNiv, nivDepuisCode } from "@/lib/vehicules";
 import ScannerCodeBarres from "./ScannerCodeBarres";
+import PhotoNiv from "./PhotoNiv";
 import { estVr, LIBELLE_VERSION } from "@/lib/client";
 
 // Formulaire du dossier véhicule, réutilisé partout (création client, fiche
 // client, nouveau bon). Quatre listes en cascade — année → marque → modèle →
 // version — alimentées par /api/vehicules/catalogue, chacune avec « Autre… »
 // pour entrer une valeur absente du catalogue ; puis le NIV (exactement 17
-// caractères, décodable — tapé ou scanné à la caméra du téléphone, puis
+// caractères, décodable — tapé, scanné à la caméra du téléphone (code-barres
+// de la porte) ou lu sur la photo de la plaquette du pare-brise, puis
 // décodé tout seul), la plaque et le kilométrage.
 //
 // valeur : { annee, marque, modele, version, niv, plaque, kilometrage } —
@@ -36,6 +38,7 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
   const [versions, setVersions] = useState(null);
   const [decodage, setDecodage] = useState({ enCours: false, message: "" });
   const [scannerOuvert, setScannerOuvert] = useState(false);
+  const [photoOuverte, setPhotoOuverte] = useState(false);
 
   useEffect(() => {
     chargerListe({}).then((d) => setAnnees(d?.annees || []));
@@ -110,6 +113,12 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
     decoderNiv(niv);
   }
 
+  function nivPhotographie(niv) {
+    setPhotoOuverte(false);
+    maj({ niv });
+    decoderNiv(niv);
+  }
+
   const verifNiv = validerNiv(v.niv);
   const nivComplet = nettoyerNiv(v.niv).length === LONGUEUR_NIV && !verifNiv.erreur;
 
@@ -180,7 +189,7 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
           onClick={() => setScannerOuvert(true)}
           className="bouton-3d-sombre"
           style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap" }}
-          title="Scanner le code-barres du NIV avec la caméra"
+          title="Scanner le NIV avec la caméra : code-barres de la porte ou plaquette du pare-brise"
           aria-label="Scanner le NIV"
         >
           📷 Scanner
@@ -203,10 +212,15 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
         <ScannerCodeBarres
           titre="Scanner le NIV"
           consigne="Vise le code-barres de l'étiquette dans le cadre de la porte du conducteur (ou le code du pare-brise, du certificat d'immatriculation)."
+          actionSecondaire={{
+            libelle: "🔤 Pas de code-barres ? Photographier la plaquette du pare-brise",
+            onClick: () => { setScannerOuvert(false); setPhotoOuverte(true); },
+          }}
           onDetecte={nivScanne}
           onFermer={() => setScannerOuvert(false)}
         />
       )}
+      {photoOuverte && <PhotoNiv onNiv={nivPhotographie} onFermer={() => setPhotoOuverte(false)} />}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <div style={{ flex: "0 1 180px", minWidth: 0 }}>
