@@ -6,6 +6,7 @@
 // la plateforme du TAL ; la fiche reprend les données du bail dans l'ordre
 // du formulaire, avec un bouton « Copier » par case ; le PDF signé se dépose
 // ensuite ici (documents du bail, catégorie BAIL_TAL, visible au locataire).
+// Mode côte à côte (fiche à gauche, plateforme à droite) : tal/CoteACote.js.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -138,7 +139,11 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
             Le formulaire du TAL, toujours à jour, s'achète et se remplit en ligne. Chaque partie signe à partir de son courriel.
             Le TAL ne garde le bail que {JOURS_CONSERVATION_TAL} jours : télécharge-le et dépose-le ici dès qu'il est signé.
           </p>
-          <BoutonContour href={URL_BAIL_TAL} target="_blank" icone="globe">Ouvrir la plateforme du TAL ↗</BoutonContour>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <BoutonContour href={`/immobilier/baux/${bail.id}/tal`} icone="globe">Remplir côte à côte</BoutonContour>
+            <a href={URL_BAIL_TAL} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 13 }}>ou ouvrir la plateforme dans un onglet ↗</a>
+          </div>
+          <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Côte à côte : la fiche à gauche, avec le menu, et la plateforme du TAL à droite — copier, coller, puis déposer le bail signé, sans changer d'onglet.</p>
           <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>2</span> Recopier les renseignements du bail</p>
           <Fiche bail={bail} officiel={officiel} locateur={locateur} />
           <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>3</span> Déposer le bail signé</p>
@@ -216,7 +221,7 @@ function FormulaireRempli({ bail, officiel, locateur, onFini }) {
 }
 
 // La fiche à recopier, section par section
-function Fiche({ bail, officiel, locateur }) {
+export function Fiche({ bail, officiel, locateur }) {
   const sections = ficheBailTal({ bail, entreprise: locateur, locateur: locateur.fiche, loyerAncien: officiel.loyerAncien });
   const { vides, alertes } = manquesFiche(sections);
   const [ouvert, setOuvert] = useState(true);
@@ -263,7 +268,7 @@ function Fiche({ bail, officiel, locateur }) {
 
 // Dépôt du PDF : dans les documents du bail, catégorie BAIL_TAL ; s'il
 // n'est pas encore signé, signature demandée en ligne aux parties
-function Depot({ bail, onFini }) {
+export function Depot({ bail, onFini }) {
   const router = useRouter();
   const [fichier, setFichier] = useState(null);
   const [date, setDate] = useState(aujourdhui());

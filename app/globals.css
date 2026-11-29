@@ -335,6 +335,32 @@ a { color: inherit; }
 }
 .bouton-copier:disabled { cursor: default; }
 
+/* Fiche dans une colonne étroite (mode côte à côte) : libellé au-dessus de
+   la valeur, même sur un grand écran */
+@media (min-width: 700px) {
+  .fiche-etroite .ligne-fiche { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "libelle copier" "valeur copier"; }
+  .fiche-etroite .ligne-fiche > .libelle { font-size: 12px; }
+}
+
+/* Bail officiel du TAL côte à côte (app/immobilier/baux/[id]/tal) : fiche à
+   gauche, zone de droite où se pose la fenêtre de la plateforme du TAL */
+.cote-a-cote { padding: 16px; box-sizing: border-box; width: 100%; max-width: 520px; margin: 0 auto; }
+.cote-a-cote-zone { display: none; }
+.etape-cote { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface-alt); }
+.titre-etape-cote { font-size: 14px; font-weight: 800; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.numero-cote { width: 22px; height: 22px; border-radius: 999px; background: var(--accent); color: #221f18; font-size: 12.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.avis-cote { font-size: 13px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+@media (min-width: 1000px) {
+  .cote-a-cote { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 16px; max-width: none; align-items: start; }
+  .cote-a-cote-zone {
+    display: flex; position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+    align-items: center; justify-content: center; padding: 24px;
+    border: 2px dashed var(--border); border-radius: 14px; background: var(--surface-alt);
+  }
+  .cote-a-cote-carte { max-width: 420px; text-align: center; }
+  .cote-ecran-etroit { display: none; }
+}
+
 /* Plan d'un immeuble (Immobilier) : une case par logement, par étage */
 .plan-immeuble { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
 .case-logement { transition: border-color 0.15s, transform 0.15s; }
