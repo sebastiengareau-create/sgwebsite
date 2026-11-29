@@ -245,7 +245,7 @@ export default function ClientDetailClient({ client, peutRedigerLettre, comptesT
               return (
                 <div key={annee} style={{ marginTop: 14 }}>
                   <TitreGroupe couleur="var(--marque, var(--accent))" droite={<span style={{ fontSize: 12.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{bons.length} bon{bons.length > 1 ? "s" : ""}{facture ? ` · ${argent(facture)}` : ""}</span>}>{annee}</TitreGroupe>
-                  <div style={{ display: "grid", gap: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
                     {bons.map((b) => {
                       const etat = etatBon(b);
                       return (

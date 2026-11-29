@@ -10,10 +10,13 @@ import { ligneVille } from "@/lib/adresse";
 import { etatEcheance } from "@/lib/echeance";
 import { formaterTelephone } from "@/lib/telephone";
 import { argent } from "@/lib/format";
+import HeroRue from "../../../components/HeroRue";
+import LivraisonFournisseur from "./LivraisonFournisseur";
+import { anneeFacture, phraseFournisseur } from "@/lib/fournisseurVisuel";
 
 const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 
-export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpayees, enRetard = 0, nbEnRetard = 0, achatsAnnee = 0, nbAchatsAnnee = 0 }) {
+export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpayees, enRetard = 0, nbEnRetard = 0, achatsAnnee = 0, nbAchatsAnnee = 0, parAnnee = [], enRoute = 0, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const [modeEdition, setModeEdition] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -74,37 +77,44 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
     fournisseur.telephone && { href: `tel:${fournisseur.telephone.replace(/[^\d+]/g, "")}`, icone: "telephone", label: "Appeler" },
     fournisseur.courriel && { href: `mailto:${fournisseur.courriel}`, icone: "courriel", label: "Écrire" },
   ].filter(Boolean);
-  const couleurProfil = fournisseur.actif ? "var(--bleu)" : "var(--text-muted)";
+  // Historique : ses factures récentes, regroupées par année (totaux de
+  // l'année sur toutes ses factures)
+  const annees = [];
+  for (const d of fournisseur.depenses) {
+    const a = anneeFacture(d.dateFacture);
+    if (annees.at(-1)?.annee !== a) annees.push({ annee: a, factures: [], totaux: parAnnee.find((x) => x.annee === a) });
+    annees.at(-1).factures.push(d);
+  }
 
   return (
     <div className="conteneur-page">
       <Link href="/gerant/fournisseurs" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux fournisseurs</Link>
 
-      {/* Carte profil */}
-      <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: "20px 20px 20px 24px", marginTop: 10, marginBottom: 14 }}>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleurProfil }} />
-        <span style={{ position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: couleurProfil, opacity: 0.08 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: TEINTES.bleu.fond, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: TEINTES.bleu.couleur, flexShrink: 0 }}>
-            {fournisseur.nom.charAt(0).toUpperCase()}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.01em" }}>{fournisseur.nom}</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
-              {fournisseur.numero && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", marginRight: 6 }}>#{fournisseur.numero}</span>}
-              Fournisseur depuis le {dateCourte(fournisseur.creeLe)}
+      {/* En-tête : son entrepôt, son camion et notre local, sous le ciel du moment */}
+      <div style={{ marginTop: 10, marginBottom: 14 }}>
+        {visuel ? (
+          <HeroRue
+            visuel={visuel} titre={fournisseur.nom}
+            badge={`🚚 FOURNISSEUR${fournisseur.numero ? ` · #${fournisseur.numero}` : ""}`}
+            phrase={phraseFournisseur({ soldeDu, nbImpayees, enRetard, nbEnRetard, achatsAnnee, enRoute })}
+            puces={[
+              soldeDu > 0.005 ? `💳 ${argent(soldeDu)} à payer` : "✅ Compte à jour",
+              nbEnRetard > 0 && `⏰ ${nbEnRetard} en retard`,
+              `🧾 ${argent(achatsAnnee)} cette année`,
+              enRoute > 0 && `🚚 ${enRoute} commande${enRoute > 1 ? "s" : ""} en route`,
+              !fournisseur.actif && "⛔ Désactivé",
+              `📅 Fournisseur depuis le ${dateCourte(fournisseur.creeLe)}`,
+            ].filter(Boolean)}
+            scene={<LivraisonFournisseur fournisseur={fournisseur} enRoute={enRoute} visuel={visuel} nomEntreprise={nomEntreprise} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+              {contacts.map((c, i) => <a key={c.label} href={c.href} className={`contact-ciel${i === 0 ? " plein" : ""}`}><Icone nom={c.icone} taille={16} /> {c.label}</a>)}
+              <Link href={`/secretaire/inventaire/commandes?fournisseur=${fournisseur.id}`} className="contact-ciel"><Icone nom="panier" taille={16} /> Commander</Link>
+              {!modeEdition && <button type="button" className="contact-ciel" onClick={() => setModeEdition(true)}><Icone nom="crayon" taille={16} /> Modifier</button>}
             </div>
-            {!fournisseur.actif && (
-              <div style={{ marginTop: 6 }}>
-                <Pastille couleur="var(--danger)" fond="var(--danger-fond)">Désactivé</Pastille>
-              </div>
-            )}
-          </div>
-        </div>
-        {contacts.length > 0 && (
-          <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${contacts.length}, 1fr)`, gap: 8, marginTop: 16 }}>
-            {contacts.map((c) => <BoutonAction key={c.label} href={c.href} icone={c.icone}>{c.label}</BoutonAction>)}
-          </div>
+          </HeroRue>
+        ) : (
+          <div style={{ ...stylePanneau, fontSize: 21, fontWeight: 800 }}>{fournisseur.nom}</div>
         )}
       </div>
 
@@ -181,28 +191,35 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
 
           <div style={stylePanneau}>
             <TitrePanneau
-              icone="presse" teinte={TEINTES.ambre} titre="Factures récentes"
-              sousTitre={fournisseur.depenses.length === 0 ? "Aucune facture encore." : `Les ${fournisseur.depenses.length} plus récentes`}
+              icone="presse" teinte={TEINTES.ambre} titre="Historique des achats"
+              sousTitre={fournisseur.depenses.length === 0 ? "Aucune facture encore." : `Ses ${fournisseur.depenses.length} factures les plus récentes, par année`}
             />
-            {fournisseur.depenses.map((d, i) => {
-              const payee = d.statut === "PAYEE";
-              const etat = etatEcheance(d);
-              const couleur = payee ? "var(--success)" : etat?.enRetard ? "var(--danger)" : "var(--avertissement)";
-              const fond = payee ? "var(--success-fond)" : etat?.enRetard ? "var(--danger-fond)" : "var(--avertissement-fond)";
-              return (
-                <Link key={d.id} href={`/gerant/comptabilite/comptes-a-payer/${d.id}`} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--text)", padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.description}</div>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 3 }}>
-                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Facture du {dateCourte(d.dateFacture)}</span>
-                      <Pastille couleur={couleur} fond={fond}>{payee ? "Payée" : (etat?.texte || "Impayée")}</Pastille>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(d.montant)}</span>
-                  <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
-                </Link>
-              );
-            })}
+            {annees.map(({ annee, factures, totaux }) => (
+              <div key={annee} style={{ marginTop: 14 }}>
+                <TitreGroupe couleur="var(--marque, var(--accent))" droite={totaux && <span style={{ fontSize: 12.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{totaux.nb} facture{totaux.nb > 1 ? "s" : ""} · {argent(totaux.total)}</span>}>{annee}</TitreGroupe>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
+                  {factures.map((d) => {
+                    const payee = d.statut === "PAYEE";
+                    const etat = etatEcheance(d);
+                    const couleur = payee ? "var(--success)" : etat?.enRetard ? "var(--danger)" : "var(--avertissement)";
+                    const fond = payee ? "var(--success-fond)" : etat?.enRetard ? "var(--danger-fond)" : "var(--avertissement-fond)";
+                    return (
+                      <Link key={d.id} href={`/gerant/comptabilite/comptes-a-payer/${d.id}`} className="ligne-bon-client" style={{ "--teinte": couleur }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.description}</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 3 }}>
+                            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Facture du {dateCourte(d.dateFacture)}</span>
+                            <Pastille couleur={couleur} fond={fond}>{payee ? "Payée" : (etat?.texte || "Impayée")}</Pastille>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(d.montant)}</span>
+                        <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 16 }}>

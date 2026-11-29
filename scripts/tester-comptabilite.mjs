@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { achatsParAnnee, phraseFournisseur } = await import("../lib/fournisseurVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
@@ -103,6 +104,22 @@ test("un conseil par mois, chacun avec son lien", () => {
   for (const c of CONSEILS_MOIS_COMPTA) {
     assert.ok(c.texte && c.href && c.lien);
   }
+});
+
+test("fournisseur : achats par année, la plus récente d'abord", () => {
+  const annees = achatsParAnnee([
+    { dateFacture: "2026-03-10T12:00:00Z", montant: 100 },
+    { dateFacture: "2025-12-31T12:00:00Z", montant: 40 },
+    { dateFacture: "2026-11-02T12:00:00Z", montant: 250.5 },
+    { dateFacture: "2026-01-01T12:00:00Z", montant: 9.5 },
+  ]);
+  assert.deepEqual(annees, [{ annee: "2026", nb: 3, total: 360 }, { annee: "2025", nb: 1, total: 40 }]);
+});
+
+test("fournisseur : phrase de l'en-tête", () => {
+  assert.equal(t(phraseFournisseur({ soldeDu: 1200, nbImpayees: 3, enRetard: 450, nbEnRetard: 1, enRoute: 2 })), "1 200,00 $ à payer, dont 450,00 $ en retard (1 facture). 2 commandes en route.");
+  assert.equal(t(phraseFournisseur({ soldeDu: 300, nbImpayees: 2 })), "300,00 $ à payer (2 factures), rien en retard.");
+  assert.equal(t(phraseFournisseur({ achatsAnnee: 5400, enRoute: 1 })), "Compte à jour · 5 400,00 $ d'achats depuis le 1er janvier. 1 commande en route.");
 });
 
 console.log(`\n${reussis} tests réussis`);

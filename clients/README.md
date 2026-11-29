@@ -502,6 +502,18 @@ on décide quand et à qui une modification s'applique.
   seulement si le chiffre de contrôle concorde, jamais un bout de texte
   collé ; O et Q lus pour 0, I pour 1, positions 9 et 15 à 17 en chiffres)
   et confirmé avant d'être inscrit.
+- **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : en tête, sous le
+  ciel du moment (`LivraisonFournisseur.js`), son **entrepôt** (toit en dents
+  de scie, enseigne à son nom dans une couleur tirée de son identifiant,
+  `couleurFournisseur`), notre local à la couleur de la déclinaison et, entre
+  les deux, **son camion** : sur la route avec le nombre de commandes
+  envoyées pas encore reçues, sinon garé à son quai ; un clic ouvre ses
+  commandes. Nom, phrase (à payer, dont en retard, sinon achats de l'année ;
+  commandes en route — `phraseFournisseur`, `lib/fournisseurVisuel.js`,
+  vérifié par `npm run test:comptabilite`), puces et boutons Appeler,
+  Écrire, Commander, Modifier ; **historique des achats** par année (nombre
+  de factures et total de l'année sur toutes ses factures, `achatsParAnnee`),
+  chaque facture bordée de la couleur de son état (payée, due, en retard).
 - **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
   client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
   aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que
