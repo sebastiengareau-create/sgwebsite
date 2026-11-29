@@ -186,10 +186,10 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
         />
         <button
           type="button"
-          onClick={() => setScannerOuvert(true)}
+          onClick={() => setPhotoOuverte(true)}
           className="bouton-3d-sombre"
           style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap" }}
-          title="Scanner le NIV avec la caméra : code-barres de la porte ou plaquette du pare-brise"
+          title="Lire le NIV avec la caméra : plaquette du pare-brise ou code-barres de la porte"
           aria-label="Scanner le NIV"
         >
           📷 Scanner
@@ -213,14 +213,23 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
           titre="Scanner le NIV"
           consigne="Vise le code-barres de l'étiquette dans le cadre de la porte du conducteur (ou le code du pare-brise, du certificat d'immatriculation)."
           actionSecondaire={{
-            libelle: "🔤 Pas de code-barres ? Photographier la plaquette du pare-brise",
+            libelle: "🔤 Lire plutôt la plaquette du pare-brise",
             onClick: () => { setScannerOuvert(false); setPhotoOuverte(true); },
           }}
           onDetecte={nivScanne}
           onFermer={() => setScannerOuvert(false)}
         />
       )}
-      {photoOuverte && <PhotoNiv onNiv={nivPhotographie} onFermer={() => setPhotoOuverte(false)} />}
+      {photoOuverte && (
+        <PhotoNiv
+          onNiv={nivPhotographie}
+          onFermer={() => setPhotoOuverte(false)}
+          actionSecondaire={{
+            libelle: "▥ Lire plutôt le code-barres de la porte",
+            onClick: () => { setPhotoOuverte(false); setScannerOuvert(true); },
+          }}
+        />
+      )}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <div style={{ flex: "0 1 180px", minWidth: 0 }}>

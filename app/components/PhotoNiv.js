@@ -11,12 +11,14 @@ import { LONGUEUR_NIV, nettoyerNiv, nivDepuisTexte, validerNiv } from "@/lib/veh
 // dans le téléphone, agrandie, en noir et blanc, à l'endroit et inversée
 // (plaquette foncée, caractères pâles). Le NIV lu s'affiche, modifiable, et
 // n'est inscrit qu'une fois confirmé. Sans caméra en direct : photo ordinaire.
+// actionSecondaire { libelle, onClick } : bouton au bas de la fenêtre (le
+// code-barres de la porte, dans le formulaire du véhicule).
 const CARACTERES_LUS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789IOQ"; // I, O, Q corrigés en 1 et 0
 // Bande à viser, en fraction du cadre de la vidéo
 const BANDE = { x: 0.05, y: 0.4, l: 0.9, h: 0.2 };
 const MARGE = 0.35; // marge lue autour de la bande, en fraction de sa hauteur
 
-export default function PhotoNiv({ onNiv, onFermer }) {
+export default function PhotoNiv({ onNiv, onFermer, actionSecondaire }) {
   const videoRef = useRef(null);
   const cadreRef = useRef(null);
   const fluxRef = useRef(null);
@@ -197,6 +199,11 @@ export default function PhotoNiv({ onNiv, onFermer }) {
             📸 Prendre la photo
             <input type="file" accept="image/*" capture="environment" onChange={photoChoisie} style={{ display: "none" }} />
           </label>
+        )}
+        {enVisee && actionSecondaire && (
+          <button type="button" onClick={actionSecondaire.onClick} className="bouton-3d-sombre" style={{ ...boutonLarge, marginTop: 10, fontSize: 13 }}>
+            {actionSecondaire.libelle}
+          </button>
         )}
       </div>
     </div>

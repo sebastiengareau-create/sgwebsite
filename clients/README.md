@@ -485,12 +485,14 @@ on décide quand et à qui une modification s'applique.
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
 - **NIV scanné au téléphone** (formulaire du véhicule, `ChampsVehicule.js`) :
-  bouton « 📷 Scanner » à côté du NIV — la caméra lit le code-barres de
-  l'étiquette du cadre de porte (code 39, préfixe « I » enlevé), le code du
+  bouton « 📷 Scanner » à côté du NIV — ouvre d'abord la plaquette du
+  pare-brise (bande à viser, plus bas), avec « Lire plutôt le code-barres de
+  la porte » : la caméra lit alors le code-barres de l'étiquette du cadre de
+  porte (code 39, préfixe « I » enlevé), le code du
   pare-brise ou du certificat (Data Matrix, QR, PDF417) ; le NIV en est tiré
   (`nivDepuisCode`, `lib/vehicules.js`, vérifié par `npm run test:garage`)
   puis décodé tout seul. Un autre code laisse la caméra ouverte avec un
-  message. Sans code-barres, « Photographier la plaquette du pare-brise »
+  message (« Lire plutôt la plaquette du pare-brise » y ramène). La plaquette
   (`PhotoNiv.js`) : caméra en direct avec une **bande à viser**, seule la
   bande est lue (le reste du pare-brise donnait de faux NIV) — par Google
   Cloud Vision (`/api/vehicules/niv/photo`, clé de Google — adresses, API
