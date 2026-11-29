@@ -438,6 +438,19 @@ on décide quand et à qui une modification s'applique.
   prend la couleur et la silhouette de la déclinaison (`secteurMarque` :
   atelier orange du garage, VR dorés du Premium, grange de la Ferme, plex
   de l'Immobilier, tours de la Copropriété).
+- **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
+  `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
+  En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond
+  et silhouette du bandeau de la déclinaison, logo sur tuile blanche, nom,
+  date du jour et moment au Québec ; un clic ramène à l'accueil) ; chaque
+  lien a son icône sur une tuile de la couleur de son groupe
+  (`COULEURS_GROUPES`, `MenuNavigation.js` — Accueil dans la couleur de la
+  déclinaison, Administrateur à part), le lien actif est plein dans la
+  couleur de la déclinaison, l'avatar aussi. Bande du haut translucide,
+  soulignée du dégradé de la déclinaison, avec la section où l'on est et la
+  tuile de son lien (`TitreEntete.js`) ; au téléphone, bouton du menu au
+  dégradé de la déclinaison et tiroir rendu dans `<body>` (la bande floutée
+  ferait sinon le cadre des éléments fixes).
 - **Écran de connexion de démonstration** (réglage `ecranDemo` du profil,
   modèle de base et démos des déclinaisons) : « DÉMO » dans le haut ; chaque
   démo est indépendante, sans liste ni lien vers les autres déclinaisons.

@@ -18,7 +18,7 @@ const ALLUMEES = [[0, 0, 0], [0, 1, 1], [1, 0, 2], [1, 1, 0], [2, 1, 0], [3, 0, 
 // Tours en copropriété : [x, largeur, hauteur]
 const TOURS = [[4, 52, 70], [62, 44, 92], [112, 60, 58], [178, 46, 84], [230, 56, 66], [292, 40, 78]];
 
-const FONDS = {
+export const FONDS = {
   immobilier: "linear-gradient(118deg, #22195a 0%, #4f3398 38%, #9a4a9c 70%, #ec8a5c 100%)",
   copropriete: "linear-gradient(118deg, #0d2350 0%, #1d4d98 40%, #2b86c4 72%, #5cc4c4 100%)",
   ferme: "linear-gradient(118deg, #10301a 0%, #2a5e2c 38%, #5f9a3e 70%, #e0b04f 100%)",
@@ -136,6 +136,16 @@ function SilhouetteAtelier({ vr }) {
   );
 }
 
+// Silhouette d'une variante seule (viewBox 0 0 332 100) — aussi dans la
+// carte de l'entreprise en tête du menu (CarteEntreprise.js)
+export function SilhouetteSecteur({ variante }) {
+  if (variante === "copropriete") return <SilhouetteTours />;
+  if (variante === "ferme") return <SilhouetteFerme />;
+  if (variante === "garage") return <SilhouetteAtelier />;
+  if (variante === "premium") return <SilhouetteAtelier vr />;
+  return <SilhouettePlex />;
+}
+
 export default function BandeauBatiments({ icone, titre, sousTitre, children, variante = "immobilier" }) {
   return (
     <div style={{
@@ -152,7 +162,7 @@ export default function BandeauBatiments({ icone, titre, sousTitre, children, va
           <mask id={`masque-${variante}`}><rect x="0" y="0" width="332" height="100" fill={`url(#fondu-${variante})`} /></mask>
         </defs>
         <g mask={`url(#masque-${variante})`}>
-          {variante === "copropriete" ? <SilhouetteTours /> : variante === "ferme" ? <SilhouetteFerme /> : variante === "garage" ? <SilhouetteAtelier /> : variante === "premium" ? <SilhouetteAtelier vr /> : <SilhouettePlex />}
+          <SilhouetteSecteur variante={variante} />
         </g>
       </svg>
       <div style={{ position: "relative" }}>

@@ -11,6 +11,11 @@ import Cloche from "./Cloche";
 import AssistantSG from "./AssistantSG";
 import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { destinatairesPermis } from "@/lib/documentsServeur";
+import TitreEntete from "./TitreEntete";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+
+// Date du jour au Québec, pour la carte de l'entreprise du menu : « sam. 28 novembre »
+const dateDuJour = () => new Intl.DateTimeFormat("fr-CA", { weekday: "short", day: "numeric", month: "long", timeZone: "America/Toronto" }).format(new Date());
 
 // Chaque section "empruntable" (configurable dans Administrateur → Rôles et
 // accès), avec son lien et son icône — évite de dupliquer cette liste dans
@@ -94,22 +99,23 @@ export default async function EnTete({ nom, role }) {
 
   if (estEmploye || accesNotifications) liens.push({ href: "/notifications", label: "Notifications", icone: "cloche", groupe: "Accueil", badge: nbNonLues });
 
-  if (estSuperAdmin) liens.push({ href: "/gerant/administrateur", label: "Administrateur", icone: "bouclier", groupe: "Configuration", accent: true });
+  if (estSuperAdmin) liens.push({ href: "/gerant/administrateur", label: "Administrateur", icone: "bouclier", groupe: "Configuration", accent: true, couleur: "#d97706" });
+
+  // Couleurs de la déclinaison : --marque et --marque-degrade (app/layout.js)
+  const date = dateDuJour();
+  const { moment } = momentQuebec();
 
   return (
-    <div style={{ borderBottom: "1px solid var(--border)", position: "sticky", top: 0, zIndex: 20, background: "var(--bg)" }}>
+    <div className="entete-app">
       <MinuteurInactivite />
-      <BarreLaterale liens={liens} nomEntreprise={nomEntreprise} version={versionEnLigne()} nom={nom} role={labelRole} />
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 16px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <BarreLaterale liens={liens} nomEntreprise={nomEntreprise} version={versionEnLigne()} nom={nom} role={labelRole} date={date} moment={moment} />
+      <div className="entete-barre" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <div className="cacher-sur-bureau">
-            <MenuHamburger liens={liens} version={versionEnLigne()} nomEntreprise={nomEntreprise} nom={nom} role={labelRole} />
+            <MenuHamburger liens={liens} version={versionEnLigne()} nomEntreprise={nomEntreprise} nom={nom} role={labelRole} date={date} moment={moment} />
           </div>
-          <LogoClient alt={nomEntreprise} width={72} height={48} />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>{nom}</div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{labelRole}</div>
-          </div>
+          <span className="cacher-sur-bureau" style={{ flexShrink: 0 }}><LogoClient alt={nomEntreprise} width={56} height={38} /></span>
+          <TitreEntete liens={liens} nom={nom} role={labelRole} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <AssistantSG />

@@ -9,12 +9,40 @@ import { Icone } from "./StyleSection";
 // EnTete.js) ; un groupe sans lien permis n'apparaît pas.
 export const ORDRE_GROUPES = ["Accueil", "Équipe", "Opérations", "Achats et stock", "Finances", "Configuration"];
 
+// Couleur des tuiles d'icône de chaque groupe ; l'Accueil prend celle de la
+// déclinaison (--marque, posée par EnTete.js). Un lien peut avoir la sienne
+// (couleur), ex. Administrateur.
+export const COULEURS_GROUPES = {
+  Accueil: "var(--marque, #e07338)",
+  "Équipe": "#3b82f6",
+  "Opérations": "#f59e0b",
+  "Achats et stock": "#10b981",
+  Finances: "#8b5cf6",
+  Configuration: "#64748b",
+};
+export const couleurLien = (l) => l?.couleur || COULEURS_GROUPES[l?.groupe || "Accueil"] || COULEURS_GROUPES.Accueil;
+
+// Icône sur sa tuile de couleur
+export function TuileMenu({ lien, taille = 26 }) {
+  return (
+    <span className="menu-tuile" style={{ "--tuile": couleurLien(lien), width: taille, height: taille, borderRadius: Math.round(taille / 3.1) }}>
+      <Icone nom={lien.icone} taille={Math.round(taille * 0.55)} couleur="#fff" />
+    </span>
+  );
+}
+
 // Lien actif = le plus long préfixe correspondant (ex. /secretaire/clients
 // plutôt que /secretaire quand on est sur la fiche d'un client)
+// Pages hors du menu rattachées à leur section (ex. un bon : /bons/…)
+const RATTACHEES = [["/bons/", "/secretaire"]];
+
 export function lienActif(liens, pathname) {
-  return liens
+  const direct = liens
     .filter((l) => pathname === l.href || pathname.startsWith(`${l.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  if (direct) return direct;
+  const parent = RATTACHEES.find(([prefixe]) => pathname.startsWith(prefixe))?.[1];
+  return liens.some((l) => l.href === parent) ? parent : undefined;
 }
 
 export default function MenuNavigation({ liens, actif, onNaviguer }) {
@@ -23,10 +51,10 @@ export default function MenuNavigation({ liens, actif, onNaviguer }) {
     .filter((g) => g.liens.length > 0);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {groupes.map((g) => (
         <div key={g.titre} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)", padding: "0 12px 4px" }}>
+          <div className="menu-groupe" style={{ "--tuile": COULEURS_GROUPES[g.titre] }}>
             {g.titre}
           </div>
           {g.liens.map((l) => {
@@ -39,10 +67,10 @@ export default function MenuNavigation({ liens, actif, onNaviguer }) {
                 aria-current={estActif ? "page" : undefined}
                 className={`menu-lien${estActif ? " actif" : ""}${l.accent ? " accentue" : ""}`}
               >
-                <Icone nom={l.icone} taille={18} couleur={estActif ? "var(--accent-ombre)" : l.accent ? "var(--accent-ombre)" : "var(--text-muted)"} />
+                <TuileMenu lien={l} />
                 <span style={{ flex: 1, minWidth: 0 }}>{l.label}</span>
                 {l.badge > 0 && (
-                  <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--danger)", color: "#fff", fontSize: 11.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+                  <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--danger)", color: "#fff", fontSize: 11.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", boxShadow: estActif ? "0 0 0 2px rgba(255,255,255,0.7)" : "none" }}>
                     {l.badge > 99 ? "99+" : l.badge}
                   </span>
                 )}
@@ -60,7 +88,7 @@ export function CarteUtilisateur({ nom, role, onDeconnexion, version }) {
   return (
     <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, marginTop: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 8px" }}>
-        <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: "50%", background: "rgba(232,163,61,0.16)", color: "var(--accent-ombre)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>
+        <span className="avatar-marque" style={{ flexShrink: 0, width: 36, height: 36, fontSize: 15 }}>
           {(nom || "?").charAt(0).toUpperCase()}
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>

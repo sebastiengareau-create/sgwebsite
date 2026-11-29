@@ -6,7 +6,9 @@ import { FournisseurTextos } from "./components/ContexteTextos";
 import { envoiDirectActif } from "@/lib/textosAuto";
 import "./globals.css";
 import { image } from "@/lib/client";
-import { COURRIEL_SOUTIEN } from "@/lib/marque";
+import { COURRIEL_SOUTIEN, SECTEUR } from "@/lib/marque";
+import { FONDS } from "./components/BandeauBatiments";
+import { VARIANTE_SECTEUR } from "./components/BandeauSection";
 
 // Obligatoire — sinon Next.js essaie de générer cette page (et les
 // métadonnées) pendant le build, avant que la base de données soit
@@ -86,7 +88,10 @@ export default async function RootLayout({ children }) {
   const sectionsBouton = verrouille ? [] : SECTIONS_BOUTON.filter((_, i) => acces[i]);
 
   return (
-    <html lang="fr" data-theme={theme === "clair" ? "light" : "dark"} data-taille={tailleTexte === "grand" ? "grand" : "normal"}>
+    // Couleurs de la déclinaison (secteurMarque), pour toute l'appli : --marque
+    // (lien actif du menu, tuiles de l'Accueil, avatar) et --marque-degrade
+    // (carte de l'entreprise, trait sous la bande du haut, bouton du menu)
+    <html lang="fr" data-theme={theme === "clair" ? "light" : "dark"} data-taille={tailleTexte === "grand" ? "grand" : "normal"} style={{ "--marque": SECTEUR.couleur, "--marque-degrade": FONDS[VARIANTE_SECTEUR] }}>
       <body>
         {verrouille ? <EcranVerrouille /> : <FournisseurTextos direct={textosDirects}>{children}</FournisseurTextos>}
         {!verrouille && session && <BoutonFlottantNouveau sections={sectionsBouton} />}
