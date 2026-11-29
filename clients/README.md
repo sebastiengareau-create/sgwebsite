@@ -421,7 +421,12 @@ on décide quand et à qui une modification s'applique.
   Copropriété retirent celles du garage (`SECTIONS_GARAGE` : bons et factures, clients,
   calendrier, horodateur, inventaire, pneus, jobs, productivité, vue
   d'ensemble) ; à reprendre pour un vrai client éleveur, propriétaire ou
-  syndicat.
+  syndicat. La Ferme garde l'**horodateur** (`SECTIONS_GARAGE_FERME`) : les
+  employés y pointent leurs quarts et leurs tâches internes (soins du
+  troupeau, foins, entretien des bâtiments) ; sans atelier (section
+  « operations » retirée), l'horodateur montre en tête la scène de la
+  déclinaison (`SceneDeclinaison.js`, la ferme) et ni bons de travail ni bons
+  à venir.
 - **Vue d'ensemble du garage** : en tête, l'**atelier illustré**
   (`app/components/AtelierIllustre.js`, `lib/garageVisuel.js`, vérifié par
   `npm run test:garage`) — enseigne au nom de l'entreprise, une porte par
@@ -478,7 +483,7 @@ on décide quand et à qui une modification s'applique.
 - **Page de connexion** (`app/login/LoginForm.js`) : à gauche (en haut au
   téléphone), la scène de la déclinaison sous le ciel du moment au Québec —
   atelier du garage, VR et cour de vente du Premium, troupeau de la Ferme,
-  rue de plex de l'Immobilier, condos de la Copropriété (`SceneConnexion.js`,
+  rue de plex de l'Immobilier, condos de la Copropriété (`SceneDeclinaison.js`,
   éléments inventés et sans lien, `lib/sceneConnexion.js` : rien n'est lu
   avant la connexion) —, avec la salutation, le nom de l'entreprise, une
   phrase d'accueil (`ACCROCHES`) et la date ; à droite, la carte de connexion
