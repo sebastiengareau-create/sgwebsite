@@ -18,7 +18,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const {
   normaliserJeu, normaliserPneus, pneusDuJeu, appliquerUsures, positionsPour, lireDot, ageDot, evaluerJeu, conseilsPose,
   normaliserSeuils, SEUILS_PNEUS_DEFAUT, normaliserPlan, emplacementsRangee, cleEmplacement, canoniserEmplacement, occupationPlan,
-  placesLibres, progressionSaison, estOublie, saisonAVenir, resumeEquipement,
+  placesLibres, progressionSaison, estOublie, saisonAVenir, resumeEquipement, compteARebours, racksEntrepot,
 } = await import("../lib/pneusCalculs.js");
 
 let reussis = 0;
@@ -176,6 +176,38 @@ test("Avancement de la saison et jeux oubliés", () => {
   assert.equal(estOublie(jeu({ mouvements: [{ type: "ENTREE", date: "2025-10-01T15:00:00Z" }] }), NOV_2026), true);
   assert.equal(estOublie(jeu({ mouvements: [{ type: "ENTREE", date: "2026-04-20T15:00:00Z" }] }), NOV_2026), false);
   assert.equal(estOublie(jeu({ statut: "POSE", mouvements: [{ type: "SORTIE", date: "2024-01-01T15:00:00Z" }] }), NOV_2026), false);
+});
+
+test("compte à rebours : 1er décembre, puis jusqu'au 15 mars, retour le 16 mars", () => {
+  const hiver = { saison: "HIVER" };
+  const ete = { saison: "ETE" };
+  assert.deepEqual(compteARebours(hiver, "2026-11-29"), { jours: 2, grand: "J-2", petit: "1er décembre", phrase: "Pneus d'hiver obligatoires dans 2 jours, le 1er décembre." });
+  assert.equal(compteARebours(hiver, "2026-11-30").phrase, "Pneus d'hiver obligatoires dans 1 jour, le 1er décembre.");
+  assert.equal(compteARebours(hiver, "2026-12-01").grand, "En vigueur");
+  assert.equal(compteARebours(hiver, "2026-12-20").petit, "jusqu'au 15 mars");
+  assert.equal(compteARebours(ete, "2027-03-01").grand, "J-15");
+  assert.equal(compteARebours(ete, "2027-03-16").jours, 0);
+  assert.equal(compteARebours(ete, "2027-05-02").phrase, "Les pneus d'été peuvent être posés depuis le 16 mars.");
+});
+
+test("racks de l'en-tête : une rangée par rack, places prises et libres", () => {
+  const plan = { rangees: [{ code: "A", nom: "", places: 14 }, { code: "B", nom: "Mezzanine", places: 3 }] };
+  const entrepot = [
+    { id: "1", emplacement: "A-01", saison: "HIVER", statut: "ENTREPOSE" },
+    { id: "2", emplacement: "A-03", saison: "ETE", statut: "ENTREPOSE" },
+    { id: "3", emplacement: "B-02", saison: "QUATRE_SAISONS", statut: "ENTREPOSE" },
+  ];
+  const racks = racksEntrepot(occupationPlan(plan, entrepot), entrepot, new Set(["2"]));
+  assert.equal(racks.length, 2);
+  assert.equal(racks[0].titre, "Rangée A");
+  assert.equal(racks[0].sousTitre, "2 / 14 places");
+  assert.equal(racks[0].cases.length, 12);
+  assert.equal(racks[0].reste, 2);
+  assert.deepEqual(racks[0].cases.slice(0, 3), [{ saison: "HIVER", remplacer: false }, null, { saison: "ETE", remplacer: true }]);
+  assert.equal(racks[1].titre, "Rangée B · Mezzanine");
+  const sansPlan = racksEntrepot(occupationPlan({ rangees: [] }, entrepot), entrepot);
+  assert.deepEqual(sansPlan.map((r) => [r.titre, r.sousTitre]), [["Rack 1", "3 jeux"]]);
+  assert.equal(racksEntrepot(occupationPlan({ rangees: [] }, []), [])[0].sousTitre, "Aucun jeu entreposé");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}.`);
