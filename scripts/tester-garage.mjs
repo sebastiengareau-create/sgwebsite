@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
@@ -239,6 +240,28 @@ test("équipe : phrase de l'en-tête", () => {
   assert.equal(phraseEquipe({ nbActifs: 6, presents: ["A B", "C D", "E F", "G H", "I J"] }), "6 employés actifs · A, C, E et 2 autres au travail en ce moment.");
   assert.equal(phraseEquipe({ nbActifs: 1, presents: [] }), "1 employé actif · personne n'est au travail en ce moment.");
   assert.match(phraseEquipe({ nbActifs: 0 }), /^Aucun employé actif/);
+});
+
+test("comptoir : une fiche par bon ouvert, chrono d'abord, planifiés par date", () => {
+  const fin = new Date("2026-11-29T23:59:59-05:00");
+  const bons = [
+    { id: "p2", numero: "2026-120", statut: "EN_ATTENTE", datePrevue: "2026-12-05T14:00:00Z", client: { nom: "Luc Roy" } },
+    { id: "a", numero: "2026-118", statut: "EN_ATTENTE", datePrevue: null, client: { nom: "Ana Lee" } },
+    { id: "t", numero: "2026-114", statut: "EN_COURS", client: { nom: "Denis Ouellet" } },
+    { id: "f", numero: "2026-100", statut: "TERMINE", client: { nom: "Zoé" } },
+    { id: "p1", numero: "2026-119", statut: "EN_ATTENTE", datePrevue: "2026-12-01T14:00:00Z", clientNomAffiche: "Garage Côté", client: { nom: "Paul Côté" } },
+    { id: "r", numero: "2026-116", statut: "EN_COURS", avisPretLe: "2026-11-29T15:00:00Z", client: { nom: "Marie Gagnon" } },
+    { id: "c", numero: "2026-117", statut: "EN_COURS", client: { nom: "Éric Bouchard" } },
+  ];
+  const fiches = fichesDuRail(bons, new Set(["t"]), fin);
+  assert.deepEqual(fiches.map((f) => [f.id, f.etat]), [["t", "TRAVAIL"], ["c", "COURS"], ["r", "PRET"], ["a", "ATTENTE"], ["p1", "PLANIFIE"], ["p2", "PLANIFIE"]]);
+  assert.equal(fiches[0].court, "114");
+  assert.equal(fiches[0].client, "Denis");
+  assert.equal(fiches[4].client, "Garage"); // le nom affiché sur le bon d'abord
+  assert.equal(numeroCourt("B42"), "B42");
+  const t = (x) => x.replace(/\u00a0/g, " ");
+  assert.equal(t(phraseComptoir({ fiches, factureAujourdhui: 1250 })), "6 bons ouverts (2 en cours, 1 prêt à facturer) · 1 250,00 $ facturés aujourd'hui.");
+  assert.equal(phraseComptoir({ fiches: [] }), "Aucun bon ouvert · rien de facturé aujourd'hui pour l'instant.");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

@@ -20,12 +20,14 @@ function estActif(pathname, href) {
   return pathname === href;
 }
 
-export default function OperationsTabs() {
+// bandeau : le bandeau de la section au-dessus des onglets ; l'accueil des
+// bons (/secretaire) met plutôt son en-tête illustré (ComptoirBons.js)
+export default function OperationsTabs({ bandeau = true }) {
   const pathname = usePathname();
 
   return (
     <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
-      <BandeauSection icone="🔧" titre="Bons de commande / Factures" sousTitre="Crée les soumissions, les bons, assigne les mécaniciens, et facture." />
+      {bandeau && <BandeauSection icone="🔧" titre="Bons de commande / Factures" sousTitre="Crée les soumissions, les bons, assigne les mécaniciens, et facture." />}
       <nav style={{
         display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 4,
         padding: 4, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)",

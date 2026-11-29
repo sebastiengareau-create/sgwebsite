@@ -462,7 +462,18 @@ on décide quand et à qui une modification s'applique.
   véhicule sur le pont avec le mécanicien quand un chrono est en marche —,
   les poinçons du moment et les bons à venir ; carte de chaque bon à la
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
-  y tourne. **Bons de commande / Factures** : onglets, filtres et vue
+  y tourne. **Bons de commande / Factures** : en tête de l'accueil
+  (`/secretaire`), le **comptoir de service** en coupe sous le ciel du
+  moment (`ComptoirBons.js`, `lib/bonsVisuel.js`, vérifié par
+  `npm run test:garage`) — au mur, le rail où chaque bon ouvert est accroché
+  en fiche (numéro, prénom du client, bande de la couleur de son état : en
+  cours, prêt — client avisé —, en attente, planifié ; point vert quand un
+  chrono tourne ; 12 au bureau, 5 au téléphone), un clic ouvre le bon ; sur
+  le comptoir, la caisse affiche la facturation du jour et la sonnette ;
+  phrase (bons ouverts, en cours, prêts à facturer, facturé aujourd'hui),
+  puces (par état, impayé, soumissions en attente — elles remplacent les
+  compteurs de cette page) et légende ; les onglets suivent, sans le
+  bandeau (`OperationsTabs bandeau={false}`). Onglets, filtres et vue
   choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
   `StyleSection.js`), cartes de bons à la bande et au fond teinté du statut,
   qui se soulèvent au survol, colonnes du tableau teintées de leur statut.
