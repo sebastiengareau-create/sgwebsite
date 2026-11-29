@@ -3,7 +3,14 @@ import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
 import { lireParametres } from "@/lib/parametres";
 import { peutRepondre } from "@/lib/approbationSoumission";
 import { paiementEnLigneActif, lirePourcentDepot, depotSoumission, modeTestStripe } from "@/lib/paiementEnLigne";
-import LogoClient from "../../components/LogoClient";
+import { totauxTaches } from "@/lib/approbationCalculs";
+import { argent } from "@/lib/format";
+import { estVr } from "@/lib/client";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEUR } from "@/lib/marque";
+import { VARIANTE_SECTEUR } from "../../components/BandeauSection";
+import { StylePortail } from "../../components/EnTetePortail";
+import EnTeteDocument, { PiedDocument } from "../../components/EnTeteDocument";
 import ApprobationClient from "./ApprobationClient";
 
 // Page publique d'une soumission : le client la consulte, coche les travaux
@@ -51,18 +58,37 @@ export default async function SoumissionClient(props) {
     ? { depot: await depotSoumission(soumission, pourcentDepot), pourcent: pourcentDepot, retour: typeof paiement === "string" ? paiement : null, modeTest: modeTestStripe() }
     : null;
 
+  // En-tête des portails, aux couleurs de l'installation : le véhicule dans
+  // la cour en attendant la réponse, à une porte une fois approuvée
+  const taux = {
+    tauxHoraire: Number(dict.taux_horaire_client || 195),
+    tpsTaux: Number(dict.tps_taux || 5),
+    tvqTaux: Number(dict.tvq_taux || 9.975),
+  };
+  const retenues = etat === "A_REPONDRE" ? soumission.taches : soumission.taches.filter((t) => !t.refusee);
+  const total = totauxTaches(retenues, taux).total;
+  const nomVehicule = estVr ? "VR" : "véhicule";
+  const phrase = {
+    A_REPONDRE: "Voici votre soumission : cochez les travaux voulus, signez et approuvez.",
+    APPROUVEE: "Merci ! Vos travaux sont approuvés, nous communiquerons avec vous pour la suite.",
+    REFUSEE: "Votre réponse est reçue. Appelez-nous pour en discuter ou la faire ajuster.",
+  }[etat] || "Cette soumission a déjà été prise en charge par notre équipe.";
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 40px" }}>
-      <div style={{ maxWidth: 640, margin: "0 auto" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 14, marginBottom: 16, borderBottom: "2px solid var(--text)" }}>
-          <LogoClient alt={entreprise.nomEntreprise} width={84} height={56} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>{entreprise.nomEntreprise}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45 }}>
-              {lignesEnteteEntreprise(entreprise).map((l) => <div key={l}>{l}</div>)}
-            </div>
-          </div>
-        </header>
+    <StylePortail variante={VARIANTE_SECTEUR} couleur={SECTEUR.couleur}>
+      <div className="portail-page" style={{ maxWidth: 680 }}>
+        <EnTeteDocument
+          entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
+          espace="Votre soumission" badge="📝 SOUMISSION" cle="soumission"
+          visuel={{ ...momentQuebec(), prenom: String(soumission.clientNom || "").trim().split(/\s+/)[0] || "" }}
+          phrase={phrase}
+          puces={[
+            `📝 Soumission #${soumission.numero}`,
+            `🔧 ${retenues.length} travau${retenues.length > 1 ? "x" : ""}`,
+            `💲 ${argent(total)} estimé`,
+            etat === "A_REPONDRE" ? "✍️ À approuver" : etat === "APPROUVEE" ? "✅ Approuvée" : null,
+          ].filter(Boolean)}
+          vehicule={{ cle: soumission.vehiculeId || soumission.id, etat: etat === "APPROUVEE" ? "COURS" : "ATTENTE", aLaPorte: etat === "APPROUVEE", texte: soumission.vehiculeInfo || nomVehicule }}
+        />
 
         <ApprobationClient
           jeton={jeton}
@@ -79,16 +105,13 @@ export default async function SoumissionClient(props) {
             totalDepots: soumission.depots.reduce((s, d) => s + d.montant, 0),
             taches: soumission.taches.map((t) => ({ id: t.id, description: t.description, tempsEstime: t.tempsEstime, refusee: t.refusee, pieces: t.pieces })),
           }}
-          taux={{
-            tauxHoraire: Number(dict.taux_horaire_client || 195),
-            tpsTaux: Number(dict.tps_taux || 5),
-            tvqTaux: Number(dict.tvq_taux || 9.975),
-          }}
+          taux={taux}
           conditions={entreprise.conditionsGenerales}
           telephone={entreprise.telephone}
           depotEnLigne={depotEnLigne}
         />
+        <PiedDocument nom={entreprise.nomEntreprise} lignes={lignesEnteteEntreprise(entreprise)} />
       </div>
-    </div>
+    </StylePortail>
   );
 }

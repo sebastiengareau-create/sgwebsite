@@ -45,7 +45,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
         {facture.vehicule && <div style={{ color: "var(--text-muted)" }}>{facture.vehicule}</div>}
       </div>
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 14 }}>
+      <div style={{ background: "var(--surface)", border: "1.5px solid color-mix(in srgb, var(--marque) 45%, var(--border))", borderRadius: 16, padding: 16, boxShadow: "0 8px 20px color-mix(in srgb, var(--marque) 12%, transparent)" }}>
         <Ligne libelle="Total de la facture" montant={facture.total} />
         {facture.paye > 0.005 && <Ligne libelle="Déjà payé" montant={-facture.paye} />}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
@@ -62,7 +62,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
           {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13.5, margin: "0 0 10px" }}>{erreur}</p>}
           <button
             type="button" onClick={payer} disabled={enCours}
-            style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "var(--success)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}
+            style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque))", boxShadow: "0 8px 18px color-mix(in srgb, var(--marque) 30%, transparent)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}
           >
             {enCours ? "Ouverture du paiement…" : `Payer ${argent(facture.solde)} par carte`}
           </button>

@@ -2,7 +2,13 @@ import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
 import { libelleVehicule } from "@/lib/vehicules";
 import { soldeFacture } from "@/lib/paiementsFactures";
 import { factureParJeton, paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
-import LogoClient from "../../components/LogoClient";
+import { estVr as CLIENT_VR } from "@/lib/client";
+import { argent } from "@/lib/format";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEUR } from "@/lib/marque";
+import { VARIANTE_SECTEUR } from "../../components/BandeauSection";
+import { StylePortail } from "../../components/EnTetePortail";
+import EnTeteDocument, { PiedDocument } from "../../components/EnTeteDocument";
 import PaiementClient from "./PaiementClient";
 
 // Page publique de paiement d'une facture : le solde, le PDF, et « Payer par
@@ -29,18 +35,23 @@ export default async function PagePaiement(props) {
     );
   }
 
+  // En-tête des portails, aux couleurs de l'installation : le véhicule de la
+  // facture, prêt dans la cour
+  const client = (facture.bon.clientNomAffiche || "").trim() || facture.bon.client.nom;
+  const vehicule = facture.bon.vehicule ? libelleVehicule(facture.bon.vehicule) : "";
+  const solde = soldeFacture(facture);
+  const reglee = facture.statut === "PAYEE" || paiement === "reussi";
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 40px" }}>
-      <div style={{ maxWidth: 560, margin: "0 auto" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 14, marginBottom: 16, borderBottom: "2px solid var(--text)" }}>
-          <LogoClient alt={entreprise.nomEntreprise} width={84} height={56} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>{entreprise.nomEntreprise}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45 }}>
-              {lignesEnteteEntreprise(entreprise).map((l) => <div key={l}>{l}</div>)}
-            </div>
-          </div>
-        </header>
+    <StylePortail variante={VARIANTE_SECTEUR} couleur={SECTEUR.couleur}>
+      <div className="portail-page" style={{ maxWidth: 620 }}>
+        <EnTeteDocument
+          entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
+          espace="Paiement de facture" badge="💳 FACTURE" cle="payer"
+          visuel={{ ...momentQuebec(), prenom: String(client || "").trim().split(/\s+/)[0] || "" }}
+          phrase={reglee ? `Merci ! La facture ${facture.numero} est payée.` : `Facture ${facture.numero} : il reste ${argent(solde)} à payer.`}
+          puces={[reglee ? "✅ Payée" : `💳 ${argent(solde)} à payer`, `🧾 Facture ${facture.numero}`, vehicule && `${CLIENT_VR ? "🚐" : "🚗"} ${vehicule}`].filter(Boolean)}
+          vehicule={{ cle: facture.bon.vehicule?.id || facture.bon.id, etat: "PRET", texte: vehicule }}
+        />
         <PaiementClient
           jeton={jeton}
           retour={typeof paiement === "string" ? paiement : null}
@@ -54,7 +65,8 @@ export default async function PagePaiement(props) {
           modeTest={actif && modeTestStripe()}
           telephone={entreprise.telephone}
         />
+        <PiedDocument nom={entreprise.nomEntreprise} lignes={lignesEnteteEntreprise(entreprise)} />
       </div>
-    </div>
+    </StylePortail>
   );
 }

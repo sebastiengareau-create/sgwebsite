@@ -129,13 +129,13 @@ export default function RapportClient({ jeton, etat: etatInitial, rapport, taux,
                   key={p.id}
                   style={{
                     display: "block", background: "var(--surface)", borderRadius: 14, padding: 14, cursor: aRepondre ? "pointer" : "default",
-                    border: `1px solid ${aRepondre && coche ? "var(--success)" : "var(--border)"}`, borderLeft: `5px solid ${e.couleur}`,
+                    border: `1.5px solid ${aRepondre && coche ? "var(--marque)" : "var(--border)"}`, borderLeft: `5px solid ${e.couleur}`,
                     opacity: retenu ? 1 : 0.6,
                   }}
                 >
                   <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                     {aRepondre && (
-                      <input type="checkbox" checked={coche} onChange={() => basculer(p.id)} style={{ width: 22, height: 22, marginTop: 1, flexShrink: 0, accentColor: "var(--success)" }} />
+                      <input type="checkbox" checked={coche} onChange={() => basculer(p.id)} style={{ width: 22, height: 22, marginTop: 1, flexShrink: 0, accentColor: "var(--marque)" }} />
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -194,7 +194,7 @@ export default function RapportClient({ jeton, etat: etatInitial, rapport, taux,
 
           {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13.5, margin: "0 0 10px" }}>{erreur}</p>}
 
-          <button onClick={() => envoyer("APPROUVEE")} disabled={enCours} style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "var(--success)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}>
+          <button onClick={() => envoyer("APPROUVEE")} disabled={enCours} style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque))", boxShadow: "0 8px 18px color-mix(in srgb, var(--marque) 30%, transparent)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}>
             {enCours ? "Envoi…" : `Approuver ${coches.size > 1 ? `les ${coches.size} travaux` : "le travail coché"} — ${argent(totaux.total)}`}
           </button>
           <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "8px 0 0", textAlign: "center" }}>

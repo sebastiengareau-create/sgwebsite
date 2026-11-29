@@ -594,7 +594,19 @@ on décide quand et à qui une modification s'applique.
   couleurs du portail (`StylePortail` : celles de l'installation pour le
   portail client, violet de l'Immobilier pour le locataire, bleu de la
   Copropriété pour le copropriétaire) sur les boutons, l'onglet choisi et
-  les blocs à surveiller.
+  les blocs à surveiller. **Pages envoyées au client** — rapport
+  d'inspection (`/inspection/<jeton>`), soumission à approuver
+  (`/soumission/<jeton>`), paiement de facture (`/payer/<jeton>`) : même
+  barre de l'entreprise et même en-tête illustré, aux couleurs de
+  l'installation (`EnTeteDocument.js`) — le véhicule du client à une porte
+  (inspection faite, soumission approuvée) ou dans la cour (soumission en
+  attente de réponse, facture : prêt), même dessin et même couleur que dans
+  l'atelier ; salutation par le prénom, phrase selon l'état (à approuver,
+  approuvée, refusée, solde à payer, payée) et puces (points à faire
+  maintenant, à surveiller, en bon état ; travaux et total estimé ; solde) ;
+  boutons Approuver et Payer, cases cochées et travaux retenus dans la
+  couleur de l'installation ; coordonnées de l'entreprise au pied
+  (`PiedDocument`).
 - **Écran de connexion de démonstration** (réglage `ecranDemo` du profil,
   modèle de base et démos des déclinaisons) : « DÉMO » dans le haut ; chaque
   démo est indépendante, sans liste ni lien vers les autres déclinaisons.
