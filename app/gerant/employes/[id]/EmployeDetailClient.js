@@ -11,6 +11,8 @@ import { formaterTelephone } from "@/lib/telephone";
 import { formaterNas, masquerNas } from "@/lib/nas";
 import { nomFamilleDe, prenomDe, CODES_DENTAIRES } from "@/lib/nomsFeuillets";
 import { argent } from "@/lib/format";
+import { tauxVacancesApplique, debutTauxAnciennete, TAUX_LEGAL_ANCIENNETE } from "@/lib/vacances";
+import { dateAujourdhuiQuebec } from "@/lib/temps";
 import RetenuesEmploye from "./RetenuesEmploye";
 
 export default function EmployeDetailClient({ employe, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite }) {
@@ -117,13 +119,24 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
   const remuneration = employe.typeRemuneration === "SALAIRE"
     ? { titre: "Salaire annuel", montant: employe.salaireAnnuel ? argent(employe.salaireAnnuel) : "—", note: "Salarié (montant fixe)" }
     : { titre: "Taux horaire", montant: employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h` : "Global", note: employe.tauxHoraireEmploye ? "Taux propre à cet employé" : "Taux global des Paramètres" };
+  // Taux de vacances appliqué aujourd'hui : celui de la fiche, ou 6 % selon
+  // l'ancienneté s'il est plus élevé (lib/vacances.js)
+  const vacances = tauxVacancesApplique(employe, dateAujourdhuiQuebec());
+  const debutSixPourcent = debutTauxAnciennete(employe.dateEmbauche);
+  const noteVacances = vacances.selonAnciennete
+    ? `${vacances.taux} % selon l'ancienneté (fiche : ${vacances.tauxFiche} %)`
+    : !employe.dateEmbauche && vacances.taux < TAUX_LEGAL_ANCIENNETE
+      ? `${vacances.taux} % — date d'embauche à inscrire pour le 6 % après 3 ans`
+      : vacances.taux < TAUX_LEGAL_ANCIENNETE && debutSixPourcent
+        ? `${vacances.taux} %, ${TAUX_LEGAL_ANCIENNETE} % à partir du ${debutSixPourcent}`
+        : `${vacances.taux} %`;
   const cartes = [
     { titre: "Cette semaine", montant: formaterHeures(heures.semaine), teinte: "var(--bleu)", note: "Depuis lundi" },
     paieActif && heures.depuisDernierePaie !== null
       ? { titre: "Depuis la dernière paie", montant: formaterHeures(heures.depuisDernierePaie), teinte: "var(--accent)", note: `Paie terminée le ${dateCourte(heures.dernierePaieFin)}` }
       : { ...remuneration, teinte: "var(--accent)" },
     paieActif
-      ? { titre: "Vacances accumulées", montant: argent(soldeVacances), teinte: "var(--success)", couleur: "var(--success)", note: `Taux de ${employe.tauxVacances} %` }
+      ? { titre: "Vacances accumulées", montant: argent(soldeVacances), teinte: "var(--success)", couleur: "var(--success)", note: `Taux de ${noteVacances}` }
       : { titre: "Ancienneté", montant: anciennete(employe.dateEmbauche), teinte: "var(--success)", note: employe.dateEmbauche ? `Embauche le ${dateCourte(employe.dateEmbauche)}` : "Date d'embauche non saisie" },
   ];
 
@@ -261,7 +274,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
               <option value="BIMENSUEL">2 fois par mois</option>
               <option value="MENSUEL">Chaque mois</option>
             </select>
-            <label className="etiquette">Taux de vacances (%) — minimum légal QC : 4% (ou 6% après 3 ans)</label>
+            <label className="etiquette">Taux de vacances (%) — 4 % au minimum ; 6 % après 3 ans d'ancienneté, appliqué tout seul selon la date d'embauche</label>
             <input type="number" min={0} step="0.1" value={tauxVacances} onChange={(e) => setTauxVacances(e.target.value)} className="champ" />
             <label className="etiquette">Montant du TD1 fédéral — « montant total de la demande » (vide = montant de base)</label>
             <input type="number" min={0} step="1" value={montantTd1} onChange={(e) => setMontantTd1(e.target.value)} className="champ" />
@@ -351,7 +364,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
               <LigneDetail label="Taux horaire" valeur={employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h (spécifique)` : "Taux global des Paramètres"} />
             )}
             <LigneDetail label="Fréquence de paie" valeur={{ HEBDOMADAIRE: "Chaque semaine", BIHEBDOMADAIRE: "Aux 2 semaines", BIMENSUEL: "2 fois par mois", MENSUEL: "Chaque mois" }[employe.frequencePaie]} />
-            <LigneDetail label="Taux de vacances" valeur={`${employe.tauxVacances} %`} />
+            <LigneDetail label="Taux de vacances" valeur={noteVacances} />
             <LigneDetail label="TD1 fédéral" valeur={employe.montantTd1 != null ? argent(employe.montantTd1) : "Montant de base"} />
             <LigneDetail label="TP-1015.3 Québec" valeur={employe.montantTp10153 != null ? argent(employe.montantTp10153) : "Montant de base"} />
             <LigneDetail
