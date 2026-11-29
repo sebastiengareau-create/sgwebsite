@@ -5,6 +5,9 @@ import { dateAujourdhuiQuebec } from "@/lib/temps";
 import EnTete from "../../components/EnTete";
 import PaieClient from "./PaieClient";
 import { lireTauxEmployeur, tauxPourAnnee, CLE_CONGE_PAQUES } from "@/lib/paie";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { prochainePaieVue, phrasePaie } from "@/lib/paieVisuel";
 
 function variation(actuel, precedent) {
   if (precedent === undefined || precedent === null || precedent === 0) return null;
@@ -25,13 +28,21 @@ export default async function Paie() {
     congePaques: (await prisma.parametre.findUnique({ where: { cle: CLE_CONGE_PAQUES } }))?.valeur || "VENDREDI",
   };
 
-  const [lots, employesActifs] = await Promise.all([
+  const [lots, employesActifs, equipe, retenuesGL, entreprise] = await Promise.all([
     prisma.lotPaie.findMany({
       include: { paies: { include: { employe: true } } },
       orderBy: { creeLe: "desc" },
       take: 30,
     }),
     prisma.user.count({ where: { actif: true, role: { in: ROLES_VALIDES } } }),
+    // En-tête : l'équipe devant le bureau de paie
+    prisma.user.findMany({ where: { actif: true, role: { in: ROLES_VALIDES } }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } }),
+    // Retenues sur la paie à remettre : mêmes comptes que les Remises à payer
+    prisma.ligneEcriture.aggregate({
+      where: { compte: { numero: { in: ["2020", "2030", "2040", "2050", "2060", "2080", "2085", "2090", "2095", "2096"] } } },
+      _sum: { debit: true, credit: true },
+    }),
+    obtenirInfosEntreprise(),
   ]);
 
   const lotsAvecTotaux = lots.map((lot) => ({
@@ -127,6 +138,21 @@ export default async function Paie() {
     .sort((a, b) => a.dateVersementPrevue - b.dateVersementPrevue);
   const prochainePaie = futures[0] || null;
 
+  // En-tête (lib/paieVisuel.js)
+  const vue = prochainePaie ? prochainePaieVue(prochainePaie.dateVersementPrevue.toISOString().slice(0, 10), aujourdhui) : null;
+  const tableau = {
+    visuel: { ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" },
+    nomEntreprise: entreprise.nomEntreprise,
+    equipe,
+    payes: dernierLotDetail ? dernierLotComplet.paies.map((p) => p.employeId) : [],
+    brouillonDernier: dernierLotDetail?.statut === "BROUILLON",
+    vue,
+    phrase: phrasePaie({ prochaine: vue, dernierLot: dernierLotTotaux, brouillons: brouillons.length, nbEmployes: employesActifs }),
+    retenues: (retenuesGL._sum.credit || 0) - (retenuesGL._sum.debit || 0),
+    lotAFaire: brouillons[0] ? `/gerant/paie/lots/${brouillons[0].id}` : "/gerant/paie/nouveau",
+    finAnnee: [12, 1, 2].includes(Number(aujourdhui.slice(5, 7))),
+  };
+
   const calendrierDates = datesVersement.map((l) => ({
     dateStr: l.dateVersementPrevue.toISOString().slice(0, 10),
     numero: l.numero,
@@ -146,6 +172,7 @@ export default async function Paie() {
         alertes={alertes}
         prochainePaie={prochainePaie ? { numero: prochainePaie.numero, dateStr: prochainePaie.dateVersementPrevue.toISOString().slice(0, 10) } : null}
         calendrierDates={calendrierDates}
+        tableau={tableau}
       />
     </div>
   );

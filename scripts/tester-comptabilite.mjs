@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 
@@ -132,6 +133,19 @@ test("fournisseurs : les plus actifs d'abord, phrase de l'accueil", () => {
   assert.equal(couleurFournisseur("abc"), couleurFournisseur("abc"));
   assert.equal(t(phraseFournisseurs({ nbActifs: 12, aPayer: 3840, nbAPayer: 4, enRetard: 812.4, enRoute: 2 })), "12 fournisseurs actifs · 3 840,00 $ à payer à 4, dont 812,40 $ en retard · 2 commandes en route.");
   assert.equal(phraseFournisseurs({ nbActifs: 1 }), "1 fournisseur actif · rien à payer.");
+});
+
+test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", () => {
+  const vue = prochainePaieVue("2026-12-04", "2026-11-29");
+  assert.equal(vue.jours, 5);
+  assert.equal(vue.grand, "J-5");
+  assert.equal(vue.texte, "Prochaine paie vendredi 4 décembre, dans 5 jours");
+  assert.equal(prochainePaieVue("2026-11-30", "2026-11-29").grand, "Demain");
+  assert.equal(prochainePaieVue("2026-11-29", "2026-11-29").texte, "La paie est versée aujourd'hui");
+  assert.equal(prochainePaieVue(null, "2026-11-29"), null);
+  assert.equal(t(phrasePaie({ prochaine: vue, dernierLot: { numero: 12, statut: "COMPTABILISEE", totalNet: 8420, nbEmployes: 6 }, brouillons: 1 })),
+    "Prochaine paie vendredi 4 décembre, dans 5 jours · 1 lot en brouillon à comptabiliser · dernier lot #12 : 8 420,00 $ versés à 6 employés.");
+  assert.equal(phrasePaie({ nbEmployes: 3 }), "3 employés actifs · aucun lot de paie encore : calcule la première paie.");
 });
 
 console.log(`\n${reussis} tests réussis`);

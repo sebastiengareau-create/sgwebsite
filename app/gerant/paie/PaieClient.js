@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import BureauPaie from "./BureauPaie";
 import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonContour, GroupeLiens, TitreGroupe, Panneau, Pastille } from "../../components/StyleSection";
 import { argent, nombre } from "@/lib/format";
 import CotisationsEmployeur from "./CotisationsEmployeur";
@@ -71,30 +72,49 @@ function NoteVariation({ variation, inverserCouleur, prefixe }) {
   );
 }
 
-export default function PaieClient({ lots, employesActifs, kpis, dernierLot, alertes, prochainePaie, calendrierDates, tauxEmployeur }) {
+export default function PaieClient({ lots, employesActifs, kpis, dernierLot, alertes, prochainePaie, calendrierDates, tauxEmployeur, tableau = null }) {
+  const router = useRouter();
   const brouillons = lots.filter((l) => l.statut === "BROUILLON");
   const historique = lots.filter((l) => l.statut === "COMPTABILISEE");
   const libelleLot = dernierLot ? `Lot #${dernierLot.numero}` : "Dernier lot";
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="🧾" titre="Paie" sousTitre="Gérez facilement vos employés, vos heures et vos paiements.">
-        {prochainePaie && (
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12, padding: "6px 12px",
-            background: "rgba(0,0,0,0.28)", borderRadius: 999, fontSize: 12, fontWeight: 600, color: "#fff",
-          }}>
-            <Icone nom="calendrier" taille={14} /> Prochaine paie : {fmtDate(`${prochainePaie.dateStr}T12:00:00`)}
-          </div>
-        )}
-      </BandeauSection>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
-        <BoutonPlein href="/gerant/paie/nouveau">Nouveau lot de paie</BoutonPlein>
-        <BoutonContour href="/gerant/paie/journal" icone="livre">Journal</BoutonContour>
-        <BoutonContour href="/gerant/comptabilite/remise-gouvernementale" icone="banque">Remises à payer</BoutonContour>
-      </div>
-
+      {tableau ? (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={tableau.visuel} badge="🧾 PAIE" phrase={tableau.phrase}
+            puces={[
+              `👥 ${employesActifs} employé${employesActifs > 1 ? "s" : ""} actif${employesActifs > 1 ? "s" : ""}`,
+              dernierLot && kpis.net > 0 && `💵 ${argent(kpis.net)} net au lot #${dernierLot.numero}`,
+              brouillons.length > 0 && `📝 ${brouillons.length} brouillon${brouillons.length > 1 ? "s" : ""}`,
+              tableau.retenues > 0.005 && `🏛️ ${argent(tableau.retenues)} de retenues à remettre`,
+              tableau.finAnnee && "📄 T4 et RL-1 : au plus tard le dernier jour de février",
+            ].filter(Boolean)}
+            scene={
+              <BureauPaie
+                personnes={tableau.equipe} payes={new Set(tableau.payes)} brouillon={tableau.brouillonDernier} vue={tableau.vue}
+                visuel={tableau.visuel} nomEntreprise={tableau.nomEntreprise} onCalendrier={() => router.push(tableau.lotAFaire)}
+              />
+            }
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              {brouillons.length > 0
+                ? <Link href={`/gerant/paie/lots/${brouillons[0].id}`} className="contact-ciel plein">📝 Finir le lot #{brouillons[0].numero}</Link>
+                : <Link href="/gerant/paie/nouveau" className="contact-ciel plein">＋ Nouveau lot de paie</Link>}
+              {brouillons.length > 0 && <Link href="/gerant/paie/nouveau" className="contact-ciel">＋ Nouveau lot</Link>}
+              <Link href="/gerant/paie/journal" className="contact-ciel">📖 Journal</Link>
+              <Link href="/gerant/comptabilite/remise-gouvernementale" className="contact-ciel">🏛️ Remises à payer</Link>
+              {tableau.finAnnee && <Link href="/gerant/paie/fin-annee" className="contact-ciel">📄 T4 et RL-1</Link>}
+            </div>
+          </HeroRue>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
+          <BoutonPlein href="/gerant/paie/nouveau">Nouveau lot de paie</BoutonPlein>
+          <BoutonContour href="/gerant/paie/journal" icone="livre">Journal</BoutonContour>
+        </div>
+      )}
 
       <GrilleChiffres>
         <CarteChiffre
@@ -159,7 +179,7 @@ export default function PaieClient({ lots, employesActifs, kpis, dernierLot, ale
               <span>{fmtPeriode(dernierLot.periodeDebut, dernierLot.periodeFin)}</span>
               <Pastille couleur={STATUT_INFO[dernierLot.statut].couleur} fond={STATUT_INFO[dernierLot.statut].fond}>{STATUT_INFO[dernierLot.statut].label}</Pastille>
             </div>
-            <div style={{ display: "flex", padding: "0 4px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--accent)" }}>
+            <div style={{ display: "flex", padding: "0 4px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
               <span style={{ flex: 1 }}>Employé</span>
               <span>Net</span>
             </div>

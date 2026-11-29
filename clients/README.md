@@ -78,6 +78,17 @@ on décide quand et à qui une modification s'applique.
   dans l'appli de chaque installation, sans changer le profil — ex. Paie
   (paie de démonstration à charger ou retirer dans Administrateur : employés
   fictifs, heures, lots comptabilisés et un lot en brouillon, `lib/paieDemo.js` ;
+  **accueil de la Paie** (`/gerant/paie`) : en tête, le **bureau de paie**
+  sous le ciel du moment (`BureauPaie.js`) — l'équipe devant (mêmes
+  personnages que les Employés), une enveloppe de paie à la main de ceux
+  payés au dernier lot (point ambre s'il est en brouillon), un clic ouvre
+  la fiche de l'employé ; au mur, le calendrier de la prochaine paie (J-N,
+  Demain, Aujourd'hui — `prochainePaieVue`, `lib/paieVisuel.js`, vérifié par
+  `npm run test:comptabilite`), qui ouvre le lot à faire ; phrase (prochaine
+  paie, brouillons, dernier lot versé), puces (employés actifs, net du
+  dernier lot, brouillons, retenues à remettre, T4 et RL-1 de décembre à
+  février) et boutons Finir le lot ou Nouveau lot, Journal, Remises à
+  payer, T4 et RL-1 en fin d'année ;
   **talon de paie** (`app/gerant/paie/TalonPaie.js`, un par paie ou tous
   ceux d'un lot, un par page) : en-tête de l'entreprise et période,
   l'employé avec son **taux horaire** ou son **salaire fixe** (par paie, et
