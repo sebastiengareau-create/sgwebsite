@@ -443,6 +443,15 @@ on décide quand et à qui une modification s'applique.
   prend la couleur et la silhouette de la déclinaison (`secteurMarque` :
   atelier orange du garage, VR dorés du Premium, grange de la Ferme, plex
   de l'Immobilier, tours de la Copropriété).
+- **Horodateur** (`/mecanicien`) : en tête, le même atelier illustré que la
+  Vue d'ensemble (`HeroAtelier.js`, commun aux deux) avec les bons actifs —
+  véhicule sur le pont avec le mécanicien quand un chrono est en marche —,
+  les poinçons du moment et les bons à venir ; carte de chaque bon à la
+  bande de la couleur de la déclinaison, verte avec un halo quand un chrono
+  y tourne. **Bons de commande / Factures** : onglets, filtres et vue
+  choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
+  `StyleSection.js`), cartes de bons à la bande et au fond teinté du statut,
+  qui se soulèvent au survol, colonnes du tableau teintées de leur statut.
 - **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond

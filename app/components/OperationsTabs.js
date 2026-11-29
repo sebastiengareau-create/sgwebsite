@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BandeauSection from "./BandeauSection";
-import { Icone } from "./StyleSection";
+import { Icone, FOND_MARQUE } from "./StyleSection";
 
 // Onglets de la section Opérations, à largeur égale : 4 côte à côte sur
 // ordinateur, 2 × 2 sur cellulaire. Le rapport de ventes y a sa place au
@@ -41,11 +41,12 @@ export default function OperationsTabs() {
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                 padding: "11px 10px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap",
                 fontSize: 14, fontWeight: 700,
-                background: actif ? "var(--accent)" : "transparent",
-                color: actif ? "#221f18" : "var(--text-muted)",
+                background: actif ? FOND_MARQUE : "transparent",
+                color: actif ? "#fff" : "var(--text-muted)",
+                boxShadow: actif ? "0 6px 14px color-mix(in srgb, var(--marque) 30%, transparent)" : "none",
               }}
             >
-              <Icone nom={o.icone} taille={18} couleur={actif ? "#221f18" : "var(--accent-ombre)"} />
+              <Icone nom={o.icone} taille={18} couleur={actif ? "#fff" : "var(--marque)"} />
               {o.label}
             </Link>
           );

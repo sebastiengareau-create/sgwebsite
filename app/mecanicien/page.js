@@ -15,8 +15,10 @@ import { CLIENT } from "@/lib/client";
 import { bonEstAVenir, dateBon, regrouperParJour, heureQuebec, dateCourteQuebec, libelleJour, cleJourQuebec } from "@/lib/regroupementDates";
 import { TACHES_SEULEMENT } from "@/lib/piecesSoumission";
 import { libelleVehicule } from "@/lib/vehicules";
-import BandeauSection from "../components/BandeauSection";
-import { Icone, TEINTES, CarteChiffre, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau } from "../components/StyleSection";
+import HeroAtelier from "../components/HeroAtelier";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { Icone, TEINTES, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau } from "../components/StyleSection";
 
 const VIOLET = "#9A7FC7"; // bons à venir (planifiés plus tard)
 
@@ -98,14 +100,37 @@ export default async function EspaceMecanicien() {
   const mesChronos = poinconsActifs.filter((t) => t.employeId === session.id).length + poinconsInternesActifs.filter((t) => t.employeId === session.id).length;
   const nbEquipe = poinconsActifs.length + poinconsInternesActifs.length;
 
+  // L'atelier illustré en tête (comme la Vue d'ensemble) : les bons actifs,
+  // chacun monté sur le pont quand un chrono y est en marche
+  const enChrono = {};
+  for (const t of poinconsActifs) (enChrono[t.bon.id] ||= []).includes(t.employe.nom) || enChrono[t.bon.id].push(t.employe.nom);
+  const atelier = {
+    bons: bonsActifs.map((b) => ({
+      id: b.id, numero: b.numero, statut: b.statut, avisPretLe: b.avisPretLe,
+      vehicule: b.vehicule && { id: b.vehicule.id, marque: b.vehicule.marque, modele: b.vehicule.modele, annee: b.vehicule.annee },
+      client: { nom: b.client.nom },
+    })),
+    enChrono,
+    nomEntreprise: (await obtenirInfosEntreprise()).nomEntreprise,
+    aVendre: [],
+  };
+  const puce = { display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.22)", whiteSpace: "nowrap", fontSize: 12.5, fontWeight: 700, textShadow: "none" };
+
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <div className="conteneur-page">
-        <BandeauSection
-          icone="⏱️" titre={estGerant ? "Horodateur — vue d'ensemble" : "Horodateur"}
-          sousTitre={estGerant ? "Tous les poinçons actifs de l'équipe, par tâche." : "Poinçonne par tâche précise — tu peux avoir plusieurs tâches actives en même temps."}
-        />
+        <HeroAtelier nomUtilisateur={session.nom} atelier={atelier} vr={CLIENT.typeVehicules === "vr"} visuel={momentQuebec()}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+            <span style={{ ...puce, background: (estGerant ? nbEquipe : mesChronos) > 0 ? "rgba(63,174,90,0.55)" : puce.background }}>
+              ⏱️ {estGerant ? `${nbEquipe} poinçonné${nbEquipe > 1 ? "s" : ""} en ce moment` : `${mesChronos} chrono${mesChronos > 1 ? "s" : ""} à moi en marche`}
+            </span>
+            {nbAVenir > 0 && <span style={puce}>📅 {nbAVenir} à venir</span>}
+          </div>
+          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "rgba(255,255,255,0.85)" }}>
+            {estGerant ? "Tous les poinçons actifs de l'équipe, par tâche." : "Poinçonne par tâche précise : tu peux avoir plusieurs tâches actives en même temps."}
+          </p>
+        </HeroAtelier>
 
         {(nbMesTaches > 0 || (moduleDeplacement && nbAbonnements === 0)) && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
@@ -124,15 +149,7 @@ export default async function EspaceMecanicien() {
 
         {monQuart && <MonQuart travail={monQuart.travail} coupure={monQuart.coupure} nbChronos={mesChronos} />}
 
-        <div className="grille-trois" style={{ marginBottom: 24 }}>
-          <CarteChiffre
-            titre={estGerant ? "Poinçonnés en ce moment" : "Mes chronos en cours"} montant={String(estGerant ? nbEquipe : mesChronos)}
-            teinte="var(--success)" couleur={(estGerant ? nbEquipe : mesChronos) > 0 ? "var(--success)" : "var(--text)"}
-            note={estGerant ? "Toute l'équipe, bons et tâches internes" : "Bons et tâches internes"}
-          />
-          <CarteChiffre titre="Bons actifs" montant={String(bonsActifs.length)} teinte="var(--accent)" note="Non terminés, à faire aujourd'hui" />
-          <CarteChiffre titre="À venir" montant={String(nbAVenir)} teinte={VIOLET} note="Planifiés pour un autre jour" />
-        </div>
+        <div style={{ height: 8 }} />
 
         {estGerant && (
           <div style={stylePanneau}>
@@ -159,7 +176,7 @@ export default async function EspaceMecanicien() {
 
         <SectionTachesInternes taches={tachesInternes} monId={session.id} />
 
-        <TitreGroupe couleur="var(--accent)" droite={<Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.16)">{bonsActifs.length}</Pastille>}>Bons de travail actifs</TitreGroupe>
+        <TitreGroupe couleur="var(--marque)" droite={<Pastille couleur="var(--marque)" fond="color-mix(in srgb, var(--marque) 15%, transparent)">{bonsActifs.length}</Pastille>}>Bons de travail actifs</TitreGroupe>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
           {bonsActifs.map((b) => (
             <CarteBon key={b.id} b={b}>
@@ -206,10 +223,12 @@ export default async function EspaceMecanicien() {
 }
 
 // Carte d'un bon : bande de couleur à gauche, en-tête, puis le contenu
-function CarteBon({ b, couleur = "var(--accent)", children }) {
+function CarteBon({ b, couleur = "var(--marque)", children }) {
+  // Un chrono en marche sur le bon : bande verte et halo
+  const enMarche = b.problemes.some((pr) => pr.entreesTemps.some((t) => !t.fin));
   return (
-    <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: "14px 14px 14px 18px" }}>
-      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: couleur }} />
+    <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: `1px solid ${enMarche ? "var(--success)" : "var(--border)"}`, borderRadius: 16, padding: "14px 14px 14px 20px", boxShadow: enMarche ? "0 6px 18px rgba(63,174,90,0.18)" : "0 2px 6px rgba(0,0,0,0.04)" }}>
+      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: enMarche ? "var(--success)" : couleur }} />
       <EnTeteBon b={b} />
       {children}
     </div>
@@ -234,8 +253,8 @@ function EnTeteBon({ b }) {
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Créé le {dateCourteQuebec(b.creeLe)}</div>
       </div>
-      <Link href={`/bons/${b.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12.5, fontWeight: 700, color: "var(--accent-ombre)", textDecoration: "none", whiteSpace: "nowrap" }}>
-        Fiche <Icone nom="chevron" taille={14} couleur="var(--accent-ombre)" />
+      <Link href={`/bons/${b.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12.5, fontWeight: 700, color: "var(--marque)", textDecoration: "none", whiteSpace: "nowrap" }}>
+        Fiche <Icone nom="chevron" taille={14} couleur="var(--marque)" />
       </Link>
     </div>
   );
