@@ -230,6 +230,11 @@ a { color: inherit; }
 @media (min-width: 700px) {
   .nav-section { display: grid; grid-template-columns: repeat(3, 1fr); overflow-x: visible; }
   .nav-section > a { white-space: normal; }
+  .nav-copro { grid-template-columns: repeat(4, 1fr); }
+}
+@media (min-width: 1000px) {
+  .nav-copro { grid-template-columns: repeat(7, 1fr); }
+  .nav-copro > a { padding-left: 6px !important; padding-right: 6px !important; }
 }
 
 /* Ligne d'un bail dans Immobilier → Loyers du mois : sur un téléphone, deux

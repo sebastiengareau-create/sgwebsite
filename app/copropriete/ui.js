@@ -3,7 +3,7 @@
 // Éléments communs aux écrans de la copropriété. Les briques génériques
 // (champs, onglets, tableau, appel à l'API) sont celles de l'élevage.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TitreSection } from "../components/ui";
@@ -19,7 +19,15 @@ import { PROVINCE_DEFAUT, decouperAdresse, normaliserCodePostal, provinceDuCodeP
 export { champStyle, labelStyle, boutonPrincipal, boutonLien, grille2, Champ, Erreur, useApi };
 export { Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui } from "../elevage/ui";
 
+// Menu de la copropriété : une rangée qui défile au doigt sur un téléphone,
+// 4 colonnes sur une tablette, une seule rangée de 7 dès 1000 px
+// (.nav-section .nav-copro, app/globals.css)
 export function NavCopro({ actif }) {
+  const nav = useRef(null);
+  useEffect(() => {
+    const el = nav.current?.querySelector("[aria-current=page]");
+    if (el && nav.current.scrollWidth > nav.current.clientWidth) nav.current.scrollLeft = el.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
+  }, [actif]);
   const liens = [
     { href: "/copropriete", label: "📊 Tableau de bord" },
     { href: "/copropriete/unites", label: "🏠 Unités" },
@@ -30,10 +38,7 @@ export function NavCopro({ actif }) {
     { href: "/copropriete/memos", label: "📌 Mémos" },
   ];
   return (
-    <nav style={{
-      display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(108px, 1fr))", gap: 4, marginBottom: 16,
-      padding: 4, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)",
-    }}>
+    <nav ref={nav} className="nav-section nav-copro" aria-label="Copropriété">
       {liens.map((l) => {
         const estActif = l.href === actif;
         return (
@@ -41,7 +46,7 @@ export function NavCopro({ actif }) {
             key={l.href} href={l.href} aria-current={estActif ? "page" : undefined}
             style={{
               display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
-              fontSize: 13.5, fontWeight: 700, padding: "10px 6px", borderRadius: 10, textDecoration: "none",
+              fontSize: 13.5, fontWeight: 700, padding: "10px 12px", borderRadius: 10, textDecoration: "none",
               background: estActif ? "linear-gradient(120deg, #1d4d98, var(--copro-fort))" : "transparent", color: estActif ? "#fff" : "var(--text-muted)",
             }}
           >

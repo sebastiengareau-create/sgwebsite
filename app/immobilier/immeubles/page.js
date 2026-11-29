@@ -1,3 +1,4 @@
+import { rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import { comptesDesBaux } from "@/lib/immobilier";
@@ -28,7 +29,7 @@ export default async function ImmeublesImmo() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ImmeublesClient {...simple({ immeubles, comptes, reparations: Object.fromEntries(reparations.map((r) => [r.immeubleId, r._count])), vueRue, visuel: momentQuebec() })} />
+      <ImmeublesClient {...simple({ immeubles, comptes, reparations: Object.fromEntries(reparations.map((r) => [r.immeubleId, r._count])), vueRue, visuel: momentQuebec(), rappelsFen: await rappelsFenetres("IMMO", session) })} />
     </div>
   );
 }

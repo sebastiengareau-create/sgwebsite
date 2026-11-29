@@ -1,5 +1,6 @@
 "use client";
 
+import { avecRappels } from "@/lib/memosCalculs";
 import RappelsMemos from "../components/RappelsMemos";
 import Link from "next/link";
 import {
@@ -19,7 +20,7 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [] }) {
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {} }) {
   const sansProprietaire = unites.filter((u) => u.proprietes.length === 0).length;
   const aRecevoir = soldes.filter((s) => s.solde > 0.005);
   const totalARecevoir = aRecevoir.reduce((s, x) => s + x.solde, 0);
@@ -49,6 +50,8 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
     const noms = u.proprietes.map((p) => p.coproprietaire?.nom).filter(Boolean).join(", ");
     infos[u.id] = { etat, texte: [`Unité ${u.numero}`, noms, ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") };
   }
+  // Pastille 🔔 sur la fenêtre d'une unité avec un rappel de mémo ouvert
+  Object.assign(infos, avecRappels(infos, rappelsFen));
   const rue = batimentsPourRue(batiments, unites);
   const enRetardUnites = Object.values(infos).filter((i) => i.etat === "RETARD").length;
   const attendu = Object.values(duCeMois).reduce((t, x) => t + x, 0);

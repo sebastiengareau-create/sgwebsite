@@ -1,5 +1,7 @@
 "use client";
 
+import { LigneRappel } from "@/app/components/RueIllustree";
+import { avecRappels } from "@/lib/memosCalculs";
 import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,7 +23,7 @@ import {
   champsLogement, champsDepense, FormulaireReparation, FormulaireDocument, ListeDocuments, ListeReparations, PastilleEtat, Solde, lien, LigneMouvement,
 } from "../../ui";
 
-export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos }) {
+export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {} }) {
   const type = trouver(TYPES_IMMEUBLE, immeuble.type);
   const { lignes } = rendement({ immeubles: [immeuble], ...donnees });
   const r = lignes[0];
@@ -33,7 +35,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
       <h1 style={{ fontSize: 21, margin: "10px 0 14px" }}>{type?.icone} {immeuble.nom}</h1>
       <PhotoBatiment
         urlApi={`/api/immobilier/immeubles/${immeuble.id}/photo`} photoLe={immeuble.photo?.ajouteeLe} adresse={adresseComplete(immeuble)} vueRue={vueRue}
-        illustration={visuel && <FacadeIllustree immeuble={immeuble} infos={infosLogements([immeuble], comptes)} moment={visuel.moment} saison={visuel.saison} hauteur={240} />}
+        illustration={visuel && <FacadeIllustree immeuble={immeuble} infos={avecRappels(infosLogements([immeuble], comptes), rappelsFen)} moment={visuel.moment} saison={visuel.saison} hauteur={240} />}
       />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: 10, marginBottom: 14 }}>
         <Statistique valeur={argent(loyers)} label="Loyers par mois" note={`${argent(loyers * 12)} par année`} teinte="var(--success)" />
@@ -42,7 +44,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
         {immeuble.valeurEstimee > 0 && <Statistique valeur={argent(immeuble.valeurEstimee - (immeuble.soldeHypotheque || 0))} label="Avoir net (valeur − hypothèque)" teinte="var(--accent)" />}
       </div>
       <Fiche immeuble={immeuble} />
-      <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} />
+      <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} rappelsFen={rappelsFen} />
       {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
       <Depenses immeuble={immeuble} />
@@ -90,7 +92,7 @@ const ETATS_PLAN = {
   SURVEILLER: { label: "Bail à surveiller", couleur: "var(--bleu)" },
   OK: { label: "En règle", couleur: "var(--success)" },
 };
-function CaseLogement({ logement: l, bail: b, compte, solde, etat }) {
+function CaseLogement({ logement: l, bail: b, compte, solde, etat, rappel }) {
   const e = ETATS_PLAN[etat];
   const fin = b && etatFinBail(b);
   const type = trouver(TYPES_LOGEMENT, l.type);
@@ -116,11 +118,12 @@ function CaseLogement({ logement: l, bail: b, compte, solde, etat }) {
       {b && <span style={muet}>{b.dateFin ? `Fin ${dateLisible(b.dateFin)}` : "Durée indéterminée"}</span>}
       {(etat === "RETARD" || (b && Math.abs(solde || 0) > 0.005)) && <span style={{ fontSize: 12.5 }}><Solde solde={solde} compte={compte} /></span>}
       {fin && etat === "SURVEILLER" && <span style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.35, color: fin.couleur }}>{fin.label}</span>}
+      {rappel && <LigneRappel rappel={rappel} />}
     </div>
   );
 }
 
-function Logements({ immeuble, soldes, comptes }) {
+function Logements({ immeuble, soldes, comptes, rappelsFen = {} }) {
   const [ajout, setAjout] = useState(false);
   const etats = Object.fromEntries(immeuble.logements.map((l) => {
     const b = bailActuel(l);
@@ -153,7 +156,7 @@ function Logements({ immeuble, soldes, comptes }) {
               <div className="plan-immeuble">
                 {g.logements.map((l) => {
                   const b = bailActuel(l);
-                  return <CaseLogement key={l.id} logement={l} bail={b} compte={b && comptes[b.id]} solde={b && soldes[b.id]} etat={etats[l.id]} />;
+                  return <CaseLogement key={l.id} logement={l} bail={b} compte={b && comptes[b.id]} solde={b && soldes[b.id]} etat={etats[l.id]} rappel={rappelsFen[l.id]} />;
                 })}
               </div>
             </div>

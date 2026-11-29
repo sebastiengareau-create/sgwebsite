@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { champStyle } from "../elevage/ui";
 import { Icone, Pastille, TEINTES } from "./StyleSection";
 import { CarteMemo, Composer, FormulaireMemo, TEINTE_MODULE, BoutonsContact } from "./FilMemos";
+import EnvoiGroupe from "./EnvoiGroupe";
 import { TYPES_MEMO, filtrerMemos, trierMemos, rappelDu, jourQuebec } from "@/lib/memosCalculs";
 
 const PAR_PAGE = 30;
@@ -26,6 +27,7 @@ export default function PageMemos({ entete, module, memos, lieux = {}, listeLieu
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   const [envoi, setEnvoi] = useState(null);
+  const [groupe, setGroupe] = useState(false);
   const [nombre, setNombre] = useState(PAR_PAGE);
   const [personneId, setPersonneId] = useState("");
   const aujourdhui = jourQuebec();
@@ -48,7 +50,7 @@ export default function PageMemos({ entete, module, memos, lieux = {}, listeLieu
   const mesDus = dus.filter((m) => m.responsableId === moi.id).length;
   const aVenir = memos.filter((m) => m.rappelLe && !m.faitLe && !rappelDu(m, aujourdhui)).length;
   const actifs = [recherche, type, lieuId, responsableId, rappels, mesRappels].filter(Boolean).length;
-  const ouvrirContact = (canal, personne) => { setEnvoi({ canal, personne }); setFormulaire(false); setEdition(null); };
+  const ouvrirContact = (canal, personne) => { setEnvoi({ canal, personne }); setFormulaire(false); setEdition(null); setGroupe(false); };
   const commun = { module, personnes, lieux: listeLieux, administrateurs, moi };
   const personne = personnes.find((p) => `${p.type}:${p.cibleId}` === personneId);
   const teinte = TEINTE_MODULE[module];
@@ -72,10 +74,16 @@ export default function PageMemos({ entete, module, memos, lieux = {}, listeLieu
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 10 }}>
-        <button type="button" onClick={() => { setFormulaire((v) => !v); setEdition(null); setEnvoi(null); }} style={{
+        <button type="button" onClick={() => { setFormulaire((v) => !v); setEdition(null); setEnvoi(null); setGroupe(false); }} style={{
           display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 16px", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit",
           background: teinte.degrade, color: "#fff", fontSize: 14, fontWeight: 700,
         }}><Icone nom="plus" taille={17} />{formulaire ? "Annuler" : "Nouveau mémo"}</button>
+        {listeLieux.length > 0 && (
+          <button type="button" onClick={() => { setGroupe((v) => !v); setFormulaire(false); setEnvoi(null); setEdition(null); }} aria-pressed={groupe} style={{
+            display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 14px", borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700,
+            border: `1.5px solid ${teinte.couleur}`, background: groupe ? teinte.fond : "var(--surface)", color: "var(--text)",
+          }}>📣 Écrire à tous</button>
+        )}
         {personnes.some((p) => p.telephone || p.courriel) && (
           <select value={personneId} onChange={(e) => setPersonneId(e.target.value)} aria-label="Joindre quelqu'un" style={{ ...champStyle, width: "auto", maxWidth: "100%", marginBottom: 0 }}>
             <option value="">📞 Joindre quelqu'un…</option>
@@ -87,6 +95,7 @@ export default function PageMemos({ entete, module, memos, lieux = {}, listeLieu
 
       {envoi && <Composer key={`${envoi.canal}:${envoi.personne.cibleId}`} module={module} canal={envoi.canal} personne={envoi.personne} textosDirects={textosDirects} courrielConfigure={courrielConfigure} onFini={() => setEnvoi(null)} />}
       {formulaire && <FormulaireMemo {...commun} onFini={() => setFormulaire(false)} />}
+      {groupe && <EnvoiGroupe module={module} lieux={listeLieux} textosDirects={textosDirects} courrielConfigure={courrielConfigure} onFini={() => setGroupe(false)} />}
 
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 12, marginBottom: 14 }}>
         <div style={{ position: "relative", marginBottom: 8 }}>

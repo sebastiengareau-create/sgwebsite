@@ -16,7 +16,7 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const {
-  etatRappel, rappelDu, trierMemos, liensAffiches, memosVisibles, filtrerMemos, aFaireMemos, texteJournal, fusionnerLiens, dateRappel, resumeMemo, resumeFil, hrefLien, lienValide, estPersonne, TYPES_MEMO,
+  etatRappel, rappelDu, trierMemos, liensAffiches, personnaliser, crochetsRestants, resumeResultats, rappelsParFiche, avecRappels, modelesDu, memosVisibles, filtrerMemos, aFaireMemos, texteJournal, fusionnerLiens, dateRappel, resumeMemo, resumeFil, hrefLien, lienValide, estPersonne, TYPES_MEMO,
 } = await import("../lib/memosCalculs.js");
 
 let reussis = 0;
@@ -141,7 +141,56 @@ test("résumés : texte sur une ligne, fil d'une fiche", () => {
   assert.equal(resumeMemo("abcdefghij", 6), "abcde…");
   assert.match(resumeFil([]), /^Aucun mémo/);
   assert.equal(resumeFil([memo({ rappelLe: "2026-11-29T12:00:00Z" }), memo({ rappelLe: "2026-12-29T12:00:00Z" }), memo({})], AUJ), "3 mémos · 1 rappel à faire · 1 à venir");
-  assert.equal(TYPES_MEMO.length, 7);
+  assert.equal(TYPES_MEMO.length, 8); // dont « Avis à tous » (envoi groupé)
+});
+
+test("envoi groupé : prénom de chacun, sans nom en copie cachée, crochets à remplir", () => {
+  assert.equal(personnaliser("Bonjour {prénom},\nVotre logement, {nom}.", "Marie-Ève Tremblay"), "Bonjour Marie-Ève,\nVotre logement, Marie-Ève Tremblay.");
+  assert.equal(personnaliser("Bonjour {Prenom},", "Luc"), "Bonjour Luc,");
+  assert.equal(personnaliser("Bonjour {prénom},\n\nL'eau", null), "Bonjour,\n\nL'eau");
+  assert.deepEqual(crochetsRestants("Coupure le [date]", "de [heure] à [heure] pour [raison]"), ["[date]", "[heure]", "[raison]"]);
+  assert.deepEqual(crochetsRestants("Rien à remplir"), []);
+});
+
+test("envoi groupé : modèles par module", () => {
+  const immo = modelesDu("IMMO").map((m) => m.code);
+  const copro = modelesDu("COPRO").map((m) => m.code);
+  assert.ok(immo.includes("ACCES") && !immo.includes("ASSEMBLEE"));
+  assert.ok(copro.includes("ASSEMBLEE") && !copro.includes("ACCES"));
+  for (const m of [...modelesDu("IMMO"), ...modelesDu("COPRO")]) assert.match(m.texte, /^Bonjour \{prénom\},/);
+});
+
+test("envoi groupé : résumé des résultats", () => {
+  const r = resumeResultats([
+    { courriel: "ENVOYE", texto: "ENVOYE" }, { courriel: "ENVOYE", texto: "SANS" }, { courriel: "SANS", texto: "ECHEC" }, { courriel: "SANS", texto: "SANS" },
+  ]);
+  assert.equal(r.destinataires, 4);
+  assert.equal(r.courriels, 2);
+  assert.equal(r.textos, 1);
+  assert.equal(r.echecs, 1);
+  assert.equal(r.sans, 1);
+  assert.equal(r.texte, "4 destinataires · 2 courriels envoyés · 1 texto envoyé · 1 échec · 1 sans coordonnées");
+  assert.equal(resumeResultats([{ courriel: "OUVERT", texto: null }, { courriel: "SANS", texto: null }]).texte, "2 destinataires · 1 courriel en copie cachée · 1 sans coordonnées");
+});
+
+test("pastilles : le rappel le plus pressant de chaque logement", () => {
+  const memos = [
+    memo({ id: "a", texte: "Vérifier le chauffe-eau", rappelLe: "2026-12-10T12:00:00Z", liens: [{ type: "LOGEMENT", cibleId: "L1" }, { type: "IMMEUBLE", cibleId: "I1" }] }),
+    memo({ id: "b", texte: "Rappeler pour la clé", rappelLe: "2026-11-27T12:00:00Z", liens: [{ type: "LOGEMENT", cibleId: "L1" }] }),
+    memo({ id: "c", texte: "Visite", rappelLe: "2026-11-29T12:00:00Z", liens: [{ type: "LOGEMENT", cibleId: "L2" }] }),
+    memo({ id: "d", texte: "Fait", rappelLe: "2026-11-20T12:00:00Z", faitLe: "2026-11-21T12:00:00Z", liens: [{ type: "LOGEMENT", cibleId: "L3" }] }),
+    memo({ id: "e", texte: "Sans rappel", liens: [{ type: "LOGEMENT", cibleId: "L4" }] }),
+  ];
+  const p = rappelsParFiche(memos, "LOGEMENT", AUJ);
+  assert.deepEqual(Object.keys(p).sort(), ["L1", "L2"]);
+  assert.equal(p.L1.code, "RETARD");
+  assert.equal(p.L1.nombre, 2);
+  assert.match(p.L1.texte, /Rappeler pour la clé/);
+  assert.equal(p.L2.code, "DU");
+  const infos = avecRappels({ L1: { etat: "OK", texte: "Logement 1" }, L9: { etat: "VACANT", texte: "Logement 9" } }, p);
+  assert.equal(infos.L1.rappel, "RETARD");
+  assert.match(infos.L1.texte, /^Logement 1 · 🔔 2 rappels — Rappel en retard de 2 jours/);
+  assert.equal(infos.L9.rappel, undefined);
 });
 
 console.log(`\n${reussis} tests réussis`);

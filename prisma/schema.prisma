@@ -2852,12 +2852,16 @@ model FichierImmo {
 model MemoGestion {
   id             String     @id @default(cuid())
   module         String // "IMMO" | "COPRO"
-  type           String     @default("NOTE") // TYPES_MEMO (lib/memosCalculs.js)
+  type           String     @default("NOTE") // TYPES_MEMO (lib/memosCalculs.js) ; AVIS : envoi groupé
   texte          String
   sujet          String? // courriel envoyé : son objet
   destinataire   String? // courriel ou texto : numéro ou adresse
   envoi          String? // "ENVOYE" (par l'appli) | "OUVERT" (Messages ou courriel du téléphone) | "ECHEC"
   erreurEnvoi    String?
+  // Envoi groupé (type AVIS) : résultat de chaque destinataire,
+  // [{ type, cibleId, nom, detail, courriel, texto, erreur }] — ENVOYE,
+  // OUVERT (copie cachée du téléphone), ECHEC, SANS (pas de coordonnée)
+  resultats      Json?
   epingle        Boolean    @default(false)
   confidentiel   Boolean    @default(false) // gérants seulement
   auteurId       String?

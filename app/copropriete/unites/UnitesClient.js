@@ -1,5 +1,6 @@
 "use client";
 
+import { avecRappels } from "@/lib/memosCalculs";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ const ONGLETS = [
   { code: "BATIMENTS", label: "Bâtiments" },
 ];
 
-export default function UnitesClient({ unites, batiments, espaces, soldes, vueRue, duCeMois = {}, demandesDe = {}, visuel, ongletInitial }) {
+export default function UnitesClient({ unites, batiments, espaces, soldes, vueRue, duCeMois = {}, demandesDe = {}, visuel, ongletInitial, rappelsFen = {} }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "UNITES");
   return (
     <div className="conteneur-page">
@@ -66,7 +67,7 @@ export default function UnitesClient({ unites, batiments, espaces, soldes, vueRu
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
       {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} />}
       {onglet === "ESPACES" && <ListeEspaces espaces={espaces} batiments={batiments} unites={unites} />}
-      {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} soldes={soldes} duCeMois={duCeMois} demandesDe={demandesDe} visuel={visuel} />}
+      {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} soldes={soldes} duCeMois={duCeMois} demandesDe={demandesDe} visuel={visuel} rappelsFen={rappelsFen} />}
     </div>
   );
 }
@@ -189,15 +190,15 @@ function ListeEspaces({ espaces, batiments, unites }) {
   );
 }
 
-function ListeBatiments({ batiments, vueRue, unites, soldes, duCeMois, demandesDe, visuel }) {
+function ListeBatiments({ batiments, vueRue, unites, soldes, duCeMois, demandesDe, visuel, rappelsFen = {} }) {
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   // Façade illustrée (une fenêtre par unité) quand il n'y a ni photo ni vue de la rue
   const facades = Object.fromEntries(batimentsPourRue(batiments, unites).map((b) => [b.id, b]));
-  const infos = Object.fromEntries(unites.map((u) => {
+  const infos = avecRappels(Object.fromEntries(unites.map((u) => {
     const etat = etatUnite({ solde: soldes[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
     return [u.id, { etat, texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") }];
-  }));
+  })), rappelsFen);
   return (
     <>
       <div style={{ marginBottom: 14 }}>

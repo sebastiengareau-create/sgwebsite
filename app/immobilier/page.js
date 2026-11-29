@@ -1,4 +1,4 @@
-import { rappelsDus } from "@/lib/memos";
+import { rappelsDus, rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../components/EnTete";
 import { comptesDesBaux, donneesRendement, etatsBailOfficiel } from "@/lib/immobilier";
@@ -64,7 +64,7 @@ export default async function TableauBordImmo() {
     vueRueDisponible(),
   ]);
 
-  const rappelsMemos = await rappelsDus("IMMO", session);
+  const [rappelsMemos, rappelsFen] = await Promise.all([rappelsDus("IMMO", session), rappelsFenetres("IMMO", session)]);
 
   // Bail officiel du TAL déposé ou non, pour la liste « À faire » (lib/bailTal.js)
   const bauxOfficiels = await etatsBailOfficiel(immeubles.flatMap((i) => i.logements.flatMap((l) => l.baux.map((b) => ({ ...b, logement: { type: l.type } })))));
@@ -100,7 +100,7 @@ export default async function TableauBordImmo() {
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
         vueRue={vueRue}
         {...simple({
-          immeubles, comptes, reparations, documents, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens, bauxOfficiels, rappelsMemos,
+          immeubles, comptes, reparations, documents, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens, bauxOfficiels, rappelsMemos, rappelsFen,
           bauxFactures: loyersDuMois.map((c) => c.bailId),
         })}
       />

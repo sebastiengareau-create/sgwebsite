@@ -1,5 +1,7 @@
 "use client";
 
+import { LigneRappel } from "@/app/components/RueIllustree";
+import { avecRappels } from "@/lib/memosCalculs";
 import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -19,9 +21,9 @@ import { NavCopro, Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, Vi
 const COULEURS_PLAN = { RETARD: "var(--danger)", SURVEILLER: "var(--bleu)", SANS: "var(--avertissement)", OK: "var(--success)" };
 const ORDRE_ETATS = ["RETARD", "SURVEILLER", "SANS", "OK"];
 
-export default function BatimentClient({ batiment: b, batiments, soldes, duCeMois, demandesDe, vueRue, visuel, memos }) {
+export default function BatimentClient({ batiment: b, batiments, soldes, duCeMois, demandesDe, vueRue, visuel, memos, rappelsFen = {} }) {
   const etats = Object.fromEntries(b.unites.map((u) => [u.id, etatUnite({ solde: soldes[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length })]));
-  const infos = Object.fromEntries(b.unites.map((u) => [u.id, { etat: etats[u.id], texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etats[u.id]].toLowerCase()].filter(Boolean).join(" · ") }]));
+  const infos = avecRappels(Object.fromEntries(b.unites.map((u) => [u.id, { etat: etats[u.id], texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etats[u.id]].toLowerCase()].filter(Boolean).join(" · ") }])), rappelsFen);
   const facade = batimentsPourRue([b], b.unites)[0];
   const quoteParts = b.unites.reduce((s, u) => s + (u.quotePart || 0), 0);
   const cotisations = b.unites.reduce((s, u) => s + (duCeMois[u.id] || 0), 0);
@@ -46,7 +48,7 @@ export default function BatimentClient({ batiment: b, batiments, soldes, duCeMoi
         <Statistique valeur={argent(cotisations)} label="Cotisations du mois" teinte="var(--success)" />
         <Statistique valeur={enRetard} label="Unités en retard" teinte={enRetard ? "var(--danger)" : "var(--success)"} />
       </div>
-      <Plan batiment={b} etats={etats} soldes={soldes} />
+      <Plan batiment={b} etats={etats} soldes={soldes} rappelsFen={rappelsFen} />
       <Fiche batiment={b} />
       <Espaces batiment={b} />
       <Ouverts batiment={b} />
@@ -61,7 +63,7 @@ export default function BatimentClient({ batiment: b, batiments, soldes, duCeMoi
 }
 
 // Case d'une unité sur le plan : numéro, propriétaires, locataire, quote-part, solde
-function CaseUnite({ unite: u, etat, solde }) {
+function CaseUnite({ unite: u, etat, solde, rappel }) {
   const type = trouver(TYPES_UNITE, u.type);
   const locataires = u.occupants.filter((o) => o.type === "LOCATAIRE");
   const mobilite = [...u.proprietes.map((p) => p.coproprietaire), ...u.occupants].some((x) => x.mobiliteReduite);
@@ -82,11 +84,12 @@ function CaseUnite({ unite: u, etat, solde }) {
       {u.superficie > 0 && <span style={muet}>{Math.round(u.superficie).toLocaleString("fr-CA")} pi²</span>}
       {Math.abs(s) > 0.005 && <span style={{ fontSize: 12.5, fontWeight: 700, color: s > 0 ? (etat === "RETARD" ? "var(--danger)" : "var(--text)") : "var(--success)" }}>{s > 0 ? `Doit ${argent(s)}` : `Crédit ${argent(-s)}`}</span>}
       {etat === "SURVEILLER" && <span style={{ fontSize: 12, fontWeight: 700, color: COULEURS_PLAN.SURVEILLER }}>Demande en cours</span>}
+      {rappel && <LigneRappel rappel={rappel} />}
     </div>
   );
 }
 
-function Plan({ batiment: b, etats, soldes }) {
+function Plan({ batiment: b, etats, soldes, rappelsFen = {} }) {
   const [ajout, setAjout] = useState(false);
   const presents = ORDRE_ETATS.filter((k) => Object.values(etats).includes(k));
   const groupes = etagesDe(b.unites);
@@ -109,7 +112,7 @@ function Plan({ batiment: b, etats, soldes }) {
             <div key={g.cle} style={{ marginBottom: 12 }}>
               {g.label && <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-muted)", margin: "4px 0 6px" }}>{g.label} · {g.logements.length}</div>}
               <div className="plan-immeuble">
-                {g.logements.map((u) => <CaseUnite key={u.id} unite={u} etat={etats[u.id]} solde={soldes[u.id]} />)}
+                {g.logements.map((u) => <CaseUnite key={u.id} unite={u} etat={etats[u.id]} solde={soldes[u.id]} rappel={rappelsFen[u.id]} />)}
               </div>
             </div>
           ))}

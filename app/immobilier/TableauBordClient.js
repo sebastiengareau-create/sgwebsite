@@ -1,6 +1,6 @@
 "use client";
 
-import { aFaireMemos } from "@/lib/memosCalculs";
+import { aFaireMemos, avecRappels } from "@/lib/memosCalculs";
 import { useState } from "react";
 import Link from "next/link";
 import { Icone, TEINTES } from "../components/StyleSection";
@@ -26,7 +26,7 @@ const NIVEAUX = [
 ];
 const A_FAIRE_VISIBLES = 8;
 
-export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [] }) {
+export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [], rappelsFen = {} }) {
   const logements = immeubles.flatMap((i) => i.logements.map((l) => ({ ...l, immeuble: i })));
   const vacants = logements.filter((l) => !bailActuel(l));
   const baux = logements.filter((l) => bailActuel(l)).map((l) => ({ ...bailActuel(l), logement: l, compte: comptes[bailActuel(l).id], bailOfficiel: bauxOfficiels[bailActuel(l).id] }));
@@ -54,7 +54,8 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
   const valeur = immeubles.reduce((s, i) => s + (i.valeurEstimee || 0), 0);
   const dette = immeubles.reduce((s, i) => s + (i.soldeHypotheque || 0), 0);
   const moisLisible = periodeLisible(periode).split(" ")[0];
-  const infos = infosLogements(immeubles, comptes);
+  // Pastille 🔔 sur la fenêtre d'un logement avec un rappel de mémo ouvert
+  const infos = avecRappels(infosLogements(immeubles, comptes), rappelsFen);
   const netDe = Object.fromEntries(lignes.map((l) => [l.id, l.net]));
   const reparationsDe = {};
   for (const r of reparations) reparationsDe[r.immeubleId] = (reparationsDe[r.immeubleId] || 0) + 1;
