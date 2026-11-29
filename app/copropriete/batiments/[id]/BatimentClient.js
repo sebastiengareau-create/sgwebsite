@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import { NavCopro, Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, Vi
 const COULEURS_PLAN = { RETARD: "var(--danger)", SURVEILLER: "var(--bleu)", SANS: "var(--avertissement)", OK: "var(--success)" };
 const ORDRE_ETATS = ["RETARD", "SURVEILLER", "SANS", "OK"];
 
-export default function BatimentClient({ batiment: b, batiments, soldes, duCeMois, demandesDe, vueRue, visuel }) {
+export default function BatimentClient({ batiment: b, batiments, soldes, duCeMois, demandesDe, vueRue, visuel, memos }) {
   const etats = Object.fromEntries(b.unites.map((u) => [u.id, etatUnite({ solde: soldes[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length })]));
   const infos = Object.fromEntries(b.unites.map((u) => [u.id, { etat: etats[u.id], texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etats[u.id]].toLowerCase()].filter(Boolean).join(" · ") }]));
   const facade = batimentsPourRue([b], b.unites)[0];
@@ -49,6 +50,7 @@ export default function BatimentClient({ batiment: b, batiments, soldes, duCeMoi
       <Fiche batiment={b} />
       <Espaces batiment={b} />
       <Ouverts batiment={b} />
+      {memos && <FilMemos {...memos} libelle={b.nom} />}
       {batiments.length > 1 && (
         <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 14px" }}>
           Autres bâtiments : {batiments.filter((x) => x.id !== b.id).map((x, i) => <span key={x.id}>{i > 0 && " · "}<Link href={`/copropriete/batiments/${x.id}`} style={{ color: "var(--accent)", fontWeight: 700 }}>{x.nom}</Link></span>)}

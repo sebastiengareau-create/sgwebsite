@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -32,11 +33,12 @@ export default async function FicheImmeuble(props) {
     vueRueDisponible(),
   ]);
   if (!immeuble) notFound();
+  const memos = await donneesFil("IMMO", { type: "IMMEUBLE", id }, session);
   immeuble.logements.sort((a, b) => a.numero.localeCompare(b.numero, "fr", { numeric: true }));
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, visuel: momentQuebec() })} />
+      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, visuel: momentQuebec(), memos })} />
     </div>
   );
 }

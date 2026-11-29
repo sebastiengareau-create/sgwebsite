@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, valeursDe, useApi, Erreur, EnvoiFichiers, ListeFichiers, champStyle, Endroit,
 } from "../../ui";
 
-export default function DemandeClient({ demande: d, unites, batiments, coproprietaires, fournisseurs }) {
+export default function DemandeClient({ demande: d, unites, batiments, coproprietaires, fournisseurs, memos }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const [nouveauBon, setNouveauBon] = useState(false);
@@ -67,6 +68,8 @@ export default function DemandeClient({ demande: d, unites, batiments, coproprie
           </Link>
         ))}
       </Section>
+
+      {memos && <FilMemos {...memos} libelle={`${d.numero} · ${d.titre}`} />}
     </div>
   );
 }

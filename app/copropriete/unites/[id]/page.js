@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -26,10 +27,15 @@ export default async function FicheUnite(props) {
     prisma.coproprietaireCopro.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
   ]);
   if (!unite) notFound();
+  const suggeres = [
+    ...unite.proprietes.filter((p) => !p.dateFin).map((p) => ({ type: "COPROPRIETAIRE", cibleId: p.coproprietaireId })),
+    ...unite.occupants.filter((o) => !o.dateFin && o.type !== "PROPRIETAIRE").map((o) => ({ type: "OCCUPANT", cibleId: o.id })),
+  ];
+  const memos = await donneesFil("COPRO", { type: "UNITE", id }, session, { suggeres });
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <UniteClient {...simple({ unite, batiments, coproprietaires })} />
+      <UniteClient {...simple({ unite, batiments, coproprietaires, memos })} />
     </div>
   );
 }

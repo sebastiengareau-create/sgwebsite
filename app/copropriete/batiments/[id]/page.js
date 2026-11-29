@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -30,6 +31,7 @@ export default async function FicheBatiment(props) {
     },
   });
   if (!batiment) notFound();
+  const memos = await donneesFil("COPRO", { type: "BATIMENT", id }, session);
   const ids = batiment.unites.map((u) => u.id);
   const [charges, paiements, chargesDuMois, demandes, batiments, vueRue] = await Promise.all([
     prisma.chargeCopro.groupBy({ by: ["uniteId"], where: { uniteId: { in: ids } }, _sum: { montant: true } }),
@@ -49,7 +51,7 @@ export default async function FicheBatiment(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <BatimentClient {...simple({ batiment, batiments, soldes, duCeMois, demandesDe, vueRue })} visuel={momentQuebec()} />
+      <BatimentClient {...simple({ batiment, batiments, soldes, duCeMois, demandesDe, vueRue, memos })} visuel={momentQuebec()} />
     </div>
   );
 }

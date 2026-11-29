@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -18,6 +19,7 @@ export default async function FicheReparation(props) {
     },
   });
   if (!reparation) notFound();
+  const memos = await donneesFil("IMMO", { type: "REPARATION", id }, session, { suggeres: reparation.locataireId ? [{ type: "LOCATAIRE", cibleId: reparation.locataireId }] : [] });
   const locataires = await prisma.locataireImmo.findMany({
     where: { OR: [{ baux: { some: { statut: "ACTIF", logement: { immeubleId: reparation.immeubleId } } } }, ...(reparation.locataireId ? [{ id: reparation.locataireId }] : [])] },
     select: { id: true, nom: true }, orderBy: { nom: "asc" },
@@ -34,7 +36,7 @@ export default async function FicheReparation(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ReparationClient {...simple({ reparation, locataires, fournisseurs, facture: statuts[reparation.id] || null })} />
+      <ReparationClient {...simple({ reparation, locataires, fournisseurs, facture: statuts[reparation.id] || null, memos })} />
     </div>
   );
 }

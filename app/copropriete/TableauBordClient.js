@@ -1,5 +1,6 @@
 "use client";
 
+import RappelsMemos from "../components/RappelsMemos";
 import Link from "next/link";
 import {
   argent, pourcent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible,
@@ -18,7 +19,7 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel }) {
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [] }) {
   const sansProprietaire = unites.filter((u) => u.proprietes.length === 0).length;
   const aRecevoir = soldes.filter((s) => s.solde > 0.005);
   const totalARecevoir = aRecevoir.reduce((s, x) => s + x.solde, 0);
@@ -89,6 +90,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
       ))}
       {sansProprietaire > 0 && <Alerte>{sansProprietaire} unité{sansProprietaire > 1 ? "s n'ont" : " n'a"} aucun propriétaire inscrit.</Alerte>}
       {(groupes.length === 0 ? !budget : sansBudget.length > 0) && <Alerte>Aucun budget ne couvre le mois en cours{groupes.length > 1 ? ` pour ${sansBudget.map((g) => g.nom || "Sans bâtiment").join(", ")}` : ""} : ajoute-le dans <Link href="/copropriete/finances" style={{ color: "var(--accent)" }}>Charges</Link> pour générer les cotisations.</Alerte>}
+      <RappelsMemos module="COPRO" memos={rappelsMemos} />
       {unites.length === 0 && (
         <Section titre="Pour commencer">
           <ol style={{ fontSize: 13.5, margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>

@@ -2844,6 +2844,54 @@ model FichierImmo {
   @@index([reparationId])
 }
 
+// ---------- MÉMOS INTERNES (Immobilier et Copropriété) ----------
+// Fil de notes datées des administrateurs (lib/memos.js) : appel, courriel,
+// texto, visite, plainte, entente ou simple note, épinglée au besoin, avec
+// un rappel à une date pour un administrateur. Jamais sur les portails ;
+// confidentiel : gérants seulement. Toujours modifiable (modifieLe).
+model MemoGestion {
+  id             String     @id @default(cuid())
+  module         String // "IMMO" | "COPRO"
+  type           String     @default("NOTE") // TYPES_MEMO (lib/memosCalculs.js)
+  texte          String
+  sujet          String? // courriel envoyé : son objet
+  destinataire   String? // courriel ou texto : numéro ou adresse
+  envoi          String? // "ENVOYE" (par l'appli) | "OUVERT" (Messages ou courriel du téléphone) | "ECHEC"
+  erreurEnvoi    String?
+  epingle        Boolean    @default(false)
+  confidentiel   Boolean    @default(false) // gérants seulement
+  auteurId       String?
+  auteurNom      String?
+  rappelLe       DateTime? // jour du rappel (midi UTC)
+  responsableId  String? // administrateur qui reçoit le rappel
+  responsableNom String?
+  rappelAvise    Boolean    @default(false) // rappel envoyé dans la cloche
+  faitLe         DateTime?
+  faitPar        String?
+  modifieLe      DateTime?
+  modifiePar     String?
+  liens          LienMemo[]
+  creeLe         DateTime   @default(now())
+
+  @@index([module, creeLe])
+  @@index([rappelLe])
+}
+
+// À qui ou à quoi se rattache un mémo : un ou plusieurs locataires ou
+// copropriétaires, le logement ou l'unité, l'immeuble ou le bâtiment, le
+// bail, la réparation ou la demande. Le mémo paraît sur la fiche de chacun.
+model LienMemo {
+  id      String      @id @default(cuid())
+  memoId  String
+  memo    MemoGestion @relation(fields: [memoId], references: [id], onDelete: Cascade)
+  type    String // TYPES_LIEN (lib/memosCalculs.js)
+  cibleId String
+  libelle String? // nom au moment du lien (si la fiche est retirée)
+
+  @@unique([memoId, type, cibleId])
+  @@index([type, cibleId])
+}
+
 // Essais de connexion ratés (lib/protectionConnexion.js) : trop d'essais pour
 // un même courriel ou une même adresse IP bloquent la connexion un moment.
 // Les lignes de plus d'un jour sont effacées au fil des connexions.

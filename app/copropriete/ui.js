@@ -27,10 +27,11 @@ export function NavCopro({ actif }) {
     { href: "/copropriete/finances", label: "💰 Charges" },
     { href: "/copropriete/entretien", label: "🛠️ Entretien" },
     { href: "/copropriete/documents", label: "📁 Documents" },
+    { href: "/copropriete/memos", label: "📌 Mémos" },
   ];
   return (
     <nav style={{
-      display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))", gap: 4, marginBottom: 16,
+      display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(108px, 1fr))", gap: 4, marginBottom: 16,
       padding: 4, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)",
     }}>
       {liens.map((l) => {

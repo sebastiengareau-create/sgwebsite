@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -32,6 +33,7 @@ export default async function FicheBail(props) {
     prisma.locataireImmo.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
   ]);
   if (!bail) notFound();
+  const memos = await donneesFil("IMMO", { type: "BAIL", id }, session, { suggeres: bail.locataires.map((l) => ({ type: "LOCATAIRE", cibleId: l.id })) });
   // Bail qui suit ou précède celui-ci dans le même logement ; bail officiel
   // du TAL (lib/bailTal.js) et infos du locateur pour la fiche à recopier
   const [suivant, precedent, officiel, entreprise] = await Promise.all([
@@ -44,7 +46,7 @@ export default async function FicheBail(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <BailClient {...simple({ bail, locataires, suivant, precedent, officiel, locateur })} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <BailClient {...simple({ bail, locataires, suivant, precedent, officiel, locateur, memos })} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

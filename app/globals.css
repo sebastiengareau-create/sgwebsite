@@ -228,7 +228,7 @@ a { color: inherit; }
 .nav-section::-webkit-scrollbar { display: none; }
 .nav-section > a { flex: 0 0 auto; white-space: nowrap; }
 @media (min-width: 700px) {
-  .nav-section { display: grid; grid-template-columns: repeat(4, 1fr); overflow-x: visible; }
+  .nav-section { display: grid; grid-template-columns: repeat(3, 1fr); overflow-x: visible; }
   .nav-section > a { white-space: normal; }
 }
 

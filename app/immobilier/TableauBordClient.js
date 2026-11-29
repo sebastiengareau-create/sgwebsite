@@ -1,5 +1,6 @@
 "use client";
 
+import { aFaireMemos } from "@/lib/memosCalculs";
 import { useState } from "react";
 import Link from "next/link";
 import { Icone, TEINTES } from "../components/StyleSection";
@@ -25,7 +26,7 @@ const NIVEAUX = [
 ];
 const A_FAIRE_VISIBLES = 8;
 
-export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {} }) {
+export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [] }) {
   const logements = immeubles.flatMap((i) => i.logements.map((l) => ({ ...l, immeuble: i })));
   const vacants = logements.filter((l) => !bailActuel(l));
   const baux = logements.filter((l) => bailActuel(l)).map((l) => ({ ...bailActuel(l), logement: l, compte: comptes[bailActuel(l).id], bailOfficiel: bauxOfficiels[bailActuel(l).id] }));
@@ -46,7 +47,7 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
   const aFacturer = baux.filter((b) => loyerDuMois(b, periode) > 0 && !bauxFactures.includes(b.id));
   const urgentes = reparations.filter((r) => r.priorite === "URGENTE");
 
-  const aFaire = listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto: reglagesAuto.loyersAuto });
+  const aFaire = listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto: reglagesAuto.loyersAuto, rappelsMemos });
 
   const { lignes, total } = rendement({ immeubles, ...donnees });
   const annee = periode.slice(0, 4);
@@ -192,8 +193,9 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
 const ligneLien = { display: "flex", alignItems: "center", gap: 10, padding: "9px 2px", borderTop: "1px solid var(--border)", textDecoration: "none", color: "inherit", fontSize: 13.5 };
 
 // Tout ce qui demande une action, du plus urgent au moins pressé
-function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto }) {
-  const items = [];
+function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto, rappelsMemos = [] }) {
+  // Rappels des mémos internes dus aujourd'hui ou en retard (lib/memosCalculs.js)
+  const items = aFaireMemos(rappelsMemos, { module: "IMMO" });
   if (aFacturer.length > 0) {
     items.push({
       cle: "loyers", niveau: 1, href: "/immobilier/loyers", quoi: `Loyers de ${periodeLisible(periode)} à inscrire`,
@@ -237,7 +239,7 @@ function AFaire({ items }) {
   return (
     <Panneau
       icone={items.length ? "liste" : "crochet"} teinte={urgents ? TEINTES.rouge : items.length ? TEINTES.ambre : TEINTES.vert} titre="À faire"
-      sousTitre={items.length === 0 ? "Rien ne demande d'action pour le moment" : `${items.length} élément${items.length > 1 ? "s" : ""}${urgents ? ` · ${urgents} urgent${urgents > 1 ? "s" : ""}` : ""} — baux, loyers, réparations, entretien, assurances`}
+      sousTitre={items.length === 0 ? "Rien ne demande d'action pour le moment" : `${items.length} élément${items.length > 1 ? "s" : ""}${urgents ? ` · ${urgents} urgent${urgents > 1 ? "s" : ""}` : ""} — baux, loyers, réparations, entretien, assurances, rappels`}
     >
       {affiches.map((i) => {
         const n = NIVEAUX[i.niveau];

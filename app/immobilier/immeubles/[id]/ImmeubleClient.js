@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -20,7 +21,7 @@ import {
   champsLogement, champsDepense, FormulaireReparation, FormulaireDocument, ListeDocuments, ListeReparations, PastilleEtat, Solde, lien, LigneMouvement,
 } from "../../ui";
 
-export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel }) {
+export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos }) {
   const type = trouver(TYPES_IMMEUBLE, immeuble.type);
   const { lignes } = rendement({ immeubles: [immeuble], ...donnees });
   const r = lignes[0];
@@ -42,6 +43,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
       </div>
       <Fiche immeuble={immeuble} />
       <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} />
+      {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
       <Depenses immeuble={immeuble} />
       <Reparations immeuble={immeuble} locataires={locataires} />

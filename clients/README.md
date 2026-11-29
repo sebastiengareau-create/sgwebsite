@@ -332,6 +332,34 @@ on décide quand et à qui une modification s'applique.
   clients ni aux autres modules ; parc de démonstration à charger ou
   retirer dans Administrateur, `lib/immobilierDemo.js` — le logement 201 y
   a un nouveau locataire, pour montrer le bail officiel à préparer).
+  **Mémos internes de l'Immobilier et de la Copropriété** (`lib/memos.js`,
+  calculs dans `lib/memosCalculs.js`, vérifiés par `npm run test:memos`) :
+  fil de notes datées des administrateurs (`MemoGestion`, `LienMemo`) —
+  type (Note, Appel, Courriel, Texto, Visite, Plainte, Entente), auteur,
+  texte, épinglé en haut du fil ; rattaché à un ou plusieurs locataires ou
+  copropriétaires (et occupants), au logement ou à l'unité, à l'immeuble ou
+  au bâtiment, au bail, à la réparation ou à la demande, et ses fiches
+  parentes s'ajoutent toutes seules (`etendreLiens` : bail en cours,
+  logement et immeuble d'un locataire ; unité et bâtiment d'un
+  copropriétaire) ; le fil (`app/components/FilMemos.js`) paraît sur la
+  fiche de chacun. **Toujours modifiable** (« modifié le … par … ») ;
+  **Confidentiel** : gérants seulement ; jamais sur les portails. **Rappel**
+  à une date pour un administrateur : dans la cloche le jour venu (type
+  `MEMO_RAPPEL`, `verifierRappelsMemos` chaque heure de 7 h à 21 h, une
+  seule fois — sinon à l'auteur, sinon aux gérants), dans « À faire » de
+  l'Immobilier et « Rappels des mémos » de la Copropriété (`RappelsMemos.js`)
+  jusqu'à « Fait ». **Appeler, Texto, Courriel** sur la fiche et sur chaque
+  mémo : « Noter l'appel » en un clic après l'appel ; texto du numéro de
+  l'entreprise si les textos automatiques envoient de l'appli, sinon de
+  Messages ; courriel de l'appli si l'envoi est configuré, sinon du
+  courriel du téléphone — chaque envoi noté dans le fil avec l'heure et le
+  texte (`envoyerEtNoter`, `/api/memos/envoyer`). **Page Mémos**
+  (`/immobilier/memos`, `/copropriete/memos`, `PageMemos.js`) : recherche,
+  filtres par type, immeuble ou bâtiment, administrateur, « Mes rappels »,
+  rappels à faire ou à venir, nouveau mémo et « Joindre quelqu'un » ;
+  `?memo=<id>` (lien de la cloche) met ce mémo en tête. Mémos de
+  démonstration chargés et retirés avec le parc et la copropriété de
+  démonstration.
   **Adresses de l'Immobilier et de la Copropriété** (immeubles, locataires,
   locateur, bâtiments, adresse postale des copropriétaires) : au format des
   fiches client et fournisseur — Adresse, App. au besoin, Ville, Province,
