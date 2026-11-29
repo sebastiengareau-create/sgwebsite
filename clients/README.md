@@ -530,6 +530,19 @@ on décide quand et à qui une modification s'applique.
   quand le bon est créé ; choix de vue et de jour dans la couleur de la
   déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
   avec la vignette du véhicule une fois le bon créé.
+- **Inventaire** (`/secretaire/inventaire`) : en tête, le **magasin de
+  pièces** en coupe sous le ciel du moment (`MagasinPieces.js`,
+  `lib/inventaireVisuel.js`, vérifié par `npm run test:garage`) — un rayon
+  par catégorie, la plus garnie d'abord (6 au bureau, 3 au téléphone), ses
+  boîtes à l'étiquette de la couleur de la catégorie (`COULEURS_CATEGORIES`,
+  dans l'ordre de la liste des catégories), rouges avec « ! » pour la part
+  de ses pièces à leur minimum ou moins, sa plaque (nom, pièces, « N bas ») ;
+  un clic sur un rayon montre ses pièces dans la liste ; dehors, le camion
+  du fournisseur avec le nombre de pièces en commande, qui ouvre les
+  commandes ; plafonniers allumés le soir. Phrase (stock, valeur, sous le
+  minimum dont déjà en commande), puces et bouton « Voir les N sous le
+  minimum ». Liste filtrée par rayon ou stock bas (puces à retirer),
+  catégorie de chaque pièce dans sa couleur, pièce basse bordée de rouge.
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

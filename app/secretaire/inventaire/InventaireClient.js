@@ -3,7 +3,9 @@
 import { useState, useEffect, useMemo, useDeferredValue } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
+import HeroRue from "../../components/HeroRue";
+import MagasinPieces from "./MagasinPieces";
+import { rayonsInventaire, phraseInventaire, couleurCategorie, estBasse, COULEUR_BAS } from "@/lib/inventaireVisuel";
 import BoutonImporterFichier from "../../components/BoutonImporterFichier";
 import ScannerCodeBarres from "../../components/ScannerCodeBarres";
 import ImpressionEtiquettes from "../../components/ImpressionEtiquettes";
@@ -16,7 +18,7 @@ import { coutantKit, kitsDisponibles } from "@/lib/kits";
 import FormulaireKit from "./FormulaireKit";
 import ChampsPiece from "./ChampsPiece";
 import { ChampPhotoNouvellePiece } from "./PhotoPiece";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonPlein, BoutonContour, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import { Icone, TEINTES, BoutonPlein, BoutonContour, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
 import { argent } from "@/lib/format";
 
 const CLE_TRI = "inventaire_tri";
@@ -28,7 +30,7 @@ const DESACTIVEES = "desactivees";
 // La recherche, le tri et les étiquettes portent toujours sur toutes les pièces.
 const TRANCHE = 100;
 
-export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, enCommande = {}, categories, comptesRevenu, fournisseurs, alignement, peutGererCategories, peutImporter, scanInitial, nouvelleInitiale, sitesPieces = null }) {
+export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, enCommande = {}, categories, comptesRevenu, fournisseurs, alignement, peutGererCategories, peutImporter, scanInitial, nouvelleInitiale, sitesPieces = null, visuel = null }) {
   const router = useRouter();
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
   const [afficherFormulaireKit, setAfficherFormulaireKit] = useState(false);
@@ -49,6 +51,9 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
   const [codeBarreNouvelle, setCodeBarreNouvelle] = useState("");
   const [modeEtiquettes, setModeEtiquettes] = useState(false);
   const [selection, setSelection] = useState(() => new Set());
+  // Filtres de l'en-tête : un rayon (catégorie) ou les pièces sous leur minimum
+  const [filtreCategorie, setFiltreCategorie] = useState(null);
+  const [filtreBas, setFiltreBas] = useState(false);
   const nombreDesactivees = toutes.filter((p) => !p.actif).length;
   const seulementDesactivees = tri === DESACTIVEES;
   const visible = (p) => (seulementDesactivees ? !p.actif : p.actif || voirDesactivees);
@@ -58,10 +63,12 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
 
   const piecesFiltrees = useMemo(() => pieces.filter((p) => {
     if (!visible(p)) return false;
+    if (filtreCategorie && p.categorie !== filtreCategorie) return false;
+    if (filtreBas && !(p.actif && estBasse(p))) return false;
     return pieceCorrespond(p, rechercheDifferee);
   }).sort(comparateurPieces(seulementDesactivees ? "numero" : tri)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [toutes, rechercheDifferee, tri, voirDesactivees]);
+  [toutes, rechercheDifferee, tri, voirDesactivees, filtreCategorie, filtreBas]);
   useOrdreFiches("pieces", piecesFiltrees.map((p) => p.id));
   useEffect(() => preparerRecherchePieces(toutes), [toutes]);
 
@@ -126,6 +133,18 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
   const nbKits = toutes.filter((p) => p.estKit && p.actif).length;
   const nbEnCommande = Object.values(enCommande).filter((q) => q > 0).length;
 
+  // En-tête : le magasin de pièces, un rayon par catégorie
+  const rayons = rayonsInventaire(actives, categories);
+  const basEnCommande = actives.filter((p) => estBasse(p) && enCommande[p.id] > 0).length;
+  function voirListe() {
+    setNombreAffiches(TRANCHE);
+    requestAnimationFrame(() => document.getElementById("liste-pieces")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  function choisirRayon(code) {
+    setFiltreCategorie((actuel) => (actuel === code ? null : code));
+    voirListe();
+  }
+
   const groupes = [
     {
       titre: "Achats", teinte: TEINTES.ambre,
@@ -152,7 +171,30 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="📦" titre="Inventaire" sousTitre="Crée, ajuste ou retire des pièces. Le stock se déduit automatiquement quand une pièce est utilisée sur un bon de travail." />
+      {visuel && (
+        <div style={{ marginBottom: 16 }}>
+          <HeroRue
+            visuel={visuel} badge="📦 INVENTAIRE"
+            phrase={phraseInventaire({ nbPieces: actives.length, valeur: valeurStock, bas: sousSeuil, basEnCommande })}
+            puces={[
+              `💰 ${argent(valeurStock)} en stock`,
+              sousSeuil > 0 ? `⚠️ ${sousSeuil} sous le minimum` : "✅ Rien sous le minimum",
+              nbEnCommande > 0 && `🚚 ${nbEnCommande} en commande`,
+              nbKits > 0 && `🧰 ${nbKits} kit${nbKits > 1 ? "s" : ""}`,
+            ].filter(Boolean)}
+            scene={<MagasinPieces rayons={rayons} enCommande={nbEnCommande} visuel={visuel} categorieActive={filtreCategorie} onChoisir={choisirRayon} />}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
+              {sousSeuil > 0 && (
+                <button type="button" className={`contact-ciel${filtreBas ? " plein" : ""}`} onClick={() => { setFiltreBas((v) => !v); voirListe(); }}>
+                  ⚠️ {filtreBas ? "Toutes les pièces" : `Voir les ${sousSeuil} sous le minimum`}
+                </button>
+              )}
+              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Un rayon par catégorie · touche-le pour voir ses pièces</span>
+            </div>
+          </HeroRue>
+        </div>
+      )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
         <BoutonPlein icone="camera" onClick={() => { setCodeInconnu(null); setScannerOuvert(true); }}>Scanner une pièce</BoutonPlein>
@@ -196,21 +238,6 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
       )}
 
       <div style={{ marginTop: 14 }} />
-      <GrilleChiffres>
-        <CarteChiffre
-          titre="Valeur du stock" montant={argent(valeurStock)} couleur="var(--text)" teinte="var(--accent)"
-          note="Quantité × coûtant, pièces actives"
-        />
-        <CarteChiffre
-          titre="Pièces en stock" montant={String(actives.length)} teinte="var(--bleu)"
-          note={nbKits > 0 ? `Pièces actives · plus ${nbKits} kit${nbKits > 1 ? "s" : ""}` : "Pièces actives"}
-        />
-        <CarteChiffre
-          titre="Sous le seuil" montant={String(sousSeuil)}
-          couleur={sousSeuil > 0 ? "var(--danger)" : "var(--success)"} teinte={sousSeuil > 0 ? "var(--danger)" : "var(--success)"}
-          note={sousSeuil > 0 ? "À son minimum ou moins — en rouge dans la liste" : "Aucune pièce sous son minimum"}
-        />
-      </GrilleChiffres>
 
       {alignement && <AlignementInventaire alignement={alignement} />}
 
@@ -220,7 +247,22 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
         <GestionCategories categories={categories} comptesRevenu={comptesRevenu} onModifie={() => window.location.reload()} />
       )}
 
+      <div id="liste-pieces" style={{ scrollMarginTop: 90 }} />
       <Panneau titre={modeEtiquettes ? "Étiquettes à imprimer" : "Pièces"}>
+        {(filtreCategorie || filtreBas) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            {filtreCategorie && (
+              <button type="button" onClick={() => setFiltreCategorie(null)} style={{ ...puceFiltre, "--teinte": couleurCategorie(filtreCategorie, categories) }}>
+                <span style={{ width: 9, height: 9, borderRadius: 3, background: "var(--teinte)" }} /> {nomCategorie(filtreCategorie)} <span aria-hidden="true">✕</span>
+              </button>
+            )}
+            {filtreBas && (
+              <button type="button" onClick={() => setFiltreBas(false)} style={{ ...puceFiltre, "--teinte": COULEUR_BAS }}>
+                ⚠️ Sous le minimum <span aria-hidden="true">✕</span>
+              </button>
+            )}
+          </div>
+        )}
         <div style={{ position: "relative", marginBottom: 10 }}>
           <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
             <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
@@ -277,9 +319,11 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
           const choisie = modeEtiquettes && selection.has(p.id);
           const ligne = (
             <div style={{
-              display: "flex", alignItems: "center", gap: 12, padding: "12px 6px",
+              display: "flex", alignItems: "center", gap: 12, padding: "12px 6px 12px 10px",
               borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: p.actif ? 1 : 0.55,
-              background: choisie ? "rgba(232,163,61,0.10)" : "transparent", borderRadius: choisie ? 10 : 0,
+              borderLeft: `3px solid ${bas ? COULEUR_BAS : "transparent"}`,
+              background: choisie ? "color-mix(in srgb, var(--marque, var(--accent)) 10%, transparent)" : bas ? "linear-gradient(90deg, rgba(229,72,77,0.08), transparent 55%)" : "transparent",
+              borderRadius: choisie ? 10 : 0,
             }}>
               {modeEtiquettes && <input type="checkbox" checked={selection.has(p.id)} readOnly style={{ flexShrink: 0, pointerEvents: "none" }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -288,7 +332,7 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
                   {p.numero}{libelleNumerosFournisseurs(p) && <> · {libelleNumerosFournisseurs(p)}</>}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 5 }}>
-                  <Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.14)">{nomCategorie(p.categorie)}</Pastille>
+                  <Pastille couleur={couleurCategorie(p.categorie, categories)} fond={`color-mix(in srgb, ${couleurCategorie(p.categorie, categories)} 14%, transparent)`}>{nomCategorie(p.categorie)}</Pastille>
                   {p.emplacement && (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11.5, color: "var(--text-muted)" }}>
                       <Icone nom="epingle" taille={13} /> {p.emplacement}
@@ -334,9 +378,15 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
   );
 }
 
+const puceFiltre = {
+  display: "inline-flex", alignItems: "center", gap: 7, padding: "6px 12px", borderRadius: 999, cursor: "pointer",
+  fontSize: 13, fontWeight: 700, color: "var(--text)", border: "1.5px solid var(--teinte)",
+  background: "color-mix(in srgb, var(--teinte) 12%, var(--surface))",
+};
+
 function EnteteListe({ titre, droite }) {
   return (
-    <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--accent)" }}>
+    <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
       <span style={{ flex: 1 }}>{titre}</span>
       <span>{droite}</span>
     </div>

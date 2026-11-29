@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
@@ -171,6 +172,30 @@ test("calendrier : heure, nom court et places du jour dans l'ordre, sans les ann
   assert.equal(phraseJour({ jour: "2026-12-03", aujourdhui: "2026-11-30", places, rdvs }), "Jeudi 3 décembre : 3 rendez-vous.");
   assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: [] }), "Aucun rendez-vous aujourd'hui.");
   assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: places.slice(0, 2), rdvs }), "Aujourd'hui : 2 rendez-vous, tous passés.");
+});
+
+test("inventaire : un rayon par catégorie, boîtes proportionnelles, rouges pour les pièces basses", () => {
+  const categories = [{ code: "PIECE", nom: "Pièces" }, { code: "HUILE", nom: "Huiles" }, { code: "PNEU", nom: "Pneus" }];
+  const p = (categorie, qte, qteMin, coutant = 10) => ({ categorie, qte, qteMin, coutant });
+  const pieces = [
+    ...Array.from({ length: 24 }, (_, i) => p("PIECE", 5, i < 6 ? 5 : 1)), // 6 à leur minimum
+    ...Array.from({ length: 6 }, () => p("HUILE", 10, 2, 8)),
+    p("PNEU", 0, 2, 120),
+  ];
+  const rayons = rayonsInventaire(pieces, categories, { boites: 12 });
+  assert.deepEqual(rayons.map((r) => [r.code, r.nb, r.bas, r.boites, r.rouges]), [["PIECE", 24, 6, 12, 3], ["HUILE", 6, 0, 3, 0], ["PNEU", 1, 1, 1, 1]]);
+  assert.equal(rayons[0].nom, "Pièces");
+  assert.equal(rayons[1].valeur, 480);
+  assert.equal(rayons[0].couleur, couleurCategorie("PIECE", categories));
+  assert.equal(couleurCategorie("INCONNUE", categories), COULEUR_AUTRE);
+});
+
+test("inventaire : phrase de l'en-tête", () => {
+  const t = (x) => x.replace(/\u00a0/g, " ");
+  assert.equal(t(phraseInventaire({ nbPieces: 31, valeur: 1250, bas: 7, basEnCommande: 2 })), "31 pièces en stock pour 1 250,00 $ · 7 sous leur minimum, dont 2 déjà en commande.");
+  assert.equal(t(phraseInventaire({ nbPieces: 1, valeur: 10, bas: 1, basEnCommande: 0 })), "1 pièce en stock pour 10,00 $ · 1 sous son minimum.");
+  assert.equal(t(phraseInventaire({ nbPieces: 4, valeur: 40, bas: 0 })), "4 pièces en stock pour 40,00 $ · rien sous le minimum.");
+  assert.match(phraseInventaire({ nbPieces: 0 }), /^Aucune pièce/);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
