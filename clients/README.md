@@ -442,7 +442,7 @@ on décide quand et à qui une modification s'applique.
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond
   et silhouette du bandeau de la déclinaison, logo sur tuile blanche, nom,
-  date du jour et moment au Québec ; un clic ramène à l'accueil) ; chaque
+  date du jour et moment au Québec ; une carte d'identité, pas un lien) ; chaque
   lien a son icône sur une tuile de la couleur de son groupe
   (`COULEURS_GROUPES`, `MenuNavigation.js` — Accueil dans la couleur de la
   déclinaison, Administrateur à part), le lien actif est plein dans la

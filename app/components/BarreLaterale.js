@@ -19,7 +19,7 @@ export default function BarreLaterale({ liens, nomEntreprise, version, nom, role
 
   return (
     <nav className="barre-laterale" aria-label="Menu principal">
-      <CarteEntreprise nomEntreprise={nomEntreprise} href={liens[0]?.href} date={date} moment={moment} />
+      <CarteEntreprise nomEntreprise={nomEntreprise} date={date} moment={moment} />
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
         <MenuNavigation liens={liens} actif={lienActif(liens, pathname)} />
       </div>
