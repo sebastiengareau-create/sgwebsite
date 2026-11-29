@@ -934,13 +934,23 @@ html[data-theme="light"] {
   justify-content: space-between;
   box-shadow: 0 18px 40px rgba(20, 10, 50, 0.22);
 }
+/* Salutation et nom de l'entreprise en grand, centrés dans le ciel */
 .connexion-accueil {
   position: relative;
-  padding: 36px 40px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 72px 48px 24px;
   color: #fff;
-  text-shadow: 0 1px 12px rgba(10, 5, 30, 0.4);
+  text-shadow: 0 2px 16px rgba(10, 5, 30, 0.45);
 }
 .connexion-demo {
+  position: absolute;
+  top: 28px;
+  left: 40px;
+  z-index: 1;
+  color: #fff;
   display: inline-block;
   padding: 4px 14px 4px calc(14px + 0.3em);
   border-radius: 999px;
@@ -950,11 +960,10 @@ html[data-theme="light"] {
   font-weight: 800;
   letter-spacing: 0.3em;
   text-shadow: none;
-  margin-bottom: 18px;
 }
-.connexion-salut { margin: 0; font-size: 17px; font-weight: 700; opacity: 0.95; }
-.connexion-entreprise { margin: 4px 0 8px; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.1; letter-spacing: -0.02em; color: #fff; }
-.connexion-accroche { margin: 0; font-size: 15px; font-weight: 600; }
+.connexion-salut { margin: 0; font-size: 20px; font-weight: 700; opacity: 0.95; }
+.connexion-entreprise { margin: 6px 0 12px; font-size: clamp(36px, 4.6vw, 62px); line-height: 1.05; letter-spacing: -0.025em; color: #fff; }
+.connexion-accroche { margin: 0; font-size: 18px; font-weight: 600; }
 .connexion-dessin { position: relative; }
 .connexion-dessin-etroit { display: none; }
 .connexion-zone {
@@ -1035,9 +1044,10 @@ html[data-theme="light"] {
 @media (max-width: 899px) {
   .connexion { grid-template-columns: 1fr; }
   .connexion-scene { margin: 0; border-radius: 0 0 28px 28px; min-height: 0; height: 330px; }
-  .connexion-accueil { padding: 22px 20px 0; }
-  .connexion-demo { margin-bottom: 10px; }
-  .connexion-entreprise { font-size: 28px; }
+  .connexion-accueil { flex: none; justify-content: flex-start; padding: 22px 20px 0; }
+  .connexion-demo { position: static; align-self: flex-start; margin: 22px 0 -12px 20px; }
+  .connexion-salut { font-size: 16px; }
+  .connexion-entreprise { font-size: 28px; margin: 4px 0 8px; }
   .connexion-accroche { font-size: 13.5px; }
   .connexion-dessin-large { display: none; }
   .connexion-dessin-etroit { display: block; }
