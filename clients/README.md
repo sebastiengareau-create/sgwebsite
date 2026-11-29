@@ -460,7 +460,8 @@ on décide quand et à qui une modification s'applique.
   avatars colorés selon le nom avec une pastille rouge s'il reste un solde
   ou une facture à payer (`Avatar` ; couleur du rôle pour les employés),
   cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
-  filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre.
+  filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
+  « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
 - **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond
