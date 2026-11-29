@@ -14,8 +14,11 @@ import { argent } from "@/lib/format";
 import { tauxVacancesApplique, debutTauxAnciennete, TAUX_LEGAL_ANCIENNETE } from "@/lib/vacances";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 import RetenuesEmploye from "./RetenuesEmploye";
+import HeroRue from "../../../components/HeroRue";
+import EquipeIllustree from "../EquipeIllustree";
+import { formaterHeures as heuresCourtes } from "@/lib/equipeVisuel";
 
-export default function EmployeDetailClient({ employe, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite }) {
+export default function EmployeDetailClient({ employe, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite, etat = null, visuel = null, nomEntreprise = "" }) {
   const router = useRouter();
   const [modeEdition, setModeEdition] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -115,7 +118,6 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
     employe.courriel && { href: `mailto:${employe.courriel}`, icone: "courriel", label: "Écrire" },
     peutRedigerLettre && { href: `/gerant/documents?destinataire=EMPLOYE&pour=${employe.id}`, icone: "document", label: "Lettre" },
   ].filter(Boolean);
-  const couleurProfil = employe.actif ? "var(--accent)" : "var(--text-muted)";
   const remuneration = employe.typeRemuneration === "SALAIRE"
     ? { titre: "Salaire annuel", montant: employe.salaireAnnuel ? argent(employe.salaireAnnuel) : "—", note: "Salarié (montant fixe)" }
     : { titre: "Taux horaire", montant: employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h` : "Global", note: employe.tauxHoraireEmploye ? "Taux propre à cet employé" : "Taux global des Paramètres" };
@@ -144,33 +146,33 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
     <div className="conteneur-page">
       <Link href="/gerant/employes" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux employés</Link>
 
-      {/* Carte profil */}
-      <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: "20px 20px 20px 24px", marginTop: 10, marginBottom: 14 }}>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleurProfil }} />
-        <span style={{ position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: couleurProfil, opacity: 0.08 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: TEINTES.ambre.couleur, flexShrink: 0 }}>
-            {employe.nom.charAt(0).toUpperCase()}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.01em" }}>
-              {employe.nom} {estMoi && <span style={{ fontSize: 13, color: "var(--text-muted)", fontWeight: 600 }}>(toi)</span>}
-            </div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
-              {employe.numeroEmploye && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", marginRight: 6 }}>#{employe.numeroEmploye}</span>}
-              {employe.assignation || (employe.dateEmbauche ? `Embauché le ${dateCourte(employe.dateEmbauche)}` : "")}
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-              <Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>{nomsRoles[employe.role] || employe.role}</Pastille>
-              {!employe.actif && <Pastille couleur="var(--danger)" fond="var(--danger-fond)">Désactivé</Pastille>}
-              {heures.poinconActif && <Pastille couleur="var(--success)" fond="var(--success-fond)">Poinçonné en ce moment</Pastille>}
-            </div>
-          </div>
-        </div>
-        {contacts.length > 0 && (
-          <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${contacts.length}, 1fr)`, gap: 8, marginTop: 16 }}>
-            {contacts.map((c) => <BoutonAction key={c.label} href={c.href} icone={c.icone}>{c.label}</BoutonAction>)}
-          </div>
+      {/* En-tête : l'employé devant le local, sous le ciel du moment */}
+      <div style={{ marginTop: 10, marginBottom: 14 }}>
+        {visuel ? (
+          <HeroRue
+            visuel={visuel} titre={<>{employe.nom}{estMoi && <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.85 }}> (toi)</span>}</>}
+            badge={`👤 ${(nomsRoles[employe.role] || employe.role).toUpperCase()}${employe.numeroEmploye ? ` · #${employe.numeroEmploye}` : ""}`}
+            phrase={!employe.actif
+              ? "Compte désactivé : il ne peut plus se connecter."
+              : etat
+                ? `${etat.etat === "TACHE" ? `Au travail en ce moment · ${etat.detail}` : `${etat.detail} en ce moment`} — ${heuresCourtes(heures.semaine)} poinçonnées cette semaine.`
+                : `Pas au travail en ce moment — ${heuresCourtes(heures.semaine)} poinçonnées cette semaine.`}
+            puces={[
+              employe.assignation && `🧰 ${employe.assignation}`,
+              employe.dateEmbauche && anciennete(employe.dateEmbauche) !== "0 mois" && `📅 ${anciennete(employe.dateEmbauche)} d'ancienneté`,
+              !employe.actif && "⛔ Désactivé",
+            ].filter(Boolean)}
+            scene={<EquipeIllustree seul personnes={[{ id: employe.id, nom: employe.nom, role: employe.role, etat: etat?.etat || null, detail: etat?.detail || "" }]} visuel={visuel} nomEntreprise={nomEntreprise} />}
+          >
+            {(contacts.length > 0 || !modeEdition) && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+                {contacts.map((c, i) => <a key={c.label} href={c.href} className={`contact-ciel${i === 0 ? " plein" : ""}`}><Icone nom={c.icone} taille={16} /> {c.label}</a>)}
+                {!modeEdition && <button type="button" className="contact-ciel" onClick={() => setModeEdition(true)}><Icone nom="crayon" taille={16} /> Modifier</button>}
+              </div>
+            )}
+          </HeroRue>
+        ) : (
+          <div style={{ ...stylePanneau, fontSize: 21, fontWeight: 800 }}>{employe.nom}</div>
         )}
       </div>
 

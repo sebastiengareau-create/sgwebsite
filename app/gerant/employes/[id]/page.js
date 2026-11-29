@@ -6,6 +6,9 @@ import EnTete from "../../../components/EnTete";
 import EmployeDetailClient from "./EmployeDetailClient";
 import { peutGererDestinataire } from "@/lib/documentsServeur";
 import { texteDerniereActivite } from "@/lib/presence";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { etatsEquipe } from "@/lib/equipeVisuel";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../components/NavigationFiches";
 
@@ -44,10 +47,18 @@ export default async function DetailEmploye(props) {
   const dernierePaie = paies.find((p) => p.statut !== "CORRIGEE" && p.typePaie !== "VACANCES");
   const debutPeriode = dernierePaie ? new Date(dernierePaie.periodeFin.getTime() + 1) : null;
   const debutRequete = debutPeriode && debutPeriode < debutSemaine ? debutPeriode : debutSemaine;
-  const [entrees, entreesInternes] = await Promise.all([
-    prisma.entreeTemps.findMany({ where: { employeId: params.id, OR: [{ fin: null }, { fin: { gte: debutRequete } }] }, select: { debut: true, fin: true } }),
-    prisma.entreeTempsInterne.findMany({ where: { employeId: params.id, OR: [{ fin: null }, { fin: { gte: debutRequete } }] }, select: { debut: true, fin: true } }),
+  const [entrees, entreesInternes, quarts, entreprise] = await Promise.all([
+    prisma.entreeTemps.findMany({ where: { employeId: params.id, OR: [{ fin: null }, { fin: { gte: debutRequete } }] }, select: { debut: true, fin: true, probleme: { select: { bon: { select: { numero: true } } } } } }),
+    prisma.entreeTempsInterne.findMany({ where: { employeId: params.id, OR: [{ fin: null }, { fin: { gte: debutRequete } }] }, select: { debut: true, fin: true, tacheInterne: { select: { nom: true } } } }),
+    prisma.quart.findMany({ where: { employeId: params.id, fin: null }, select: { employeId: true, type: true } }),
+    obtenirInfosEntreprise(),
   ]);
+  // En-tête : ce qu'il fait en ce moment (lib/equipeVisuel.js)
+  const etat = etatsEquipe({
+    chronos: entrees.filter((e) => !e.fin).map((e) => ({ employeId: params.id, bon: e.probleme?.bon?.numero || "" })),
+    internes: entreesInternes.filter((e) => !e.fin).map((e) => ({ employeId: params.id, tache: e.tacheInterne?.nom || "Tâche interne" })),
+    quarts,
+  })[params.id] || null;
   function heuresDepuis(depuis) {
     return [...entrees, ...entreesInternes].reduce((s, e) => {
       const debut = Math.max(e.debut.getTime(), depuis.getTime());
@@ -82,6 +93,7 @@ export default async function DetailEmploye(props) {
         rolesAssignables={rolesAssignables} peutGererEmploye={peutGererEmploye}
         peutRedigerLettre={await peutGererDestinataire(session, "EMPLOYE")} peutVoirNas={peutVoirNas} retenues={retenues}
         activite={session.role === "DEVELOPPEUR" ? texteDerniereActivite(employeComplet.derniereActivite) : null}
+        etat={etat} visuel={momentQuebec()} nomEntreprise={entreprise.nomEntreprise}
       />
       <NavigationFiches cle="employes" idCourant={employe.id} base="/gerant/employes" voisinsParDefaut={voisinsFiche(ordre.map((e) => e.id), employe.id)} />
     </div>

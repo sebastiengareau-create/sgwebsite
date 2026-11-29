@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
@@ -196,6 +197,48 @@ test("inventaire : phrase de l'en-tête", () => {
   assert.equal(t(phraseInventaire({ nbPieces: 1, valeur: 10, bas: 1, basEnCommande: 0 })), "1 pièce en stock pour 10,00 $ · 1 sous son minimum.");
   assert.equal(t(phraseInventaire({ nbPieces: 4, valeur: 40, bas: 0 })), "4 pièces en stock pour 40,00 $ · rien sous le minimum.");
   assert.match(phraseInventaire({ nbPieces: 0 }), /^Aucune pièce/);
+});
+
+test("équipe : ce que fait chacun en ce moment, le chrono d'un bon d'abord", () => {
+  const etats = etatsEquipe({
+    chronos: [{ employeId: "a", bon: "2026-114" }, { employeId: "a", bon: "2026-115" }, { employeId: "a", bon: "2026-114" }],
+    internes: [{ employeId: "a", tache: "Ménage" }, { employeId: "b", tache: "Formation" }],
+    quarts: [{ employeId: "b", type: "TRAVAIL" }, { employeId: "c", type: "DINER" }, { employeId: "d", type: "TRAVAIL" }],
+  });
+  assert.deepEqual(etats.a, { etat: "TACHE", detail: "Bons 2026-114, 2026-115" });
+  assert.deepEqual(etats.b, { etat: "TACHE", detail: "Formation" });
+  assert.deepEqual(etats.c, { etat: "PAUSE", detail: "Au dîner" });
+  assert.deepEqual(etats.d, { etat: "PRESENT", detail: "En poste" });
+  assert.equal(auTravail(etats.c), false);
+  assert.equal(auTravail(etats.d), true);
+  assert.equal(couleurRole("MECANICIEN"), "#2f6fbf");
+  assert.equal(texteEtat(etats.a), "Au travail · Bons 2026-114, 2026-115");
+  assert.equal(texteEtat(etats.c), "Au dîner");
+  assert.equal(texteEtat(etats.d), "En poste");
+  assert.equal(roleAuPluriel("Mécanicien", 5), "mécaniciens");
+  assert.equal(roleAuPluriel("Gérant", 1), "gérant");
+  assert.equal(roleAuPluriel("Niveau 4", 2), "niveau 4");
+});
+
+test("équipe : heures de la semaine, poinçon actif jusqu'à maintenant", () => {
+  const lundi = new Date("2026-11-23T05:00:00Z");
+  const maintenant = new Date("2026-11-25T15:00:00Z");
+  const h = heuresParEmploye([
+    { employeId: "a", debut: "2026-11-22T20:00:00Z", fin: "2026-11-23T07:00:00Z" }, // 2 h après lundi minuit
+    { employeId: "a", debut: "2026-11-24T13:00:00Z", fin: "2026-11-24T16:30:00Z" },
+    { employeId: "b", debut: "2026-11-25T13:15:00Z", fin: null },
+  ], lundi, maintenant);
+  assert.equal(h.a, 5.5);
+  assert.equal(h.b, 1.75);
+  assert.equal(formaterHeures(5.5), "5 h 30");
+  assert.equal(formaterHeures(0), "0 h 00");
+});
+
+test("équipe : phrase de l'en-tête", () => {
+  assert.equal(phraseEquipe({ nbActifs: 4, presents: ["Marc Tremblay", "Sophie Bergeron"] }), "4 employés actifs · Marc et Sophie au travail en ce moment.");
+  assert.equal(phraseEquipe({ nbActifs: 6, presents: ["A B", "C D", "E F", "G H", "I J"] }), "6 employés actifs · A, C, E et 2 autres au travail en ce moment.");
+  assert.equal(phraseEquipe({ nbActifs: 1, presents: [] }), "1 employé actif · personne n'est au travail en ce moment.");
+  assert.match(phraseEquipe({ nbActifs: 0 }), /^Aucun employé actif/);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

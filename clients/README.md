@@ -515,6 +515,21 @@ on décide quand et à qui une modification s'applique.
   Modifier. Véhicules du dossier en vignette dessinée (`TuileVehicule`) avec
   leur passage à l'atelier, historique des bons par année (nombre et total
   facturé), chaque bon bordé de la couleur de son état.
+- **Employés** (`/gerant/employes`) : en tête, **l'équipe devant le local**
+  de l'entreprise sous le ciel du moment (`EquipeIllustree.js`,
+  `lib/equipeVisuel.js`, vérifié par `npm run test:garage`) — chaque employé
+  actif en personnage (teint et cheveux tirés de son identifiant, vêtements
+  de la couleur de son rôle — `COULEURS_ROLES`, les mêmes que les pastilles
+  de la liste —, casquette du mécanicien, cravate du gérant), ceux au
+  travail d'abord avec une pastille verte (ambre au dîner ou en pause),
+  prénom à ses pieds, un clic ouvre sa fiche (10 au bureau, 5 au
+  téléphone) ; phrase (qui est au travail), puces (au travail, heures
+  poinçonnées depuis lundi, rôles) et bouton des comptes désactivés. Au
+  travail : chrono sur un bon, puis tâche interne, puis quart en cours
+  (`etatsEquipe`). Liste : point vert sur l'avatar, « Au travail · Bon … »,
+  heures de la semaine. **Fiche d'un employé** : lui seul devant le local,
+  son nom, son rôle, ce qu'il fait en ce moment et ses heures de la
+  semaine, boutons Appeler, Écrire, Lettre, Modifier.
 - **Calendrier des rendez-vous** (`/secretaire/calendrier`) : en tête, le
   **stationnement de l'atelier** sous le ciel du moment
   (`StationnementDuJour.js`, `lib/calendrierVisuel.js`, vérifié par
