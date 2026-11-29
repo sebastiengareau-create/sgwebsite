@@ -57,7 +57,7 @@ export default function MenuHamburger({ liens, version, nomEntreprise, nom, role
             }}
           >
             <div style={{ position: "relative" }}>
-              <CarteEntreprise nomEntreprise={nomEntreprise || "Menu"} href={liens[0]?.href} date={date} moment={moment} onNaviguer={() => setOuvert(false)} />
+              <CarteEntreprise nomEntreprise={nomEntreprise || "Menu"} date={date} moment={moment} />
               <button
                 onClick={() => setOuvert(false)}
                 aria-label="Fermer le menu"

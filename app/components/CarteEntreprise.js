@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import LogoClient from "./LogoClient";
 import { FONDS, SilhouetteSecteur } from "./BandeauBatiments";
 import { VARIANTE_SECTEUR } from "./BandeauSection";
@@ -9,13 +8,13 @@ import { VARIANTE_SECTEUR } from "./BandeauSection";
 // couleurs de sa déclinaison — fond et silhouette de BandeauBatiments
 // (atelier du garage, VR du Premium, grange de la Ferme, plex de
 // l'Immobilier, tours de la Copropriété), logo sur sa tuile blanche, nom et
-// date du jour avec le moment (matin, jour, soir, nuit au Québec). Un clic
-// ramène à l'accueil.
+// date du jour avec le moment (matin, jour, soir, nuit au Québec). Carte
+// d'identité seulement, pas un lien : l'accueil est le premier lien du menu.
 const MOMENTS = { matin: "🌅", jour: "☀️", soir: "🌇", nuit: "🌙" };
 
-export default function CarteEntreprise({ nomEntreprise, href, date, moment, onNaviguer }) {
+export default function CarteEntreprise({ nomEntreprise, date, moment }) {
   return (
-    <Link href={href || "/"} onClick={onNaviguer} className="carte-entreprise" style={{ background: FONDS[VARIANTE_SECTEUR] }} aria-label={`${nomEntreprise} — accueil`}>
+    <div className="carte-entreprise" style={{ background: FONDS[VARIANTE_SECTEUR] }}>
       <svg viewBox="0 0 332 100" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" className="carte-entreprise-silhouette">
         <SilhouetteSecteur variante={VARIANTE_SECTEUR} />
       </svg>
@@ -24,6 +23,6 @@ export default function CarteEntreprise({ nomEntreprise, href, date, moment, onN
         <span className="carte-entreprise-nom">{nomEntreprise}</span>
         {date && <span className="carte-entreprise-date">{MOMENTS[moment] || "☀️"} {date}</span>}
       </span>
-    </Link>
+    </div>
   );
 }
