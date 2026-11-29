@@ -5,13 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import LogoClient from "../components/LogoClient";
 import { SignatureKontrolshop } from "../components/LogoKontrolshop";
 import { CielIllustre, VOILES } from "../components/RueIllustree";
-import SceneConnexion from "./SceneConnexion";
+import SceneDeclinaison from "../components/SceneDeclinaison";
 import { CLIENT, accueilDuRole } from "@/lib/client";
 import { ACCROCHES } from "@/lib/sceneConnexion";
 
 // Page de connexion aux couleurs de la déclinaison : à gauche (en haut au
 // téléphone), la scène de la déclinaison — atelier, VR, ferme, plex ou
-// condos (SceneConnexion.js) — sous le ciel du moment au Québec, avec la
+// condos (SceneDeclinaison.js) — sous le ciel du moment au Québec, avec la
 // salutation, le nom de l'entreprise et une phrase d'accueil ; à droite, la
 // carte de connexion (mot de passe, puis code de la double vérification).
 // visuel : { moment, saison, mois, salutation, date, variante } (page.js)
@@ -181,10 +181,10 @@ export default function LoginForm({ nomEntreprise, visuel }) {
           <p className="connexion-accroche">{ACCROCHES[visuel.variante] || ACCROCHES.garage} <span style={{ opacity: 0.85 }}>· {visuel.date}</span></p>
         </div>
         <div className="connexion-dessin connexion-dessin-large">
-          <SceneConnexion variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={300} cle="large" />
+          <SceneDeclinaison variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={300} cle="large" />
         </div>
         <div className="connexion-dessin connexion-dessin-etroit">
-          <SceneConnexion variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={150} hauteurMin={90} cle="etroit" />
+          <SceneDeclinaison variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={150} hauteurMin={90} cle="etroit" />
         </div>
       </section>
       <main className="connexion-zone">{carte}</main>

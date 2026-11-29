@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import TacheInternePoincon from "./TacheInternePoincon";
-import { Icone, TEINTES, Pastille, stylePanneau } from "../components/StyleSection";
+import { Icone, TEINTES, Pastille, stylePanneau, styleTuile } from "../components/StyleSection";
+import { CLIENT } from "@/lib/client";
+
+// Exemples de tâches internes selon la déclinaison
+const EXEMPLES = { ferme: "Soins du troupeau, foins, entretien des bâtiments…", immobilier: "Entretien des immeubles, visites, ménage…", copropriete: "Entretien des parties communes, ménage…" };
 
 function fmtHeures(h) {
   const heures = Math.floor(h);
@@ -23,12 +27,12 @@ export default function SectionTachesInternes({ taches, monId }) {
         type="button" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
         style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: 16, background: "none", border: "none", cursor: "pointer", textAlign: "left", color: "var(--text)", fontFamily: "inherit" }}
       >
-        <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: 12, background: TEINTES.bleu.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Icone nom="outils" taille={20} couleur={TEINTES.bleu.couleur} />
+        <span style={styleTuile(TEINTES.bleu, 40, 12)}>
+          <Icone nom="outils" taille={20} couleur="#fff" />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 17, fontWeight: 800 }}>Tâches internes</span>
-          <span style={{ display: "block", fontSize: 13, color: "var(--text-muted)" }}>Ménage, formation, entretien du garage…</span>
+          <span style={{ display: "block", fontSize: 13, color: "var(--text-muted)" }}>{EXEMPLES[CLIENT.secteurMarque] || "Ménage, formation, entretien du garage…"}</span>
         </span>
         {enCoursCompte > 0 && <Pastille couleur="var(--success)" fond="var(--success-fond)">{enCoursCompte} en cours</Pastille>}
         <span style={{ display: "inline-flex", transform: ouvert ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>

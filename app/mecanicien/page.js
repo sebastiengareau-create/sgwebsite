@@ -16,9 +16,12 @@ import { bonEstAVenir, dateBon, regrouperParJour, heureQuebec, dateCourteQuebec,
 import { TACHES_SEULEMENT } from "@/lib/piecesSoumission";
 import { libelleVehicule } from "@/lib/vehicules";
 import HeroAtelier from "../components/HeroAtelier";
+import HeroRue from "../components/HeroRue";
+import SceneDeclinaison from "../components/SceneDeclinaison";
+import { VARIANTE_SECTEUR } from "../components/BandeauSection";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
-import { Icone, TEINTES, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau } from "../components/StyleSection";
+import { Icone, TEINTES, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau, Avatar } from "../components/StyleSection";
 
 const VIOLET = "#9A7FC7"; // bons à venir (planifiés plus tard)
 
@@ -114,23 +117,47 @@ export default async function EspaceMecanicien() {
     nomEntreprise: (await obtenirInfosEntreprise()).nomEntreprise,
     aVendre: [],
   };
+  // Installation sans atelier (ex. la Ferme, sections du garage retirées) :
+  // l'horodateur sert aux quarts et aux tâches internes — en tête, la scène
+  // de la déclinaison, et ni bons de travail ni bons à venir
+  const sansAtelier = (CLIENT.sectionsRetirees || []).includes("operations");
+  const visuel = momentQuebec();
   const puce = { display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.22)", whiteSpace: "nowrap", fontSize: 12.5, fontWeight: 700, textShadow: "none" };
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <div className="conteneur-page">
-        <HeroAtelier nomUtilisateur={session.nom} atelier={atelier} vr={CLIENT.typeVehicules === "vr"} visuel={momentQuebec()}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-            <span style={{ ...puce, background: (estGerant ? nbEquipe : mesChronos) > 0 ? "rgba(63,174,90,0.55)" : puce.background }}>
-              ⏱️ {estGerant ? `${nbEquipe} poinçonné${nbEquipe > 1 ? "s" : ""} en ce moment` : `${mesChronos} chrono${mesChronos > 1 ? "s" : ""} à moi en marche`}
-            </span>
-            {nbAVenir > 0 && <span style={puce}>📅 {nbAVenir} à venir</span>}
-          </div>
-          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "rgba(255,255,255,0.85)" }}>
-            {estGerant ? "Tous les poinçons actifs de l'équipe, par tâche." : "Poinçonne par tâche précise : tu peux avoir plusieurs tâches actives en même temps."}
-          </p>
-        </HeroAtelier>
+        {(() => {
+          const chronos = (
+            <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                <span style={{ ...puce, background: (estGerant ? nbEquipe : mesChronos) > 0 ? "rgba(63,174,90,0.55)" : puce.background }}>
+                  ⏱️ {estGerant ? `${nbEquipe} poinçonné${nbEquipe > 1 ? "s" : ""} en ce moment` : `${mesChronos} chrono${mesChronos > 1 ? "s" : ""} à moi en marche`}
+                </span>
+                {!sansAtelier && nbAVenir > 0 && <span style={puce}>📅 {nbAVenir} à venir</span>}
+              </div>
+              {!sansAtelier && (
+                <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "rgba(255,255,255,0.85)" }}>
+                  {estGerant ? "Tous les poinçons actifs de l'équipe, par tâche." : "Poinçonne par tâche précise : tu peux avoir plusieurs tâches actives en même temps."}
+                </p>
+              )}
+            </>
+          );
+          if (!sansAtelier) return <HeroAtelier nomUtilisateur={session.nom} atelier={atelier} vr={CLIENT.typeVehicules === "vr"} visuel={visuel}>{chronos}</HeroAtelier>;
+          return (
+            <>
+              <HeroRue
+                visuel={{ ...visuel, prenom: (session.nom || "").trim().split(/\s+/)[0] }} badge="⏱️ HORODATEUR"
+                phrase={estGerant ? "Qui est au travail, en ce moment." : "Pointe ton quart et tes tâches de la journée."}
+                scene={<SceneDeclinaison variante={VARIANTE_SECTEUR} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={atelier.nomEntreprise} hauteurMax={230} cle="horodateur" />}
+              >
+                {chronos}
+              </HeroRue>
+              <div style={{ height: 14 }} />
+            </>
+          );
+        })()}
 
         {(nbMesTaches > 0 || (moduleDeplacement && nbAbonnements === 0)) && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
@@ -159,16 +186,14 @@ export default async function EspaceMecanicien() {
               droite={<Pastille couleur="var(--success)" fond="var(--success-fond)">{nbEquipe}</Pastille>}
             />
             {[...poinconsActifs.map((t) => ({ id: t.id, nom: t.employe.nom, detail: `Bon #${t.bon.numero} — ${t.tache.description}`, interne: false })),
-              ...poinconsInternesActifs.map((t) => ({ id: t.id, nom: t.employe.nom, detail: `${t.tacheInterne.nom} (interne)`, interne: true }))].map((t, i) => (
+              ...poinconsInternesActifs.map((t) => ({ id: t.id, nom: t.employe.nom, detail: sansAtelier ? t.tacheInterne.nom : `${t.tacheInterne.nom} (interne)`, interne: true }))].map((t, i) => (
               <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-                <span style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0, background: TEINTES.ambre.fond, color: TEINTES.ambre.couleur, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>
-                  {t.nom.charAt(0).toUpperCase()}
-                </span>
+                <Avatar nom={t.nom} taille={36} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>{t.nom}</div>
                   <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.detail}</div>
                 </div>
-                <Pastille couleur="var(--success)" fond="var(--success-fond)">{t.interne ? "Interne" : "En cours"}</Pastille>
+                <Pastille couleur="var(--success)" fond="var(--success-fond)">{t.interne && !sansAtelier ? "Interne" : "En cours"}</Pastille>
               </div>
             ))}
           </div>
@@ -176,6 +201,7 @@ export default async function EspaceMecanicien() {
 
         <SectionTachesInternes taches={tachesInternes} monId={session.id} />
 
+        {!sansAtelier && <>
         <TitreGroupe couleur="var(--marque)" droite={<Pastille couleur="var(--marque)" fond="color-mix(in srgb, var(--marque) 15%, transparent)">{bonsActifs.length}</Pastille>}>Bons de travail actifs</TitreGroupe>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
           {bonsActifs.map((b) => (
@@ -217,6 +243,7 @@ export default async function EspaceMecanicien() {
             </div>
           </div>
         )}
+        </>}
       </div>
     </div>
   );

@@ -1,15 +1,16 @@
 "use client";
 
-import { AtelierIllustre } from "../components/AtelierIllustre";
-import { FermeIllustree } from "../components/FermeIllustree";
-import { RueIllustree } from "../components/RueIllustree";
+import { AtelierIllustre } from "./AtelierIllustre";
+import { FermeIllustree } from "./FermeIllustree";
+import { RueIllustree } from "./RueIllustree";
 import { SECTEUR } from "@/lib/marque";
 import { ATELIER_CONNEXION, VENTE_CONNEXION, TROUPEAU_CONNEXION, RUE_IMMOBILIER, RUE_COPROPRIETE, infosRue } from "@/lib/sceneConnexion";
 
-// Dessin de la page de connexion, selon la déclinaison : les mêmes scènes que
-// les tableaux de bord, peuplées d'éléments inventés et sans lien
-// (lib/sceneConnexion.js). cle : distingue la grande et la petite scène.
-export default function SceneConnexion({ variante, moment, saison, mois, nomEntreprise, hauteurMax = 260, hauteurMin = 120, cle }) {
+// Scène décorative de la déclinaison (page de connexion, horodateur d'une
+// installation sans atelier) : les mêmes scènes que les tableaux de bord,
+// peuplées d'éléments inventés et sans lien (lib/sceneConnexion.js).
+// cle : distingue deux scènes d'une même page.
+export default function SceneDeclinaison({ variante, moment, saison, mois, nomEntreprise, hauteurMax = 260, hauteurMin = 120, cle }) {
   const commun = { moment, saison, hauteurMax, hauteurMin };
   if (variante === "ferme") return <FermeIllustree betes={TROUPEAU_CONNEXION} cle={`connexion-${cle}`} {...commun} />;
   if (variante === "immobilier" || variante === "copropriete") {
