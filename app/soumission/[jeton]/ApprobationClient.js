@@ -109,13 +109,13 @@ export default function ApprobationClient({ jeton, etat: etatInitial, soumission
             <label
               key={t.id}
               style={{
-                display: "block", background: "var(--surface)", border: `1px solid ${retenue && aRepondre ? "var(--success)" : "var(--border)"}`,
+                display: "block", background: "var(--surface)", border: `1.5px solid ${retenue && aRepondre ? "var(--marque)" : "var(--border)"}`,
                 borderRadius: 14, padding: 14, opacity: retenue ? 1 : 0.55, cursor: aRepondre && plusieurs ? "pointer" : "default",
               }}
             >
               <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                 {aRepondre && plusieurs && (
-                  <input type="checkbox" checked={coches.has(t.id)} onChange={() => basculer(t.id)} style={{ width: 22, height: 22, marginTop: 1, flexShrink: 0, accentColor: "var(--success)" }} />
+                  <input type="checkbox" checked={coches.has(t.id)} onChange={() => basculer(t.id)} style={{ width: 22, height: 22, marginTop: 1, flexShrink: 0, accentColor: "var(--marque)" }} />
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -182,7 +182,7 @@ export default function ApprobationClient({ jeton, etat: etatInitial, soumission
 
           {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13.5, margin: "0 0 10px" }}>{erreur}</p>}
 
-          <button onClick={() => envoyer("APPROUVEE")} disabled={enCours} style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "var(--success)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}>
+          <button onClick={() => envoyer("APPROUVEE")} disabled={enCours} style={{ width: "100%", padding: 15, borderRadius: 14, border: "none", background: "linear-gradient(120deg, color-mix(in srgb, var(--marque) 80%, #000), var(--marque))", boxShadow: "0 8px 18px color-mix(in srgb, var(--marque) 30%, transparent)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer" }}>
             {enCours ? "Envoi…" : `Approuver — ${argent(totaux.total)}`}
           </button>
           <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "8px 0 0", textAlign: "center" }}>

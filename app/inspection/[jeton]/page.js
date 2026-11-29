@@ -3,9 +3,14 @@ import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
 import { lireParametres } from "@/lib/parametres";
 import { libelleVehicule } from "@/lib/vehicules";
 import { nomClientBon } from "@/lib/nomClient";
-import { peutRepondreInspection } from "@/lib/grillesInspection";
+import { peutRepondreInspection, resume } from "@/lib/grillesInspection";
 import { paiementEnLigneActif, lirePourcentDepot, depotInspection, modeTestStripe } from "@/lib/paiementEnLigne";
-import LogoClient from "../../components/LogoClient";
+import { estVr } from "@/lib/client";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEUR } from "@/lib/marque";
+import { VARIANTE_SECTEUR } from "../../components/BandeauSection";
+import { StylePortail } from "../../components/EnTetePortail";
+import EnTeteDocument, { PiedDocument } from "../../components/EnTeteDocument";
 import RapportClient from "./RapportClient";
 
 // Page publique d'un rapport d'inspection : le client voit l'état de son
@@ -55,18 +60,32 @@ export default async function PageRapportInspection(props) {
     ? { depot: await depotInspection(inspection, inspection.bon.depots, pourcentDepot), pourcent: pourcentDepot, retour: typeof paiement === "string" ? paiement : null, modeTest: modeTestStripe() }
     : null;
 
+  // En-tête des portails, aux couleurs de l'installation : le véhicule
+  // inspecté à sa porte, et le résumé des points
+  const r = resume(inspection.points);
+  const vehicule = inspection.bon.vehicule ? libelleVehicule(inspection.bon.vehicule) : "";
+  const clientNom = nomClientBon(inspection.bon);
+  const sujet = vehicule ? `Votre ${vehicule}` : estVr ? "Votre VR" : "Votre véhicule";
+  const phrase = {
+    A_REPONDRE: `${sujet} a été inspecté point par point : cochez les travaux voulus, signez et approuvez.`,
+    APPROUVEE: "Merci ! Les travaux approuvés sont au programme.",
+    REFUSEE: "Votre réponse est reçue : pas de travaux pour l'instant.",
+  }[etat] || `${sujet} a été inspecté point par point.`;
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 40px" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 14, marginBottom: 16, borderBottom: "2px solid var(--text)" }}>
-          <LogoClient alt={entreprise.nomEntreprise} width={84} height={56} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>{entreprise.nomEntreprise}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45 }}>
-              {lignesEnteteEntreprise(entreprise).map((l) => <div key={l}>{l}</div>)}
-            </div>
-          </div>
-        </header>
+    <StylePortail variante={VARIANTE_SECTEUR} couleur={SECTEUR.couleur}>
+      <div className="portail-page" style={{ maxWidth: 720 }}>
+        <EnTeteDocument
+          entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
+          espace="Rapport d'inspection" badge="🔍 INSPECTION" cle="inspection"
+          visuel={{ ...momentQuebec(), prenom: String(clientNom || "").trim().split(/\s+/)[0] || "" }}
+          phrase={phrase}
+          puces={[
+            r.URGENT > 0 && `🔴 ${r.URGENT} à faire maintenant`,
+            r.SURVEILLER > 0 && `🟠 ${r.SURVEILLER} à surveiller`,
+            `🟢 ${r.OK} en bon état`,
+          ].filter(Boolean)}
+          vehicule={{ cle: inspection.bon.vehicule?.id || inspection.id, etat: "COURS", aLaPorte: true, texte: vehicule }}
+        />
 
         <RapportClient
           jeton={jeton}
@@ -94,7 +113,8 @@ export default async function PageRapportInspection(props) {
           telephone={entreprise.telephone}
           depotEnLigne={depotEnLigne}
         />
+        <PiedDocument nom={entreprise.nomEntreprise} lignes={lignesEnteteEntreprise(entreprise)} />
       </div>
-    </div>
+    </StylePortail>
   );
 }
