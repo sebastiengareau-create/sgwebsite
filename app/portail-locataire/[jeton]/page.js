@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { locataireParJeton, bauxDuLocataire, filtreDocumentsLocataire, filtreReparationsLocataire } from "@/lib/immobilier";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEURS } from "@/lib/marque";
+import { StylePortail } from "../../components/EnTetePortail";
 import PortailLocataireClient from "./PortailLocataireClient";
 
 // Portail d'un locataire (module Immobilier) : page publique, protégée par
@@ -35,7 +38,7 @@ export default async function PortailLocataire(props) {
       where: { id: { in: resume.map((b) => b.id) } },
       select: {
         id: true, statut: true, dateDebut: true, dateFin: true, loyer: true, jourPaiement: true, services: true, nouveauLoyer: true, avisEnvoyeLe: true, reponseAvis: true, reponseAvisLe: true, reponseAvisPar: true,
-        logement: { select: { id: true, numero: true, type: true, pieces: true, adresseCivique: true, immeuble: { select: { nom: true, adresse: true, ville: true, codePostal: true } } } },
+        logement: { select: { id: true, numero: true, type: true, pieces: true, adresseCivique: true, immeuble: { select: { id: true, nom: true, adresse: true, ville: true, codePostal: true } } } },
         locataires: { select: { id: true, nom: true } },
         charges: { select: { id: true, date: true, type: true, description: true, montant: true } },
         paiements: { select: { id: true, date: true, montant: true, mode: true, reference: true } },
@@ -70,12 +73,25 @@ export default async function PortailLocataire(props) {
     }),
   ]);
 
+  // Son immeuble pour l'en-tête illustré (son logement y est marqué d'un 📍)
+  const immeubleIds = [...new Set(baux.filter((b) => b.statut === "ACTIF").map((b) => b.logement.immeuble.id))];
+  const immeubles = immeubleIds.length
+    ? await prisma.immeubleImmo.findMany({
+      where: { id: { in: immeubleIds } },
+      select: { id: true, nom: true, type: true, logements: { select: { id: true, numero: true, type: true, etage: true }, orderBy: { numero: "asc" } } },
+    })
+    : [];
+
+  // Aux couleurs de l'Immobilier, sous le ciel du moment au Québec
   return (
-    <PortailLocataireClient
-      jeton={jeton}
-      locataire={{ id: l.id, nom: l.nom }}
-      entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
-      {...JSON.parse(JSON.stringify({ baux, documents, reparations, aSigner, releves31 }))}
-    />
+    <StylePortail variante="immobilier" couleur={SECTEURS.immobilier.couleur}>
+      <PortailLocataireClient
+        jeton={jeton}
+        locataire={{ id: l.id, nom: l.nom }}
+        entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
+        visuel={momentQuebec()}
+        {...JSON.parse(JSON.stringify({ baux, documents, reparations, aSigner, releves31, immeubles }))}
+      />
+    </StylePortail>
   );
 }

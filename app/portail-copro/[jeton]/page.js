@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { coproprietaireParJeton, filtreDocumentsVisibles } from "@/lib/copropriete";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEURS } from "@/lib/marque";
+import { batimentsPourRue } from "@/lib/coproprieteVisuel";
+import { StylePortail } from "../../components/EnTetePortail";
 import PortailClient from "./PortailClient";
 
 // Portail d'un copropriétaire (module Copropriété) : page publique, protégée
@@ -35,7 +39,7 @@ export default async function PortailCopro(props) {
       unite: {
         select: {
           id: true, numero: true, type: true, quotePart: true, etage: true,
-          batiment: { select: { nom: true } },
+          batiment: { select: { id: true, nom: true } },
           espaces: { select: { id: true, type: true, numero: true, emplacement: true } },
           charges: { select: { id: true, date: true, type: true, description: true, montant: true } },
           paiements: { select: { id: true, date: true, montant: true, mode: true, reference: true } },
@@ -64,13 +68,30 @@ export default async function PortailCopro(props) {
     prisma.batimentCopro.count(),
   ]);
 
+  // Son bâtiment pour l'en-tête illustré (ses unités y sont marquées d'un 📍) :
+  // les bâtiments de ses unités, ou les unités sans bâtiment
+  const batimentIds = [...new Set(proprietes.map((p) => p.unite.batiment?.id).filter(Boolean))];
+  const sansBatiment = proprietes.some((p) => !p.unite.batiment);
+  const [batimentsRue, unitesRue] = await Promise.all([
+    batimentIds.length ? prisma.batimentCopro.findMany({ where: { id: { in: batimentIds } }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }) : [],
+    prisma.uniteCopro.findMany({
+      where: { OR: [...(batimentIds.length ? [{ batimentId: { in: batimentIds } }] : []), ...(sansBatiment ? [{ batimentId: null }] : [])] },
+      select: { id: true, numero: true, type: true, etage: true, batimentId: true },
+    }),
+  ]);
+  const rue = batimentsPourRue(batimentsRue, unitesRue, "La copropriété");
+
+  // Aux couleurs de la Copropriété, sous le ciel du moment au Québec
   return (
-    <PortailClient
-      jeton={jeton}
-      coproprietaire={{ nom: c.nom }}
-      entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
-      {...JSON.parse(JSON.stringify({ proprietes, documents, demandes }))}
-      plusieursBatiments={batiments > 1}
-    />
+    <StylePortail variante="copropriete" couleur={SECTEURS.copropriete.couleur}>
+      <PortailClient
+        jeton={jeton}
+        coproprietaire={{ nom: c.nom }}
+        entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
+        visuel={momentQuebec()}
+        {...JSON.parse(JSON.stringify({ proprietes, documents, demandes, rue }))}
+        plusieursBatiments={batiments > 1}
+      />
+    </StylePortail>
   );
 }

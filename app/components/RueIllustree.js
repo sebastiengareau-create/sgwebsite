@@ -109,7 +109,9 @@ export function Lien({ href, children, ...props }) {
   return <a href={href} {...props}>{children}</a>;
 }
 
-function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne }) {
+// vous : repère 📍 au-dessus de la fenêtre (le logement de la personne, dans
+// son portail)
+function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne, vous }) {
   const e = ETATS_FENETRE[etat] || ETATS_FENETRE.VACANT;
   const cadre = moderne ? "#363b46" : melanger("#f4eee3", ciel.ombre[0], ciel.ombre[1] * 0.8);
   const hauteur = haute ? h + 7 : h;
@@ -129,6 +131,17 @@ function Fenetre({ x, y, l, h, etat, info, ciel, haute, moderne }) {
         </g>
       )}
       {!haute && <rect x={x - 2} y={y + hauteur + 1} width={l + 4} height={2.5} fill={cadre} opacity={0.9} />}
+      {vous && <Repere x={x + l / 2} y={y - 6} />}
+    </g>
+  );
+}
+
+// Repère « c'est ici » : une épingle rose qui pointe vers le bas
+function Repere({ x, y }) {
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <path d={`M${x} ${y} C${x - 2} ${y - 4} ${x - 7} ${y - 7} ${x - 7} ${y - 12} A7 7 0 1 1 ${x + 7} ${y - 12} C${x + 7} ${y - 7} ${x + 2} ${y - 4} ${x} ${y} Z`} fill="#ff4d6d" stroke="#fff" strokeWidth={1.6} />
+      <circle cx={x} cy={y - 12} r={2.6} fill="#fff" />
     </g>
   );
 }
@@ -207,6 +220,7 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
   const x0 = x + MARGE + PORTE;
   const etatDe = (l) => infos[l.id]?.etat || "VACANT";
   const texteDe = (l) => infos[l.id]?.texte || `Logement ${l.numero}`;
+  const vousDe = (l) => Boolean(infos[l.id]?.vous);
   const maison = im.type === "MAISON";
   const plex = im.type === "PLEX" || im.type === "AUTRE";
   const fenL = 18;
@@ -267,7 +281,7 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
         // Porte-fenêtre sur le balcon : la première travée de chaque logement
         // d'un plex, et chaque unité en copropriété au-dessus du rez-de-chaussée
         const haute = (plex && r > 0 && t === debut && fin > debut) || (condo && r > 0);
-        fenetres.push(<Fenetre key={`${l.id}-${t}`} x={fx} y={fy} l={fenL} h={fenH} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} haute={haute} moderne={condo} />);
+        fenetres.push(<Fenetre key={`${l.id}-${t}`} x={fx} y={fy} l={fenL} h={fenH} etat={etatDe(l)} info={texteDe(l)} ciel={ciel} haute={haute} moderne={condo} vous={vousDe(l) && t === debut} />);
       }
     }
   });

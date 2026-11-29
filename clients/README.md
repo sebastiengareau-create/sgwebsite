@@ -466,6 +466,18 @@ on décide quand et à qui une modification s'applique.
   (logo du client, mot de passe à afficher au besoin, bouton dans la couleur
   de la déclinaison, puis le code de la double vérification), et la
   signature kontrolshop discrète au bas de la carte.
+- **Portails** (client du garage, locataire, copropriétaire) : en tête,
+  la barre de l'entreprise (logo sur tuile, nom, boutons Appeler et Écrire)
+  et l'en-tête illustré sous le ciel du moment (`EnTetePortail.js`, sur
+  `HeroRue`) — l'atelier avec les véhicules du client aux portes (travaux en
+  cours) ou dans la cour (prévus), l'immeuble du locataire ou le bâtiment du
+  copropriétaire avec son logement ou ses unités marqués d'un 📍 (`vous`
+  dans les infos de `RueIllustree`) —, salutation et puces (solde,
+  véhicules à l'atelier, rendez-vous, loyer, demandes, documents à signer) ;
+  couleurs du portail (`StylePortail` : celles de l'installation pour le
+  portail client, violet de l'Immobilier pour le locataire, bleu de la
+  Copropriété pour le copropriétaire) sur les boutons, l'onglet choisi et
+  les blocs à surveiller.
 - **Écran de connexion de démonstration** (réglage `ecranDemo` du profil,
   modèle de base et démos des déclinaisons) : « DÉMO » dans le haut ; chaque
   démo est indépendante, sans liste ni lien vers les autres déclinaisons.

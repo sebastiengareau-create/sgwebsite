@@ -2,7 +2,10 @@ import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
 import { clientParJeton, donneesPortail } from "@/lib/portailClient";
-import LogoClient from "../../components/LogoClient";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { SECTEUR } from "@/lib/marque";
+import { VARIANTE_SECTEUR } from "../../components/BandeauSection";
+import { StylePortail } from "../../components/EnTetePortail";
 import PortailVue from "./PortailVue";
 
 // Portail du client (lib/portailClient.js) : son dossier, protégé par son
@@ -31,20 +34,17 @@ export default async function PortailClient(props) {
   // Dernière visite, notée après l'affichage
   after(() => prisma.client.update({ where: { id: client.id }, data: { portailVuLe: new Date() } }).catch(() => {}));
 
+  // Aux couleurs de l'installation, sous le ciel du moment au Québec
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 48px" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 14, marginBottom: 16, borderBottom: "2px solid var(--text)" }}>
-          <LogoClient alt={entreprise.nomEntreprise} width={84} height={56} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>{entreprise.nomEntreprise}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45 }}>
-              {lignesEnteteEntreprise(entreprise).map((l) => <div key={l}>{l}</div>)}
-            </div>
-          </div>
-        </header>
-        <PortailVue jeton={jeton} donnees={donnees} telephone={entreprise.telephone} lienRendezVous={(await prisma.parametre.findUnique({ where: { cle: "rappel_entretien_lien" } }))?.valeur || ""} />
+    <StylePortail variante={VARIANTE_SECTEUR} couleur={SECTEUR.couleur}>
+      <div className="portail-page">
+        <PortailVue
+          jeton={jeton} donnees={donnees} telephone={entreprise.telephone}
+          entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel, lignes: lignesEnteteEntreprise(entreprise) }}
+          visuel={{ ...momentQuebec(), variante: VARIANTE_SECTEUR }}
+          lienRendezVous={(await prisma.parametre.findUnique({ where: { cle: "rappel_entretien_lien" } }))?.valeur || ""}
+        />
       </div>
-    </div>
+    </StylePortail>
   );
 }

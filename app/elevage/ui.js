@@ -67,6 +67,7 @@ export function Onglets({ options, valeur, onChange }) {
           <button
             key={o.code}
             onClick={() => onChange(o.code)}
+            className="onglet" aria-pressed={actif}
             style={{
               fontSize: 13, fontWeight: 700, padding: "8px 10px", borderRadius: 9, border: "none", cursor: "pointer", whiteSpace: "nowrap",
               background: actif ? "var(--accent)" : "transparent", color: actif ? "#221f18" : "var(--text-muted)",
