@@ -403,46 +403,217 @@ a { color: inherit; }
     left: 0;
     bottom: 0;
     width: 232px;
-    padding: 16px 12px;
-    background: var(--surface);
+    padding: 12px 10px;
+    /* Teinte de la déclinaison (--marque, EnTete.js) qui s'estompe vers le bas */
+    background: linear-gradient(180deg, color-mix(in srgb, var(--marque, var(--accent)) 9%, var(--surface)) 0%, var(--surface) 38%);
     border-right: 1px solid var(--border);
     overflow-y: auto;
     z-index: 30;
   }
   body:has(.barre-laterale) { padding-left: 232px; --marge-bulle-gauche: 248px; }
   .cacher-sur-bureau { display: none !important; }
+  .seulement-bureau { display: block !important; }
+}
+.seulement-bureau { display: none; }
+
+/* Carte de l'entreprise en tête du menu (CarteEntreprise.js) : fond et
+   silhouette de la déclinaison, logo sur tuile blanche, nom et date */
+.carte-entreprise {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 78px;
+  padding: 12px 12px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.carte-entreprise:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24); }
+.carte-entreprise-silhouette {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  width: 64%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%);
+  mask-image: linear-gradient(90deg, transparent, #000 60%);
+  pointer-events: none;
+}
+.carte-entreprise-logo {
+  position: relative;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+.carte-entreprise-nom {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.carte-entreprise-date {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
-/* Liens du menu (gauche et hamburger — voir MenuNavigation.js) */
+/* Avatar de la personne connectée, aux couleurs de la déclinaison */
+.avatar-marque {
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--marque, var(--accent)), color-mix(in srgb, var(--marque, var(--accent)) 55%, #fff));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--marque, var(--accent)) 35%, transparent);
+}
+
+/* Bande du haut : translucide, soulignée du dégradé de la déclinaison. Le
+   flou est sur la bande seule (.entete-barre) : sur .entete-app, il ferait
+   de la bande le cadre du menu de gauche et du tiroir (position fixe). */
+.entete-app {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.entete-barre {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(12px);
+  backdrop-filter: saturate(1.6) blur(12px);
+}
+.entete-app::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--marque-degrade, var(--accent));
+}
+.titre-entete-nom {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titre-entete-sous {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titre-entete-sous.seulement-bureau { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10.5px; }
+@media (min-width: 1100px) {
+  .titre-entete-nom { font-size: 19px; }
+}
+/* Boutons ronds de la bande (assistant, cloche) */
+.entete-app .bouton-3d-sombre {
+  border-radius: 50% !important;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.entete-app .bouton-3d-sombre:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent); transform: translateY(-1px); }
+.bouton-hamburger {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  background: var(--marque-degrade, var(--accent));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--marque, var(--accent)) 40%, transparent);
+}
+
+/* Liens du menu (gauche et hamburger — voir MenuNavigation.js) : icône sur
+   sa tuile de couleur (couleur du groupe, --tuile), lien actif dans la
+   couleur de la déclinaison (--marque) */
 .menu-lien {
   position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
-  border-radius: 10px;
+  padding: 4px 8px;
+  min-height: 34px;
+  box-sizing: border-box;
+  border-radius: 12px;
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
   text-decoration: none;
+  transition: background 0.15s ease;
 }
-.menu-lien:hover { background: var(--bg); }
+.menu-lien:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .menu-lien.actif {
-  background: rgba(232, 163, 61, 0.16);
-  color: var(--text);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--marque, var(--accent)) 82%, #000), var(--marque, var(--accent)));
+  color: #fff;
   font-weight: 700;
-}
-.menu-lien.actif::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 38%, transparent);
 }
 .menu-lien.accentue:not(.actif) { color: var(--accent-ombre); }
+.menu-tuile {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 58%), var(--tuile);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--tuile) 38%, transparent), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  transition: transform 0.15s ease;
+}
+.menu-lien:hover .menu-tuile { transform: scale(1.08) rotate(-4deg); }
+.menu-lien.actif .menu-tuile { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.menu-groupe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 10px 3px;
+}
+.menu-groupe::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tuile);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-tuile, .carte-entreprise, .menu-lien { transition: none; }
+  .menu-lien:hover .menu-tuile { transform: none; }
+}
 
 /* Ouverture du menu hamburger : le fond apparaît, le tiroir glisse */
 @keyframes menu-fond-apparait { from { opacity: 0; } to { opacity: 1; } }
@@ -727,3 +898,6 @@ html[data-theme="light"] {
   .immeuble-rue, .carte-immeuble, .tuile-immo, .bete-ferme, .vehicule-atelier { transition: none; }
   .immeuble-rue:hover, .carte-immeuble:hover, .tuile-immo:hover, .bete-ferme:hover, .vehicule-atelier:hover { transform: none; }
 }
+
+/* Menu hamburger : place pour le bouton de fermeture sur la carte de l'entreprise */
+.menu-tiroir .carte-entreprise { padding-right: 46px; }

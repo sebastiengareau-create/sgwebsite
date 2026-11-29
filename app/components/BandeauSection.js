@@ -8,7 +8,9 @@ import { CLIENT } from "@/lib/client";
 import BandeauBatiments from "./BandeauBatiments";
 
 const VARIANTES = { garage: "garage", premium: "premium", ferme: "ferme", immobilier: "immobilier", copropriete: "copropriete" };
+// Variante de l'installation : aussi le fond et la silhouette du menu (CarteEntreprise)
+export const VARIANTE_SECTEUR = VARIANTES[CLIENT.secteurMarque] || "garage";
 
 export default function BandeauSection(props) {
-  return <BandeauBatiments {...props} variante={VARIANTES[CLIENT.secteurMarque] || "garage"} />;
+  return <BandeauBatiments {...props} variante={VARIANTE_SECTEUR} />;
 }

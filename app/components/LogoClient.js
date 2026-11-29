@@ -5,9 +5,10 @@ import { CLIENT, image } from "@/lib/client";
 // (logo transparent aux couleurs claires), les deux sont rendus et le CSS
 // (globals.css, .logo-clair / .logo-sombre) montre celui du thème en cours.
 // Les documents (PDF, impressions, courriels) gardent toujours logo.png.
-export default function LogoClient({ alt, width, height, priority = false }) {
+// clair : toujours logo.png, même en thème sombre (posé sur une tuile blanche)
+export default function LogoClient({ alt, width, height, priority = false, clair = false }) {
   const style = { objectFit: "contain" };
-  if (!CLIENT.images.includes("logo-sombre.png")) {
+  if (clair || !CLIENT.images.includes("logo-sombre.png")) {
     return <Image src={image("logo.png")} alt={alt} width={width} height={height} priority={priority} style={style} />;
   }
   return (
