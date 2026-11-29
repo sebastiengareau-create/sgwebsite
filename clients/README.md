@@ -484,6 +484,21 @@ on décide quand et à qui une modification s'applique.
   cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
+- **Accueil de la Comptabilité** (`/gerant/comptabilite`,
+  `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
+  sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur
+  le comptoir (`PilesDuMois.js` : pièces d'or pour les revenus, jetons
+  grenat pour les dépenses, hauteur selon le plus grand montant, point rouge
+  sous un mois en perte ; montants du mois en cours, ou du mois survolé ; 6
+  mois au téléphone), salutation, résultat du mois, puces (en banque, à
+  recevoir — clients, loyers, cotisations —, à payer, points à voir) et
+  conseil du mois du calendrier comptable (`CONSEILS_MOIS_COMPTA`) ; puis les
+  chiffres du mois (revenus, dépenses, bénéfice, avec le cumul depuis le
+  1er janvier ; en banque), la liste **À faire** (`aFaireCompta` : factures
+  de fournisseurs échues, transactions bancaires à examiner, conciliation
+  de plus de 45 jours, factures de clients impayées depuis 30 jours,
+  retenues sur la paie, TPS et TVQ à remettre, mois passé pas encore fermé),
+  et les 12 mois en tableau.
 - **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond

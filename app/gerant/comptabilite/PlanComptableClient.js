@@ -4,8 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { argent } from "@/lib/format";
-import BandeauSection from "../../components/BandeauSection";
-import { Icone, TEINTES, CarteChiffre, GrilleChiffres, BoutonContour, GroupeLiens } from "../../components/StyleSection";
+import HeroRue, { ConseilDuMois } from "../../components/HeroRue";
+import { Icone, TEINTES, CarteChiffre, BoutonContour, BoutonPlein, GroupeLiens, TitrePanneau, stylePanneau, styleTuile, FOND_MARQUE } from "../../components/StyleSection";
+import { CONSEILS_MOIS_COMPTA, NOMS_MOIS } from "@/lib/comptaVisuel";
+import PilesDuMois, { LegendePiles } from "./PilesDuMois";
 
 const ORDRE_TYPE = ["ACTIF", "PASSIF", "CAPITAUX_PROPRES", "REVENU", "DEPENSE"];
 const COULEUR_TYPE = { ACTIF: "#4F82C0", PASSIF: "#C9A227", CAPITAUX_PROPRES: "#9C978A", REVENU: "#6FA96B", DEPENSE: "#C15B4A" };
@@ -46,7 +48,72 @@ const GROUPES = [
 ];
 
 
-export default function PlanComptableClient({ comptes, labelsType, estDeveloppeur, dateLabel, tresorerie }) {
+const COULEUR_NIVEAU = { urgent: "var(--danger)", attention: "#d08a12", info: "var(--bleu)" };
+const LIBELLE_NIVEAU = { urgent: "Urgent", attention: "À voir", info: "À noter" };
+const nomMois = (m) => NOMS_MOIS[m - 1][0].toUpperCase() + NOMS_MOIS[m - 1].slice(1);
+
+// Ce qui attend dans les livres (aFaireCompta, lib/comptaVisuel.js)
+function AFaire({ liste }) {
+  return (
+    <div style={stylePanneau}>
+      <TitrePanneau
+        icone="liste" teinte={liste.length ? TEINTES.ambre : TEINTES.vert} titre="À faire"
+        sousTitre={liste.length ? "Le plus pressant d'abord" : "Tout est à jour : aucune facture échue, aucune transaction à examiner."}
+      />
+      {liste.length > 0 && (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+          {liste.map((a) => {
+            const c = COULEUR_NIVEAU[a.niveau];
+            return (
+              <li key={a.cle} className="a-faire-compta" style={{ "--teinte": c }}>
+                <span style={styleTuile({ couleur: c }, 34, 10)}><Icone nom={a.icone} taille={17} couleur="#fff" /></span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: c }}>{LIBELLE_NIVEAU[a.niveau]}</span>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{a.texte}</span>
+                </span>
+                {a.href && <Link href={a.href} style={{ fontSize: 13, fontWeight: 700, color: "var(--marque, var(--accent))", whiteSpace: "nowrap", textDecoration: "none" }}>{a.lien} →</Link>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Les 12 derniers mois en chiffres (le tableau des piles de l'en-tête)
+function TableauMois({ piles }) {
+  const cellule = { padding: "7px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  return (
+    <details style={{ ...stylePanneau, padding: "14px 18px" }}>
+      <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 800 }}>Les 12 derniers mois en chiffres</summary>
+      <div style={{ overflowX: "auto", marginTop: 10 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+          <thead>
+            <tr style={{ color: "var(--text-muted)", fontSize: 12 }}>
+              <th style={{ ...cellule, textAlign: "left" }}>Mois</th>
+              <th style={cellule}>Revenus</th>
+              <th style={cellule}>Dépenses</th>
+              <th style={cellule}>Bénéfice</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...piles].reverse().map((p) => (
+              <tr key={`${p.annee}-${p.mois}`} style={{ borderTop: "1px solid var(--border)" }}>
+                <td style={{ ...cellule, textAlign: "left", fontWeight: 600 }}>{nomMois(p.mois)} {p.annee}</td>
+                <td style={cellule}>{argent(p.revenus)}</td>
+                <td style={cellule}>{argent(p.depenses)}</td>
+                <td style={{ ...cellule, fontWeight: 700, color: p.benefice < -0.005 ? "var(--danger)" : p.benefice > 0.005 ? "var(--success)" : "var(--text-muted)" }}>{argent(p.benefice)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+export default function PlanComptableClient({ comptes, labelsType, estDeveloppeur, dateLabel, tresorerie, tableau }) {
   const router = useRouter();
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
   const [numero, setNumero] = useState("");
@@ -85,9 +152,6 @@ export default function PlanComptableClient({ comptes, labelsType, estDeveloppeu
 
   const totalActif = comptes.filter((c) => c.type === "ACTIF").reduce((s, c) => s + c.solde, 0);
   const totalPassif = comptes.filter((c) => c.type === "PASSIF").reduce((s, c) => s + c.solde, 0);
-  const totalRevenu = comptes.filter((c) => c.type === "REVENU").reduce((s, c) => s + c.solde, 0);
-  const totalDepense = comptes.filter((c) => c.type === "DEPENSE").reduce((s, c) => s + c.solde, 0);
-  const profitNet = totalRevenu - totalDepense;
 
   const comptesOnglet = comptes.filter((c) => c.type === ongletType);
 
@@ -167,46 +231,66 @@ export default function PlanComptableClient({ comptes, labelsType, estDeveloppeu
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="💰" titre="Comptabilité" sousTitre="Les écritures se génèrent automatiquement à partir des factures, comptes à payer, de la paie et des mouvements d’inventaire." />
+      <HeroRue
+        visuel={tableau.visuel} badge="💰 COMPTABILITÉ" phrase={tableau.phrase}
+        puces={[
+          tresorerie && `🏦 ${argent(tresorerie.solde)} en banque`,
+          tableau.aRecevoir > 0.005 && `📥 ${argent(tableau.aRecevoir)} à recevoir`,
+          tableau.aPayer > 0.005 && `📤 ${argent(tableau.aPayer)} à payer`,
+          tableau.aFaire.length ? `📋 ${tableau.aFaire.length} point${tableau.aFaire.length > 1 ? "s" : ""} à voir` : "✅ Tout est à jour",
+        ].filter(Boolean)}
+        scene={<PilesDuMois mois={tableau.piles} visuel={tableau.visuel} />}
+      >
+        <LegendePiles />
+      </HeroRue>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 22 }}>
+      <ConseilDuMois
+        conseil={CONSEILS_MOIS_COMPTA[tableau.visuel.mois - 1]}
+        couleur="var(--marque, var(--accent))" fond="color-mix(in srgb, var(--marque, var(--accent)) 14%, transparent)"
+        etiquette={`En ${NOMS_MOIS[tableau.visuel.mois - 1]}, dans les livres`}
+      />
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 12, marginBottom: 16 }}>
+        <CarteChiffre
+          titre={`Revenus de ${NOMS_MOIS[tableau.duMois.mois - 1]}`} montant={argent(tableau.duMois.revenus)} couleur="var(--text)" teinte="#d99a1e"
+          note={`Depuis le 1er janvier : ${argent(tableau.annuel.revenus)}`}
+        />
+        <CarteChiffre
+          titre={`Dépenses de ${NOMS_MOIS[tableau.duMois.mois - 1]}`} montant={argent(tableau.duMois.depenses)} couleur="var(--text)" teinte="#a83a4a"
+          note={`Depuis le 1er janvier : ${argent(tableau.annuel.depenses)}`}
+        />
+        <CarteChiffre
+          titre={tableau.duMois.revenus - tableau.duMois.depenses >= 0 ? "Bénéfice du mois" : "Perte du mois"}
+          montant={argent(tableau.duMois.revenus - tableau.duMois.depenses)}
+          couleur={tableau.duMois.revenus - tableau.duMois.depenses >= 0 ? "var(--success)" : "var(--danger)"}
+          teinte={tableau.duMois.revenus - tableau.duMois.depenses >= 0 ? "var(--success)" : "var(--danger)"}
+          note={`${nomMois(tableau.moisPasse.mois)} : ${argent(tableau.moisPasse.revenus - tableau.moisPasse.depenses)} · depuis le 1er janvier : ${argent(tableau.annuel.revenus - tableau.annuel.depenses)}`}
+        />
+        {tresorerie && (
+          <CarteChiffre
+            titre="En banque" montant={argent(tresorerie.solde)} couleur="var(--text)" teinte="var(--bleu)"
+            note={tresorerie.dateConciliation ? `Aux livres · dernière conciliation le ${tresorerie.dateConciliation}` : "Aux livres · aucune conciliation encore"}
+            href="/gerant/comptabilite/rapprochement"
+          />
+        )}
+      </div>
+
+      <AFaire liste={tableau.aFaire} />
+      <TableauMois piles={tableau.piles} />
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "6px 0 22px" }}>
         <BoutonContour href="/gerant/comptabilite/etat-resultats" icone="graphique">État des résultats</BoutonContour>
         <BoutonContour href="/gerant/comptabilite/bilan" icone="balance">Bilan</BoutonContour>
       </div>
 
-      <GrilleChiffres>
-        <CarteChiffre
-          titre="Revenus totaux" montant={argent(totalRevenu)} couleur="var(--success)" teinte="var(--success)"
-          note={`Cumul à ce jour · au ${dateLabel}`}
-        />
-        <CarteChiffre
-          titre="Profit net" montant={argent(profitNet)}
-          couleur={profitNet >= 0 ? "var(--success)" : "var(--danger)"} teinte={profitNet >= 0 ? "var(--success)" : "var(--danger)"}
-          note={`Cumul à ce jour · au ${dateLabel}`}
-        />
-        {tresorerie && (
-          <CarteChiffre
-            titre="Trésorerie" montant={argent(tresorerie.solde)} couleur="var(--text)" teinte="var(--bleu)"
-            note={tresorerie.dateConciliation ? `Solde bancaire · dernière conciliation ${tresorerie.dateConciliation}` : "Solde bancaire · aucune conciliation encore"}
-          />
-        )}
-      </GrilleChiffres>
-
       {GROUPES.map((g) => <GroupeLiens key={g.titre} {...g} />)}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: 18 }}>
+      <div id="plan-comptable" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: 18, scrollMarginTop: 90 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em" }}>Plan comptable</div>
-        <button
-          onClick={() => setAfficherFormulaire((v) => !v)}
-          style={{
-            display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 10, fontSize: 14, fontWeight: 700,
-            whiteSpace: "nowrap", cursor: "pointer", border: "none",
-            background: afficherFormulaire ? "var(--surface-alt)" : "var(--accent)", color: afficherFormulaire ? "var(--text)" : "#221f18",
-          }}
-        >
-          {afficherFormulaire ? "Annuler" : <><Icone nom="plus" taille={16} /> Compte</>}
-        </button>
+        {afficherFormulaire
+          ? <BoutonContour onClick={() => setAfficherFormulaire(false)}>Annuler</BoutonContour>
+          : <BoutonPlein onClick={() => setAfficherFormulaire(true)}>Compte</BoutonPlein>}
       </div>
 
       {afficherFormulaire && (
@@ -241,11 +325,11 @@ export default function PlanComptableClient({ comptes, labelsType, estDeveloppeu
               style={{
                 display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: actif ? 700 : 600,
                 padding: "8px 14px", borderRadius: 9, whiteSpace: "nowrap", cursor: "pointer", border: "none",
-                background: actif ? "var(--surface)" : "transparent", color: actif ? "var(--text)" : "var(--text-muted)",
-                boxShadow: actif ? "0 1px 3px rgba(0,0,0,0.10)" : "none",
+                background: actif ? FOND_MARQUE : "transparent", color: actif ? "#fff" : "var(--text-muted)",
+                boxShadow: actif ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
               }}
             >
-              <span style={{ width: 7, height: 7, borderRadius: 999, background: COULEUR_TYPE[t], opacity: actif ? 1 : 0.6 }} />
+              <span style={{ width: 8, height: 8, borderRadius: 999, background: COULEUR_TYPE[t], opacity: actif ? 1 : 0.6, boxShadow: actif ? "0 0 0 2px rgba(255,255,255,0.8)" : "none" }} />
               {labelsType[t]}
             </button>
           );

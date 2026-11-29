@@ -1,0 +1,108 @@
+// Vérifie le visuel de l'accueil de la Comptabilité (lib/comptaVisuel.js) :
+// les 12 derniers mois, les piles de pièces proportionnelles au plus grand
+// montant, la phrase du mois et la liste « À faire », le plus pressant
+// d'abord.
+//
+//   node scripts/tester-comptabilite.mjs
+//
+// Aucune base de données n'est lue.
+import assert from "node:assert/strict";
+import { register } from "node:module";
+
+register("data:text/javascript," + encodeURIComponent(`
+  export async function resolve(specifier, context, next) {
+    try { return await next(specifier, context); }
+    catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
+  }
+`));
+const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
+
+// argent() met des espaces insécables : on les compare comme des espaces
+const t = (texte) => texte.replace(/\u00a0/g, " ");
+
+let reussis = 0;
+function test(nom, fn) {
+  try {
+    fn();
+    reussis += 1;
+    console.log(`✓ ${nom}`);
+  } catch (e) {
+    console.error(`✗ ${nom}\n  ${e.message}`);
+    process.exitCode = 1;
+  }
+}
+
+test("les 12 derniers mois traversent l'année", () => {
+  const m = douzeDerniersMois(2026, 3);
+  assert.equal(m.length, 12);
+  assert.deepEqual(m[0], { annee: 2025, mois: 4 });
+  assert.deepEqual(m[9], { annee: 2026, mois: 1 });
+  assert.deepEqual(m[11], { annee: 2026, mois: 3 });
+});
+
+test("piles proportionnelles au plus grand montant, au moins une pièce", () => {
+  const piles = pilesDesMois([
+    { annee: 2026, mois: 1, revenus: 10000, depenses: 5000 },
+    { annee: 2026, mois: 2, revenus: 40, depenses: 0 },
+    { annee: 2026, mois: 3, revenus: -200, depenses: 12000 },
+  ], { pieces: 16 });
+  assert.equal(piles[2].piecesDepenses, 16); // le plus grand montant
+  assert.equal(piles[0].piecesRevenus, 13);
+  assert.equal(piles[0].piecesDepenses, 7);
+  assert.equal(piles[1].piecesRevenus, 1); // petit, mais visible
+  assert.equal(piles[1].piecesDepenses, 0);
+  assert.equal(piles[2].piecesRevenus, 0); // négatif : aucune pièce
+  assert.equal(piles[2].benefice, -12200);
+  assert.equal(piles[0].libelle, "janv.");
+});
+
+test("aucune écriture : aucune pile", () => {
+  const piles = pilesDesMois([{ annee: 2026, mois: 5, revenus: 0, depenses: 0 }]);
+  assert.equal(piles[0].piecesRevenus, 0);
+  assert.equal(piles[0].piecesDepenses, 0);
+});
+
+test("phrase du mois : bénéfice, perte ou rien aux livres", () => {
+  assert.equal(t(phraseMois({ mois: 11, revenus: 1000, depenses: 400, enCours: true })), "Novembre jusqu'ici : 1 000,00 $ de revenus et 400,00 $ de dépenses, un bénéfice de 600,00 $.");
+  assert.match(t(phraseMois({ mois: 2, revenus: 100, depenses: 300, enCours: false })), /^Février : .*une perte de 200,00 \$\.$/);
+  assert.equal(phraseMois({ mois: 7, revenus: 0, depenses: 0, enCours: true }), "Juillet : aucun revenu ni aucune dépense aux livres pour l'instant.");
+});
+
+test("à faire : tout est à jour", () => {
+  const liste = aFaireCompta({ comptesBanque: 1, derniereConciliation: new Date("2026-11-01T12:00:00Z"), aujourdhui: new Date("2026-11-29T12:00:00Z"), periodePrecedente: { mois: 10, ouverte: false, ecritures: 40 } });
+  assert.deepEqual(liste, []);
+});
+
+test("à faire : le plus pressant d'abord", () => {
+  const liste = aFaireCompta({
+    aExaminer: 3, comptesBanque: 1, derniereConciliation: new Date("2026-09-01T12:00:00Z"), aujourdhui: new Date("2026-11-29T12:00:00Z"),
+    depensesEchues: { nombre: 2, montant: 450 }, facturesEnRetard: { nombre: 1, montant: 120 },
+    taxes: 800, retenues: 1500, periodePrecedente: { mois: 10, ouverte: true, ecritures: 12 }, hrefFactures: "/secretaire/factures",
+  });
+  assert.deepEqual(liste.map((a) => a.cle), ["echues", "transactions", "conciliation", "retard", "retenues", "taxes", "fermeture"]);
+  assert.equal(liste[0].niveau, "urgent");
+  assert.equal(t(liste[0].texte), "2 factures de fournisseurs échues : 450,00 $");
+  assert.equal(liste[1].texte, "3 transactions bancaires à examiner");
+  assert.equal(liste[2].texte, "Dernière conciliation bancaire il y a 89 jours");
+  assert.equal(liste[6].texte, "Octobre n'est pas encore fermé");
+});
+
+test("à faire : sans compte de banque ni écriture, rien sur la conciliation ou la fermeture", () => {
+  const liste = aFaireCompta({ comptesBanque: 0, periodePrecedente: { mois: 10, ouverte: true, ecritures: 0 }, facturesEnRetard: { nombre: 1, montant: 50 } });
+  assert.deepEqual(liste.map((a) => a.cle), ["retard"]);
+  assert.equal(liste[0].href, null); // sans la section des factures : pas de lien
+});
+
+test("à faire : jamais concilié", () => {
+  const liste = aFaireCompta({ comptesBanque: 2 });
+  assert.equal(liste[0].texte, "Aucune conciliation bancaire encore");
+});
+
+test("un conseil par mois, chacun avec son lien", () => {
+  assert.equal(CONSEILS_MOIS_COMPTA.length, 12);
+  for (const c of CONSEILS_MOIS_COMPTA) {
+    assert.ok(c.texte && c.href && c.lien);
+  }
+});
+
+console.log(`\n${reussis} tests réussis`);

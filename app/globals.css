@@ -879,6 +879,16 @@ html[data-theme="light"] {
   .atelier-large { display: none; }
   .atelier-etroite { display: block; }
 }
+/* Comptabilité : piles de pièces des 12 derniers mois, 6 au téléphone */
+.piles-etroite { display: none !important; }
+@media (max-width: 699px) {
+  .piles-large { display: none !important; }
+  .piles-etroite { display: block !important; }
+}
+.pile-mois { cursor: pointer; outline: none; }
+.pile-mois:focus-visible > rect:first-child { opacity: 0.22; }
+/* Comptabilité : une ligne de la liste « À faire », bordée de la couleur de son niveau */
+.a-faire-compta { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); border-left: 4px solid var(--teinte); background: linear-gradient(100deg, color-mix(in srgb, var(--teinte) 9%, var(--surface)), var(--surface) 70%); flex-wrap: wrap; }
 /* Ferme illustrée : grande scène sur un écran large, plus petite sur un téléphone */
 .ferme-etroite { display: none; }
 @media (max-width: 699px) {
