@@ -434,4 +434,35 @@ test("2027 — fédéral : montant personnel de base de 16 879 $ et seuils index
   assert.ok(r27b.impotFederal < r26.impotFederal, "moins d'impôt fédéral en 2027 qu'en 2026 au même salaire");
 });
 
+// ---- Talon de paie : taux horaire ou salaire fixe retrouvés de la paie ----
+const { remunerationPaie } = require("../lib/talonPaie");
+test("Talon : taux horaire, heures supplémentaires, fériés et boni", () => {
+  // 75 h × 34 $ + 3 h × 51 $ + 272 $ de fériés + 100 $ de boni
+  const r = remunerationPaie({ typePaie: "REGULIERE", salaireBrut: 75 * 34 + 3 * 51 + 272 + 100, boni: 100, indemniteFeries: 272, heuresTravaillees: 75, heuresSupplementaires: 3 }, { typeRemuneration: "HORAIRE" });
+  assert.equal(r.type, "HORAIRE");
+  egal(r.taux, 34, "taux horaire");
+  assert.deepEqual(r.lignes.map((l) => l.libelle), ["Heures régulières", "Heures supplémentaires (taux et demi)", "Jours fériés", "Boni"]);
+  egal(r.lignes[1].taux, 51, "taux et demi");
+  egal(r.lignes.reduce((s, l) => s + l.montant, 0), 75 * 34 + 3 * 51 + 272 + 100, "somme des lignes = brut");
+});
+test("Talon : taux non rond, la somme des lignes reste le brut", () => {
+  const brut = 72.5 * 27.35 + 1.25 * 27.35 * 1.5;
+  const r = remunerationPaie({ salaireBrut: brut, heuresTravaillees: 72.5, heuresSupplementaires: 1.25 });
+  egal(r.taux, 27.35, "taux horaire");
+  egal(r.lignes.reduce((s, l) => s + l.montant, 0), Math.round(brut * 100) / 100, "somme des lignes = brut");
+});
+test("Talon : salaire fixe, avec le salaire annuel s'il correspond encore", () => {
+  const r = remunerationPaie({ salaireBrut: 2000 + 250, boni: 250 }, { typeRemuneration: "SALAIRE", salaireAnnuel: 52000, frequencePaie: "BIHEBDOMADAIRE" });
+  assert.equal(r.type, "SALAIRE");
+  egal(r.montantFixe, 2000, "salaire de la période");
+  assert.equal(r.salaireAnnuel, 52000);
+  const change = remunerationPaie({ salaireBrut: 2000 }, { typeRemuneration: "SALAIRE", salaireAnnuel: 55000, frequencePaie: "BIHEBDOMADAIRE" });
+  assert.equal(change.salaireAnnuel, null, "salaire changé depuis : pas de salaire annuel affiché");
+});
+test("Talon : paie de vacances", () => {
+  const r = remunerationPaie({ typePaie: "VACANCES", vacancesForfaitaire: true, salaireBrut: 812.4 });
+  assert.equal(r.type, "VACANCES");
+  assert.equal(r.lignes[0].libelle, "Vacances versées en plus du salaire");
+});
+
 console.log(`\n${reussis} test(s) réussi(s)${process.exitCode ? " — des tests ont échoué" : ""}.`);
