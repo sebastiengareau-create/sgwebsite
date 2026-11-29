@@ -466,6 +466,14 @@ on décide quand et à qui une modification s'applique.
   choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
   `StyleSection.js`), cartes de bons à la bande et au fond teinté du statut,
   qui se soulèvent au survol, colonnes du tableau teintées de leur statut.
+  **Fiche d'un bon** (`/bons/<id>`, `app/bons/ScenesBon.js`) : en tête, le
+  véhicule du bon dessiné comme dans l'atelier (même dessin, même couleur)
+  sous le ciel du moment — à sa porte, monté sur le pont avec le mécanicien
+  quand un chrono est en marche (« Sur le pont : … au travail »), sinon dans
+  la cour avec sa pastille ; les étapes du bon (En attente, En cours, Prêt —
+  client avisé —, Facturé ; pastille qui bat quand un chrono tourne) et ses
+  chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
+  solde). Le comptoir garde sa fiche sobre.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,

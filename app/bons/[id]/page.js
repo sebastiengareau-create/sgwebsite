@@ -17,6 +17,7 @@ import { paiementEnLigneActif } from "@/lib/paiementEnLigne";
 import { resumeGrilles } from "@/lib/grillesInspection";
 import EnTete from "../../components/EnTete";
 import BonDetailClient from "../BonDetailClient";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 
 export default async function DetailBonPage(props) {
   const params = await props.params;
@@ -194,6 +195,7 @@ export default async function DetailBonPage(props) {
         aRevoirInspection={aRevoirInspection}
         pneus={modulePneus && !bon.comptoir ? { jeux: jeuxPneus, ...reglagesPneus } : null}
         paiementEnLigne={paiementEnLigne}
+        visuel={momentQuebec()}
       />
     </div>
   );
