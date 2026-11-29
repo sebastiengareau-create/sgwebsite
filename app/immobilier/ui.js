@@ -132,7 +132,7 @@ export function RetourArriere({ href = "/immobilier", children = "Retour" }) {
 }
 
 // Menu de l'immobilier : une rangée qui défile au doigt sur un téléphone (le
-// contenu reste en haut de l'écran), 4 × 2 dès la tablette (.nav-section,
+// contenu reste en haut de l'écran), 3 × 3 dès la tablette (.nav-section,
 // app/globals.css). Sur téléphone, l'écran ouvert est ramené en vue.
 export function NavImmo({ actif }) {
   const nav = useRef(null);
@@ -149,6 +149,7 @@ export function NavImmo({ actif }) {
     { href: "/immobilier/depenses", label: "📈 Dépenses" },
     { href: "/immobilier/releve-31", label: "🧾 Relevé 31" },
     { href: "/immobilier/documents", label: "📁 Documents" },
+    { href: "/immobilier/memos", label: "📌 Mémos" },
   ];
   return (
     <nav ref={nav} className="nav-section" aria-label="Immobilier">

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { comptesDesBaux, lienPortailLocataire } from "@/lib/immobilier";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
+import { donneesFil } from "@/lib/memos";
 import LocataireClient from "./LocataireClient";
 
 export default async function FicheLocataire(props) {
@@ -23,10 +24,11 @@ export default async function FicheLocataire(props) {
     comptesDesBaux({ bail: { locataires: { some: { id } } } }),
   ]);
   if (!locataire) notFound();
+  const memos = await donneesFil("IMMO", { type: "LOCATAIRE", id }, session);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LocataireClient {...simple({ locataire, comptes })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
+      <LocataireClient {...simple({ locataire, comptes, memos })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

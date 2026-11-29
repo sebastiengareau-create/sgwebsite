@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { comptesDesBaux, soldesDe } from "@/lib/immobilier";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
+import { donneesFil } from "@/lib/memos";
+import { nomLogement } from "@/lib/immobilierCalculs";
 import LogementClient from "./LogementClient";
 
 export default async function FicheLogement(props) {
@@ -22,10 +24,14 @@ export default async function FicheLogement(props) {
     comptesDesBaux({ bail: { logementId: id } }),
   ]);
   if (!logement) notFound();
+  // Locataires du bail en cours : à joindre depuis la fiche
+  const enCours = logement.baux.find((b) => b.statut === "ACTIF");
+  const memos = await donneesFil("IMMO", { type: "LOGEMENT", id }, session, { suggeres: (enCours?.locataires || []).map((l) => ({ type: "LOCATAIRE", cibleId: l.id })) });
+  memos.libelle = `${logement.immeuble.nom} · ${nomLogement(logement)}`;
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LogementClient {...simple({ logement, locataires, soldes: soldesDe(comptes), comptes })} />
+      <LogementClient {...simple({ logement, locataires, soldes: soldesDe(comptes), comptes, memos })} />
     </div>
   );
 }

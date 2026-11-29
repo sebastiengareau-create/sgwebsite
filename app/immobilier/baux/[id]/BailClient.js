@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import {
   ChampsFormulaire, boutonPrincipal, FormulaireBail, FormulaireDocument, ListeDocuments, champsPaiement, champsCharge, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur }) {
+export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos }) {
   // Envoi par courriel possible : configuré, et au moins un locataire a un courriel
   const envoi = courriel && bail.locataires.some((l) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.courriel || ""));
   const compte = etatCompte(bail);
@@ -35,6 +36,7 @@ export default function BailClient({ bail, locataires, suivant, precedent, courr
         {suivant && <Link href={`/immobilier/baux/${suivant.id}`} style={{ fontSize: 12, ...lien }}>bail suivant ({argent(suivant.loyer)}) →</Link>}
       </div>
       <Details bail={bail} locataires={locataires} />
+      {memos && <FilMemos {...memos} libelle={`Bail · ${nomLogement(bail.logement)}`} cocher />}
       {officiel?.residentiel && <BailOfficiel bail={bail} officiel={officiel} locateur={locateur} />}
       {bail.statut === "ACTIF" && <Renouvellement bail={bail} etat={etat} />}
       <Compte bail={bail} envoi={envoi} />

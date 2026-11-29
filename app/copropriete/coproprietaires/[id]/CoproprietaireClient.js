@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { champsCoproprietaire, quotePartDetenue } from "../CoproprietairesClient
 import { Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, useApi, Erreur } from "../../ui";
 import { Occupants, PastilleMobilite } from "../../occupants";
 
-export default function CoproprietaireClient({ coproprietaire: c, lien, courrielConfigure }) {
+export default function CoproprietaireClient({ coproprietaire: c, memos, lien, courrielConfigure }) {
   const actuelles = c.proprietes.filter((p) => !p.dateFin);
   const anciennes = c.proprietes.filter((p) => p.dateFin);
   const soldeTotal = actuelles.reduce((s, p) => s + soldeUnite(p.unite), 0);
@@ -27,6 +28,7 @@ export default function CoproprietaireClient({ coproprietaire: c, lien, courriel
         {actuelles.length > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: soldeTotal > 0.005 ? "var(--danger)" : "var(--success)" }}>{soldeTotal > 0.005 ? `Solde dû : ${argent(soldeTotal)}` : "Comptes à jour"}</span>}
       </div>
       <Fiche c={c} />
+      {memos && <FilMemos {...memos} libelle={c.nom} />}
       <Section titre="Fractions détenues">
         <LigneInfo label="Nombre de fractions" valeur={String(actuelles.length)} />
         <LigneInfo label="Quote-part dans les parties communes" valeur={pourcent(quotePartDetenue(actuelles))} />

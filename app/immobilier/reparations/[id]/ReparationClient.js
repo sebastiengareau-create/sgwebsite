@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import {
 // Prochaine étape proposée selon l'état
 const SUITE = { NOUVELLE: ["PLANIFIEE", "📅 Planifiée"], PLANIFIEE: ["EN_COURS", "🔧 Commencée"], EN_COURS: ["TERMINEE", "✅ Terminée"] };
 
-export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture }) {
+export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture, memos }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const { appeler, enCours } = useApi();
@@ -69,6 +70,8 @@ export default function ReparationClient({ reparation: r, locataires, fournisseu
         <ListeFichiers fichiers={r.fichiers} base="/api/immobilier/fichiers" />
         <EnvoiFichiers url="/api/immobilier/fichiers" champsFixes={{ reparationId: r.id }} />
       </Section>
+
+      {memos && <FilMemos {...memos} libelle={`${r.numero} · ${r.titre}`} />}
     </div>
   );
 }

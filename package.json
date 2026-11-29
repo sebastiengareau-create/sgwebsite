@@ -16,7 +16,8 @@
     "test:copropriete": "node --no-warnings scripts/tester-copropriete.mjs",
     "test:elevage": "node --no-warnings scripts/tester-elevage.mjs",
     "test:garage": "node --no-warnings scripts/tester-garage.mjs",
-    "test:comptabilite": "node --no-warnings scripts/tester-comptabilite.mjs"
+    "test:comptabilite": "node --no-warnings scripts/tester-comptabilite.mjs",
+    "test:memos": "node --no-warnings scripts/tester-memos.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

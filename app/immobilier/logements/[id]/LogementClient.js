@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import {
   FormulaireDocument, ListeDocuments, ListeReparations, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function LogementClient({ logement, locataires, soldes, comptes }) {
+export default function LogementClient({ logement, locataires, soldes, comptes, memos }) {
   const bail = bailActuel(logement);
   const type = trouver(TYPES_LOGEMENT, logement.type);
   return (
@@ -21,6 +22,7 @@ export default function LogementClient({ logement, locataires, soldes, comptes }
         <span style={{ fontSize: 13, fontWeight: 700, color: bail ? "var(--success)" : "var(--accent)" }}>{bail ? `Loué · ${argent(bail.loyer)} / mois` : "Vacant"}</span>
       </div>
       <BailActuel logement={logement} bail={bail} locataires={locataires} soldes={soldes} comptes={comptes} />
+      {memos && <FilMemos {...memos} />}
       <Fiche logement={logement} />
       <Historique logement={logement} bail={bail} soldes={soldes} comptes={comptes} />
       <Reparations logement={logement} locataires={locataires} bail={bail} />

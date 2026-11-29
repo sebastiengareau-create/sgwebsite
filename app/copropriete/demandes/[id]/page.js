@@ -1,3 +1,4 @@
+import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -24,10 +25,11 @@ export default async function FicheDemande(props) {
     prisma.fournisseur.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
   ]);
   if (!demande) notFound();
+  const memos = await donneesFil("COPRO", { type: "DEMANDE", id }, session, { suggeres: demande.coproprietaireId ? [{ type: "COPROPRIETAIRE", cibleId: demande.coproprietaireId }] : [] });
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <DemandeClient {...simple({ demande, unites, batiments, coproprietaires, fournisseurs })} />
+      <DemandeClient {...simple({ demande, unites, batiments, coproprietaires, fournisseurs, memos })} />
     </div>
   );
 }

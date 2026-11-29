@@ -1,5 +1,6 @@
 "use client";
 
+import FilMemos from "@/app/components/FilMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi,
 } from "../../ui";
 
-export default function UniteClient({ unite, batiments, coproprietaires }) {
+export default function UniteClient({ unite, batiments, coproprietaires, memos }) {
   const type = trouver(TYPES_UNITE, unite.type);
   const solde = soldeUnite(unite);
   // Quelqu'un dans l'unité a besoin d'aide pour évacuer
@@ -32,6 +33,7 @@ export default function UniteClient({ unite, batiments, coproprietaires }) {
       <Fiche unite={unite} batiments={batiments} />
       <Proprietaires unite={unite} coproprietaires={coproprietaires} />
       <Occupants unites={[unite]} />
+      {memos && <FilMemos {...memos} libelle={`${unite.batiment ? `${unite.batiment.nom} · ` : ""}Unité ${unite.numero}`} />}
       <Espaces unite={unite} />
       <Compte unite={unite} />
       <Historique unite={unite} />

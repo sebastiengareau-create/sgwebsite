@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
+import FilMemos from "@/app/components/FilMemos";
 import { STATUTS_BAIL, argent, dateLisible, etatFinBail, additionnerComptes } from "@/lib/immobilierCalculs";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, valeursDe, champsLocataire, FormulaireDocument, ListeDocuments, ListeReparations,
@@ -15,7 +16,7 @@ function TitreBloc({ children, premier }) {
   return <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-muted)", margin: premier ? "0 0 6px" : "12px 0 6px", paddingTop: premier ? 0 : 10, borderTop: premier ? "none" : "1px solid var(--border)" }}>{children}</div>;
 }
 
-export default function LocataireClient({ locataire, comptes, lien, courrielConfigure }) {
+export default function LocataireClient({ locataire, comptes, memos, lien, courrielConfigure }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const [ajoutDoc, setAjoutDoc] = useState(false);
@@ -58,6 +59,8 @@ export default function LocataireClient({ locataire, comptes, lien, courrielConf
           </>
         )}
       </Section>
+
+      {memos && <FilMemos {...memos} libelle={locataire.nom} />}
 
       <Portail l={locataire} lien={lien} courrielConfigure={courrielConfigure} />
 
