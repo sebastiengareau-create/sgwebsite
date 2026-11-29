@@ -7,23 +7,25 @@
 // gauche, le dépôt du bail signé en bas de la fiche. Sur un écran étroit
 // (téléphone, tablette), la plateforme s'ouvre dans un onglet.
 //
-// La page d'information du TAL ouvre la plateforme dans un nouvel onglet,
-// en plein écran : on ne peut pas l'empêcher (autre site). « Ramener ici »
-// reprend l'adresse de cet onglet (collée) dans la fenêtre de droite, et
-// l'adresse de la plateforme est retenue sur cet ordinateur pour l'ouvrir
-// directement la fois suivante (localStorage, clé CLE_PLATEFORME).
+// La page d'information du TAL ouvre le formulaire dans un nouvel onglet, en
+// plein écran : la zone ouvre donc directement le formulaire du bail
+// (URL_FORMULAIRE_TAL, lib/bailTal.js) ; ses 9 étapes restent dans la même
+// fenêtre. Si le formulaire s'ouvre quand même en plein écran (autre
+// formulaire, adresse changée), « Ramener ici » reprend l'adresse de cet
+// onglet (collée) dans la fenêtre de droite, et son adresse de départ est
+// retenue sur cet ordinateur pour la fois suivante (localStorage, CLE_PLATEFORME).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { URL_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
+import { URL_BAIL_TAL, URL_FORMULAIRE_TAL, JOURS_CONSERVATION_TAL, debutFormulaire } from "@/lib/bailTal";
 import { nomsLocataires } from "@/lib/immobilierCalculs";
 import { Fiche, Depot } from "../BailOfficiel";
 import { boutonPrincipal, champStyle, lien } from "../../../ui";
 import { BoutonContour } from "../../../../components/StyleSection";
 
 const NOM_FENETRE = "plateforme-tal";
-const CLE_PLATEFORME = "kontrolshop.plateforme-tal";
+const CLE_PLATEFORME = "kontrolshop.formulaire-tal";
 const LARGEUR_MIN = 640; // zone de droite plus étroite : fenêtre sur 60 % de l'écran
 
 // Adresse collée : https seulement, sinon null
@@ -37,10 +39,10 @@ export function adresseValide(texte) {
 }
 
 function lirePlateforme() {
-  try { return adresseValide(localStorage.getItem(CLE_PLATEFORME))?.origin || null; } catch { return null; }
+  try { return debutFormulaire(localStorage.getItem(CLE_PLATEFORME)); } catch { return null; }
 }
-function retenirPlateforme(origine) {
-  try { origine ? localStorage.setItem(CLE_PLATEFORME, origine) : localStorage.removeItem(CLE_PLATEFORME); } catch { /* stockage bloqué */ }
+function retenirPlateforme(debut) {
+  try { debut ? localStorage.setItem(CLE_PLATEFORME, debut) : localStorage.removeItem(CLE_PLATEFORME); } catch { /* stockage bloqué */ }
 }
 
 // Position à l'écran de la zone de droite (coordonnées de window.open)
@@ -73,10 +75,9 @@ export default function CoteACote({ bail, officiel, locateur }) {
   const [fenetre, setFenetre] = useState(null);
   const [ouverte, setOuverte] = useState(false);
   const [bloquee, setBloquee] = useState(false);
-  const [plateforme, setPlateforme] = useState(null); // origine retenue sur cet ordinateur
+  const [plateforme, setPlateforme] = useState(null); // formulaire retenu sur cet ordinateur
   const [adresse, setAdresse] = useState("");
   const [erreurAdresse, setErreurAdresse] = useState("");
-  const infoTal = new URL(URL_BAIL_TAL).origin;
 
   useEffect(() => { setPlateforme(lirePlateforme()); }, []);
   const retour = `/immobilier/baux/${bail.id}`;
@@ -102,7 +103,7 @@ export default function CoteACote({ bail, officiel, locateur }) {
 
   const ouvrir = useCallback((url) => {
     if (!url && fenetre && !fenetre.closed) { fenetre.focus(); return; }
-    ouvrirA(url || (plateforme ? `${plateforme}/` : URL_BAIL_TAL));
+    ouvrirA(url || plateforme || URL_FORMULAIRE_TAL);
   }, [fenetre, plateforme, ouvrirA]);
 
   // Page du TAL ouverte en plein écran : son adresse revient dans la zone de droite
@@ -112,7 +113,9 @@ export default function CoteACote({ bail, officiel, locateur }) {
     setErreurAdresse("");
     if (!ouvrirA(u.href)) return;
     setAdresse("");
-    if (u.origin !== infoTal) { retenirPlateforme(u.origin); setPlateforme(u.origin); }
+    // Retenu seulement s'il diffère du formulaire prévu
+    const debut = debutFormulaire(u.href);
+    if (debut && debut !== URL_FORMULAIRE_TAL) { retenirPlateforme(debut); setPlateforme(debut); }
   };
 
   const collerEtRamener = async () => {
@@ -151,7 +154,7 @@ export default function CoteACote({ bail, officiel, locateur }) {
             Ouvre la plateforme du TAL (à droite, sur un ordinateur), connecte-toi, achète le formulaire et remplis-le avec la fiche ci-dessous.
             Chaque partie signe à partir de son courriel.
           </p>
-          <button type="button" className="bouton-3d cote-ecran-etroit" onClick={() => window.open(URL_BAIL_TAL, "_blank", "noopener")} style={boutonPrincipal}>Ouvrir la plateforme du TAL ↗</button>
+          <button type="button" className="bouton-3d cote-ecran-etroit" onClick={() => window.open(URL_FORMULAIRE_TAL, "_blank", "noopener")} style={boutonPrincipal}>Ouvrir la plateforme du TAL ↗</button>
         </div>
 
         <div className="etape-cote">
@@ -191,14 +194,11 @@ export default function CoteACote({ bail, officiel, locateur }) {
                 Le formulaire est payé directement au TAL.
               </p>
               <button type="button" className="bouton-3d" onClick={() => ouvrir()} style={boutonPrincipal}>Ouvrir la plateforme du TAL ici</button>
-              {plateforme && (
-                <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>
-                  Ouvre directement {new URL(plateforme).host} (retenu sur cet ordinateur).{" "}
-                  <button type="button" onClick={() => ouvrir(URL_BAIL_TAL)} style={{ ...lien, background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer" }}>Page d'information du TAL</button>
-                  {" · "}
-                  <button type="button" onClick={oublierPlateforme} style={{ ...lien, background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer" }}>Oublier</button>
-                </p>
-              )}
+              <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>
+                {plateforme ? "Ouvre le formulaire retenu sur cet ordinateur. " : "Ouvre directement le formulaire du bail. "}
+                <button type="button" onClick={() => ouvrir(URL_BAIL_TAL)} style={{ ...lien, background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer" }}>Page d'information du TAL</button>
+                {plateforme && <>{" · "}<button type="button" onClick={oublierPlateforme} style={{ ...lien, background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer" }}>Oublier</button></>}
+              </p>
               {bloquee && (
                 <p style={{ fontSize: 12.5, color: "var(--danger)", fontWeight: 600, margin: "12px 0 0" }}>
                   Le navigateur a bloqué la fenêtre : autorise les fenêtres surgissantes pour kontrolshop (icône dans la barre d'adresse), puis réessaie.
@@ -221,7 +221,7 @@ function PleinEcran({ adresse, setAdresse, erreur, ramener, collerEtRamener }) {
       <ol>
         <li>Dans l'onglet du TAL, copie l'adresse : clique dans la barre d'adresse, puis <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>⌘</kbd>+<kbd>C</kbd> sur Mac).</li>
         <li>Reviens ici et touche « Ramener ici » : la page s'ouvre dans la zone de droite.</li>
-        <li>Ferme l'onglet plein écran. La prochaine fois, la plateforme s'ouvrira directement ici.</li>
+        <li>Ferme l'onglet plein écran. Les étapes suivantes du formulaire restent dans la fenêtre de droite.</li>
       </ol>
       <button type="button" className="bouton-3d" onClick={collerEtRamener} style={{ ...boutonPrincipal, width: "100%" }}>📋 Ramener ici l'adresse copiée</button>
       <form noValidate onSubmit={(e) => { e.preventDefault(); ramener(adresse); }} style={{ display: "flex", gap: 6, marginTop: 8 }}>

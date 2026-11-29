@@ -21,7 +21,7 @@ const {
   etatRevenusLocation, ligneT776, aSurveillerEntretien, prochaineApres, ENTRETIENS_SUGGERES_IMMO, CATEGORIES_REPARATION,
 } = await import("../lib/immobilierCalculs.js");
 const { piecesParDefaut, piecesPourSortie, comparerAEntree, dommagesDepuisEntree, avancement, normaliserPieces } = await import("../lib/etatsLieuxCalculs.js");
-const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois } = await import("../lib/bailTal.js");
+const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL } = await import("../lib/bailTal.js");
 const { donneesFormulaire, separerAdresse, casesDate, bailFormulaire } = await import("../lib/pdfBailFormulaire.js");
 const { PDFDocument } = await import("pdf-lib");
 const { momentQuebec, rangeesImmeuble, etatLogement, CONSEILS_MOIS } = await import("../lib/immobilierVisuel.js");
@@ -512,6 +512,15 @@ test("Adresses au format de l'appli (Immobilier, Copropriété)", async () => {
   assert.equal(normaliserFicheAdresse({ adressePostale: null, ville: null, province: "QC", codePostal: null }, { adresse: "adressePostale" }).province, null, "pas de province seule");
   assert.deepEqual(decouperAdresse("145 rue du Quai, Saint-Jean-sur-Richelieu (Québec) J3B 6X2"), { adresse: "145 rue du Quai", ville: "Saint-Jean-sur-Richelieu", province: "QC", codePostal: "J3B 6X2" }, "adresse écrite d'un bloc répartie");
   assert.deepEqual(separerAdresse("4-1180 rue Saint-Jacques"), ["4-1180", "rue Saint-Jacques"]);
+});
+
+test("Bail officiel du TAL : adresse de départ du formulaire", () => {
+  assert.equal(debutFormulaire("https://formulaires.mtess.gouv.qc.ca/fr/Form/510000/53000BAIL/0/JWH9yPPDpkCUShJzH1pdig"), URL_FORMULAIRE_TAL);
+  assert.equal(debutFormulaire(` ${URL_FORMULAIRE_TAL} `), URL_FORMULAIRE_TAL);
+  assert.equal(debutFormulaire(`${URL_FORMULAIRE_TAL}?etape=3#haut`), URL_FORMULAIRE_TAL);
+  assert.equal(debutFormulaire("https://www.tal.gouv.qc.ca/fr/bail-electronique"), null);
+  assert.equal(debutFormulaire("http://formulaires.mtess.gouv.qc.ca/fr/Form/510000/53000BAIL/0/x"), null);
+  assert.equal(debutFormulaire("pas une adresse"), null);
 });
 
 await Promise.all(asynchrones);
