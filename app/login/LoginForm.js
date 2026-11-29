@@ -172,10 +172,10 @@ export default function LoginForm({ nomEntreprise, visuel }) {
     <div className="connexion">
       {/* La scène de la déclinaison sous le ciel du moment au Québec */}
       <section className="connexion-scene" aria-label={`${visuel.salutation} — ${nomEntreprise}`}>
-        <CielIllustre moment={visuel.moment} saison={visuel.saison} />
+        <CielIllustre moment={visuel.moment} saison={visuel.saison} echelle={1.7} />
         <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: VOILES[visuel.moment] || VOILES.jour }} />
+        {CLIENT.ecranDemo && <span className="connexion-demo">DÉMO</span>}
         <div className="connexion-accueil">
-          {CLIENT.ecranDemo && <span className="connexion-demo">DÉMO</span>}
           <p className="connexion-salut">{visuel.salutation} 👋</p>
           <h1 className="connexion-entreprise">{nomEntreprise}</h1>
           <p className="connexion-accroche">{ACCROCHES[visuel.variante] || ACCROCHES.garage} <span style={{ opacity: 0.85 }}>· {visuel.date}</span></p>

@@ -485,8 +485,10 @@ on décide quand et à qui une modification s'applique.
   atelier du garage, VR et cour de vente du Premium, troupeau de la Ferme,
   rue de plex de l'Immobilier, condos de la Copropriété (`SceneDeclinaison.js`,
   éléments inventés et sans lien, `lib/sceneConnexion.js` : rien n'est lu
-  avant la connexion) —, avec la salutation, le nom de l'entreprise, une
-  phrase d'accueil (`ACCROCHES`) et la date ; à droite, la carte de connexion
+  avant la connexion ; cour de vente sans prix) —, avec la salutation, le
+  nom de l'entreprise en grand au milieu du ciel, une phrase d'accueil
+  (`ACCROCHES`) et la date, soleil ou lune agrandis (`echelle` de
+  `CielIllustre`) ; à droite, la carte de connexion
   (logo du client, mot de passe à afficher au besoin, bouton dans la couleur
   de la déclinaison, puis le code de la double vérification), et la
   signature kontrolshop discrète au bas de la carte.
