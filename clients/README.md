@@ -456,6 +456,16 @@ on décide quand et à qui une modification s'applique.
   tuile de son lien (`TitreEntete.js`) ; au téléphone, bouton du menu au
   dégradé de la déclinaison et tiroir rendu dans `<body>` (la bande floutée
   ferait sinon le cadre des éléments fixes).
+- **Page de connexion** (`app/login/LoginForm.js`) : à gauche (en haut au
+  téléphone), la scène de la déclinaison sous le ciel du moment au Québec —
+  atelier du garage, VR et cour de vente du Premium, troupeau de la Ferme,
+  rue de plex de l'Immobilier, condos de la Copropriété (`SceneConnexion.js`,
+  éléments inventés et sans lien, `lib/sceneConnexion.js` : rien n'est lu
+  avant la connexion) —, avec la salutation, le nom de l'entreprise, une
+  phrase d'accueil (`ACCROCHES`) et la date ; à droite, la carte de connexion
+  (logo du client, mot de passe à afficher au besoin, bouton dans la couleur
+  de la déclinaison, puis le code de la double vérification), et la
+  signature kontrolshop discrète au bas de la carte.
 - **Écran de connexion de démonstration** (réglage `ecranDemo` du profil,
   modèle de base et démos des déclinaisons) : « DÉMO » dans le haut ; chaque
   démo est indépendante, sans liste ni lien vers les autres déclinaisons.

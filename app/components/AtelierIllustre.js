@@ -16,7 +16,7 @@
 import { useRouter } from "next/navigation";
 import { graine } from "@/lib/immobilierVisuel";
 import { ETATS_VEHICULE } from "@/lib/garageVisuel";
-import { cielDe, melanger, assombrir, eclaircir, Arbre, Lampadaire, NEIGE } from "./RueIllustree";
+import { cielDe, melanger, assombrir, eclaircir, Arbre, Lampadaire, NEIGE, Lien } from "./RueIllustree";
 
 const BUREAU = 86;
 const COULEURS_AUTO = ["#c0392b", "#2e6fbf", "#f2f2f0", "#9aa3ad", "#23272d", "#e07338", "#2f8f5b", "#7a4fb8", "#d4b23a"];
@@ -268,10 +268,10 @@ export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEn
         }
         const travail = v.etat === "TRAVAIL";
         const leve = travail ? 12 : 0;
-        const href = hrefDe(v);
+        const href = hrefDe ? hrefDe(v) : null;
         return (
-          <a key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
-            <title>{v.texte}</title>
+          <Lien key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
+            {v.texte && <title>{v.texte}</title>}
             <rect x={px} y={haute} width={lp} height={g.hauteurPorte} fill={travail || allume ? "#6a5f4c" : "#3c4048"} />
             {(travail || allume) && <rect x={px + 4} y={haute + 6} width={lp - 8} height={g.hauteurPorte - 10} fill="#ffd27a" opacity={0.28} filter={`url(#halo-atelier-${cle})`} />}
             <rect x={px} y={haute} width={lp} height={8} fill={teinte("#e4e6ea")} stroke={teinte("#8d939b")} strokeWidth={1} />
@@ -285,7 +285,7 @@ export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEn
             <Vehicule v={v} x={px + lp / 2} y={SOL - leve} vr={vr} ciel={ciel} saison={saison} neige={neige} />
             {travail && <Mecanicien x={px + lp - 14} sol={SOL} />}
             <Pastille x={px + lp / 2} y={haute + 18} etat={v.etat} />
-          </a>
+          </Lien>
         );
       })}
 
@@ -298,15 +298,15 @@ export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEn
       <Lampadaire x={xCour - 18} sol={SOL} ciel={ciel} />
       {[[cour, SOL, 0], [devant, yDevant, g.place / 2]].flatMap(([rangee, y, decalage]) => rangee.map((v, i) => {
         const cx = xCour + decalage + i * g.place + g.place / 2;
-        const href = hrefDe(v);
+        const href = hrefDe ? hrefDe(v) : null;
         const hauteurV = vr ? 48 : 30;
         return (
-          <a key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
-            <title>{v.texte}</title>
+          <Lien key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
+            {v.texte && <title>{v.texte}</title>}
             <ellipse cx={cx} cy={y + 1} rx={g.place * 0.42} ry={3} fill="#000" opacity={0.18} />
             <Vehicule v={v} x={cx} y={y} sens={(i + (decalage ? 1 : 0)) % 2 ? -1 : 1} vr={vr} ciel={ciel} saison={saison} dehors neige={neige} />
             <Pastille x={cx} y={y - hauteurV - 10} etat={v.etat} />
-          </a>
+          </Lien>
         );
       }))}
       {/* Cour de vente : fanions, pancarte et prix */}
@@ -320,11 +320,11 @@ export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEn
       )}
       {aVendre.map((v, i) => {
         const cx = xVente + i * g.place + g.place / 2;
-        const href = hrefVente ? hrefVente(v) : "#";
+        const href = hrefVente ? hrefVente(v) : null;
         const hauteurV = vr ? 48 : 30;
         return (
-          <a key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
-            <title>{v.texte}</title>
+          <Lien key={v.id} href={href} className="vehicule-atelier" onClick={(ev) => ouvrir(ev, href)} aria-label={v.texte}>
+            {v.texte && <title>{v.texte}</title>}
             <ellipse cx={cx} cy={SOL + 1} rx={g.place * 0.42} ry={3} fill="#000" opacity={0.18} />
             <Vehicule v={v} x={cx} y={SOL} sens={1} vr={vr} ciel={ciel} saison={saison} dehors neige={neige} />
             {v.prix && (
@@ -333,7 +333,7 @@ export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEn
                 <text x={cx} y={SOL - hauteurV - 8.6} textAnchor="middle" fontSize={8} fontWeight={800} fill="#3a2a05">{v.prix}</text>
               </g>
             )}
-          </a>
+          </Lien>
         );
       })}
       {saison === "hiver" && [-60, largeur + 20].map((x) => <path key={x} d={`M${x - 70} ${SOL + 2} Q${x} ${SOL - 26} ${x + 70} ${SOL + 2} Z`} fill={neige} />)}
