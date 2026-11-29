@@ -1171,3 +1171,71 @@ html[data-theme="light"] {
 @media print {
   .talon { box-shadow: none !important; border-radius: 0 !important; margin: 0 auto !important; }
 }
+
+/* Fiche d'un bon (app/bons/ScenesBon.js) : étapes et chiffres */
+.scene-bon-legende { position: absolute; left: 18px; top: 14px; max-width: 52%; color: #fff; text-shadow: 0 1px 8px rgba(10,5,30,0.45); display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.scene-bon-legende strong { font-size: 14px; font-weight: 800; }
+.scene-bon-legende span { font-size: 12.5px; opacity: 0.95; }
+.etapes-bon { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; }
+.etape-bon { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+/* Trait qui relie les étapes, plein jusqu'à l'étape actuelle */
+.etape-bon + .etape-bon::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  margin-right: 15px;
+  border-radius: 3px;
+  background: var(--border);
+  z-index: 0;
+}
+.etape-bon.faite + .etape-bon::before { background: var(--marque, var(--accent)); }
+.etape-bon-pastille {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+  border: 2px solid var(--border);
+}
+.etape-bon.faite .etape-bon-pastille { background: var(--marque, var(--accent)); border-color: transparent; }
+.etape-bon.actuelle .etape-bon-pastille { background: var(--fond-marque); border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--marque, var(--accent)) 25%, transparent); }
+.etape-bon.actuelle { color: var(--text); }
+.etape-bon-texte small { display: block; font-size: 10.5px; font-weight: 600; color: var(--text-muted); }
+@keyframes etape-pouls { 0%, 100% { box-shadow: 0 0 0 4px rgba(63, 174, 90, 0.35); } 50% { box-shadow: 0 0 0 8px rgba(63, 174, 90, 0.08); } }
+.etape-bon-pastille.en-marche { background: linear-gradient(135deg, #2f9e55, #3fae5a) !important; animation: etape-pouls 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .etape-bon-pastille.en-marche { animation: none; } }
+
+.chiffres-bon { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.chiffre-bon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--teinte) 12%, var(--surface)) 0%, var(--surface) 75%);
+}
+.chiffre-bon-tuile {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 58%), var(--teinte);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--teinte) 30%, transparent);
+}
+.chiffre-bon-libelle { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+.chiffre-bon-valeur { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.chiffre-bon-note { display: block; font-size: 11px; color: var(--text-muted); }
+.chiffre-bon.marque { background: var(--fond-marque); border-color: transparent; color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent); }
+.chiffre-bon.marque .chiffre-bon-tuile { background: rgba(255, 255, 255, 0.22); box-shadow: none; }
+.chiffre-bon.marque .chiffre-bon-libelle, .chiffre-bon.marque .chiffre-bon-note { color: rgba(255, 255, 255, 0.85); }

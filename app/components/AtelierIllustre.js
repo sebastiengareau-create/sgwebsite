@@ -38,7 +38,7 @@ function Roue({ x, y, r }) {
 }
 
 // Un véhicule, les roues sur y ; sens 1 : l'avant à droite
-function Vehicule({ v, x, y, sens = 1, vr, ciel, saison, dehors, neige }) {
+export function Vehicule({ v, x, y, sens = 1, vr, ciel, saison, dehors, neige }) {
   const alea = graine(v.cle);
   const nuit = ciel.halo >= 0.5;
   const vitre = melanger("#bfe0f5", ciel.ombre[0], ciel.ombre[1] * 0.7);
@@ -117,7 +117,7 @@ function Vehicule({ v, x, y, sens = 1, vr, ciel, saison, dehors, neige }) {
 }
 
 // Pastille d'un véhicule : clé (en cours), horloge (en attente), crochet (prêt)
-function Pastille({ x, y, etat }) {
+export function Pastille({ x, y, etat }) {
   const e = ETATS_VEHICULE[etat];
   return (
     <g style={{ pointerEvents: "none" }}>
@@ -129,7 +129,7 @@ function Pastille({ x, y, etat }) {
   );
 }
 
-function Mecanicien({ x, sol }) {
+export function Mecanicien({ x, sol }) {
   return (
     <g>
       <rect x={x - 3.5} y={sol - 12} width={3} height={12} fill="#22364f" />

@@ -40,6 +40,7 @@ import { correspondRecherche } from "@/lib/recherche";
 import BoutonEnvoiCourriel from "@/app/components/BoutonEnvoiCourriel";
 import { argent } from "@/lib/format";
 import { Icone, TEINTES, Pastille, TitreGroupe } from "../components/StyleSection";
+import { SceneBon, EtapesBon, ChiffresBon } from "./ScenesBon";
 
 // Même numéro que COMPTE_MAIN_OEUVRE de lib/comptabilite.js (non importable
 // ici : ce module charge Prisma) — affiché devant le poste « Main-d'œuvre ».
@@ -73,7 +74,7 @@ function tempsEcoule(debutISO) {
   return `${h}:${m}:${sec}`;
 }
 
-export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, employes, postesRevenu, comptesTresorerie, tauxHoraireClient, coutHoraireMecanicien, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", sitesPieces, fournisseurs, peutCommander, peutModifier, peutEnvoyer, peutPoinconner, estGerant, moi, clientsChoix = [], creditClient = 0, moduleInspection = false, grillesInspection = [], aRevoirInspection = [], pneus = null, paiementEnLigne = false }) {
+export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, employes, postesRevenu, comptesTresorerie, tauxHoraireClient, coutHoraireMecanicien, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", sitesPieces, fournisseurs, peutCommander, peutModifier, peutEnvoyer, peutPoinconner, estGerant, moi, clientsChoix = [], creditClient = 0, moduleInspection = false, grillesInspection = [], aRevoirInspection = [], pneus = null, paiementEnLigne = false, visuel = null }) {
   const router = useRouter();
   useEffect(() => preparerRecherchePieces(inventaire), [inventaire]);
   // Fenêtre « Rechercher des pièces » : null (fermée) ou la pièce de départ
@@ -92,6 +93,10 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   // Un bon facturé est figé — plus rien n'est modifiable dessus (tâches,
   // pièces, temps, photos, poste). Seul "Annuler la facture" le débloque.
   const factureExiste = !!bon.facture;
+  // Chronos en marche sur le bon, et qui y travaille (en-tête illustré, étapes)
+  const chronosEnMarche = bon.problemes.flatMap((pr) => (pr.entreesTemps || []).filter((t) => !t.fin));
+  const chronoActif = chronosEnMarche.length > 0;
+  const nomsAuTravail = [...new Set(chronosEnMarche.map((t) => t.employe?.nom).filter(Boolean))];
   // Pièces d'une soumission facturée (lignes fixes) : section à part, au début
   const { pieces: piecesSoumission, taches: tachesAffichees } = separerPiecesSoumission(bon.problemes);
   const piecesDesTaches = tachesAffichees.flatMap((pr) => pr.pieces);
@@ -471,17 +476,24 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         ← Retour
       </button>
 
-      {/* En-tête du bon : numéro, statut, date, client, véhicule */}
+      {/* En-tête du bon : le véhicule sous le ciel du moment, numéro,
+          statut, date, étapes, client, véhicule */}
       <div style={{
         position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)",
         borderRadius: 18, padding: "16px 18px 16px 22px", marginBottom: 14,
       }}>
-        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: STATUTS[bon.statut].color }} />
+        {!comptoir && visuel && (
+          <div style={{ margin: "-16px -18px 14px -22px" }}>
+            <SceneBon bon={bon} visuel={visuel} vr={CLIENT.typeVehicules === "vr"} chronoActif={chronoActif} nomsAuTravail={nomsAuTravail} />
+          </div>
+        )}
+        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: STATUTS[bon.statut].color, zIndex: 1 }} />
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
           <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums" }}>{comptoir ? "Facture comptoir" : "Bon"} #{bon.numero}</span>
           <StatusPill statut={bon.statut} />
         </div>
         {!comptoir && <DatePrevueBon bon={bon} modifiable={peutModifier && !factureExiste} />}
+        {!comptoir && <EtapesBon bon={bon} chronoActif={chronoActif} />}
 
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 14, paddingTop: 14, borderTop: comptoir ? "none" : "1px solid var(--border)" }}>
           <span style={tuileIcone(TEINTES.ambre)}><Icone nom="utilisateurs" taille={20} couleur={TEINTES.ambre.couleur} /></span>
@@ -545,6 +557,14 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         <BanderoleBo bon={bon} style={{ marginTop: 10, whiteSpace: "normal" }} />
       </div>
 
+      {/* Les chiffres du bon : tâches, temps, pièces, total */}
+      {!comptoir && (
+        <ChiffresBon
+          taches={tachesAffichees.length} heures={totalHeuresTerminees} pieces={totalPieces}
+          total={factureExiste ? bon.facture.totalAvecTaxes : totalAvecTaxesEstime} facture={factureExiste} solde={soldeFacture}
+        />
+      )}
+
       {/* Actions : boutons de même largeur, sur une ou deux rangées */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
         {!comptoir && (
@@ -600,11 +620,11 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         </div>
       )}
 
-      <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 14 }}>
-        {comptoir
-          ? "Ajoute les pièces de l'inventaire à une ligne, ou change le poste d'une ligne pour facturer un service à prix fixe, puis émets la facture."
-          : "Le statut évolue automatiquement : En attente → En cours dès qu'un poinçon démarre → Facturé quand la facture est émise."}
-      </div>
+      {comptoir && (
+        <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 14 }}>
+          Ajoute les pièces de l'inventaire à une ligne, ou change le poste d'une ligne pour facturer un service à prix fixe, puis émets la facture.
+        </div>
+      )}
 
       {/* Facture comptoir : les lignes de pièces d'abord, la facturation ensuite */}
       {comptoir && <div style={{ marginBottom: 20 }}>{sectionLignes}</div>}
