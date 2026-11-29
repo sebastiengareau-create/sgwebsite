@@ -484,6 +484,19 @@ on décide quand et à qui une modification s'applique.
   cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
+- **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
+  client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
+  aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que
+  dans l'atelier (4 au bureau, 2 au téléphone, « +N » au-delà) ; un véhicule
+  à l'atelier laisse sa place vide (silhouette pâle, « À L'ATELIER », pastille
+  de son bon, qu'il ouvre d'un clic). Nom, phrase (le véhicule à l'atelier et
+  où en est son bon, sinon client depuis… et dernière visite —
+  `vehiculesDuClient`, `phraseClient`, `lib/garageVisuel.js`, vérifié par
+  `npm run test:garage`), puces (solde, à l'atelier, prochain rendez-vous,
+  crédit, garantie prolongée) et boutons Appeler, Texto, Écrire, Lettre,
+  Modifier. Véhicules du dossier en vignette dessinée (`TuileVehicule`) avec
+  leur passage à l'atelier, historique des bons par année (nombre et total
+  facturé), chaque bon bordé de la couleur de son état.
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

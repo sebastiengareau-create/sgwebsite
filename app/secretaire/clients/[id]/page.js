@@ -11,6 +11,7 @@ import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from 
 import { portailActif, lienPortailClient } from "@/lib/portailClient";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { courrielConfigure } from "@/lib/courrielDocuments";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 
 export default async function DetailClientPage(props) {
   const params = await props.params;
@@ -39,6 +40,20 @@ export default async function DetailClientPage(props) {
   peutGererDestinataire(session, "CLIENT"),
   ]);
   if (!client) notFound();
+  // En-tête : chronos en marche sur ses bons ouverts (véhicule sur le pont)
+  // et son prochain rendez-vous
+  const [chronos, prochainRdv] = await Promise.all([
+    prisma.entreeTemps.findMany({
+      where: { fin: null, probleme: { bon: { clientId: client.id } } },
+      select: { employe: { select: { nom: true } }, probleme: { select: { bonId: true } } },
+    }),
+    prisma.rendezVous.findFirst({
+      where: { clientId: client.id, statut: "CONFIRME", date: { gte: new Date() } },
+      orderBy: { date: "asc" }, select: { date: true },
+    }),
+  ]);
+  const enChrono = {};
+  for (const c of chronos) (enChrono[c.probleme.bonId] ||= []).push(c.employe?.nom || "");
   if (peutModifierCredit && client.credits.length > 0) await assurerComptesTresorerie();
   const comptesTresorerie = peutModifierCredit && client.credits.length > 0 ? await obtenirComptesTresoreriePourSelection() : [];
   // Portail client (lib/portailClient.js) : le lien du client, s'il en a un
@@ -55,7 +70,7 @@ export default async function DetailClientPage(props) {
       <ClientDetailClient
         client={client} peutRedigerLettre={peutRedigerLettre}
         comptesTresorerie={comptesTresorerie} peutModifierCredit={peutModifierCredit} peutAccorderGeste={estGerantOuDev(session)}
-        portail={portail}
+        portail={portail} enChrono={enChrono} prochainRdv={prochainRdv?.date || null} visuel={momentQuebec()}
       />
       <NavigationFiches cle="clients" idCourant={client.id} base="/secretaire/clients" voisinsParDefaut={voisinsFiche(ordre.map((c) => c.id), client.id)} />
     </div>

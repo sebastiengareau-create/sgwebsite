@@ -15,7 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
-const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
+const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -80,6 +80,40 @@ test("Atelier de VR : cour de vente et calendrier", () => {
   assert.equal(liste[1].texte, "VV-002 · à vendre");
   assert.equal(CONSEILS_MOIS_VR.length, 12, "un conseil par mois");
   assert.match(CONSEILS_MOIS_VR[9].texte, /Hivernisation/, "octobre : hivernisation");
+});
+
+test("fiche client : ses véhicules, ceux à l'atelier d'abord avec l'état de leur bon", () => {
+  const vehicules = [
+    { id: "v1", marque: "Honda", modele: "Civic", annee: 2019 },
+    { id: "v2", marque: "Ford", modele: "F-150", annee: 2021 },
+    { id: "v3", plaque: "ABC 123" },
+    { id: "v4", marque: "Kia", modele: "Soul", annee: 2016 },
+  ];
+  const bons = [
+    { id: "b1", numero: "2026-010", statut: "EN_COURS", vehiculeId: "v2", facture: null },
+    { id: "b2", numero: "2026-011", statut: "EN_ATTENTE", vehiculeId: "v4", facture: null },
+    { id: "b3", numero: "2026-001", statut: "TERMINE", vehiculeId: "v1", facture: { statut: "PAYEE" } },
+    { id: "b4", numero: "2026-012", statut: "EN_COURS", vehiculeId: "v3", avisPretLe: new Date(), facture: null },
+  ];
+  const liste = vehiculesDuClient(vehicules, bons, { b1: ["Marc"] });
+  assert.deepEqual(liste.map((v) => [v.id, v.etat]), [["v2", "TRAVAIL"], ["v3", "PRET"], ["v4", "ATTENTE"], ["v1", null]]);
+  assert.equal(liste[0].bonId, "b1");
+  assert.equal(liste[1].nom, "ABC 123");
+  assert.equal(liste[3].bonId, null);
+  assert.equal(liste[0].texte, "Ford F-150 2021 · en réparation, chrono en marche · bon 2026-010");
+});
+
+test("fiche client : un bon facturé ne met pas le véhicule à l'atelier", () => {
+  const liste = vehiculesDuClient([{ id: "v1", marque: "Mazda" }], [{ id: "b", statut: "EN_COURS", vehiculeId: "v1", facture: { statut: "IMPAYEE" } }]);
+  assert.equal(liste[0].etat, null);
+});
+
+test("fiche client : phrase de l'en-tête", () => {
+  const v = (etat, nom = "Honda Civic 2019") => ({ id: nom, nom, etat });
+  assert.equal(phraseClient({ vehicules: [v("COURS"), v(null, "Kia")], depuis: new Date("2024-03-10T15:00:00Z") }), "Honda Civic 2019 : à l'atelier, bon en cours.");
+  assert.equal(phraseClient({ vehicules: [v("TRAVAIL"), v("ATTENTE", "Kia"), v("PRET", "Ford")] }), "Honda Civic 2019 : sur le pont, les travaux avancent (et 2 autres à l'atelier).");
+  assert.equal(phraseClient({ vehicules: [v(null)], depuis: new Date("2024-03-10T15:00:00Z"), derniereVisite: new Date("2026-11-12T15:00:00Z") }), "Client depuis mars 2024 · dernière visite le 12 novembre 2026.");
+  assert.equal(phraseClient({ vehicules: [], depuis: new Date("2026-11-02T15:00:00Z"), derniereVisite: null }), "Client depuis novembre 2026 · aucune visite encore.");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

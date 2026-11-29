@@ -2,13 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "../../../components/StyleSection";
 import ChampsVehicule, { VEHICULE_VIDE } from "../../../components/ChampsVehicule";
 import { libelleVehicule, identifiantsVehicule, valeursFormulaireVehicule } from "@/lib/vehicules";
+import { ETATS_VEHICULE } from "@/lib/garageVisuel";
+import { TuileVehicule } from "./ChezLeClient";
 
 // Dossier véhicule sur la fiche client : tous les véhicules du client, avec
 // ajout, modification et suppression (bloquée si le véhicule figure sur un bon).
-export default function DossierVehicules({ clientId, vehicules }) {
+// Chacun dessiné comme dans l'atelier ; aLAtelier : { [vehiculeId]: { etat,
+// bonId } } pour ceux qui ont un bon ouvert (vehiculesDuClient).
+export default function DossierVehicules({ clientId, vehicules, vr = false, aLAtelier = {} }) {
   const router = useRouter();
   const [edition, setEdition] = useState(null); // null | "nouveau" | id du véhicule
   const [valeur, setValeur] = useState(VEHICULE_VIDE);
@@ -55,7 +60,7 @@ export default function DossierVehicules({ clientId, vehicules }) {
   }
 
   return (
-    <div style={stylePanneau}>
+    <div id="vehicules" style={{ ...stylePanneau, scrollMarginTop: 90 }}>
       <TitrePanneau
         icone="vehicule" teinte={TEINTES.bleu} titre="Véhicules"
         sousTitre={vehicules.length === 0 ? "Aucun véhicule au dossier." : `${vehicules.length} véhicule${vehicules.length !== 1 ? "s" : ""} au dossier`}
@@ -64,11 +69,15 @@ export default function DossierVehicules({ clientId, vehicules }) {
       {vehicules.map((v, i) =>
         edition === v.id ? null : (
           <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-            <span style={{ flexShrink: 0, width: 38, height: 38, borderRadius: 11, background: TEINTES.bleu.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icone nom="vehicule" taille={19} couleur={TEINTES.bleu.couleur} />
-            </span>
+            <TuileVehicule cle={v.id} vr={vr} taille={48} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{libelleVehicule(v) || "Véhicule sans description"}</div>
+              {aLAtelier[v.id] && (
+                <Link href={`/bons/${aLAtelier[v.id].bonId}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "3px 0 2px", fontSize: 12, fontWeight: 700, color: "var(--text)", textDecoration: "none" }}>
+                  <span style={{ width: 9, height: 9, borderRadius: 999, background: ETATS_VEHICULE[aLAtelier[v.id].etat].couleur }} />
+                  À l&apos;atelier · {ETATS_VEHICULE[aLAtelier[v.id].etat].label.toLowerCase()} →
+                </Link>
+              )}
               <div style={{ fontSize: 12, color: "var(--text-muted)", overflowWrap: "anywhere" }}>
                 {identifiantsVehicule(v) || "Aucune plaque ni NIV"}
                 {v._count?.bons > 0 && ` · ${v._count.bons} bon${v._count.bons > 1 ? "s" : ""}`}
