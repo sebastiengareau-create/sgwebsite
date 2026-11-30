@@ -59,8 +59,8 @@ export default async function ImprimerBon(props) {
   const heuresPoinconnees = bon.problemes.reduce((s, pr) => s + heuresFacturablesTache(pr), 0);
 
   // Si une facture officielle existe, on utilise ses montants FIGÉS (le vrai
-  // document légal). Sinon, on calcule un aperçu en direct, clairement marqué
-  // comme tel, puisque les montants pourraient encore changer.
+  // document légal). Sinon, on calcule les montants en direct : le document
+  // s'intitule alors « BON DE COMMANDE » (pas « FACTURE »), avec son statut.
   const estFacturee = !!bon.facture;
   const totalPieces = estFacturee
     ? bon.facture.totalPieces
@@ -103,15 +103,6 @@ export default async function ImprimerBon(props) {
       </div>
 
       <div style={{ maxWidth: 720, margin: "0 auto 40px", background: "white", color: "#17150f", padding: "36px 40px", fontFamily: "Arial, sans-serif", position: "relative" }}>
-        {!estFacturee && (
-          <div style={{
-            position: "absolute", top: 20, right: -30, background: "#C9A227", color: "#17150f",
-            padding: "4px 40px", fontSize: 11, fontWeight: 700, transform: "rotate(30deg)", boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-          }}>
-            APERÇU — NON OFFICIELLE
-          </div>
-        )}
-
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #17150f", paddingBottom: 16, marginBottom: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <img src={image("logo.png")} alt={nomEntreprise} style={{ width: 50, height: 50, objectFit: "contain" }} />
