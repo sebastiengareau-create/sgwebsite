@@ -22,6 +22,7 @@ const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = 
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
+const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -285,5 +286,73 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
   assert.equal(phraseClients({ nb: 1, villes: 1 }), "1 client · aucun solde à recevoir.");
   assert.match(phraseClients({ nb: 0 }), /^Aucun client/);
 });
+
+// ---------- Soumissions (lib/soumissionsVisuel.js) ----------
+{
+  const t = (x) => x.replace(/\u00a0/g, " ");
+  const MAINTENANT = new Date("2026-11-30T15:00:00Z");
+  const jour = (n) => new Date(MAINTENANT.getTime() - n * 86400000).toISOString();
+  const taux = { tauxHoraire: 100, tpsTaux: 5, tvqTaux: 9.975 };
+  const s = (id, o = {}) => ({ id, numero: `SOU-${id}`, clientNom: `Client ${id}`, statut: "EN_ATTENTE", bonId: null, reponseClient: null, envoyeeLe: null, factureEnVigueur: false, creeLe: jour(1), taches: [{ tempsEstime: 1, pieces: [{ prixEstime: 50, qte: 2 }] }], ...o });
+  const liste = [
+    s("001", { creeLe: jour(20) }),
+    s("002", { envoyeeLe: jour(10), creeLe: jour(11) }),
+    s("003", { envoyeeLe: jour(2), creeLe: jour(3) }),
+    s("004", { reponseClient: "APPROUVEE", envoyeeLe: jour(4), creeLe: jour(5) }),
+    s("005", { reponseClient: "REFUSEE", envoyeeLe: jour(6) }),
+    s("006", { statut: "ACCEPTEE", bonId: "b6", creeLe: jour(30) }),
+    s("007", { statut: "FACTUREE", bonId: "b7", factureEnVigueur: true, creeLe: jour(40) }),
+    s("008", { statut: "FACTUREE", bonId: "b8", factureEnVigueur: false, creeLe: jour(200) }),
+  ];
+
+  test("soumissions : état et vue de chacune", () => {
+    assert.deepEqual(liste.map(etatSoumission), ["A_ENVOYER", "ENVOYEE", "ENVOYEE", "APPROUVEE", "REFUSEE", "BON", "FACTUREE", "ANNULEE"]);
+    assert.deepEqual(liste.map(vueDe), ["ATTENTE", "ATTENTE", "ATTENTE", "ATTENTE", "ATTENTE", "ACCEPTEE", "ACCEPTEE", "ACCEPTEE"]);
+    assert.equal(etatSoumission({ statut: "ENVOYEE" }), "ENVOYEE"); // ancienne valeur
+    assert.equal(etatSoumission({ statut: "EN_ATTENTE", bonId: "x" }), "BON");
+  });
+
+  test("soumissions : à relancer après 7 jours sans réponse, montant taxes incluses", () => {
+    assert.deepEqual(liste.filter((x) => aRelancer(x, MAINTENANT)).map((x) => x.id), ["002"]);
+    assert.equal(montantSoumission(liste[0], taux), 229.95); // (1 h × 100 + 2 × 50) × 1,14975
+  });
+
+  test("soumissions : choix En attente / Acceptées / Toutes et sous-filtres", () => {
+    const ids = (o) => filtrerSoumissions(liste, o, MAINTENANT).map((x) => x.id);
+    assert.deepEqual(ids({ vue: "ATTENTE" }), ["001", "002", "003", "004", "005"]);
+    assert.deepEqual(ids({ vue: "ACCEPTEE" }), ["006", "007", "008"]);
+    assert.equal(ids({ vue: "TOUTES" }).length, 8);
+    assert.deepEqual(ids({ vue: "ATTENTE", filtre: "RELANCER" }), ["002"]);
+    assert.deepEqual(ids({ vue: "ATTENTE", filtre: "APPROUVEE" }), ["004"]);
+    assert.deepEqual(ids({ vue: "ACCEPTEE", filtre: "FACTUREE" }), ["007"]);
+  });
+
+  test("soumissions : approuvées en ligne d'abord, puis à relancer ; acceptées, les plus récentes d'abord", () => {
+    assert.deepEqual(trierSoumissions(filtrerSoumissions(liste, { vue: "ATTENTE" }), "ATTENTE", MAINTENANT).map((x) => x.id), ["004", "002", "003", "001", "005"]);
+    assert.deepEqual(trierSoumissions(filtrerSoumissions(liste, { vue: "ACCEPTEE" }), "ACCEPTEE", MAINTENANT).map((x) => x.id), ["006", "007", "008"]);
+  });
+
+  test("soumissions : chiffres, taux d'acceptation (90 jours) et phrase", () => {
+    const r = resumeSoumissions(liste, taux, MAINTENANT);
+    assert.equal(r.ATTENTE.n, 5);
+    assert.equal(r.ACCEPTEE.n, 3);
+    assert.equal(r.ATTENTE.total, 1149.75);
+    assert.equal(r.relancer, 1);
+    assert.equal(r.etats.APPROUVEE, 1);
+    assert.deepEqual(r.taux, { pourcent: 29, sur: 7 }); // la 008 a 200 jours
+    assert.equal(t(phraseSoumissions(r)), "5 soumissions en attente (1 150 $), dont 1 approuvée en ligne à accepter · 3 acceptées (690 $).");
+    assert.match(phraseSoumissions(resumeSoumissions([], taux, MAINTENANT)), /^Aucune soumission encore/);
+  });
+
+  test("soumissions : fiches des deux tableaux", () => {
+    const f = fichesTableaux(liste, taux, MAINTENANT);
+    assert.deepEqual(f.ATTENTE.map((x) => x.court), ["004", "002", "003", "001", "005"]);
+    assert.equal(f.ATTENTE[1].relancer, true);
+    assert.equal(f.ATTENTE[0].client, "Client");
+    assert.equal(f.ACCEPTEE.length, 3);
+    assert.equal(depuisLisible(0), "aujourd'hui");
+    assert.equal(depuisLisible(5), "il y a 5 jours");
+  });
+}
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

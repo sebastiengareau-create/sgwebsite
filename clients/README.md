@@ -550,6 +550,27 @@ on décide quand et à qui une modification s'applique.
   client avisé —, Facturé ; pastille qui bat quand un chrono tourne) et ses
   chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
   solde). Le comptoir garde sa fiche sobre.
+  **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
+  tête, le **bureau des estimés** sous le ciel du moment
+  (`TableauSoumissions.js`, `lib/soumissionsVisuel.js`, vérifié par
+  `npm run test:garage`) — au mur, deux tableaux de liège, « En attente » et
+  « Acceptées », chaque soumission épinglée en fiche (numéro, prénom du
+  client, montant, bande de la couleur de son état ; crochet vert approuvée
+  en ligne, ✕ rouge refusée, enveloppe envoyée — orange à relancer après 7
+  jours sans réponse ; 8 par tableau au bureau, 4 au téléphone) ; un clic
+  sur un tableau le choisit, un clic sur une fiche montre sa soumission
+  surlignée ; la calculatrice du bureau affiche le taux d'acceptation des
+  90 derniers jours. Phrase et puces (en attente, approuvées en ligne, à
+  relancer, à envoyer, acceptées). Puis le **choix En attente / Acceptées /
+  Toutes** (nombre et total de chacune, gardé dans l'adresse `?vue=`) avec
+  ses sous-filtres (approuvée en ligne, à relancer, envoyée, à envoyer,
+  refusée ; bon créé, facturée, facture annulée — `etatSoumission`,
+  `filtrerSoumissions`) : en attente, les approuvées en ligne d'abord, puis
+  à relancer, les plus anciennes d'abord ; acceptées, les plus récentes
+  d'abord. Cartes à la bande et au fond teinté de leur état, véhicule en
+  vignette (`TuileVehicule`), depuis quand elle attend, « 📧 Relancer » sur
+  une soumission à relancer ; une recherche signale ce qui est dans l'autre
+  vue.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
