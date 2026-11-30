@@ -231,6 +231,9 @@ export function BoutonAction({ icone, couleur = "var(--text)", fond = "var(--sur
   };
   const contenu = <>{icone && <Icone nom={icone} taille={compact ? 14 : 16} couleur={couleur} />}<span style={{ minWidth: 0 }}>{children}</span></>;
   if (href && /^(tel|mailto):/.test(href)) return <a href={href} style={style}>{contenu}</a>;
+  // Fichier d'une route d'API (export, PDF) : un simple lien, jamais
+  // préchargé comme une page (le préchargement l'appellerait sans raison)
+  if (href && href.startsWith("/api/")) return <a href={href} target={target} rel={target === "_blank" ? "noopener noreferrer" : undefined} style={style}>{contenu}</a>;
   if (href) return <Link href={href} target={target} rel={target === "_blank" ? "noopener noreferrer" : undefined} style={style}>{contenu}</Link>;
   return <button type="button" onClick={onClick} disabled={disabled} style={style}>{contenu}</button>;
 }
