@@ -175,7 +175,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
         <RubanJours jours={ruban} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12, marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, marginBottom: 16 }}>
         <CarteChiffre titre="Présence payée" montant={heures(total.payees)} teinte="var(--accent)" note={`${feuilles.length} employé${feuilles.length > 1 ? "s" : ""} · ${heures(normales)} normales chacun`} />
         <CarteChiffre titre="Heures supplémentaires" montant={heures(total.sup)} teinte={total.sup > 0 ? "#e07a1f" : "var(--success)"} couleur={total.sup > 0 ? "#c9661a" : "var(--text)"} note={total.sup > 0 ? "Au-delà de 40 h dans la semaine" : "Aucune heure supplémentaire"} />
         <CarteChiffre

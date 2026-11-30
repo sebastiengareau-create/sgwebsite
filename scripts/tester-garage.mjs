@@ -22,6 +22,7 @@ const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = 
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
+const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
@@ -427,6 +428,60 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(s.ouvert, true); // départ non pointé
     assert.equal(s.debut, 370);
     assert.deepEqual(fenetreChronologie([j, tard]), { min: 360, max: 1080 }); // dès 6 h
+  });
+}
+
+// ---------- Productivité par employés (lib/productiviteVisuel.js) ----------
+{
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const params = { heuresAttendues: 8, coutHoraire: 50, tauxHoraireClient: 100 };
+  const m = (id, o) => ({ employe: { id, nom: `${id} Roy`, role: "MECANICIEN" }, entrees: [], entreesInternes: [], heuresPoinconnees: 0, heuresInternes: 0, heuresReelles: null, ...o });
+  const ali = statsEmploye(m("Ali", { entrees: [{ fin: "x" }], entreesInternes: [{ fin: null }], heuresPoinconnees: 6, heuresInternes: 1 }), params);
+  const bea = statsEmploye(m("Béa", { entrees: [{ fin: "x" }], heuresPoinconnees: 4 }), params);
+  const cam = statsEmploye(m("Cam", {}), params);
+  const dan = statsEmploye(m("Dan", { heuresReelles: 5 }), params); // a travaillé sans poinçonner
+
+  test("productivité : chiffres d'un employé (les mêmes que le rapport)", () => {
+    assert.equal(ali.absent, false);
+    assert.equal(ali.auTravail, true);
+    assert.equal(ali.cout, 400); // 8 h × 50 $
+    assert.equal(ali.revenu, 600); // 6 h sur les bons × 100 $
+    assert.equal(ali.marge, 200);
+    assert.equal(ali.ratio, 87.5); // (6 + 1) ÷ 8
+    assert.equal(ali.niveau, "MOYEN");
+    assert.equal(ali.nonPoinconne, 1);
+    assert.equal(bea.niveau, "FAIBLE");
+    assert.equal(cam.absent, true);
+    assert.equal(cam.cout, 0);
+    assert.equal(cam.ratio, null);
+    assert.equal(dan.absent, false);
+    assert.equal(dan.heuresJour, 5);
+    assert.equal(dan.cout, 250);
+    assert.equal(niveauRatio(90), "BON");
+    assert.equal(niveauRatio(75), "MOYEN");
+  });
+
+  test("productivité : répartition de la journée", () => {
+    assert.deepEqual(repartitionJour(ali).map((r) => [r.cle, r.heures, r.pour]), [["BONS", 6, 75], ["INTERNES", 1, 12.5], ["NON_POINCONNE", 1, 12.5]]);
+    // Plus d'heures poinçonnées que prévu : la barre se rapporte au plus grand
+    const long = statsEmploye(m("Eve", { entrees: [{ fin: "x" }], heuresPoinconnees: 10 }), params);
+    assert.deepEqual(repartitionJour(long).map((r) => [r.cle, r.pour]), [["BONS", 100]]);
+  });
+
+  test("productivité : l'équipe et la phrase de l'en-tête", () => {
+    const r = resumeEquipe([ali, bea, cam, dan]);
+    assert.equal(r.presents, 3);
+    assert.equal(r.absents, 1);
+    assert.equal(r.revenu, 1000);
+    assert.equal(r.cout, 1050);
+    assert.equal(r.marge, -50);
+    assert.equal(Math.round(r.margePct), -5);
+    assert.equal(Math.round(r.ratio), 52); // (7 + 4 + 0) ÷ (8 + 8 + 5)
+    assert.equal(heuresMinutes(1.5), "1h30");
+    assert.equal(heuresMinutes(2.999), "3h00");
+    assert.equal(t(phraseProductivite({ dateStr: "2026-11-30", resume: r, total: 4, poinconsOublies: 1 })),
+      "Lundi 30 novembre : 3 présents sur 4 · 10h00 sur des bons (présence à 52 %) · marge de -5 % (−50 $) · 1 poinçon oublié.");
+    assert.equal(phraseProductivite({ dateStr: "2026-11-29", resume: resumeEquipe([cam]), total: 1 }), "Dimanche 29 novembre : personne n'a poinçonné.");
   });
 }
 

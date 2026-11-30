@@ -1,11 +1,24 @@
 "use client";
 
+// Productivité par employés — rapport journalier (module Productivité) : en
+// tête, le tableau de production de l'atelier (TableauProduction.js) ; la
+// barre du jour, les poinçons oubliés, les chiffres de l'équipe, puis une
+// carte par employé : sa journée répartie (bons, tâches internes, non
+// poinçonné), son coût, son revenu, sa marge, sa frise et ses poinçons.
+// Calculs : lib/productiviteVisuel.js.
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
-import BandeauSection from "../../components/BandeauSection";
 import { argent } from "@/lib/format";
-import { Icone, CarteChiffre, GrilleChiffres, BoutonContour, TitreGroupe } from "../../components/StyleSection";
+import { Icone, CarteChiffre, BoutonContour, TitreGroupe, Avatar } from "../../components/StyleSection";
+import HeroRue from "../../components/HeroRue";
+import TableauProduction from "./TableauProduction";
+import { couleurRole } from "@/lib/equipeVisuel";
+import { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, jourLisible, COULEURS_RATIO, COULEURS_REPARTITION } from "@/lib/productiviteVisuel";
+
+const ROLES = { MECANICIEN: "Mécanicien", SECRETAIRE: "Secrétaire", GERANT: "Gérant", NIVEAU4: "Niveau 4", DEVELOPPEUR: "Développeur" };
+const LIBELLES_REPARTITION = { BONS: "Sur les bons", INTERNES: "Tâches internes", NON_POINCONNE: "Non poinçonné" };
 
 function fmtHeures(h) {
   const heures = Math.floor(h);
@@ -409,51 +422,54 @@ function LignePoinconOublie({ p, onCorrige }) {
   );
 }
 
-export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues, coutHoraire, tauxHoraireClient, heuresOuverture, poinconsOublies, tachesInternes = [] }) {
+// visuel : ciel du moment et prénom ; nomEntreprise : l'enseigne
+export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues, coutHoraire, tauxHoraireClient, heuresOuverture, poinconsOublies, tachesInternes = [], visuel, nomEntreprise }) {
   const router = useRouter();
 
   function changerDate(nouvelleDate) {
     router.push(`/gerant/rapports?date=${nouvelleDate}`);
   }
 
-  const dateAfficheeBrute = new Date(`${dateStr}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  const dateAffichee = dateAfficheeBrute.charAt(0).toUpperCase() + dateAfficheeBrute.slice(1);
-
-  // Coût : sur les heures PRÉVUES (ou les heures réelles entrées par le
-  // gérant), mais seulement pour les employés PRÉSENTS (au moins un poinçon
-  // démarré ce jour-là, ou des heures réelles entrées) — un employé absent ne
-  // coûte rien dans ce calcul, pour ne pas fausser les chiffres en cas de
-  // maladie, congé, etc.
-  // Revenu : seulement sur les heures RÉELLEMENT poinçonnées (facturables)
-  // Heures du jour d'un employé : ses heures réelles si le gérant les a
-  // entrées (« Coût du jour » ✏️), sinon les heures prévues de l'horaire.
-  // Entrer des heures réelles compte l'employé présent même sans poinçon.
+  // Heures réelles (« ✏️ ») et poinçon interne ajouté à la main : un employé à la fois
   const [editionHeures, setEditionHeures] = useState(null); // id de l'employé
   const [ajoutPoincon, setAjoutPoincon] = useState(null); // id de l'employé
-  const heuresDuJour = (m) => m.heuresReelles ?? heuresAttendues;
-  const presents = parMecanicien.filter((m) => m.entrees.length > 0 || m.entreesInternes.length > 0 || m.heuresReelles !== null);
-  const totalCoutEquipe = presents.reduce((s, m) => s + heuresDuJour(m) * coutHoraire, 0);
-  // Tâches internes : heures × coût horaire du garage (déjà comprises dans le
-  // coût du jour — montré à part pour voir ce que coûte le temps non facturable)
-  const totalHeuresInternes = parMecanicien.reduce((s, m) => s + m.heuresInternes, 0);
-  const totalCoutInternes = totalHeuresInternes * coutHoraire;
+  const [choisi, setChoisi] = useState(null); // carte montrée depuis le tableau
   const finEdition = (modifie) => { setEditionHeures(null); if (modifie) router.refresh(); };
-  const totalRevenuEquipe = parMecanicien.reduce((s, m) => s + m.heuresPoinconnees, 0) * tauxHoraireClient;
-  const margeEquipe = totalRevenuEquipe - totalCoutEquipe;
-  // En pourcentage du revenu du jour (comme le taux de la rentabilité par
-  // période) ; sans revenu, pas de pourcentage
-  const margeEquipePct = totalRevenuEquipe > 0 ? (margeEquipe / totalRevenuEquipe) * 100 : null;
+
+  const params = { heuresAttendues, coutHoraire, tauxHoraireClient };
+  const stats = parMecanicien.map((m) => statsEmploye(m, params));
+  const statsDe = Object.fromEntries(stats.map((x) => [x.id, x]));
+  const resume = resumeEquipe(stats);
   const couleurs = construireCarteCouleurs(parMecanicien);
+  // Le tableau : les présents d'abord
+  const tableau = [...stats].sort((a, b) => (a.absent ? 1 : 0) - (b.absent ? 1 : 0));
+
+  function montrerEmploye(id) {
+    setChoisi(id);
+    setTimeout(() => document.getElementById(`employe-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+
+  const puces = [
+    `👷 ${resume.presents} présent${resume.presents > 1 ? "s" : ""}${resume.absents ? ` · ${resume.absents} absent${resume.absents > 1 ? "s" : ""}` : ""}`,
+    resume.auTravail > 0 && `🟢 ${resume.auTravail} au travail`,
+    `🔧 ${heuresMinutesTexte(resume.bons)} sur des bons`,
+    `💰 ${argent(resume.revenu, 0)} rapportés`,
+    resume.margePct != null && `📈 marge ${Math.round(resume.margePct)} %`,
+    poinconsOublies.length > 0 && `⚠️ ${poinconsOublies.length} poinçon${poinconsOublies.length > 1 ? "s" : ""} oublié${poinconsOublies.length > 1 ? "s" : ""}`,
+  ].filter(Boolean);
 
   return (
     <div className="conteneur-page">
-      <BandeauSection icone="📈" titre="Rapport journalier" sousTitre={`${dateAffichee} · ${heuresAttendues} h prévues`} />
+      {visuel && (
+        <HeroRue
+          visuel={visuel} badge="📈 PRODUCTIVITÉ" phrase={phraseProductivite({ dateStr, resume, total: stats.length, poinconsOublies: poinconsOublies.length })} puces={puces}
+          jauge={resume.ratio != null ? { valeur: Math.min(1, resume.ratio / 100), tout: resume.ratio >= 90, libelle: `Présence de l'équipe : ${Math.round(resume.ratio)} %` } : null}
+          scene={<TableauProduction stats={tableau} visuel={visuel} nomEntreprise={nomEntreprise} onEmploye={montrerEmploye} />}
+        />
+      )}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-        <BoutonContour href="/gerant/rapports/rentabilite" icone="graphique">Rentabilité par période</BoutonContour>
-      </div>
-
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 18, padding: 6, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)" }}>
+      {/* Le jour : veille, date, lendemain — et la rentabilité par période */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", margin: "10px 0 16px", padding: 6, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)", borderTop: "4px solid var(--marque, var(--accent))" }}>
         <button onClick={() => changerDate(decaler(dateStr, -1))} aria-label="Jour précédent" style={boutonJour}>
           <Icone nom="chevronGauche" taille={18} /> <span>Veille</span>
         </button>
@@ -461,38 +477,47 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
           type="date" max="9999-12-31"
           value={dateStr}
           onChange={(e) => changerDate(e.target.value)}
-          style={{ flex: 1, minWidth: 0, padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, textAlign: "center" }}
+          aria-label="Jour du rapport"
+          style={{ flex: "1 1 150px", minWidth: 0, padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, textAlign: "center" }}
         />
         <button onClick={() => changerDate(decaler(dateStr, 1))} aria-label="Jour suivant" style={boutonJour}>
           <span>Lendemain</span> <Icone nom="chevron" taille={18} />
         </button>
+        <BoutonContour href="/gerant/rapports/rentabilite" icone="graphique" style={{ marginLeft: "auto", padding: "9px 14px" }}>Rentabilité par période</BoutonContour>
+        <span style={{ flexBasis: "100%", fontSize: 12, color: "var(--text-muted)", padding: "0 6px 2px" }}>
+          {jourLisible(dateStr)} · {heuresAttendues} h prévues{heuresOuverture ? ` · ouvert ${heuresOuverture.libelle}` : " · fermé"}
+        </span>
       </div>
 
       <PoinconsOublies poincons={poinconsOublies} />
 
-      <GrilleChiffres>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, marginBottom: 20 }}>
+        <CarteChiffre titre="Revenu du jour" montant={argent(resume.revenu)} couleur="var(--success)" teinte="var(--success)" note="Heures sur les bons × taux client" />
         <CarteChiffre
-          titre="Revenu du jour" montant={argent(totalRevenuEquipe)} couleur="var(--success)" teinte="var(--success)"
-          note="Heures poinçonnées × taux client"
+          titre="Coût du jour" montant={argent(resume.cout)} couleur="var(--danger)" teinte="var(--danger)"
+          note={resume.internes > 0
+            ? `Dont tâches internes ${argent(resume.coutInternes)} (${heuresMinutesTexte(resume.internes)})`
+            : `Heures travaillées des ${resume.presents} présent${resume.presents > 1 ? "s" : ""}`}
         />
         <CarteChiffre
-          titre="Coût du jour" montant={argent(totalCoutEquipe)} couleur="var(--danger)" teinte="var(--danger)"
-          note={totalHeuresInternes > 0
-            ? `Dont tâches internes ${argent(totalCoutInternes)} (${fmtHeures(totalHeuresInternes)})`
-            : `Heures travaillées des ${presents.length} présent${presents.length > 1 ? "s" : ""}`}
+          titre="Marge de l'équipe" montant={resume.margePct === null ? "—" : `${Math.round(resume.margePct)} %`}
+          couleur={resume.marge >= 0 ? "var(--success)" : "var(--danger)"} teinte={resume.marge >= 0 ? "var(--success)" : "var(--danger)"}
+          note={`${argent(resume.marge)} · marge ÷ revenu du jour`}
         />
         <CarteChiffre
-          titre="Marge de l'équipe" montant={margeEquipePct === null ? "—" : `${Math.round(margeEquipePct)} %`}
-          couleur={margeEquipe >= 0 ? "var(--success)" : "var(--danger)"} teinte={margeEquipe >= 0 ? "var(--success)" : "var(--danger)"}
-          note={`${argent(margeEquipe)} · marge ÷ revenu du jour`}
+          titre="Présence de l'équipe" montant={resume.ratio == null ? "—" : `${Math.round(resume.ratio)} %`}
+          couleur={COULEURS_RATIO[resume.niveau]} teinte={COULEURS_RATIO[resume.niveau]}
+          note="Bons et tâches internes ÷ heures du jour"
         />
-      </GrilleChiffres>
+      </div>
 
-      <TitreGroupe couleur="var(--accent)">Équipe</TitreGroupe>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {parMecanicien.map((m) => {
-          const { employe, entrees, entreesInternes, heuresPoinconnees, heuresInternes, heuresReelles } = m;
-          const absent = entrees.length === 0 && entreesInternes.length === 0 && heuresReelles === null;
+      <TitreGroupe couleur="var(--marque, var(--accent))">Équipe</TitreGroupe>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+        {[...parMecanicien].sort((a, b) => (statsDe[a.employe.id].absent ? 1 : 0) - (statsDe[b.employe.id].absent ? 1 : 0)).map((m) => {
+          const { employe, entrees, entreesInternes, heuresReelles } = m;
+          const st = statsDe[employe.id];
+          const couleurEmploye = couleurRole(employe.role);
+          const surligne = choisi === employe.id;
           const editeur = editionHeures === employe.id && (
             <EditeurHeuresJour
               key={`${employe.id}-${dateStr}`}
@@ -511,18 +536,21 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
           const boutonAjout = ajoutPoincon !== employe.id && (
             <button onClick={() => setAjoutPoincon(employe.id)} title="Ajouter à la main un poinçon de tâche interne (début et fin)" style={boutonPetit}>+ Poinçon interne</button>
           );
+          const cadre = { ...carteEmploye, scrollMarginTop: 80, border: `1px solid ${surligne ? couleurEmploye : "var(--border)"}`, boxShadow: surligne ? `0 0 0 3px color-mix(in srgb, ${couleurEmploye} 22%, transparent)` : "none" };
 
-          if (absent) {
+          if (st.absent) {
             return (
-              <div key={employe.id} style={{ ...carteEmploye, background: "var(--surface-alt)" }}>
-                <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: "var(--border)" }} />
+              <div key={employe.id} id={`employe-${employe.id}`} style={{ ...cadre, background: "var(--surface-alt)" }}>
+                <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: "var(--border)" }} />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 10, opacity: 0.7 }}>
-                    <Initiale nom={employe.nom} couleur="var(--text-muted)" fond="var(--bg)" />
-                    <span style={{ fontWeight: 700, fontSize: 15 }}>{employe.nom}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 10, opacity: 0.7, minWidth: 0 }}>
+                    <Avatar nom={employe.nom} couleur="#9aa0a8" taille={40} />
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: "block", fontWeight: 800, fontSize: 15 }}>{employe.nom}</span>
+                      <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{ROLES[employe.role] || employe.role} · absent, aucun poinçon</span>
+                    </span>
                   </span>
                   <span style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Absent — aucun poinçon</span>
                     {editionHeures !== employe.id && (
                       <button onClick={() => setEditionHeures(employe.id)} title="A travaillé sans poinçonner : entrer ses heures" style={boutonPetit}>✏️ Heures</button>
                     )}
@@ -535,74 +563,83 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
             );
           }
 
-          const heuresJour = heuresDuJour(m);
-          const tempsNonPoinconne = Math.max(0, heuresJour - heuresPoinconnees - heuresInternes);
-          const coutJour = heuresJour * coutHoraire;
-          const coutInternes = heuresInternes * coutHoraire;
-          const revenuJour = heuresPoinconnees * tauxHoraireClient;
-          const margeJour = revenuJour - coutJour;
-          // Ratio de présence : (heures facturables + heures internes) ÷ heures
-          // travaillées de la journée (réelles si entrées, sinon prévues). Null
-          // si aucune heure ce jour-là.
-          const ratioPresence = heuresJour > 0 ? ((heuresPoinconnees + heuresInternes) / heuresJour) * 100 : null;
-          const couleurRatio = ratioPresence === null ? "var(--text-muted)"
-            : ratioPresence >= 90 ? "var(--success)"
-            : ratioPresence >= 75 ? "#C9A227"
-            : "var(--danger)";
+          const couleurRatio = COULEURS_RATIO[st.niveau];
+          const repartition = repartitionJour(st);
 
           return (
-            <div key={employe.id} style={carteEmploye}>
-              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: couleurRatio }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-                <div style={{ display: "flex", gap: 10, alignItems: "flex-start", minWidth: 0 }}>
-                <Initiale nom={employe.nom} couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.16)" />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{employe.nom}</div>
-                  <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>{fmtHeures(heuresPoinconnees)} facturables{heuresInternes > 0 ? ` + ${fmtHeures(heuresInternes)} internes` : ""} / {fmtHeures(heuresJour)}</div>
+            <div key={employe.id} id={`employe-${employe.id}`} style={cadre}>
+              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleurRatio }} />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
+                  <span style={{ position: "relative" }}>
+                    <Avatar nom={employe.nom} couleur={couleurEmploye} taille={44} />
+                    {st.auTravail && <span title="Poinçonne en ce moment" style={{ position: "absolute", right: -1, bottom: -1, width: 13, height: 13, borderRadius: "50%", background: "var(--success)", border: "2px solid var(--surface)" }} />}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 800, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{employe.nom}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                      {ROLES[employe.role] || employe.role}{st.auTravail ? " · au travail" : ""} · {heuresMinutesTexte(st.bons)} sur les bons{st.internes > 0 ? ` + ${heuresMinutesTexte(st.internes)} internes` : ""} / {heuresMinutesTexte(st.heuresJour)}
+                    </div>
+                  </div>
                 </div>
-                </div>
-                <div
-                  title="Ratio de présence : (heures facturables + tâches internes) ÷ heures travaillées de la journée"
-                  style={{ textAlign: "right", whiteSpace: "nowrap" }}
-                >
-                  <div style={{ fontSize: 24, fontWeight: 800, color: couleurRatio, lineHeight: 1.1 }}>
-                    {ratioPresence === null ? "—" : `${Math.round(ratioPresence)} %`}
+                <div title="Ratio de présence : (heures sur les bons + tâches internes) ÷ heures travaillées de la journée" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: couleurRatio, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>
+                    {st.ratio === null ? "—" : `${Math.round(st.ratio)} %`}
                   </div>
                   <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Présence</div>
                 </div>
               </div>
 
-              {tempsNonPoinconne > 0.05 && (
-                <div style={{ fontSize: 12.5, color: "var(--avertissement)", marginTop: 8, background: "var(--avertissement-fond)", borderRadius: 10, padding: "6px 10px" }}>
-                  ⚠ {fmtHeures(tempsNonPoinconne)} non poinçonnées du tout — coûte {argent((tempsNonPoinconne * coutHoraire))} sans revenu associé
+              {/* La journée répartie : sur les bons, tâches internes, non poinçonné */}
+              {repartition.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <div aria-hidden="true" style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: "color-mix(in srgb, var(--text-muted) 12%, transparent)" }}>
+                    {repartition.map((r) => (
+                      <span key={r.cle} title={`${LIBELLES_REPARTITION[r.cle]} : ${heuresMinutesTexte(r.heures)}`} style={{
+                        width: `${r.pour}%`, background: r.cle === "NON_POINCONNE" ? `repeating-linear-gradient(45deg, ${COULEURS_REPARTITION[r.cle]}, ${COULEURS_REPARTITION[r.cle]} 4px, color-mix(in srgb, ${COULEURS_REPARTITION[r.cle]} 55%, #fff) 4px, color-mix(in srgb, ${COULEURS_REPARTITION[r.cle]} 55%, #fff) 8px)` : COULEURS_REPARTITION[r.cle],
+                      }} />
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", marginTop: 4, fontSize: 11.5, color: "var(--text-muted)" }}>
+                    {repartition.map((r) => (
+                      <span key={r.cle} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <span style={{ width: 10, height: 7, borderRadius: 2, background: COULEURS_REPARTITION[r.cle] }} />{LIBELLES_REPARTITION[r.cle]} {heuresMinutesTexte(r.heures)}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, marginTop: 8, paddingTop: 8, borderTop: "1px dashed var(--border)" }}>
-                <span style={{ color: "var(--text-muted)" }}>
-                  Coût du jour ({fmtHeures(heuresJour)} × {argent(coutHoraire)})
-                  {heuresReelles !== null && <span title={`Heures prévues : ${heuresAttendues}h`}> · heures réelles</span>}
-                  {editionHeures !== employe.id && (
-                    <button onClick={() => setEditionHeures(employe.id)} title="Modifier les heures travaillées de la journée" style={{ ...boutonPetit, marginLeft: 6 }}>✏️</button>
-                  )}
-                </span>
-                <span>{argent(coutJour)}</span>
-              </div>
-              {editeur}
-              {heuresInternes > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)" }}>
-                  <span>dont tâches internes ({fmtHeures(heuresInternes)} × {argent(coutHoraire)})</span>
-                  <span>{argent(coutInternes)}</span>
+              {st.nonPoinconne > 0.05 && (
+                <div style={{ fontSize: 12.5, color: "var(--avertissement)", marginTop: 8, background: "var(--avertissement-fond)", borderRadius: 10, padding: "6px 10px" }}>
+                  ⚠ {heuresMinutesTexte(st.nonPoinconne)} non poinçonnées du tout — coûte {argent(st.nonPoinconne * coutHoraire)} sans revenu associé
                 </div>
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
-                <span style={{ color: "var(--text-muted)" }}>Revenu généré ({fmtHeures(heuresPoinconnees)} × {argent(tauxHoraireClient)})</span>
-                <span>{argent(revenuJour)}</span>
+
+              {/* Coût, revenu, marge */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 10 }}>
+                <div style={{ ...caseArgent, borderTopColor: "var(--danger)" }}>
+                  <div style={etiquetteArgent}>
+                    Coût
+                    {editionHeures !== employe.id && (
+                      <button onClick={() => setEditionHeures(employe.id)} title="Modifier les heures travaillées de la journée" style={{ ...boutonPetit, padding: "1px 6px", marginLeft: 6, fontSize: 11 }}>✏️</button>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(st.cout)}</div>
+                  <div style={noteArgent}>{heuresMinutesTexte(st.heuresJour)} × {argent(coutHoraire)}{heuresReelles !== null ? " · heures réelles" : ""}</div>
+                </div>
+                <div style={{ ...caseArgent, borderTopColor: "var(--success)" }}>
+                  <div style={etiquetteArgent}>Revenu</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(st.revenu)}</div>
+                  <div style={noteArgent}>{heuresMinutesTexte(st.bons)} × {argent(tauxHoraireClient)}</div>
+                </div>
+                <div style={{ ...caseArgent, borderTopColor: st.marge >= 0 ? "var(--success)" : "var(--danger)", background: `color-mix(in srgb, ${st.marge >= 0 ? "var(--success)" : "var(--danger)"} 8%, var(--bg))` }}>
+                  <div style={etiquetteArgent}>Marge</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: st.marge >= 0 ? "var(--success)" : "var(--danger)" }}>{argent(st.marge)}</div>
+                  {st.internes > 0 && <div style={noteArgent}>internes {argent(st.coutInternes)}</div>}
+                </div>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 800, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
-                <span>Marge</span>
-                <span style={{ color: margeJour >= 0 ? "var(--success)" : "var(--danger)", fontVariantNumeric: "tabular-nums" }}>{argent(margeJour)}</span>
-              </div>
+              {editeur}
 
               {(entrees.length > 0 || entreesInternes.length > 0) && <FriseHoraire entrees={entrees} entreesInternes={entreesInternes} couleurs={couleurs} heuresOuverture={heuresOuverture} />}
 
@@ -618,16 +655,16 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
                         key={e.id}
                         href={`/bons/${e.probleme.bon.id}`}
                         title={`Ouvrir le bon #${e.probleme.bon.numero}`}
-                        style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, background: "var(--bg)", borderRadius: 10, padding: "8px 10px", textDecoration: "none", color: "inherit" }}
+                        style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, background: "var(--bg)", borderRadius: 10, padding: "8px 10px", textDecoration: "none", color: "inherit", borderLeft: `4px solid ${couleurs.get(e.probleme.bon.numero)}` }}
                       >
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <div><strong style={{ color: "var(--text-muted)" }}>{numeroTache(e)}.</strong> {e.probleme.description}</div>
                           <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
                             #{e.probleme.bon.numero} · {e.probleme.bon.client.nom} · {heureDebut}–{heureFin}
                           </div>
                         </div>
-                        <span style={{ fontWeight: 600, alignSelf: "center", whiteSpace: "nowrap", color: e.fin ? "var(--text)" : "var(--accent)" }}>
-                          {duree !== null ? fmtHeures(duree) : "●"} <span style={{ color: "var(--text-muted)" }}>›</span>
+                        <span style={{ fontWeight: 600, alignSelf: "center", whiteSpace: "nowrap", color: e.fin ? "var(--text)" : "var(--success)" }}>
+                          {duree !== null ? fmtHeures(duree) : "● en cours"} <span style={{ color: "var(--text-muted)" }}>›</span>
                         </span>
                       </Link>
                     );
@@ -646,6 +683,11 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
     </div>
   );
 }
+
+const heuresMinutesTexte = (h) => fmtHeures(h);
+const caseArgent = { minWidth: 0, background: "var(--bg)", borderRadius: 10, padding: "7px 10px", borderTop: "3px solid var(--border)" };
+const etiquetteArgent = { fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.3, display: "flex", alignItems: "center" };
+const noteArgent = { fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
 function decaler(dateStr, jours) {
   const d = new Date(`${dateStr}T12:00:00`);

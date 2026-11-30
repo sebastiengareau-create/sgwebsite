@@ -85,7 +85,9 @@ export default async function RapportRentabilite(props) {
     const marge = revenuGenere - coutReel;
 
     return {
-      employe: e,
+      // Seulement ce que l'écran affiche : jamais la fiche complète (salaire,
+      // date de naissance, adresse…) dans la page envoyée au navigateur
+      employe: { id: e.id, nom: e.nom, role: e.role },
       heuresTotales,
       heuresPayees,
       heuresFacturables,

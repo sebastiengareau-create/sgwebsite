@@ -7,6 +7,8 @@ import { estPoinconSuspect, JOURS_POINCONS_OUBLIES, productiviteActif } from "@/
 import { chargerHeuresJour } from "@/lib/heuresJour";
 import EnTete from "../../components/EnTete";
 import RapportsClient from "./RapportsClient";
+import { momentQuebec } from "@/lib/immobilierVisuel";
+import { obtenirInfosEntreprise } from "@/lib/config";
 
 function dureeHeures(debutISO, finISO) {
   return (new Date(finISO) - new Date(debutISO)) / 3600000;
@@ -35,20 +37,22 @@ export default async function RapportJournalier(props) {
   // facturé est figé : ses poinçons ne peuvent plus se corriger ici.
   const depuisPoinconsOublies = new Date(Date.now() - JOURS_POINCONS_OUBLIES * 86400000);
   const filtrePoinconsOublies = { OR: [{ fin: null }, { debut: { gte: depuisPoinconsOublies } }] };
-  const [parametres, mecaniciens, entrees, entreesInternes, reglages, candidatsBon, candidatsInternes, heuresJour, tachesInternes] = await Promise.all([
+  const [parametres, mecaniciens, entrees, entreesInternes, reglages, candidatsBon, candidatsInternes, heuresJour, tachesInternes, entreprise] = await Promise.all([
     prisma.parametre.findMany(),
-    prisma.user.findMany({ where: { role: { in: ["MECANICIEN", "GERANT"] } }, orderBy: { nom: "asc" } }),
+    // Seulement ce que l'écran affiche : jamais la fiche complète (salaire,
+    // date de naissance, adresse…) dans la page envoyée au navigateur
+    prisma.user.findMany({ where: { role: { in: ["MECANICIEN", "GERANT"] } }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } }),
     prisma.entreeTemps.findMany({
       where: { debut: { gte: debutJour, lte: finJour } },
       include: {
-        employe: true,
-        probleme: { include: { bon: { include: { client: true, problemes: { orderBy: { id: "asc" } } } } } },
+        employe: { select: { id: true, nom: true } },
+        probleme: { include: { bon: { include: { client: { select: { nom: true } }, problemes: { orderBy: { id: "asc" } } } } } },
       },
       orderBy: { debut: "asc" },
     }),
     prisma.entreeTempsInterne.findMany({
       where: { debut: { gte: debutJour, lte: finJour } },
-      include: { employe: true, tacheInterne: true },
+      include: { employe: { select: { id: true, nom: true } }, tacheInterne: true },
       orderBy: { debut: "asc" },
     }),
     chargerReglagesDisponibilites(),
@@ -65,6 +69,7 @@ export default async function RapportJournalier(props) {
     chargerHeuresJour(dateStr, dateStr),
     // Pour les poinçons ajoutés à la main (tâches internes seulement)
     prisma.tacheInterne.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
+    obtenirInfosEntreprise(),
   ]);
 
   const maintenant = new Date();
@@ -143,6 +148,9 @@ export default async function RapportJournalier(props) {
         heuresOuverture={heuresOuverture}
         poinconsOublies={poinconsOublies}
         tachesInternes={tachesInternes}
+        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        nomEntreprise={entreprise.nomEntreprise}
       />
     </div>
   );
