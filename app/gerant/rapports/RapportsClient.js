@@ -453,7 +453,8 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
     `👷 ${resume.presents} présent${resume.presents > 1 ? "s" : ""}${resume.absents ? ` · ${resume.absents} absent${resume.absents > 1 ? "s" : ""}` : ""}`,
     resume.auTravail > 0 && `🟢 ${resume.auTravail} au travail`,
     `🔧 ${heuresMinutesTexte(resume.bons)} sur des bons`,
-    `💰 ${argent(resume.revenu, 0)} rapportés`,
+    // Ce que l'équipe a rapporté : la marge (revenu − coût)
+    resume.marge >= 0 ? `💰 ${argent(resume.marge, 0)} rapportés` : `🔻 ${argent(-resume.marge, 0)} de perte`,
     resume.margePct != null && `📈 marge ${Math.round(resume.margePct)} %`,
     poinconsOublies.length > 0 && `⚠️ ${poinconsOublies.length} poinçon${poinconsOublies.length > 1 ? "s" : ""} oublié${poinconsOublies.length > 1 ? "s" : ""}`,
   ].filter(Boolean);

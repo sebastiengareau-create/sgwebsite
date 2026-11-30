@@ -117,10 +117,10 @@ on décide quand et à qui une modification s'applique.
   `npm run test:garage`) — une colonne par employé, sa jauge du ratio de
   présence (bons et tâches internes ÷ heures du jour : verte dès 90 %,
   ambre dès 75 %, rouge en dessous, ligne pointillée des 90 %), ce qu'il a
-  rapporté, et lui-même devant (personnages des Employés, point vert s'il
+  rapporté — sa marge, revenu moins coût, verte ou rouge —, et lui-même devant (personnages des Employés, point vert s'il
   poinçonne, pâle s'il est absent), un clic montre sa carte ; phrase et
-  puces (présents, au travail, heures sur les bons, rapporté, marge,
-  poinçons oubliés), jauge de la présence de l'équipe ; barre du jour
+  puces (présents, au travail, heures sur les bons, rapporté — la marge en
+  dollars, ou la perte —, marge en %, poinçons oubliés), jauge de la présence de l'équipe ; barre du jour
   (veille, date, lendemain, Rentabilité par période), quatre chiffres
   (revenu, coût, marge, présence de l'équipe), puis une carte par employé,
   les présents d'abord : avatar à la couleur de son rôle, **journée
