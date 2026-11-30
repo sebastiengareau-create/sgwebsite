@@ -4,8 +4,8 @@
 // et, au mur, le tableau de production du jour — une colonne par employé,
 // sa jauge du ratio de présence (heures sur les bons et tâches internes ÷
 // heures du jour, lib/productiviteVisuel.js) verte dès 90 %, ambre dès 75 %,
-// rouge en dessous, avec la ligne pointillée des 90 % ; au-dessus, ce qu'il
-// a rapporté ; devant, l'employé lui-même (les mêmes personnages que la
+// rouge en dessous, avec la ligne pointillée des 90 % ; dessous, ce qu'il
+// a rapporté — sa marge, revenu moins coût, verte ou rouge ; devant, l'employé lui-même (les mêmes personnages que la
 // section Employés), point vert s'il poinçonne en ce moment, pâle s'il est
 // absent. Un clic montre sa carte. 8 colonnes au bureau, 4 au téléphone.
 
@@ -33,11 +33,11 @@ function Colonne({ s, x, yJauge, sol, teinte }) {
       <text x={x} y={yJauge - 6} textAnchor="middle" fontSize={11} fontWeight={900} fill={s.absent ? teinte("#7c838c") : couleur} style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: 3 }}>
         {s.absent ? "—" : s.ratio == null ? "—" : `${Math.round(s.ratio)} %`}
       </text>
-      {/* Ce qu'il a rapporté */}
-      {!s.absent && s.revenu > 0 && (
+      {/* Ce qu'il a rapporté : sa marge (revenu − coût) */}
+      {!s.absent && (s.revenu > 0 || s.cout > 0) && (
         <g>
-          <rect x={x - 25} y={yJauge + H_JAUGE + 6} width={50} height={13} rx={4} fill="#fffdf6" stroke="#d8d1bf" strokeWidth={0.7} />
-          <text x={x} y={yJauge + H_JAUGE + 15.5} textAnchor="middle" fontSize={8} fontWeight={800} fill="#1d7a49">+{argent(s.revenu, 0)}</text>
+          <rect x={x - 27} y={yJauge + H_JAUGE + 6} width={54} height={13} rx={4} fill="#fffdf6" stroke="#d8d1bf" strokeWidth={0.7} />
+          <text x={x} y={yJauge + H_JAUGE + 15.5} textAnchor="middle" fontSize={8} fontWeight={800} fill={s.marge >= 0 ? "#1d7a49" : "#c03b3b"}>{s.marge > 0 ? "+" : ""}{argent(s.marge, 0)}</text>
         </g>
       )}
       <Personnage p={{ id: s.id, nom: s.nom, role: s.role }} x={x} sol={sol} echelle={0.92} />
@@ -93,7 +93,7 @@ function Scene({ stats, visuel, nomEntreprise, className, max, onEmploye }) {
       {montres.map((s, i) => {
         const x = 30 + PAS / 2 + i * PAS;
         const ouvrir = () => onEmploye(s.id);
-        const texte = `${s.nom}${s.absent ? " · absent" : ` · présence ${s.ratio == null ? "—" : `${Math.round(s.ratio)} %`} · ${argent(s.revenu, 0)} rapportés`}${s.auTravail ? " · au travail" : ""}`;
+        const texte = `${s.nom}${s.absent ? " · absent" : ` · présence ${s.ratio == null ? "—" : `${Math.round(s.ratio)} %`} · marge ${argent(s.marge, 0)}`}${s.auTravail ? " · au travail" : ""}`;
         return (
           <g key={s.id} className="vehicule-atelier" role="button" tabIndex={0} aria-label={texte}
             onClick={ouvrir} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } }}>
