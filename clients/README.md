@@ -600,6 +600,31 @@ on décide quand et à qui une modification s'applique.
   vignette (`TuileVehicule`), depuis quand elle attend, « 📧 Relancer » sur
   une soumission à relancer ; une recherche signale ce qui est dans l'autre
   vue.
+  **Onglet Factures** (`/secretaire/factures`) : en tête, le **bureau de la
+  facturation** sous le ciel du moment (`EcheancierFactures.js`,
+  `lib/facturesVisuel.js`, vérifié par `npm run test:garage`) — au mur,
+  l'**échéancier**, un tableau blanc en quatre colonnes selon l'âge des
+  factures impayées (0–30 jours, 31–60, 61–90, plus de 90 ; nombre et solde
+  de chacune), chaque facture aimantée en fiche (numéro, prénom du client,
+  solde, âge en jours, « ½ » bleu si une partie est payée ; 6 par colonne au
+  bureau, 2 au téléphone) ; un clic sur une colonne choisit sa tranche dans
+  la liste, un clic sur une fiche montre sa facture surlignée ; sur le
+  bureau, la caisse affiche les paiements reçus ce mois-ci (sans le crédit
+  client appliqué ni le coûtant d'un véhicule à vendre) et la pique, les
+  factures de ce mois-ci déjà payées (un clic : les Payées). Phrase et
+  puces (à encaisser, en retard de plus de 30 jours, paiements partiels,
+  retours à remettre, encaissé et facturé ce mois-ci), légende des
+  tranches. Puis le **choix Impayées / Payées / Annulées / Toutes** (nombre
+  et total de chacune, gardé dans l'adresse `?vue=`) ; les impayées ont
+  leurs sous-filtres (tranche d'âge, paiement partiel, à remettre —
+  `etatFacture`, `filtrerFactures`) et vont par tranche, la plus vieille
+  d'abord (`groupesImpayees`) ; les autres vues gardent les jours du mois
+  et les dossiers des mois passés, chargés à l'ouverture. Cartes à la bande
+  et au fond teinté de leur tranche ou de leur état, véhicule en vignette
+  (`TuileVehicule`) et son libellé, depuis quand elle attend, barre de ce
+  qui est payé sur un paiement partiel, mode et date du paiement d'une
+  payée ; « Marquer payée » ou « Encaisser le solde » comme avant ; deux
+  colonnes au bureau. Une recherche signale ce qui est dans les autres vues.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
