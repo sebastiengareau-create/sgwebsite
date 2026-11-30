@@ -830,6 +830,24 @@ on décide quand et à qui une modification s'applique.
   Annulée, `etapesCommande`) ; le choix du fournisseur d'un brouillon en
   panneau ; le reste de la fiche (pièces, note, actions, réception,
   factures) comme avant.
+  **Paniers des sources de pièces** (« punchout »,
+  `lib/paniersFournisseurs.js`, forme commune et calculs dans
+  `lib/panierFournisseur.js`, vérifiés par `npm run test:comptabilite`) :
+  sur une commande en brouillon, un bouton « Chercher dans <source> » par
+  source offerte et prête (`CONNECTEURS` : PartsTech aujourd'hui, réglage
+  `partstech` du profil ; NAPA PROLink, Nexpart… à ajouter quand leurs
+  ententes seront signées — un connecteur : configuration, ouverture de
+  session, lecture du retour) ; la source renvoie le panier à
+  `/api/paniers/<source>/<jeton>` (jeton secret, session de 24 h ;
+  l'ancienne `/api/partstech/panier/<jeton>` répond encore), il attend sur
+  la commande (`?panier=<id>`) puis s'ajoute aux commandes : chaque
+  fournisseur du panier associé à un fournisseur de l'appli — proposé
+  d'après l'association retenue (`LienFournisseurExterne`, qui reprend
+  `Fournisseur.partstechId`), sinon le fournisseur de la commande, sinon le
+  même nom —, ses pièces dans cette commande ou le brouillon de leur
+  fournisseur, fiche créée au besoin au prix de détail de la source ou à la
+  marge du profil. Sessions : table `SessionPanier` (table d'origine
+  `SessionPartsTech`, colonne `source`).
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

@@ -1,20 +1,26 @@
 "use client";
 
+// Paniers des sources de pièces sur une commande en brouillon
+// (lib/paniersFournisseurs.js) : un bouton « Chercher dans <source> » par
+// source prête, l'attente du panier au retour, puis le panier reçu à
+// ajouter aux commandes — chaque fournisseur du panier associé à un
+// fournisseur de l'appli (lib/panierFournisseur.js).
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CLIENT } from "@/lib/client";
-import { pieceExistante, prixVentePropose } from "@/lib/recherchePieces";
+import { pieceExistante } from "@/lib/recherchePieces";
+import { associationsProposees, prixVenteProposes, totalPanier } from "@/lib/panierFournisseur";
 import { argent } from "@/lib/format";
 import { stylePanneau } from "../../../../components/StyleSection";
 
 const fmt = (n) => `${argent(n)}`;
 const CREER = "__creer";
 
-// « 🔌 Chercher dans PartsTech » d'une commande en brouillon : ouvre la
-// session PartsTech dans cet onglet ; « Submit Quote » ramène ici avec le
-// panier. Voir lib/partstech.js.
-export function BoutonPartsTech({ commande, avantOuverture, desactive }) {
+// « Chercher dans <source> » : ouvre la session chez la source dans cet
+// onglet ; son panier ramène ici
+export function BoutonPanier({ connecteur, commande, avantOuverture, desactive }) {
   const [numero, setNumero] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -24,10 +30,10 @@ export function BoutonPartsTech({ commande, avantOuverture, desactive }) {
     setErreur("");
     if (!(await avantOuverture())) return;
     setEnCours(true);
-    const res = await fetch(`/api/commandes-fournisseurs/${commande.id}/partstech`, {
+    const res = await fetch(`/api/commandes-fournisseurs/${commande.id}/paniers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ numeroPiece: numero }),
+      body: JSON.stringify({ source: connecteur.source, numeroPiece: numero }),
     }).catch(() => null);
     const data = (await res?.json().catch(() => ({}))) || {};
     if (!res?.ok) {
@@ -40,22 +46,29 @@ export function BoutonPartsTech({ commande, avantOuverture, desactive }) {
   return (
     <form onSubmit={ouvrir} style={{ marginTop: 8 }}>
       <div style={{ display: "flex", gap: 6 }}>
-        <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="N° de pièce (facultatif)" maxLength={60} style={{ ...champ, flex: 1 }} />
+        <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="N° de pièce (facultatif)" maxLength={60} aria-label={`Numéro de pièce à chercher dans ${connecteur.nom}`} style={{ ...champ, flex: 1 }} />
         <button type="submit" disabled={enCours || desactive} className="bouton-3d-sombre" style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
-          {enCours ? "Ouverture…" : "🔌 Chercher dans PartsTech"}
+          {enCours ? "Ouverture…" : `${connecteur.icone} Chercher dans ${connecteur.nom}`}
         </button>
       </div>
-      <p style={{ fontSize: 10.5, color: "var(--text-muted)", margin: "4px 0 0" }}>
-        Choisis le véhicule et les pièces chez PartsTech, puis « Submit Quote » : le panier revient ici.
-      </p>
+      <p style={{ fontSize: 10.5, color: "var(--text-muted)", margin: "4px 0 0" }}>{connecteur.consigne}</p>
       {erreur && <p style={{ fontSize: 12, color: "var(--danger)", margin: "4px 0 0" }}>{erreur}</p>}
     </form>
   );
 }
 
-// Retour de PartsTech : le panier arrive parfois une seconde après la page.
+// Source offerte mais pas encore prête : ce qui manque
+export function SourceAConfigurer({ connecteur }) {
+  return (
+    <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>
+      {connecteur.icone} {connecteur.nom} pas encore configuré : {connecteur.aide}.
+    </p>
+  );
+}
+
+// Retour de la source : le panier arrive parfois une seconde après la page.
 // La page se recharge quelques fois en l'attendant.
-export function AttentePanierPartsTech() {
+export function AttentePanier({ nom }) {
   const router = useRouter();
   const [essais, setEssais] = useState(0);
   useEffect(() => {
@@ -66,39 +79,31 @@ export function AttentePanierPartsTech() {
   return (
     <div style={{ ...stylePanneau, fontSize: 12.5, color: "var(--text-muted)" }}>
       {essais < 10
-        ? "🔌 En attente du panier PartsTech…"
-        : "Aucun panier reçu de PartsTech. Retournes-y et clique « Submit Quote » pour l'envoyer ici."}
+        ? `🔌 En attente du panier ${nom}…`
+        : `Aucun panier reçu de ${nom}. Retournes-y et envoie le panier pour qu'il arrive ici.`}
     </div>
   );
 }
 
-// Panier reçu : chaque fournisseur PartsTech est associé à un fournisseur de
-// l'appli (proposé : l'association déjà faite, sinon celui de la commande
-// quand le panier n'en a qu'un, sinon le même nom), puis le tout s'ajoute —
-// à cette commande pour son fournisseur, au brouillon des autres.
-export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) {
+// Panier reçu : chaque fournisseur du panier est associé à un fournisseur de
+// l'appli (proposé : l'association déjà retenue pour cette source, sinon
+// celui de la commande quand le panier n'en a qu'un, sinon le même nom),
+// puis le tout s'ajoute — à cette commande pour son fournisseur, au
+// brouillon des autres.
+export function PanierRecu({ commande, panier, fournisseurs, inventaire }) {
   const groupes = panier.panier.fournisseurs;
-  const marge = CLIENT.margePrixVente;
-  const [choix, setChoix] = useState(() => groupes.map((g) => {
-    const associe = g.partstechId != null && fournisseurs.find((f) => f.partstechId === g.partstechId);
-    if (associe) return associe.id;
-    if (groupes.length === 1 && commande.fournisseur.partstechId == null) return commande.fournisseurId;
-    return fournisseurs.find((f) => f.nom.trim().toLowerCase() === g.nom.trim().toLowerCase())?.id || "";
-  }));
-  const [prixVente, setPrixVente] = useState(() => Object.fromEntries(groupes.flatMap((g, i) => g.pieces.map((p, j) => [
-    `${i}-${j}`, p.detail != null ? p.detail.toFixed(2) : prixVentePropose(p.cout, marge),
-  ]))));
+  const [choix, setChoix] = useState(() => associationsProposees(groupes, fournisseurs, { commande, liens: panier.liens }));
+  const [prixVente, setPrixVente] = useState(() => prixVenteProposes(groupes, CLIENT.margePrixVente));
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
   const [resultats, setResultats] = useState(null);
-
-  const total = groupes.reduce((s, g) => s + g.pieces.reduce((s2, p) => s2 + (p.cout || 0) * p.qte, 0), 0);
+  const { total } = totalPanier(groupes);
 
   async function envoyer(methode) {
-    if (methode === "DELETE" && !window.confirm("Ignorer ce panier PartsTech ?")) return;
+    if (methode === "DELETE" && !window.confirm(`Ignorer ce panier ${panier.nom} ?`)) return;
     setEnCours(true);
     setErreur("");
-    const res = await fetch(`/api/commandes-fournisseurs/${commande.id}/partstech/${panier.id}`, {
+    const res = await fetch(`/api/commandes-fournisseurs/${commande.id}/paniers/${panier.id}`, {
       method: methode,
       headers: { "Content-Type": "application/json" },
       body: methode === "POST"
@@ -113,7 +118,7 @@ export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) 
   }
 
   // Les lignes de la commande viennent du serveur : rechargées sans
-  // ?partstech=… dans l'adresse
+  // ?panier=… dans l'adresse
   function recharger() {
     window.location.replace(`/secretaire/inventaire/commandes/${commande.id}`);
   }
@@ -121,7 +126,7 @@ export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) 
   if (resultats) {
     return (
       <div style={{ ...stylePanneau, border: "1px solid var(--success)" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>✓ Panier PartsTech ajouté</div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>✓ Panier {panier.nom} ajouté</div>
         {resultats.map((r) => (
           <div key={r.commandeId} style={{ fontSize: 12.5, marginBottom: 4 }}>
             {r.pieces} pièce{r.pieces > 1 ? "s" : ""} chez {r.fournisseur} →{" "}
@@ -136,7 +141,7 @@ export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) 
   return (
     <div style={{ ...stylePanneau, border: "1px solid var(--accent)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>🔌 Panier PartsTech reçu</div>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>{panier.icone} Panier {panier.nom} reçu</div>
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{fmt(total)} avant taxes</div>
       </div>
       {groupes.map((g, i) => {
@@ -144,7 +149,7 @@ export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) 
         return (
           <div key={i} style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: 10, marginBottom: 8 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700 }}>{g.nom}{g.magasin && <span style={{ fontWeight: 400, color: "var(--text-muted)" }}> — {g.magasin}</span>}</div>
-            <label style={{ display: "block", fontSize: 11, color: "var(--text-muted)", margin: "6px 0 3px" }}>Fournisseur dans l'appli</label>
+            <label style={{ display: "block", fontSize: 11, color: "var(--text-muted)", margin: "6px 0 3px" }}>Fournisseur dans l&apos;appli</label>
             <select value={choix[i]} onChange={(e) => setChoix((cs) => cs.map((c, k) => (k === i ? e.target.value : c)))} style={{ ...champ, width: "100%" }}>
               <option value="">— Choisir —</option>
               {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}{f.id === commande.fournisseurId ? " (cette commande)" : ""}</option>)}
@@ -165,7 +170,7 @@ export function PanierPartsTech({ commande, panier, fournisseurs, inventaire }) 
                       <span style={{ flexShrink: 0 }}>{p.cout != null ? fmt(p.cout) : "prix ?"}{p.consigne > 0 && <span style={{ color: "var(--text-muted)" }}> + {fmt(p.consigne)} consigne</span>}</span>
                     </div>
                     {existante ? (
-                      <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Fiche d'inventaire : {existante.nom} ({existante.numero}) — vendue {fmt(existante.prix)}</div>
+                      <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Fiche d&apos;inventaire : {existante.nom} ({existante.numero}) — vendue {fmt(existante.prix)}</div>
                     ) : (
                       <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, color: "var(--text-muted)", marginTop: 3 }}>
                         Nouvelle pièce — prix de vente ($)
