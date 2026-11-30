@@ -147,8 +147,21 @@ on décide quand et à qui une modification s'applique.
   de temps par période (`/gerant/feuilles-temps`, accès « Employés ») avec
   heures supplémentaires à la semaine, efficacité (présence comparée au temps
   sur les bons), anomalies, corrections consignées, verrouillage et export
-  CSV / Excel. Actif, la paie et la productivité prennent les heures de
-  présence au lieu de l'horaire d'ouverture. Pointage de démonstration à
+  CSV / Excel. En tête des feuilles de temps, l'**horodateur mural** sous
+  le ciel du moment (`HorodateurMural.js`, `lib/quartsVisuel.js`, vérifié
+  par `npm run test:garage`) — l'horloge à pointer et le râtelier des
+  cartes de pointage, une par employé (couleur de son rôle, heures payées
+  et jauge vers les heures normales, orange au-delà ; étiquette rouge des
+  anomalies, point vert au travail ; plaque : en cours, à approuver, à
+  corriger, approuvée 🔒), un clic ouvre sa feuille ; barre de la période
+  (navigation, état, Approuver et verrouiller, CSV, Excel), **ruban des
+  jours** (heures payées de l'équipe jour par jour, point rouge d'une
+  anomalie, aujourd'hui encadré), chiffres, puis une carte par employé
+  (avatar à la couleur de son rôle, ses jours en ruban, ses chiffres, prime)
+  et, ouverte, la **chronologie** de chaque journée (travail vert, dîner
+  ambre, pause bleue ; départ non pointé en pointillé). Actif, la paie et
+  la productivité prennent les heures de présence au lieu de l'horaire
+  d'ouverture. Pointage de démonstration à
   charger ou retirer dans Administrateur (employés fictifs, période
   verrouillée, anomalies à régler, `lib/quartsDemo.js`).
   **Copropriété** (syndicat de copropriété : bâtiments (année et

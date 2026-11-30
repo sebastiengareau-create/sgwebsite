@@ -22,6 +22,7 @@ const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = 
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
+const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -352,6 +353,80 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(f.ACCEPTEE.length, 3);
     assert.equal(depuisLisible(0), "aujourd'hui");
     assert.equal(depuisLisible(5), "il y a 5 jours");
+  });
+}
+
+// ---------- Feuilles de temps (lib/quartsVisuel.js) ----------
+{
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const jour = (dateStr, o = {}) => ({ dateStr, quarts: [], segments: [], payees: 0, bons: 0, internes: 0, nonAttribue: 0, efficacite: null, enCours: false, anomalies: [], ...o });
+  const feuille = (id, role, jours, o = {}) => ({
+    employe: { id, nom: `${id} Tremblay`, role }, jours,
+    total: { payees: jours.reduce((s, j) => s + j.payees, 0), bons: jours.reduce((s, j) => s + j.bons, 0), internes: 0, nonAttribue: 0, efficacite: null },
+    heuresSupplementaires: 0, heuresFeries: 0, nbAnomalies: jours.reduce((s, j) => s + j.anomalies.length, 0), nbBloquantes: jours.reduce((s, j) => s + j.anomalies.filter((a) => a.bloquante).length, 0), ...o,
+  });
+  const periode = { debut: "2026-11-15", fin: "2026-11-28" }; // dimanche au samedi, 2 semaines
+  const feuilles = [
+    feuille("Marc", "MECANICIEN", [jour("2026-11-16", { payees: 8, bons: 6 }), jour("2026-11-17", { payees: 9, bons: 7, anomalies: [{ texte: "x", bloquante: true }] })], { heuresSupplementaires: 2 }),
+    feuille("Julie", "SECRETAIRE", [jour("2026-11-16", { payees: 7.5 }), jour("2026-11-28", { payees: 4, enCours: true })]),
+  ];
+
+  test("feuilles de temps : état de la période", () => {
+    assert.equal(etatPeriode({ verrou: { par: "A" } }).code, "VERROUILLEE");
+    assert.equal(etatPeriode({ terminee: true, bloquantes: 2 }).code, "A_CORRIGER");
+    assert.equal(etatPeriode({ terminee: true }).code, "A_APPROUVER");
+    assert.equal(etatPeriode({}).code, "EN_COURS");
+  });
+
+  test("feuilles de temps : totaux, heures normales et cartes du râtelier", () => {
+    const tot = totauxFeuilles(feuilles);
+    assert.equal(tot.payees, 28.5);
+    assert.equal(tot.sup, 2);
+    assert.equal(tot.anomalies, 1);
+    assert.equal(tot.bloquantes, 1);
+    assert.equal(tot.enCours, 1);
+    assert.equal(heuresNormales(periode.debut, periode.fin), 80);
+    const c = cartesPointage(feuilles, 80);
+    assert.deepEqual(c.map((x) => [x.prenom, x.payees, x.anomalies, x.enCours]), [["Marc", 17, 1, false], ["Julie", 11.5, 0, true]]);
+    assert.ok(Math.abs(c[0].ratio - 17 / 80) < 1e-9);
+  });
+
+  test("feuilles de temps : ruban des jours de la période", () => {
+    const r = rubanJours(feuilles, periode, "2026-11-20");
+    assert.equal(r.length, 14);
+    assert.equal(r[0].lettre, "D");
+    assert.equal(r[0].finDeSemaine, true);
+    assert.equal(r[1].heures, 15.5);
+    assert.equal(r[1].employes, 2);
+    assert.equal(r[1].ratio, 1);
+    assert.equal(r[2].anomalies, 1);
+    assert.equal(r[2].bloquantes, 1);
+    assert.equal(r[5].aujourdhui, true);
+    assert.equal(r[13].futur, true);
+    assert.equal(r[13].enCours, true);
+  });
+
+  test("feuilles de temps : phrase de l'en-tête", () => {
+    const tot = totauxFeuilles(feuilles);
+    assert.equal(t(phraseFeuilles({ ...periode, totaux: tot, nbEmployes: 2, etat: etatPeriode({ terminee: true, bloquantes: 1 }) })),
+      "Du 15 nov. au 28 nov. : 28,50 h payées à 2 employés, dont 2,00 h supplémentaires · 1 anomalie (1 à corriger) · à approuver.");
+    assert.equal(phraseFeuilles({ ...periode, totaux: totauxFeuilles([]), nbEmployes: 0, etat: etatPeriode({}) }), "Du 15 nov. au 28 nov. : aucun pointage pour l'instant.");
+  });
+
+  test("feuilles de temps : chronologie d'une journée (heure du Québec)", () => {
+    // 13 h UTC = 8 h au Québec en novembre
+    assert.equal(minutesQuebec("2026-11-16T13:00:00Z"), 8 * 60);
+    const j = jour("2026-11-16", {
+      quarts: [{ id: "q", type: "TRAVAIL", debut: "2026-11-16T12:30:00Z", fin: "2026-11-16T21:30:00Z" }],
+      segments: [{ id: "d", type: "DINER", debut: "2026-11-16T17:00:00Z", fin: "2026-11-16T17:30:00Z" }],
+    });
+    assert.deepEqual(segmentsJour(j).map((s) => [s.type, s.debut, s.fin, s.ouvert]), [["TRAVAIL", 450, 990, false], ["DINER", 720, 750, false]]);
+    assert.deepEqual(fenetreChronologie([j]), { min: 420, max: 1080 }); // 7 h à 18 h
+    const tard = jour("2026-11-17", { quarts: [{ id: "q2", type: "TRAVAIL", debut: "2026-11-17T11:10:00Z", fin: null }] });
+    const s = segmentsJour(tard)[0];
+    assert.equal(s.ouvert, true); // départ non pointé
+    assert.equal(s.debut, 370);
+    assert.deepEqual(fenetreChronologie([j, tard]), { min: 360, max: 1080 }); // dès 6 h
   });
 }
 

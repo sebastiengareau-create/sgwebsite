@@ -1,9 +1,20 @@
 "use client";
 
+// Feuilles de temps (module Pointage de quart, lib/quarts.js) : en tête,
+// l'horodateur mural et le râtelier des cartes de pointage
+// (HorodateurMural.js) ; la barre de la période (navigation, approbation,
+// export), le ruban de ses jours, les chiffres, puis une carte par employé
+// — ses jours en chronologie (travail, dîner, pause) une fois ouverte.
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import BandeauSection from "../../components/BandeauSection";
-import { TEINTES, CarteChiffre, Pastille, BoutonAction, stylePanneau } from "../../components/StyleSection";
+import { TEINTES, CarteChiffre, Pastille, BoutonAction, stylePanneau, Avatar, TitrePanneau, FOND_MARQUE } from "../../components/StyleSection";
+import HeroRue from "../../components/HeroRue";
+import HorodateurMural from "./HorodateurMural";
+import { couleurRole } from "@/lib/equipeVisuel";
+import {
+  etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, COULEURS_QUART, LIBELLES_QUART,
+} from "@/lib/quartsVisuel";
 
 const FUSEAU = "America/Toronto";
 const LIBELLES_TYPE = { TRAVAIL: "Travail", DINER: "Dîner", PAUSE: "Pause" };
@@ -35,8 +46,12 @@ async function envoyer(url, methode, corps) {
 }
 
 const CLES_JOUR = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
+const FOND_BOUTON = FOND_MARQUE;
 
-export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui }) {
+const ROLES = { MECANICIEN: "Mécanicien", SECRETAIRE: "Secrétaire", GERANT: "Gérant", NIVEAU4: "Niveau 4", DEVELOPPEUR: "Développeur" };
+
+// visuel : ciel du moment et prénom ; heure : « 14:05 » au chargement
+export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui, visuel, heure, nomEntreprise }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(null); // employé déployé
   const [formulaire, setFormulaire] = useState(null); // quart en correction ou en ajout
@@ -47,9 +62,18 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
 
   const nbJours = Math.round((dateDe(periode.fin) - dateDe(periode.debut)) / 86400000) + 1;
   const allerA = (d, f) => router.push(`/gerant/feuilles-temps?debut=${d}&fin=${f}`);
-  const total = feuilles.reduce((t, f) => ({ payees: t.payees + f.total.payees, bons: t.bons + f.total.bons, internes: t.internes + f.total.internes, sup: t.sup + f.heuresSupplementaires, anomalies: t.anomalies + f.nbAnomalies, bloquantes: t.bloquantes + f.nbBloquantes }), { payees: 0, bons: 0, internes: 0, sup: 0, anomalies: 0, bloquantes: 0 });
-  const efficacite = total.payees > 0 ? total.bons / total.payees : null;
+  const total = totauxFeuilles(feuilles);
+  const efficacite = total.efficacite;
   const terminee = periode.fin < aujourdhui;
+  const etat = etatPeriode({ verrou, terminee, bloquantes: total.bloquantes });
+  const normales = heuresNormales(periode.debut, periode.fin);
+  const ruban = rubanJours(feuilles, periode, aujourdhui);
+
+  // Une carte du râtelier : la feuille de l'employé, ouverte et en vue
+  function ouvrirEmploye(id) {
+    setOuvert(id);
+    setTimeout(() => document.getElementById(`feuille-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
 
   async function agir(url, methode, corps) {
     setErreur(""); setOccupe(true);
@@ -104,30 +128,59 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
 
   const lienExport = (format) => `/api/feuilles-temps/export?debut=${periode.debut}&fin=${periode.fin}&format=${format}`;
 
+  const puces = [
+    `🕒 ${nombre(total.payees)} h payées`,
+    total.sup > 0 && `⏫ ${nombre(total.sup)} h supp.`,
+    efficacite != null && `🔧 ${pourcent(efficacite)} sur des bons`,
+    total.enCours > 0 && `🟢 ${total.enCours} au travail`,
+    total.anomalies > 0 && `⚠️ ${total.anomalies} anomalie${total.anomalies > 1 ? "s" : ""}`,
+    `${etat.icone} ${etat.court}`,
+  ].filter(Boolean);
+
   return (
     <div className="conteneur-page" style={{ maxWidth: 1180 }}>
-      <BandeauSection icone="🕒" titre="Feuilles de temps" sousTitre="Présence pointée par quart — heures de la paie, efficacité, approbation et export." />
+      {visuel && (
+        <HeroRue
+          visuel={visuel} badge="🕒 FEUILLES DE TEMPS" phrase={phraseFeuilles({ debut: periode.debut, fin: periode.fin, totaux: total, nbEmployes: feuilles.length, etat })} puces={puces}
+          scene={<HorodateurMural cartes={cartesPointage(feuilles, normales)} etat={etat} heure={heure} visuel={visuel} nomEntreprise={nomEntreprise} onEmploye={ouvrirEmploye} />}
+        />
+      )}
 
-      {/* Période */}
-      <div style={{ ...stylePanneau, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <button type="button" style={styleBouton} onClick={() => allerA(decaler(periode.debut, -nbJours), decaler(periode.debut, -1))}>← Précédente</button>
-        <input type="date" className="champ" style={{ width: "auto" }} value={debut} onChange={(e) => setDebut(e.target.value)} aria-label="Début de la période" />
-        <span style={{ color: "var(--text-muted)" }}>au</span>
-        <input type="date" className="champ" style={{ width: "auto" }} value={fin} onChange={(e) => setFin(e.target.value)} aria-label="Fin de la période" />
-        {(debut !== periode.debut || fin !== periode.fin) && <button type="button" style={styleBouton} disabled={!debut || !fin || fin < debut} onClick={() => allerA(debut, fin)}>Afficher</button>}
-        <button type="button" style={styleBouton} onClick={() => allerA(decaler(periode.fin, 1), decaler(periode.fin, nbJours))}>Suivante →</button>
-        <span style={{ marginLeft: "auto" }}>
-          {verrou
-            ? <Pastille couleur="var(--success)" fond="var(--success-fond)">🔒 Approuvée par {verrou.par}{verrou.le ? ` le ${horodatage(verrou.le)}` : ""}</Pastille>
-            : <Pastille couleur={TEINTES.ambre.couleur} fond={TEINTES.ambre.fond}>{terminee ? "À approuver" : "En cours"}</Pastille>}
+      {/* Période : navigation, état, approbation et export */}
+      <div style={{ ...stylePanneau, marginTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, borderTop: `4px solid ${etat.couleur}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <button type="button" style={styleBouton} aria-label="Période précédente" onClick={() => allerA(decaler(periode.debut, -nbJours), decaler(periode.debut, -1))}>←</button>
+          <input type="date" className="champ" style={{ width: "auto", marginBottom: 0 }} value={debut} onChange={(e) => setDebut(e.target.value)} aria-label="Début de la période" />
+          <span style={{ color: "var(--text-muted)" }}>au</span>
+          <input type="date" className="champ" style={{ width: "auto", marginBottom: 0 }} value={fin} onChange={(e) => setFin(e.target.value)} aria-label="Fin de la période" />
+          <button type="button" style={styleBouton} aria-label="Période suivante" onClick={() => allerA(decaler(periode.fin, 1), decaler(periode.fin, nbJours))}>→</button>
+          {(debut !== periode.debut || fin !== periode.fin) && <button type="button" style={{ ...styleBouton, background: FOND_BOUTON, color: "#fff", border: "none" }} disabled={!debut || !fin || fin < debut} onClick={() => allerA(debut, fin)}>Afficher</button>}
+        </div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "100%", fontSize: 12, fontWeight: 700, padding: "4px 11px", borderRadius: 999, color: etat.couleur, background: `color-mix(in srgb, ${etat.couleur} 14%, transparent)` }}>
+          {etat.icone} {verrou ? `Approuvée par ${verrou.par}${verrou.le ? ` le ${horodatage(verrou.le)}` : ""}` : etat.libelle}
         </span>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {verrou
+            ? <BoutonAction icone="cadenas" onClick={rouvrir} disabled={occupe}>Rouvrir</BoutonAction>
+            : <BoutonAction icone="cadenas" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={verrouiller} disabled={occupe || !terminee} style={{ padding: "10px 16px" }} >Approuver et verrouiller</BoutonAction>}
+          <BoutonAction icone="document" href={lienExport("csv")} target="_blank" style={{ padding: "10px 14px" }}>CSV</BoutonAction>
+          <BoutonAction icone="document" href={lienExport("xlsx")} target="_blank" style={{ padding: "10px 14px" }}>Excel</BoutonAction>
+        </span>
+        {!verrou && !terminee && <span style={{ flexBasis: "100%", fontSize: 12.5, color: "var(--text-muted)" }}>La période s'approuve et se verrouille une fois terminée, le {jourCourt(periode.fin)} passé.</span>}
       </div>
 
-      <div className="grille-trois" style={{ marginBottom: 16 }}>
-        <CarteChiffre titre="Présence payée" montant={heures(total.payees)} teinte="var(--accent)" note={total.sup > 0 ? `dont ${heures(total.sup)} supplémentaires` : "Aucune heure supplémentaire"} />
+      {/* Les jours de la période : heures payées de l'équipe */}
+      <div style={stylePanneau}>
+        <TitrePanneau icone="calendrier" teinte={TEINTES.bleu} titre="Les jours de la période" sousTitre={`${nbJours} jours · heures payées de l'équipe, jour par jour`} />
+        <RubanJours jours={ruban} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12, marginBottom: 16 }}>
+        <CarteChiffre titre="Présence payée" montant={heures(total.payees)} teinte="var(--accent)" note={`${feuilles.length} employé${feuilles.length > 1 ? "s" : ""} · ${heures(normales)} normales chacun`} />
+        <CarteChiffre titre="Heures supplémentaires" montant={heures(total.sup)} teinte={total.sup > 0 ? "#e07a1f" : "var(--success)"} couleur={total.sup > 0 ? "#c9661a" : "var(--text)"} note={total.sup > 0 ? "Au-delà de 40 h dans la semaine" : "Aucune heure supplémentaire"} />
         <CarteChiffre
           titre="Efficacité" montant={pourcent(efficacite)} teinte={teinteEfficacite(efficacite).couleur} couleur={teinteEfficacite(efficacite).couleur}
-          note={`${heures(total.bons)} sur des bons · ${heures(total.internes)} en tâches internes · ${heures(Math.max(0, total.payees - total.bons - total.internes))} non attribuées`}
+          note={`${heures(total.bons)} sur des bons · ${heures(total.internes)} internes · ${heures(Math.max(0, total.payees - total.bons - total.internes))} non attribuées`}
         />
         <CarteChiffre
           titre="Anomalies" montant={String(total.anomalies)} teinte={total.anomalies > 0 ? "var(--danger)" : "var(--success)"} couleur={total.anomalies > 0 ? "var(--danger)" : "var(--text)"}
@@ -135,88 +188,20 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
         />
       </div>
 
-      {erreur && <div role="alert" style={{ ...stylePanneau, borderColor: "var(--danger)", color: "var(--danger)", fontSize: 13.5, fontWeight: 600 }}>{erreur}</div>}
+      {erreur && !formulaire && <div role="alert" style={{ ...stylePanneau, borderColor: "var(--danger)", color: "var(--danger)", fontSize: 13.5, fontWeight: 600 }}>{erreur}</div>}
 
-      {/* Une ligne par employé */}
-      <div style={{ ...stylePanneau, padding: 0, overflow: "hidden" }}>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 860 }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                <th style={{ ...styleEntete, textAlign: "left", paddingLeft: 16 }}>Employé</th>
-                <th style={styleEntete}>Payées</th>
-                <th style={styleEntete}>Régulières</th>
-                <th style={styleEntete}>Supp.</th>
-                <th style={styleEntete}>Fériés</th>
-                <th style={styleEntete}>Sur bons</th>
-                <th style={styleEntete}>Internes</th>
-                <th style={styleEntete}>Non attr.</th>
-                <th style={styleEntete}>Efficacité</th>
-                <th style={styleEntete}>Prime ($)</th>
-                <th style={{ ...styleEntete, paddingRight: 16 }}>Anomalies</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feuilles.length === 0 && (
-                <tr><td colSpan={11} style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>Aucun pointage dans cette période.</td></tr>
-              )}
-              {feuilles.map((f) => {
-                const deploye = ouvert === f.employe.id;
-                const teinte = teinteEfficacite(f.total.efficacite);
-                return [
-                  <tr key={f.employe.id} onClick={() => setOuvert(deploye ? null : f.employe.id)} style={{ borderTop: "1px solid var(--border)", cursor: "pointer", background: deploye ? "var(--bg)" : "transparent" }}>
-                    <td style={{ ...styleCellule, textAlign: "left", paddingLeft: 16, fontWeight: 700, whiteSpace: "normal" }}>
-                      <span style={{ display: "inline-block", width: 14, color: "var(--text-muted)" }}>{deploye ? "▾" : "▸"}</span>{f.employe.nom}
-                      {f.employe.numeroEmploye && <span style={{ fontWeight: 400, color: "var(--text-muted)", fontSize: 12 }}> · {f.employe.numeroEmploye}</span>}
-                    </td>
-                    <td style={{ ...styleCellule, fontWeight: 700 }}>{nombre(f.total.payees)}</td>
-                    <td style={styleCellule}>{nombre(f.heuresRegulieres)}</td>
-                    <td style={{ ...styleCellule, color: f.heuresSupplementaires > 0 ? "var(--accent-ombre)" : "var(--text-muted)", fontWeight: f.heuresSupplementaires > 0 ? 700 : 400 }}>{nombre(f.heuresSupplementaires)}</td>
-                    <td style={{ ...styleCellule, color: f.heuresFeries > 0 ? "var(--text)" : "var(--text-muted)" }}>{nombre(f.heuresFeries)}</td>
-                    <td style={styleCellule}>{nombre(f.total.bons)}</td>
-                    <td style={styleCellule}>{nombre(f.total.internes)}</td>
-                    <td style={styleCellule}>{nombre(f.total.nonAttribue)}</td>
-                    <td style={styleCellule}><Pastille couleur={teinte.couleur} fond={teinte.fond}>{pourcent(f.total.efficacite)}</Pastille></td>
-                    <td style={styleCellule} onClick={(e) => e.stopPropagation()}>
-                      {verrou ? nombre(f.prime) : (
-                        <input
-                          type="number" min="0" step="0.01" defaultValue={f.prime || ""} placeholder="0,00" aria-label={`Prime de ${f.employe.nom}`}
-                          className="champ champ-sans-fleches" style={{ width: 84, textAlign: "right", padding: "5px 8px" }}
-                          onBlur={(e) => { if ((Number(e.target.value) || 0) !== f.prime) actionPeriode({ action: "prime", employeId: f.employe.id, prime: e.target.value }); }}
-                        />
-                      )}
-                    </td>
-                    <td style={{ ...styleCellule, paddingRight: 16 }}>
-                      {f.nbAnomalies > 0
-                        ? <Pastille couleur="var(--danger)" fond="var(--danger-fond)">{f.nbAnomalies}</Pastille>
-                        : <span style={{ color: "var(--success)" }}>✓</span>}
-                    </td>
-                  </tr>,
-                  deploye && (
-                    <tr key={`${f.employe.id}-detail`}>
-                      <td colSpan={11} style={{ padding: "4px 16px 16px", background: "var(--bg)" }}>
-                        <DetailEmploye feuille={f} verrou={verrou} occupe={occupe} corriger={corriger} supprimer={supprimer} ajouter={ajouter} />
-                      </td>
-                    </tr>
-                  ),
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Approbation et export */}
-      <div style={{ ...stylePanneau, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        {verrou
-          ? <BoutonAction icone="cadenas" onClick={rouvrir} disabled={occupe}>Rouvrir la période</BoutonAction>
-          : <BoutonAction icone="cadenas" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={verrouiller} disabled={occupe || !terminee} style={{ padding: "10px 16px" }}>Approuver et verrouiller</BoutonAction>}
-        {!verrou && !terminee && <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>La période se verrouille une fois terminée.</span>}
-        <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {!verrou && feuilles.length > 0 && <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Pas encore approuvée</span>}
-          <BoutonAction icone="document" href={lienExport("csv")} target="_blank" style={{ padding: "10px 14px" }}>Export CSV</BoutonAction>
-          <BoutonAction icone="document" href={lienExport("xlsx")} target="_blank" style={{ padding: "10px 14px" }}>Export Excel</BoutonAction>
-        </span>
+      {/* Une carte par employé */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10, marginBottom: 16 }}>
+        {feuilles.length === 0 && (
+          <div style={{ ...stylePanneau, textAlign: "center", color: "var(--text-muted)", fontSize: 13.5, marginBottom: 0 }}>Aucun pointage dans cette période.</div>
+        )}
+        {feuilles.map((f) => (
+          <CarteEmploye
+            key={f.employe.id} feuille={f} periode={periode} aujourdhui={aujourdhui} normales={normales} ouverte={ouvert === f.employe.id}
+            basculer={() => setOuvert(ouvert === f.employe.id ? null : f.employe.id)}
+            verrou={verrou} occupe={occupe} actionPeriode={actionPeriode} corriger={corriger} supprimer={supprimer} ajouter={ajouter}
+          />
+        ))}
       </div>
 
       <Reglages reglages={reglages} agir={agir} occupe={occupe} />
@@ -273,10 +258,160 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
   );
 }
 
-// Détail d'un employé : chaque jour de la période, puis ses semaines
+// Ruban des jours : une colonne par jour, la barre à la hauteur des heures
+// payées (verte, ou bleue pour un employé), point rouge s'il y a une
+// anomalie, aujourd'hui encadré, fin de semaine sur fond pâle
+function RubanJours({ jours, couleur = "var(--success)", hauteur = 64, compact = false }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${jours.length}, minmax(${compact ? 14 : 18}px, 1fr))`, gap: compact ? 2 : 3, minWidth: jours.length * (compact ? 16 : 21) }}>
+        {jours.map((j) => {
+          const texte = `${jourLong(j.dateStr)} : ${j.futur ? "à venir" : `${heures(j.heures)} payées${j.employes > 1 ? ` (${j.employes} employés)` : ""}${j.enCours ? " · en cours" : ""}${j.anomalies ? ` · ${j.anomalies} anomalie${j.anomalies > 1 ? "s" : ""}` : ""}`}`;
+          return (
+            <div key={j.dateStr} title={texte} aria-label={texte} style={{
+              display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: compact ? "2px 0" : "4px 0 3px", borderRadius: 8, minWidth: 0,
+              background: j.aujourdhui ? "color-mix(in srgb, var(--marque, var(--accent)) 12%, transparent)" : j.finDeSemaine ? "var(--surface-alt)" : "transparent",
+              outline: j.aujourdhui ? "1.5px solid var(--marque, var(--accent))" : "none", opacity: j.futur ? 0.45 : 1,
+            }}>
+              <div style={{ position: "relative", height: hauteur, width: compact ? 8 : 14, borderRadius: 4, background: "color-mix(in srgb, var(--text-muted) 12%, transparent)", display: "flex", alignItems: "flex-end", overflow: "visible" }}>
+                <div style={{ width: "100%", height: `${Math.round(j.ratio * 100)}%`, minHeight: j.heures > 0 ? 3 : 0, borderRadius: 4, background: j.enCours ? `repeating-linear-gradient(45deg, ${couleur}, ${couleur} 4px, color-mix(in srgb, ${couleur} 60%, #fff) 4px, color-mix(in srgb, ${couleur} 60%, #fff) 8px)` : couleur }} />
+                {j.anomalies > 0 && <span style={{ position: "absolute", top: -4, right: -4, width: 8, height: 8, borderRadius: "50%", background: j.bloquantes ? "var(--danger)" : "var(--avertissement)", border: "1.5px solid var(--surface)" }} />}
+              </div>
+              {!compact && <span style={{ fontSize: 10.5, fontWeight: 800, color: j.finDeSemaine ? "var(--text-muted)" : "var(--text)" }}>{j.lettre}</span>}
+              <span style={{ fontSize: compact ? 9 : 10.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{j.numero}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Carte d'un employé : son avatar à la couleur de son rôle, ses heures de la
+// période et sa jauge vers les heures normales, ses jours en ruban, ses
+// chiffres (régulières, supplémentaires, fériés, bons, internes, efficacité,
+// prime) ; ouverte, chaque jour en chronologie
+function CarteEmploye({ feuille: f, periode, aujourdhui, normales, ouverte, basculer, verrou, occupe, actionPeriode, corriger, supprimer, ajouter }) {
+  const couleur = couleurRole(f.employe.role);
+  const teinte = teinteEfficacite(f.total.efficacite);
+  const enCours = f.jours.some((j) => j.enCours);
+  const ratio = normales > 0 ? Math.min(1.25, f.total.payees / normales) : 0;
+  const ruban = rubanJours([f], periode, aujourdhui);
+  const chiffre = (libelle, valeur, mis) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>{libelle}</div>
+      <div style={{ fontSize: 14, fontWeight: mis ? 800 : 600, fontVariantNumeric: "tabular-nums", color: mis || "var(--text)" }}>{valeur}</div>
+    </div>
+  );
+  return (
+    <article id={`feuille-${f.employe.id}`} style={{
+      ...stylePanneau, marginBottom: 0, position: "relative", overflow: "hidden", padding: "14px 16px 14px 20px", scrollMarginTop: 80,
+      border: `1px solid ${ouverte ? couleur : "var(--border)"}`, boxShadow: ouverte ? `0 0 0 3px color-mix(in srgb, ${couleur} 20%, transparent)` : "none",
+    }}>
+      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: f.nbBloquantes > 0 ? "var(--danger)" : couleur }} />
+      <button type="button" onClick={basculer} aria-expanded={ouverte} style={{ all: "unset", display: "flex", alignItems: "center", gap: 12, width: "100%", cursor: "pointer", boxSizing: "border-box" }}>
+        <span style={{ position: "relative" }}>
+          <Avatar nom={f.employe.nom} couleur={couleur} taille={44} />
+          {enCours && <span title="Au travail" style={{ position: "absolute", right: -1, bottom: -1, width: 13, height: 13, borderRadius: "50%", background: "var(--success)", border: "2px solid var(--surface)" }} />}
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.employe.nom}</span>
+          <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>
+            {[ROLES[f.employe.role] || f.employe.role, f.employe.numeroEmploye && `n° ${f.employe.numeroEmploye}`, enCours && "au travail"].filter(Boolean).join(" · ")}
+          </span>
+          <span style={{ display: "block", width: "min(100%, 220px)", height: 6, borderRadius: 999, background: "color-mix(in srgb, var(--text-muted) 14%, transparent)", marginTop: 6, overflow: "hidden" }}>
+            <span title={`${heures(f.total.payees)} sur ${heures(normales)} normales`} style={{ display: "block", height: "100%", width: `${Math.round(Math.min(1, ratio) * 100)}%`, background: ratio > 1 ? "linear-gradient(90deg, var(--success) 70%, #e07a1f)" : "var(--success)", borderRadius: 999 }} />
+          </span>
+        </span>
+        <span style={{ textAlign: "right", flexShrink: 0 }}>
+          <span style={{ display: "block", fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{heures(f.total.payees)}</span>
+          <span style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            {f.heuresSupplementaires > 0 && <Pastille couleur="#c9661a" fond="rgba(224,122,31,0.14)">+{nombre(f.heuresSupplementaires)} h supp.</Pastille>}
+            {f.nbAnomalies > 0
+              ? <Pastille couleur={f.nbBloquantes ? "var(--danger)" : "var(--avertissement)"} fond={f.nbBloquantes ? "var(--danger-fond)" : "rgba(224,165,38,0.14)"}>⚠ {f.nbAnomalies}</Pastille>
+              : <Pastille couleur="var(--success)" fond="var(--success-fond)">✓</Pastille>}
+          </span>
+        </span>
+        <span aria-hidden="true" style={{ color: "var(--text-muted)", fontSize: 14, transform: ouverte ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
+      </button>
+
+      <div style={{ marginTop: 10 }}>
+        <RubanJours jours={ruban} couleur={couleur} hauteur={30} compact />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))", gap: "8px 12px", marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+        {chiffre("Régulières", nombre(f.heuresRegulieres))}
+        {chiffre("Supp.", nombre(f.heuresSupplementaires), f.heuresSupplementaires > 0 ? "#c9661a" : null)}
+        {chiffre("Fériés", nombre(f.heuresFeries))}
+        {chiffre("Sur bons", nombre(f.total.bons))}
+        {chiffre("Internes", nombre(f.total.internes))}
+        {chiffre("Non attr.", nombre(f.total.nonAttribue))}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>Efficacité</div>
+          <Pastille couleur={teinte.couleur} fond={teinte.fond}>{pourcent(f.total.efficacite)}</Pastille>
+        </div>
+        <label style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.3 }}>Prime ($)</div>
+          {verrou ? <div style={{ fontSize: 14, fontWeight: 600 }}>{nombre(f.prime)}</div> : (
+            <input
+              type="number" min="0" step="0.01" defaultValue={f.prime || ""} placeholder="0,00" aria-label={`Prime de ${f.employe.nom}`}
+              className="champ champ-sans-fleches" style={{ width: "100%", maxWidth: 110, textAlign: "right", padding: "5px 8px", marginBottom: 0 }}
+              onBlur={(e) => { if ((Number(e.target.value) || 0) !== f.prime) actionPeriode({ action: "prime", employeId: f.employe.id, prime: e.target.value }); }}
+            />
+          )}
+        </label>
+      </div>
+
+      {ouverte && (
+        <div style={{ marginTop: 12, padding: "4px 12px 12px", borderRadius: 12, background: "var(--bg)" }}>
+          <DetailEmploye feuille={f} verrou={verrou} occupe={occupe} corriger={corriger} supprimer={supprimer} ajouter={ajouter} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+// Chronologie d'une journée : la barre des heures (graduée chaque heure), le
+// travail en vert, le dîner en ambre, les pauses en bleu ; un pointage
+// encore ouvert finit en pointillé
+function Chronologie({ jour, fenetre }) {
+  const segments = segmentsJour(jour);
+  if (!segments.length) return null;
+  const etendue = fenetre.max - fenetre.min;
+  const pos = (m) => `${((Math.min(Math.max(m, fenetre.min), fenetre.max) - fenetre.min) / etendue) * 100}%`;
+  const largeur = (s) => `${(Math.max(0, Math.min(s.fin, fenetre.max) - Math.max(s.debut, fenetre.min)) / etendue) * 100}%`;
+  const heuresGraduees = [];
+  for (let m = fenetre.min; m <= fenetre.max; m += 60) heuresGraduees.push(m);
+  return (
+    <div aria-hidden="true" style={{ position: "relative", height: 22, margin: "4px 0 2px" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 6, height: 10, borderRadius: 5, background: "color-mix(in srgb, var(--text-muted) 12%, transparent)" }} />
+      {heuresGraduees.map((m) => (
+        <span key={m} style={{ position: "absolute", left: pos(m), top: 4, width: 1, height: 14, background: "color-mix(in srgb, var(--text-muted) 25%, transparent)" }} />
+      ))}
+      {segments.map((s) => (
+        <span key={s.id} title={`${LIBELLES_QUART[s.type]}`} style={{
+          position: "absolute", left: pos(s.debut), width: largeur(s), top: s.type === "TRAVAIL" ? 6 : 8, height: s.type === "TRAVAIL" ? 10 : 6, borderRadius: 5,
+          background: s.ouvert && !jour.enCours ? `repeating-linear-gradient(90deg, ${COULEURS_QUART[s.type]}, ${COULEURS_QUART[s.type]} 4px, transparent 4px, transparent 7px)` : COULEURS_QUART[s.type],
+          boxShadow: s.type === "TRAVAIL" ? "none" : "0 0 0 1.5px var(--bg)",
+        }} />
+      ))}
+      <span style={{ position: "absolute", left: 0, top: 17, fontSize: 9.5, color: "var(--text-muted)" }}>{Math.floor(fenetre.min / 60)} h</span>
+      <span style={{ position: "absolute", right: 0, top: 17, fontSize: 9.5, color: "var(--text-muted)" }}>{Math.floor(fenetre.max / 60)} h</span>
+    </div>
+  );
+}
+
+// Détail d'un employé : chaque jour de la période en chronologie, ses
+// pointages à corriger, puis ses semaines
 function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }) {
+  const fenetre = fenetreChronologie(feuille.jours);
   return (
     <div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: "var(--text-muted)", padding: "8px 0 2px" }}>
+        {Object.entries(COULEURS_QUART).map(([type, c]) => (
+          <span key={type} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 14, height: 7, borderRadius: 4, background: c }} />{LIBELLES_QUART[type]}</span>
+        ))}
+      </div>
       {feuille.jours.map((j) => {
         const vide = j.quarts.length === 0 && j.segments.length === 0 && j.anomalies.length === 0 && j.bons + j.internes === 0;
         const teinte = teinteEfficacite(j.efficacite);
@@ -285,6 +420,7 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
             <div style={{ width: 96, fontSize: 13, fontWeight: 700, textTransform: "capitalize" }}>{jourLong(j.dateStr)}</div>
             <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: 13 }}>
               {vide && <span style={{ color: "var(--text-muted)" }}>—</span>}
+              <Chronologie jour={j} fenetre={fenetre} />
               {[...j.quarts, ...j.segments].sort((a, b) => a.debut.localeCompare(b.debut)).map((q) => (
                 <div key={q.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 2 }}>
                   <span style={{ fontWeight: q.type === "TRAVAIL" ? 700 : 400, color: q.type === "TRAVAIL" ? "var(--text)" : "var(--text-muted)" }}>
@@ -309,7 +445,7 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
               ))}
               {!verrou && <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12, marginTop: 2 }} disabled={occupe} onClick={() => ajouter(feuille.employe.id, j.dateStr)}>+ Ajouter</button>}
             </div>
-            <div style={{ fontSize: 13, textAlign: "right", minWidth: 190, fontVariantNumeric: "tabular-nums" }}>
+            <div style={{ fontSize: 13, textAlign: "right", flex: "0 1 250px", minWidth: 190, fontVariantNumeric: "tabular-nums" }}>
               {!vide && (
                 <>
                   <strong>{heures(j.payees)}</strong>{j.enCours && <span style={{ color: "var(--success)" }}> · en cours</span>}
