@@ -19,6 +19,8 @@ export async function proxy(request) {
   const session = await verifierJeton(jeton);
 
   if (!session) {
+    // Journal (Railway) : pourquoi on est renvoyé à la connexion
+    console.log(`[connexion] ${pathname} → /login : ${jeton ? "témoin de session refusé" : "aucun témoin de session"} · ${(request.headers.get("user-agent") || "").slice(0, 160)}`);
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return NextResponse.next();
