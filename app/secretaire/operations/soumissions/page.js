@@ -5,12 +5,15 @@ import { obtenirInfosEntreprise } from "@/lib/config";
 import EnTete from "../../../components/EnTete";
 import OperationsTabs from "../../../components/OperationsTabs";
 import FacturationPeriodes from "../../../components/FacturationPeriodes";
-import ResumeOperations from "../../../components/ResumeOperations";
 import SoumissionsListe from "./SoumissionsListe";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import { reparerEcrituresFacturesSoumissions } from "@/lib/soumissions";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 
-export default async function ListeSoumissions() {
+// Accueil des Soumissions : en-tête illustré (le bureau des estimés), choix
+// En attente / Acceptées / Toutes (?vue=attente|acceptees|toutes) et liste
+export default async function ListeSoumissions(props) {
+  const searchParams = await props.searchParams;
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "operations"))) redirect("/login");
   await reparerEcrituresFacturesSoumissions(session.nom);
@@ -48,10 +51,13 @@ export default async function ListeSoumissions() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <OperationsTabs />
-      <FacturationPeriodes />
-      <ResumeOperations />
-      <SoumissionsListe soumissions={soumissionsAvecFacture} comptesTresorerie={comptesTresorerie} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} nomEntreprise={nomEntreprise} />
+      <SoumissionsListe
+        soumissions={soumissionsAvecFacture} comptesTresorerie={comptesTresorerie} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} nomEntreprise={nomEntreprise}
+        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        vueInitiale={searchParams?.vue || "attente"}
+        entre={<><OperationsTabs bandeau={false} /><FacturationPeriodes /></>}
+      />
     </div>
   );
 }
