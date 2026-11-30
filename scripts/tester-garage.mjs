@@ -26,6 +26,7 @@ const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauR
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
+const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
 const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
@@ -648,6 +649,67 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(p(commandes[3], { reception: { n: 1, total: 45.99 } }), "4 pièces sur 6 reçues de Dometic ; 2 encore attendues · 1 réception (45,99 $ taxes incluses).");
     assert.equal(p(commandes[4], { reception: { n: 2, total: 114.98 } }), "Tout est reçu : 2 pièces de Atwood · 2 réceptions (114,98 $ taxes incluses).");
     assert.equal(p(commandes[5]), "Commande annulée chez Atwood.");
+  });
+}
+
+{
+  const jour = (j) => new Date(Date.UTC(2026, 10, 30) - j * 86400000);
+  const travaux = preparerHistorique([
+    { id: "1", bonId: "b1", description: "Changement d'huile et filtre", heures: 0.8, date: jour(5), marque: "Ford" },
+    { id: "2", bonId: "b2", description: "Chgt huile + filtre", heures: 1.0, date: jour(10), marque: "Ford" },
+    { id: "3", bonId: "b3", description: "Changement huile filtre", heures: 1.2, date: jour(20), marque: "Ford" },
+    { id: "4", bonId: "b4", description: "Changement d'huile et filtre", heures: 1.0, date: jour(30), marque: "Jayco" },
+    { id: "5", bonId: "b5", description: "Remplacement plaquettes de frein avant", heures: 1.5, date: jour(3), marque: "Ford" },
+    { id: "6", bonId: "b6", description: "Plaquettes frein AV", heures: 2.1, date: jour(40), marque: "Ford" },
+    { id: "7", bonId: "b7", description: "Remplacer batterie", heures: 0.4, date: jour(8), marque: "Ford" },
+    { id: "8", bonId: "b8", description: "Hivernisation VR", heures: 2, date: jour(60), marque: "Jayco" },
+    { id: "9", bonId: "b9", description: "Hivernisation roulotte", heures: 2.5, date: jour(61), marque: "Jayco" },
+    { id: "10", bonId: "b10", description: "Hivernisation", heures: 3, date: jour(62), marque: "Jayco" },
+    { id: "11", bonId: "b11", description: "Poinçon oublié", heures: 0.01, date: jour(1) }, // écarté : trop court
+    { id: "12", bonId: "b12", description: "Nettoyage", heures: 80, date: jour(1) }, // écarté : aberrant
+  ]);
+
+  test("barème : mots-clés et ressemblance", () => {
+    assert.deepEqual([...motsCles("Changement d'huile et filtre")], ["remplacer", "huile", "filtre"]);
+    assert.deepEqual([...motsCles("Chgt huile + filtre")], ["remplacer", "huile", "filtre"]);
+    assert.deepEqual([...motsCles("Plaquettes frein AV")], ["plaquette", "frein", "avant"]);
+    assert.ok(ressemblance(motsCles("Changement d'huile"), motsCles("Vidange huile")) >= 0.6);
+    assert.ok(ressemblance(motsCles("Hivernisation VR"), motsCles("Hivernisation roulotte")) >= 0.6);
+    assert.ok(ressemblance(motsCles("Remplacer batterie"), motsCles("Remplacer pneus")) < 0.6);
+    assert.equal(travaux.length, 10); // poinçon oublié et temps aberrant écartés
+  });
+
+  test("barème : temps estimé d'un travail", () => {
+    const e = estimerTemps("Changement huile et filtre", travaux);
+    assert.deepEqual([e.suffisant, e.n, e.mediane, e.bas, e.haut, e.propose], [true, 4, 1, 0.95, 1.05, 1]);
+    assert.equal(e.exemples[0].description, "Changement d'huile et filtre"); // le plus récent d'abord
+    // Sur ce véhicule : 3 Ford parmi les 4
+    assert.deepEqual(estimerTemps("Changement huile filtre", travaux, { marque: "ford" }).marque, { nom: "ford", n: 3, mediane: 1, propose: 1 });
+    // Le bon lui-même est écarté : il n'en reste que 3
+    assert.equal(estimerTemps("Changement huile filtre", travaux, { sauf: "b1" }).n, 3);
+    assert.deepEqual(estimerTemps("Plaquettes de frein avant", travaux), { suffisant: false, n: 2 });
+    assert.equal(estimerTemps("Installation d'un panneau solaire", travaux), null);
+    assert.equal(estimerTemps("", travaux), null);
+    assert.equal(estimerTemps("Hivernisation roulotte", travaux).propose, 2.5);
+  });
+
+  test("barème : types de travaux, lisibilité, écart", () => {
+    const types = typesDeTravaux(travaux);
+    assert.deepEqual(types.map((t) => [t.libelle, t.n, t.variantes]), [["Changement d'huile et filtre", 4, 3], ["Hivernisation", 3, 3]]);
+    assert.equal(heuresLisibles(0.5), "30 min");
+    assert.equal(heuresLisibles(1.25), "1,25 h");
+    assert.equal(heuresLisibles(1.06), "1,05 h");
+    assert.equal(heuresLisibles(0.9), "55 min");
+    assert.equal(fourchetteLisible(0.9, 1.06), "de 0,9 à 1,05 h");
+    assert.equal(fourchetteLisible(0.33, 0.6), "de 20 à 35 min");
+    assert.equal(fourchetteLisible(0.375, 0.45), "environ 25 min");
+    assert.equal(auQuart(0.1), 0.25);
+    assert.equal(auQuart(1.12), 1);
+    const e = estimerTemps("Changement huile et filtre", travaux);
+    assert.equal(ecartEstime(1, e), "proche");
+    assert.equal(ecartEstime(0.5, e), "bas");
+    assert.equal(ecartEstime(2, e), "haut");
+    assert.equal(ecartEstime(0, e), null);
   });
 }
 
