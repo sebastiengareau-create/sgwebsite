@@ -9,6 +9,7 @@ import { lignesAdresse } from "@/lib/adresse";
 import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { CLIENT } from "@/lib/client";
 import ConditionsGenerales from "@/app/components/ConditionsGenerales";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 export default async function BonDeCommande(props) {
   const params = await props.params;
@@ -18,7 +19,7 @@ export default async function BonDeCommande(props) {
 
   const bon = await prisma.bonTravail.findUnique({
     where: { id: params.id },
-    include: { client: true, vehicule: true, problemes: { orderBy: { id: "asc" } } },
+    include: { client: true, vehicule: true, problemes: { orderBy: ORDRE_TACHES } },
   });
   if (!bon) notFound();
 

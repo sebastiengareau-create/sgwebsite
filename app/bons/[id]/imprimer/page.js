@@ -17,6 +17,8 @@ import ConditionsGenerales from "@/app/components/ConditionsGenerales";
 import { separerPiecesSoumission, ligneDePieceSoumission, totauxLignesFixes } from "@/lib/piecesSoumission";
 import { nomPieceFacture } from "@/lib/numeroPieceFacture";
 import { argent } from "@/lib/format";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
+
 function fmtHeures(h) {
   const heures = Math.floor(h);
   const min = Math.round((h - heures) * 60);
@@ -40,7 +42,7 @@ export default async function ImprimerBon(props) {
       include: {
         client: true,
         vehicule: true,
-        problemes: { orderBy: { id: "asc" }, include: { photos: CLIENT.photosTachesImprimees, pieces: { include: { piece: true } }, entreesTemps: true } },
+        problemes: { orderBy: ORDRE_TACHES, include: { photos: CLIENT.photosTachesImprimees, pieces: { include: { piece: true } }, entreesTemps: true } },
         facture: { include: { paiements: { select: { montant: true, modePaiement: true, depot: { select: { id: true } } } } } },
         depots: { select: { montant: true } },
       },

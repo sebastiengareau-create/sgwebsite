@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { envoyerPhotosTaches } from "@/lib/avisClient";
 import { CLIENT } from "@/lib/client";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 // Envoie au client, par courriel, les photos prises pendant les tâches du bon
 // (profil envoiPhotosCourriel) — au choix, depuis un bon facturé ou non.
@@ -22,7 +23,7 @@ export async function POST(request, props) {
     include: {
       client: true,
       vehicule: true,
-      problemes: { orderBy: { id: "asc" }, include: { photos: { orderBy: { ajouteeLe: "asc" } } } },
+      problemes: { orderBy: ORDRE_TACHES, include: { photos: { orderBy: { ajouteeLe: "asc" } } } },
     },
   });
   if (!bon) return NextResponse.json({ erreur: "Bon introuvable." }, { status: 404 });

@@ -25,6 +25,7 @@ const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
+const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -546,6 +547,32 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.map((x) => x.court)])), { J30: ["001"], J60: ["002"], J90: ["003"], PLUS: ["004"] });
     assert.deepEqual([f.J60[0].client, f.J60[0].solde, f.J60[0].jours, f.J60[0].partiel, f.J60[0].bonId], ["002", 150, 45, true, "b002"]);
     assert.equal(t(f.J60[0].texte), "Facture F-2026-002 · 002 Roy · solde 150,00 $ · émise il y a 45 jours · paiement partiel");
+  });
+}
+
+{
+  test("ordre des tâches : monter et descendre", () => {
+    const ids = ["a", "b", "c"];
+    assert.deepEqual(deplacerTache(ids, "c", -1), ["a", "c", "b"]);
+    assert.deepEqual(deplacerTache(ids, "a", 1), ["b", "a", "c"]);
+    assert.equal(deplacerTache(ids, "a", -1), ids); // déjà en haut
+    assert.equal(deplacerTache(ids, "c", 1), ids); // déjà en bas
+    assert.equal(deplacerTache(ids, "z", 1), ids);
+    assert.deepEqual(ids, ["a", "b", "c"]); // liste d'origine intacte
+    assert.deepEqual(ORDRE_TACHES, [{ ordre: { sort: "asc", nulls: "last" } }, { id: "asc" }]);
+  });
+
+  test("ordre des tâches : les lignes de pièces gardent leur place", () => {
+    const estTache = (id) => id.startsWith("t");
+    assert.deepEqual(ordreDesLignes(["p1", "t1", "t2", "p2", "t3"], ["t3", "t1", "t2"], estTache),
+      [{ id: "p1", ordre: 1 }, { id: "t3", ordre: 2 }, { id: "t1", ordre: 3 }, { id: "p2", ordre: 4 }, { id: "t2", ordre: 5 }]);
+    // Numéros qui se suivent : 1, 2, 3…
+    assert.deepEqual(ordreDesLignes(["t1", "t2"], ["t2", "t1"], estTache).map((l) => l.ordre), [1, 2]);
+    // Liste qui ne correspond plus aux tâches du bon : refusée
+    assert.equal(ordreDesLignes(["t1", "t2"], ["t1"], estTache), null);
+    assert.equal(ordreDesLignes(["t1", "t2"], ["t1", "t1"], estTache), null);
+    assert.equal(ordreDesLignes(["t1", "t2"], ["t1", "t9"], estTache), null);
+    assert.equal(ordreDesLignes(["t1", "p1"], ["t1", "p1"], estTache), null);
   });
 }
 

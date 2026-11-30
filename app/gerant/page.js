@@ -15,6 +15,7 @@ import { totalAvantTaxesBon } from "@/lib/totalBon";
 import { argent } from "@/lib/format";
 import { NIVEAUX, niveauHorodateur } from "./niveaux";
 import { TEINTES, CarteChiffre, Pastille, TitrePanneau, stylePanneau } from "../components/StyleSection";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 const NOMS_MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 const NOMS_MOIS_COURT = ["Jan.", "Fév.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
@@ -136,7 +137,7 @@ export default async function EspaceGerant(props) {
     prisma.piece.findMany({ where: { actif: true, estKit: false }, select: { qte: true, qteMin: true } }),
     prisma.entreeTemps.findMany({
       where: { fin: null },
-      include: { employe: true, probleme: { include: { bon: { include: { client: true, problemes: { orderBy: { id: "asc" } } } } } } },
+      include: { employe: true, probleme: { include: { bon: { include: { client: true, problemes: { orderBy: ORDRE_TACHES } } } } } },
       orderBy: { debut: "asc" },
     }),
     prisma.entreeTempsInterne.findMany({

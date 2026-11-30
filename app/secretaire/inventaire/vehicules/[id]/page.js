@@ -8,6 +8,7 @@ import EnTete from "../../../../components/EnTete";
 import VehiculeVenteDetailClient from "./VehiculeVenteDetailClient";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../../components/NavigationFiches";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 export default async function DetailVehiculeVente(props) {
   const params = await props.params;
@@ -20,7 +21,7 @@ export default async function DetailVehiculeVente(props) {
     include: {
       vehicule: true,
       bons: {
-        include: { facture: true, problemes: { select: { description: true }, orderBy: { id: "asc" } } },
+        include: { facture: true, problemes: { select: { description: true }, orderBy: ORDRE_TACHES } },
         orderBy: { creeLe: "asc" },
       },
       factureVente: { include: { client: true, compteTresorerie: true } },

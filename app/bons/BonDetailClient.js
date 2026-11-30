@@ -22,6 +22,7 @@ import { montantEscompte, libelleEscompte } from "@/lib/escompte";
 import { heuresFacturablesTache, tacheAuForfait, libelleContenuKit } from "@/lib/kits";
 import TableauRentabilite from "@/app/components/TableauRentabilite";
 import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces } from "@/lib/piecesSoumission";
+import { deplacerTache as deplacerDansListe } from "@/lib/ordreTaches";
 import { nomClientBon } from "@/lib/nomClient";
 import { ResultatPourBon } from "../components/ResultatsRecherchePieces";
 import PiecesACommander from "./PiecesACommander";
@@ -89,6 +90,14 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   const vehiculeRecherchable = !!bon.vehicule && !!(bon.vehicule.niv || (bon.vehicule.marque && bon.vehicule.modele));
   const [nouveauProbleme, setNouveauProbleme] = useState("");
   const [enCours, setEnCours] = useState(false);
+  // Ordre des tâches refait à la main (▲ ▼) : montré tout de suite, puis
+  // enregistré (PUT …/problemes) un déplacement à la fois, dans l'ordre des
+  // clics ; la page relue remplace cet ordre local
+  const [ordreLocal, setOrdreLocal] = useState(null);
+  const [erreurOrdre, setErreurOrdre] = useState("");
+  const fileOrdre = useRef(Promise.resolve());
+  const ordresEnAttente = useRef(0);
+  useEffect(() => setOrdreLocal(null), [bon.problemes]);
 
   // Un bon facturé est figé — plus rien n'est modifiable dessus (tâches,
   // pièces, temps, photos, poste). Seul "Annuler la facture" le débloque.
@@ -98,7 +107,10 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   const chronoActif = chronosEnMarche.length > 0;
   const nomsAuTravail = [...new Set(chronosEnMarche.map((t) => t.employe?.nom).filter(Boolean))];
   // Pièces d'une soumission facturée (lignes fixes) : section à part, au début
-  const { pieces: piecesSoumission, taches: tachesAffichees } = separerPiecesSoumission(bon.problemes);
+  const { pieces: piecesSoumission, taches: tachesDuBon } = separerPiecesSoumission(bon.problemes);
+  const tachesAffichees = ordreLocal
+    ? ordreLocal.map((id) => tachesDuBon.find((pr) => pr.id === id)).filter(Boolean)
+    : tachesDuBon;
   const piecesDesTaches = tachesAffichees.flatMap((pr) => pr.pieces);
   // Pièce commandée pas encore reçue : le bon ne se facture pas avant
   const aDesPiecesBo = piecesBo(bon).length > 0;
@@ -326,6 +338,28 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
     setNouveauProbleme("");
   }
 
+  function deplacerTache(problemeId, sens) {
+    const ids = deplacerDansListe(tachesAffichees.map((pr) => pr.id), problemeId, sens);
+    setOrdreLocal(ids);
+    setErreurOrdre("");
+    ordresEnAttente.current += 1;
+    fileOrdre.current = fileOrdre.current.then(async () => {
+      const res = await fetch(`/api/bons/${bon.id}/problemes`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ taches: ids }),
+      }).catch(() => null);
+      if (!res?.ok) {
+        const data = await res?.json().catch(() => ({}));
+        setErreurOrdre(data?.erreur || "Le nouvel ordre des tâches n'a pas été enregistré.");
+        setOrdreLocal(null);
+      }
+      // Page relue une fois le dernier déplacement enregistré
+      ordresEnAttente.current -= 1;
+      if (ordresEnAttente.current === 0) router.refresh();
+    });
+  }
+
   async function supprimerProbleme(problemeId) {
     await appel(`/api/bons/${bon.id}/problemes/${problemeId}`, { method: "DELETE" });
   }
@@ -423,6 +457,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         </TitreGroupe>
       </div>
 
+      {erreurOrdre && <p role="alert" style={{ fontSize: 12.5, color: "var(--danger)", margin: "0 0 8px" }}>{erreurOrdre}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {tachesAffichees.map((pr, idx) => (
           <LigneTache
@@ -443,6 +478,9 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
             moi={moi}
             verrouille={factureExiste}
             peutSupprimer={peutModifier && !factureExiste && tachesAffichees.length > 1}
+            onMonter={peutModifier && !factureExiste && idx > 0 ? () => deplacerTache(pr.id, -1) : null}
+            onDescendre={peutModifier && !factureExiste && idx < tachesAffichees.length - 1 ? () => deplacerTache(pr.id, 1) : null}
+            deplacable={peutModifier && !factureExiste && tachesAffichees.length > 1}
             onSupprimer={() => {
               if (pr.pieces.length > 0 && !window.confirm(`Supprimer la tâche « ${pr.description} » ? Ses pièces retourneront en stock.`)) return;
               supprimerProbleme(pr.id);
@@ -976,7 +1014,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   );
 }
 
-function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutCommander, employes, postesRevenu, peutModifier, peutPoinconner, comptoir = false, piecesEnHaut = CLIENT.piecesEnHautDuBon, estGerant, moi, verrouille, peutSupprimer, onSupprimer, onRechercherPieces, onRafraichir }) {
+function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutCommander, employes, postesRevenu, peutModifier, peutPoinconner, comptoir = false, piecesEnHaut = CLIENT.piecesEnHautDuBon, estGerant, moi, verrouille, peutSupprimer, onSupprimer, onMonter = null, onDescendre = null, deplacable = false, onRechercherPieces, onRafraichir }) {
   const [erreurPhoto, setErreurPhoto] = useState("");
   const [envoiPhoto, setEnvoiPhoto] = useState(false);
   const [suppressionPhoto, setSuppressionPhoto] = useState(null); // id de la photo en cours de suppression
@@ -1210,7 +1248,17 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
             </span>
           </span>
         )}
-        {peutSupprimer && <button onClick={onSupprimer} style={boutonTexte}>✕</button>}
+        {(deplacable || peutSupprimer) && (
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+            {deplacable && (
+              <>
+                <button type="button" onClick={onMonter || undefined} disabled={!onMonter} aria-label="Monter la tâche" title="Monter" style={boutonOrdre(!!onMonter)}>▲</button>
+                <button type="button" onClick={onDescendre || undefined} disabled={!onDescendre} aria-label="Descendre la tâche" title="Descendre" style={boutonOrdre(!!onDescendre)}>▼</button>
+              </>
+            )}
+            {peutSupprimer && <button onClick={onSupprimer} style={boutonTexte}>✕</button>}
+          </div>
+        )}
       </div>
       {erreurNom && <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 4 }}>{erreurNom}</p>}
 
@@ -2718,6 +2766,12 @@ const boutonAjout = {
 const boutonTexte = {
   background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13,
 };
+// Flèches ▲ ▼ d'une tâche (ordre du bon) — assez grandes pour le doigt
+const boutonOrdre = (actif) => ({
+  width: 32, height: 32, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)",
+  color: actif ? "var(--accent-ombre)" : "var(--border)", cursor: actif ? "pointer" : "default",
+  fontSize: 12, lineHeight: 1, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center",
+});
 const etiquetteChamp = { display: "block", fontSize: 10, color: "var(--text-muted)", marginBottom: 3 };
 const champPetit = {
   width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid var(--border)",

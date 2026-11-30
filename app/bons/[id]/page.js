@@ -18,6 +18,7 @@ import { resumeGrilles } from "@/lib/grillesInspection";
 import EnTete from "../../components/EnTete";
 import BonDetailClient from "../BonDetailClient";
 import { momentQuebec } from "@/lib/immobilierVisuel";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 export default async function DetailBonPage(props) {
   const params = await props.params;
@@ -39,7 +40,7 @@ export default async function DetailBonPage(props) {
         // Positions seulement : les images se chargent sur demande
         photosArrivee: CLIENT.photosArrivee ? { select: { id: true, position: true, ajouteeLe: true } } : false,
         problemes: {
-          orderBy: { id: "asc" },
+          orderBy: ORDRE_TACHES,
           include: {
             // Sans les images : chacune se charge à part (GET …/photos/[photoId])
             photos: { select: { id: true } },

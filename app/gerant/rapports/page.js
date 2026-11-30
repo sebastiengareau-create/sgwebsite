@@ -9,6 +9,7 @@ import EnTete from "../../components/EnTete";
 import RapportsClient from "./RapportsClient";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { obtenirInfosEntreprise } from "@/lib/config";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 function dureeHeures(debutISO, finISO) {
   return (new Date(finISO) - new Date(debutISO)) / 3600000;
@@ -46,7 +47,7 @@ export default async function RapportJournalier(props) {
       where: { debut: { gte: debutJour, lte: finJour } },
       include: {
         employe: { select: { id: true, nom: true } },
-        probleme: { include: { bon: { include: { client: { select: { nom: true } }, problemes: { orderBy: { id: "asc" } } } } } },
+        probleme: { include: { bon: { include: { client: { select: { nom: true } }, problemes: { orderBy: ORDRE_TACHES } } } } },
       },
       orderBy: { debut: "asc" },
     }),

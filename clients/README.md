@@ -578,7 +578,12 @@ on décide quand et à qui une modification s'applique.
   la cour avec sa pastille ; les étapes du bon (En attente, En cours, Prêt —
   client avisé —, Facturé ; pastille qui bat quand un chrono tourne) et ses
   chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
-  solde). Le comptoir garde sa fiche sobre.
+  solde). Le comptoir garde sa fiche sobre. **Ordre des tâches** : flèches
+  ▲ ▼ sur chaque tâche tant que le bon n'est pas facturé — le numéro est la
+  place de la tâche, il se suit donc tout seul (1, 2, 3…), et l'ordre est le
+  même à l'horodateur, à l'impression, sur la facture et au portail
+  (`Probleme.ordre`, `ORDRE_TACHES`, `lib/ordreTaches.js`, vérifié par
+  `npm run test:garage` ; une tâche ajoutée arrive à la fin).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
   tête, le **bureau des estimés** sous le ciel du moment
   (`TableauSoumissions.js`, `lib/soumissionsVisuel.js`, vérifié par
