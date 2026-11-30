@@ -449,6 +449,9 @@ model Probleme {
   defectueuse         Boolean         @default(false)
   retourPieceId       String?
   retourPiece         Piece?          @relation("RetoursHorsInventaire", fields: [retourPieceId], references: [id], onDelete: NoAction)
+  // Place de la tâche sur le bon (lib/ordreTaches.js), refaite à la main
+  // depuis la fiche du bon ; vide : ordre de création, après les autres
+  ordre               Int?
   bonId               String
   bon                 BonTravail      @relation(fields: [bonId], references: [id], onDelete: Cascade)
   photos              Photo[]

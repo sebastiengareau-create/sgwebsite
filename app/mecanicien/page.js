@@ -22,6 +22,7 @@ import { VARIANTE_SECTEUR } from "../components/BandeauSection";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { Icone, TEINTES, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau, Avatar } from "../components/StyleSection";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 const VIOLET = "#9A7FC7"; // bons à venir (planifiés plus tard)
 
@@ -54,7 +55,7 @@ export default async function EspaceMecanicien() {
     include: {
       client: true,
       vehicule: true,
-      problemes: { where: TACHES_SEULEMENT, orderBy: { id: "asc" }, include: { entreesTemps: { include: { employe: true } }, _count: { select: { photos: true } } } },
+      problemes: { where: TACHES_SEULEMENT, orderBy: ORDRE_TACHES, include: { entreesTemps: { include: { employe: true } }, _count: { select: { photos: true } } } },
     },
     orderBy: { creeLe: "desc" },
   }), prisma.tacheInterne.findMany({

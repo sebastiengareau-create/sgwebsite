@@ -9,6 +9,7 @@ import { CarteChiffre } from "../../components/StyleSection";
 import EnvoisClient from "./EnvoisClient";
 import CarteSuivi from "./CarteSuivi";
 import { TACHES_SEULEMENT } from "@/lib/piecesSoumission";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 export default async function JobsEnDeplacement(props) {
   const searchParams = await props.searchParams;
@@ -25,7 +26,7 @@ export default async function JobsEnDeplacement(props) {
         id: true, numero: true, datePrevue: true,
         client: { select: { nom: true, adresse: true, ville: true } },
         vehicule: { select: { annee: true, marque: true, modele: true } },
-        problemes: { where: TACHES_SEULEMENT, orderBy: { id: "asc" }, select: { description: true } },
+        problemes: { where: TACHES_SEULEMENT, orderBy: ORDRE_TACHES, select: { description: true } },
       },
       orderBy: { creeLe: "desc" },
     }),

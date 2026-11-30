@@ -9,6 +9,7 @@ import { courrielConfigure, courrielValide, envoyerDocumentPdf } from "@/lib/cou
 import { argent } from "@/lib/format";
 import { soldeFacture } from "@/lib/paiementsFactures";
 import { assurerLienPaiement, paiementEnLigneActif } from "@/lib/paiementEnLigne";
+import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 // Envoie au client, en PDF joint, la facture du bon — ou, tant qu'il n'est
 // pas facturé, le bon de commande (aperçu des travaux et du total estimé,
@@ -31,7 +32,7 @@ export async function POST(request, props) {
       facture: { include: { paiements: { select: { montant: true, modePaiement: true, depot: { select: { id: true } } } } } },
       depots: { select: { montant: true } },
       problemes: {
-        orderBy: { id: "asc" },
+        orderBy: ORDRE_TACHES,
         include: { pieces: { include: { piece: true } }, entreesTemps: { include: { employe: true } } },
       },
     },
