@@ -111,7 +111,23 @@ on décide quand et à qui une modification s'applique.
   travail en PDF pour les dossiers (`lib/pdfReleveEmploi.js`)),
   Jobs en déplacement, **Productivité par employés** (rapport de
   productivité et rentabilité par employé, actif par défaut,
-  `lib/productivite.js`), **Élevage** (troupeau de bœuf wagyu, découpe et vente
+  `lib/productivite.js` ; rapport journalier `/gerant/rapports` : en tête,
+  le **tableau de production** de l'atelier sous le ciel du moment
+  (`TableauProduction.js`, `lib/productiviteVisuel.js`, vérifié par
+  `npm run test:garage`) — une colonne par employé, sa jauge du ratio de
+  présence (bons et tâches internes ÷ heures du jour : verte dès 90 %,
+  ambre dès 75 %, rouge en dessous, ligne pointillée des 90 %), ce qu'il a
+  rapporté, et lui-même devant (personnages des Employés, point vert s'il
+  poinçonne, pâle s'il est absent), un clic montre sa carte ; phrase et
+  puces (présents, au travail, heures sur les bons, rapporté, marge,
+  poinçons oubliés), jauge de la présence de l'équipe ; barre du jour
+  (veille, date, lendemain, Rentabilité par période), quatre chiffres
+  (revenu, coût, marge, présence de l'équipe), puis une carte par employé,
+  les présents d'abord : avatar à la couleur de son rôle, **journée
+  répartie** (sur les bons, tâches internes, non poinçonné), coût, revenu
+  et marge en cases, frise et poinçons ; seuls l'identifiant, le nom et le
+  rôle des employés vont à la page — jamais leur salaire ni leur date de
+  naissance), **Élevage** (troupeau de bœuf wagyu, découpe et vente
   de viande, registre de soins avec délai de retrait, saillies, vêlages et lignée
   avec alerte de consanguinité, courbe de poids et gain visé, date d'abattage prévue selon le poids visé, boucle ATQ validée, déplacements et
   registre à déclarer à Agri-Traçabilité Québec (`lib/registreElevage.js`),
