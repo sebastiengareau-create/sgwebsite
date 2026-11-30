@@ -10,6 +10,8 @@ import CommandeDetailClient from "./CommandeDetailClient";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../../components/NavigationFiches";
 import { CLIENT } from "@/lib/client";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 
 export default async function DetailCommande(props) {
   const params = await props.params;
@@ -27,7 +29,7 @@ export default async function DetailCommande(props) {
   });
   if (!commande) notFound();
 
-  const [pieces, fournisseurs, parametres, enCommande, ventes, peutVoirDepenses, configPartsTech, sessionsPartsTech] = await Promise.all([
+  const [pieces, fournisseurs, parametres, enCommande, ventes, peutVoirDepenses, configPartsTech, sessionsPartsTech, entreprise] = await Promise.all([
     prisma.piece.findMany({
       where: { actif: true, estKit: false },
       include: { fournisseurs: { include: { fournisseur: { select: { nom: true } } } } },
@@ -42,6 +44,7 @@ export default async function DetailCommande(props) {
     // Paniers PartsTech reçus pas encore ajoutés, et la session d'où l'on
     // revient (?partstech=<id>) si son panier n'est pas encore arrivé
     prisma.sessionPartsTech.findMany({ where: { commandeId: commande.id, importeLe: null }, orderBy: { creeLe: "asc" } }),
+    obtenirInfosEntreprise(),
   ]);
   const paniersPartsTech = sessionsPartsTech.filter((s) => s.recuLe && s.panier).map((s) => ({ id: s.id, panier: s.panier, recuLe: s.recuLe }));
   const attentePanierPartsTech = sessionsPartsTech.some((s) => s.id === searchParams?.partstech && !s.recuLe);
@@ -67,6 +70,9 @@ export default async function DetailCommande(props) {
         partstech={CLIENT.partstech ? configPartsTech : null}
         paniersPartsTech={paniersPartsTech}
         attentePanierPartsTech={attentePanierPartsTech}
+        // En-tête illustré : ciel du moment au Québec
+        visuel={momentQuebec()}
+        nomEntreprise={entreprise.nomEntreprise}
       />
       <NavigationFiches cle="commandes" idCourant={commande.id} base="/secretaire/inventaire/commandes" voisinsParDefaut={voisinsFiche(ordre.map((c) => c.id), commande.id)} />
     </div>
