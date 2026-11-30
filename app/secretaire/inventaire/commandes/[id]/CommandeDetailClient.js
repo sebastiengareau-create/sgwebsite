@@ -1,27 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ScannerCodeBarres from "../../../../components/ScannerCodeBarres";
 import RecherchePieces from "../../../../components/RecherchePieces";
 import { ResultatPourCommande } from "../../../../components/ResultatsRecherchePieces";
 import { BoutonPartsTech, PanierPartsTech, AttentePanierPartsTech } from "./PartsTech";
-import { STATUTS_COMMANDE, resteARecevoir } from "@/lib/commandesFournisseurs";
+import { resteARecevoir } from "@/lib/commandesFournisseurs";
 import { suggestionReappro } from "@/lib/reapprovisionnement";
 import { trouverPieceParScan, pieceCorrespond } from "@/lib/codesBarres";
 import { fournisseurPropose } from "@/lib/recherchePieces";
 import { argent } from "@/lib/format";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "../../../../components/StyleSection";
+import HeroRue from "../../../../components/HeroRue";
+import LivraisonCommande from "./LivraisonCommande";
+import { ETATS_COMMANDE, COULEUR_RELANCE, etapesCommande, phraseCommande, aRelancer, texteDepuis } from "@/lib/commandesVisuel";
 
 const dateFr = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 const aujourdhui = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const arrondi = (n) => Math.round(n * 100) / 100;
 const fmt = (n) => `${argent(n)}`;
 
-export default function CommandeDetailClient({ commande, pieces, fournisseurs, enCommande, ventes = { venduParPiece: {}, jours: 90 }, tpsTaux, tvqTaux, peutVoirDepenses, sitesPieces, partstech = null, paniersPartsTech = [], attentePanierPartsTech = false }) {
+export default function CommandeDetailClient({ commande, pieces, fournisseurs, enCommande, ventes = { venduParPiece: {}, jours: 90 }, tpsTaux, tvqTaux, peutVoirDepenses, sitesPieces, partstech = null, paniersPartsTech = [], attentePanierPartsTech = false, visuel = null, nomEntreprise = "" }) {
   const router = useRouter();
-  const statut = STATUTS_COMMANDE[commande.statut] || { label: commande.statut, couleur: "var(--text)" };
+  const refActions = useRef(null);
   const dejaRecue = commande.lignes.some((l) => l.qteRecue > 0);
   const modifiable = ["BROUILLON", "ENVOYEE"].includes(commande.statut) && !dejaRecue;
   const peutRecevoir = ["BROUILLON", "ENVOYEE", "RECUE_PARTIELLE"].includes(commande.statut) && commande.lignes.length > 0;
@@ -140,6 +143,22 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
   const unitesRecues = commande.lignes.reduce((n, l) => n + l.qteRecue, 0);
   const totalDepenses = commande.depenses.reduce((s, dep) => s + dep.montant, 0);
 
+  // En-tête illustré : puces, relance, et le camion qui mène à l'action
+  // (recevoir la marchandise ; brouillon : les boutons d'action)
+  const maintenant = new Date();
+  const relancer = aRelancer(commande, maintenant);
+  const puces = [
+    `📦 ${lignes.length} pièce${lignes.length > 1 ? "s" : ""} · ${nbUnites} unité${nbUnites > 1 ? "s" : ""}`,
+    `💵 ${fmt(total)} avant taxes`,
+    unitesRecues > 0 && `✅ ${unitesRecues} / ${unitesCommandees} reçues`,
+    commande.depenses.length > 0 && `🧾 ${commande.depenses.length} réception${commande.depenses.length > 1 ? "s" : ""} (${fmt(totalDepenses)})`,
+    relancer && "⏰ À relancer",
+    `🕒 ${texteDepuis(commande, maintenant)}${commande.creePar ? ` · ${commande.creePar}` : ""}`,
+  ].filter(Boolean);
+  const actionCamion = peutRecevoir && !modifie && commande.statut !== "BROUILLON"
+    ? () => setModeReception(true)
+    : commande.statut === "BROUILLON" ? () => refActions.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : null;
+
   // Actions selon le statut — rangées en grille symétrique
   const actions = [
     { cle: "pdf", icone: "document", label: "Bon de commande (PDF)", onClick: ouvrirPdf },
@@ -158,48 +177,45 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
     <div className="conteneur-page">
       <Link href="/secretaire/inventaire/commandes" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux commandes de pièces</Link>
 
-      {/* Carte de la commande */}
-      <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: "20px 20px 20px 24px", marginTop: 10, marginBottom: 14 }}>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: statut.couleur }} />
-        <span style={{ position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: statut.couleur, opacity: 0.08 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Icone nom="panier" taille={28} couleur={TEINTES.ambre.couleur} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.01em" }}>Commande {commande.numero}</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
-              Créée le {dateFr(commande.creeLe)}{commande.creePar ? ` par ${commande.creePar}` : ""}
-              {commande.dateEnvoi && ` · passée le ${dateFr(commande.dateEnvoi)}`}
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-              <Pastille couleur={statut.couleur} fond="var(--surface-alt)">{statut.label}</Pastille>
-              <Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>{commande.fournisseur.nom}</Pastille>
-            </div>
-          </div>
+      {visuel ? (
+        <div style={{ marginTop: 8, marginBottom: 14 }}>
+          <HeroRue
+            visuel={visuel} badge={`🛒 COMMANDE DE PIÈCES · ${commande.fournisseur.nom.toUpperCase()}`}
+            titre={`Commande ${commande.numero}`}
+            phrase={phraseCommande(commande, { reception: { n: commande.depenses.length, total: totalDepenses }, maintenant })}
+            puces={puces}
+            scene={<LivraisonCommande commande={commande} visuel={visuel} nomEntreprise={nomEntreprise} onCamion={actionCamion} />}
+          >
+            <RubanEtapes statut={commande.statut} relancer={relancer} />
+          </HeroRue>
         </div>
-        {commande.statut === "BROUILLON" && !dejaRecue && (
-          <div style={{ position: "relative", marginTop: 14 }}>
-            <label style={labelStyle}>Fournisseur</label>
-            <select value={commande.fournisseurId} onChange={(e) => changerFournisseur(e.target.value)} disabled={enCours} style={{ ...champStyle, marginBottom: 0 }}>
-              {listeFournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
-            </select>
-            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Changer de fournisseur reprend ses numéros et ses derniers prix pour chaque pièce.</p>
-          </div>
-        )}
-      </div>
+      ) : (
+        <div style={{ fontSize: 21, fontWeight: 800, margin: "10px 0 14px" }}>Commande {commande.numero} · {commande.fournisseur.nom}</div>
+      )}
+
+      {commande.statut === "BROUILLON" && !dejaRecue && (
+        <div style={{ ...stylePanneau, marginBottom: 14 }}>
+          <TitrePanneau icone="immeuble" teinte={TEINTES.bleu} titre="Fournisseur" sousTitre="Changer de fournisseur reprend ses numéros et ses derniers prix pour chaque pièce." />
+          <select value={commande.fournisseurId} onChange={(e) => changerFournisseur(e.target.value)} disabled={enCours} aria-label="Fournisseur de la commande" style={{ ...champStyle, marginBottom: 0 }}>
+            {listeFournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
+          </select>
+        </div>
+      )}
 
       {erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "pre-line" }}>{erreur}</p>}
 
-      <div className="grille-trois" style={{ marginBottom: 20 }}>
-        <CarteChiffre titre="Pièces" montant={String(lignes.length)} teinte="var(--bleu)" note={`${nbUnites} unité${nbUnites !== 1 ? "s" : ""} commandée${nbUnites !== 1 ? "s" : ""}`} />
-        <CarteChiffre titre="Total estimé" montant={fmt(total)} teinte="var(--accent)" note="Avant taxes" />
-        <CarteChiffre
-          titre="Reçu" montant={`${unitesRecues} / ${unitesCommandees}`}
-          couleur={unitesCommandees > 0 && unitesRecues >= unitesCommandees ? "var(--success)" : "var(--text)"} teinte="var(--success)"
-          note={commande.depenses.length > 0 ? `${commande.depenses.length} facture${commande.depenses.length > 1 ? "s" : ""} · ${fmt(totalDepenses)}` : "Aucune réception encore"}
-        />
-      </div>
+      {/* Sans en-tête illustré : les chiffres en cases (sinon dans les puces) */}
+      {!visuel && (
+        <div className="grille-trois" style={{ marginBottom: 20 }}>
+          <CarteChiffre titre="Pièces" montant={String(lignes.length)} teinte="var(--bleu)" note={`${nbUnites} unité${nbUnites !== 1 ? "s" : ""} commandée${nbUnites !== 1 ? "s" : ""}`} />
+          <CarteChiffre titre="Total estimé" montant={fmt(total)} teinte="var(--accent)" note="Avant taxes" />
+          <CarteChiffre
+            titre="Reçu" montant={`${unitesRecues} / ${unitesCommandees}`}
+            couleur={unitesCommandees > 0 && unitesRecues >= unitesCommandees ? "var(--success)" : "var(--text)"} teinte="var(--success)"
+            note={commande.depenses.length > 0 ? `${commande.depenses.length} facture${commande.depenses.length > 1 ? "s" : ""} · ${fmt(totalDepenses)}` : "Aucune réception encore"}
+          />
+        </div>
+      )}
 
       {/* Un panier reçu reste affiché si la commande a été passée entre-temps :
           ses pièces iront alors au brouillon de leur fournisseur */}
@@ -288,7 +304,7 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
             </button>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${colonnesActions}, 1fr)`, gap: 8, marginBottom: 16 }}>
+          <div ref={refActions} style={{ display: "grid", gridTemplateColumns: `repeat(${colonnesActions}, 1fr)`, gap: 8, marginBottom: 16, scrollMarginTop: 90 }}>
             {actions.map((a, i) => (
               <BoutonAction
                 key={a.cle} icone={a.icone} onClick={a.onClick} disabled={enCours || a.desactive}
@@ -331,6 +347,33 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
         </div>
       )}
     </div>
+  );
+}
+
+// Ruban des étapes de la commande, dans l'en-tête : faites ✓, l'actuelle
+// pleine à la couleur de l'état (orange à relancer), les suivantes pâles
+function RubanEtapes({ statut, relancer }) {
+  const etapes = etapesCommande(statut);
+  return (
+    <ol aria-label="Étapes de la commande" style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, textShadow: "none" }}>
+      {etapes.map((e, i) => {
+        const couleur = e.etat === "actuel" ? (relancer ? COULEUR_RELANCE : ETATS_COMMANDE[e.cle].couleur) : null;
+        return (
+          <li key={e.cle} aria-current={e.etat === "actuel" ? "step" : undefined} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {i > 0 && <span aria-hidden="true" style={{ width: 14, height: 2, borderRadius: 2, background: e.etat === "a-venir" ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.85)" }} />}
+            <span style={{
+              display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 11px", borderRadius: 999, fontSize: 12.5, fontWeight: 800, whiteSpace: "nowrap",
+              background: couleur || (e.etat === "fait" ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.12)"),
+              color: couleur ? "#fff" : e.etat === "fait" ? "#2b2f36" : "rgba(255,255,255,0.75)",
+              border: `1px solid ${couleur ? "#fff" : "rgba(255,255,255,0.3)"}`,
+              boxShadow: couleur ? `0 4px 12px color-mix(in srgb, ${couleur} 45%, transparent)` : "none",
+            }}>
+              {e.etat === "fait" ? "✓" : e.etat === "actuel" ? ETATS_COMMANDE[e.cle].icone : "○"} {e.libelle}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

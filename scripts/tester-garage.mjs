@@ -26,7 +26,7 @@ const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauR
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
-const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande } = await import("../lib/commandesVisuel.js");
+const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -634,6 +634,20 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(q.enRoute[0].relancer, true);
     assert.equal(q.enRoute[0].court, "002");
     assert.equal(t(q.auQuai[0].texte), "CMD-004 · Dometic · Reçue en partie · 4 sur 6 pièces reçues · 60,00 $ · passée il y a 4 jours");
+  });
+
+  test("commande : étapes et phrase de la fiche", () => {
+    const etats = (s) => etapesCommande(s).map((e) => `${e.cle}:${e.etat}`).join(" ");
+    assert.equal(etats("ENVOYEE"), "BROUILLON:fait ENVOYEE:actuel RECUE_PARTIELLE:a-venir RECUE:a-venir");
+    assert.equal(etats("RECUE"), "BROUILLON:fait ENVOYEE:fait RECUE_PARTIELLE:fait RECUE:actuel");
+    assert.equal(etats("ANNULEE"), "BROUILLON:fait ANNULEE:actuel");
+    const p = (c, o = {}) => t(phraseCommande(c, { maintenant, ...o }));
+    assert.equal(p(commandes[0]), "Brouillon chez Pièces VR Plus : 2 pièces (20,00 $ avant taxes), à passer chez le fournisseur.");
+    assert.equal(p({ ...commandes[0], lignes: [] }), "Brouillon vide : ajoute les pièces à commander chez Pièces VR Plus.");
+    assert.equal(p(commandes[1]), "Passée chez Pièces VR Plus il y a 10 jours : 4 pièces attendues (100,00 $ avant taxes). À relancer : toujours pas reçue.");
+    assert.equal(p(commandes[3], { reception: { n: 1, total: 45.99 } }), "4 pièces sur 6 reçues de Dometic ; 2 encore attendues · 1 réception (45,99 $ taxes incluses).");
+    assert.equal(p(commandes[4], { reception: { n: 2, total: 114.98 } }), "Tout est reçu : 2 pièces de Atwood · 2 réceptions (114,98 $ taxes incluses).");
+    assert.equal(p(commandes[5]), "Commande annulée chez Atwood.");
   });
 }
 

@@ -773,6 +773,20 @@ on décide quand et à qui une modification s'applique.
   les autres vues) et les cartes : bande et fond de la couleur de l'état,
   entrepôt du fournisseur à sa couleur, depuis quand, pièces et lignes,
   barre des pièces reçues, total avant taxes ; deux colonnes au bureau.
+  **Fiche d'une commande** (`/secretaire/inventaire/commandes/<id>`) : en
+  tête, sous le ciel du moment (`LivraisonCommande.js`), l'entrepôt du
+  fournisseur à sa couleur, notre local et le camion du fournisseur là où
+  en est la commande — au quai du fournisseur (brouillon « À PASSER »), sur
+  la route (passée, « EN ROUTE · À RELANCER » après 7 jours), à notre porte
+  ouverte avec les boîtes reçues (« 4/6 REÇUES »), reparti avec les boîtes
+  chez nous ✓ (reçue), tampon « ANNULÉE » ; un clic sur le camion ouvre la
+  réception (passée ou reçue en partie) ou mène aux boutons (brouillon).
+  Titre « Commande CMD-… », phrase (`phraseCommande`), puces (pièces et
+  unités, total avant taxes, reçues, réceptions, à relancer, depuis quand)
+  et **ruban des étapes** (Brouillon, Passée, Reçue en partie, Reçue — ou
+  Annulée, `etapesCommande`) ; le choix du fournisseur d'un brouillon en
+  panneau ; le reste de la fiche (pièces, note, actions, réception,
+  factures) comme avant.
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur
