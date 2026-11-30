@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import LogoClient from "../components/LogoClient";
 import { SignatureKontrolshop } from "../components/LogoKontrolshop";
@@ -15,7 +15,14 @@ import { ACCROCHES } from "@/lib/sceneConnexion";
 // salutation, le nom de l'entreprise et une phrase d'accueil ; à droite, la
 // carte de connexion (mot de passe, puis code de la double vérification).
 // visuel : { moment, saison, mois, salutation, date, variante } (page.js)
-export default function LoginForm({ nomEntreprise, visuel }) {
+// dejaConnecte : { nom, accueil } si la session est encore valide (page.js)
+
+// Garde-fou : une page qui refuse l'accès renvoie ici même quand on est
+// connecté — un deuxième renvoi en moins de 15 secondes n'est pas refait.
+const CLE_RETOUR = "retour-connexion";
+const DELAI_RETOUR_MS = 15 * 1000;
+
+export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const deconnecteInactivite = searchParams.get("deconnecte") === "inactivite";
@@ -28,6 +35,18 @@ export default function LoginForm({ nomEntreprise, visuel }) {
   const [code, setCode] = useState("");
   const [memoriser, setMemoriser] = useState(true);
   const [voirMotDePasse, setVoirMotDePasse] = useState(false);
+  // Encore connecté : renvoyé tout seul dans l'appli, sauf si on en revient
+  // à l'instant (accès refusé) — le bouton « Continuer » reste alors offert
+  const [renvoi, setRenvoi] = useState(!!dejaConnecte);
+
+  useEffect(() => {
+    if (!dejaConnecte) return;
+    let dernier = 0;
+    try { dernier = Number(sessionStorage.getItem(CLE_RETOUR)) || 0; } catch {}
+    if (Date.now() - dernier < DELAI_RETOUR_MS) { setRenvoi(false); return; }
+    try { sessionStorage.setItem(CLE_RETOUR, String(Date.now())); } catch {}
+    window.location.replace(dejaConnecte.accueil);
+  }, [dejaConnecte]);
 
   function entrer(role) {
     router.push(accueilDuRole(role));
@@ -118,6 +137,11 @@ export default function LoginForm({ nomEntreprise, visuel }) {
       <h2 className="connexion-titre">Connexion</h2>
       <p className="connexion-sous">Content de te revoir !</p>
 
+      {dejaConnecte && (
+        <p className="connexion-avis">
+          {renvoi ? "Retour à l’appli…" : <>Tu es encore connecté{dejaConnecte.nom ? ` (${dejaConnecte.nom})` : ""}. <a href={dejaConnecte.accueil} style={{ fontWeight: 700, color: "inherit" }}>Continuer</a></>}
+        </p>
+      )}
       {deconnecteInactivite && (
         <p className="connexion-avis">Déconnecté après une période d&apos;inactivité.</p>
       )}
