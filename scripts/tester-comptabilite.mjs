@@ -19,6 +19,7 @@ const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
 const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
+const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
 const t = (texte) => texte.replace(/\u00a0/g, " ");
@@ -200,6 +201,61 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.deepEqual(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.map((x) => x.id)])), { RETARD: ["a"], SEMAINE: ["b", "c"], MOIS: ["d"], PLUS_TARD: ["e", "f"] });
     assert.equal(tt(e.RETARD[0].texte), "Pièces Rive-Sud · 500,00 $ · en retard de 5 jours · Facture a");
     assert.equal(e.PLUS_TARD[1].jours, null);
+  });
+}
+
+{
+  const lues = [
+    { ligne: 2, numero: "LF-3973", description: "Filtre à huile", coutant: "7,80 $", prixSuggere: "15.99", codeBarre: "0 12345 67890 5", marque: "Fleetguard" },
+    { ligne: 3, numero: "BP 1102", description: "Plaquettes avant", coutant: "$42.50", prixSuggere: "", codeBarre: "", marque: "" },
+    { ligne: 4, numero: "", description: "Ligne sans numéro", coutant: "3", prixSuggere: "", codeBarre: "", marque: "" },
+    { ligne: 5, numero: "AB-9", description: "Ancien prix", coutant: "-2", prixSuggere: "", codeBarre: "", marque: "" },
+    { ligne: 6, numero: "lf3973", description: "Filtre à huile (2e ligne)", coutant: "8,10", prixSuggere: "15,99", codeBarre: "", marque: "" },
+    { ligne: 7, numero: "PROP-20", description: "", coutant: "1 234,56", prixSuggere: "N/D", codeBarre: "", marque: "" },
+  ];
+
+  test("liste de prix : lecture des lignes", () => {
+    assert.equal(versNombre("1 234,56 $"), 1234.56);
+    assert.equal(versNombre("$1,234.56"), 1234.56);
+    assert.equal(versNombre("N/D"), null);
+    assert.equal(cleNumero("lf-3973"), "LF3973");
+    const { articles, ignores, doublons } = lireArticles(lues);
+    assert.deepEqual(articles.map((a) => [a.numero, a.coutant, a.prixSuggere]), [["lf3973", 8.1, 15.99], ["BP 1102", 42.5, null], ["PROP-20", 1234.56, null]]);
+    assert.equal(doublons, 1); // LF-3973 et lf3973 : la dernière ligne gagne
+    assert.deepEqual(ignores, [{ ligne: 4, raison: "sans numéro" }, { ligne: 5, raison: "coûtant négatif" }]);
+    assert.equal(articles[2].description, "PROP-20"); // sans description : le numéro
+    assert.equal(lireArticles([lues[0]]).articles[0].codeBarre, "012345678905");
+    assert.equal(lireArticles([{ ...lues[0], codeBarre: "12345678905" }]).articles[0].codeBarre, "012345678905"); // zéro mangé par Excel
+  });
+
+  test("liste de prix : ce qui change d'une liste à l'autre", () => {
+    const { articles } = lireArticles(lues);
+    const anciens = [
+      { numeroCle: "LF3973", numero: "LF-3973", description: "Filtre", coutant: 7.5 },
+      { numeroCle: "BP1102", numero: "BP1102", description: "Plaquettes", coutant: 45 },
+      { numeroCle: "OLD1", numero: "OLD-1", description: "Discontinué", coutant: 9 },
+    ];
+    const c = comparerCatalogue(articles, anciens);
+    assert.equal(c.nouveaux, 1); // PROP-20
+    assert.deepEqual(c.hausses, [{ numero: "lf3973", description: "Filtre à huile (2e ligne)", avant: 7.5, apres: 8.1, ecart: 8 }]);
+    assert.deepEqual(c.baisses.map((b) => [b.numero, b.ecart]), [["BP 1102", -5.6]]);
+    assert.deepEqual(c.retires, [{ numero: "OLD-1", description: "Discontinué" }]);
+  });
+
+  test("liste de prix : pièces de l'inventaire touchées et prix de vente", () => {
+    const { articles } = lireArticles(lues);
+    const pieces = [
+      { id: "p1", nom: "Filtre", numero: "INT-1", autresNumeros: [], codeBarre: null, lien: { id: "l1", numeroFournisseur: "LF 3973", coutant: 7.5 } }, // par son numéro chez le fournisseur
+      { id: "p2", nom: "Plaquettes", numero: "BP1102", autresNumeros: [], codeBarre: null, lien: null }, // par son numéro : nouveau lien
+      { id: "p3", nom: "Autre", numero: "ZZZ", autresNumeros: ["prop20"], codeBarre: null, lien: { id: "l3", numeroFournisseur: null, coutant: 1234.56 } }, // même coûtant : rien
+      { id: "p4", nom: "Inconnue", numero: "XYZ", autresNumeros: [], codeBarre: null, lien: null },
+    ];
+    assert.deepEqual(piecesTouchees(articles, pieces).map((p) => [p.pieceId, p.avant, p.apres, p.nouveauLien]), [["p1", 7.5, 8.1, false], ["p2", null, 42.5, true]]);
+    assert.equal(prixVenteArticle({ coutant: 8.1, prixSuggere: 15.99 }, 40), 15.99);
+    assert.equal(prixVenteArticle({ coutant: 6, prixSuggere: null }, 40), 10);
+    assert.equal(prixVenteArticle({ coutant: 6, prixSuggere: null }, null), null);
+    assert.deepEqual(filtreRecherche("lf-39"), { OR: [{ numeroCle: { contains: "LF39" } }, { AND: [{ description: { contains: "lf-39", mode: "insensitive" } }] }] });
+    assert.deepEqual(filtreRecherche("filtre huile").OR[1], { AND: [{ description: { contains: "filtre", mode: "insensitive" } }, { description: { contains: "huile", mode: "insensitive" } }] });
   });
 }
 

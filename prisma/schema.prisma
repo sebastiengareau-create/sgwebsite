@@ -776,6 +776,47 @@ model ComposantKit {
 // Une même pièce peut porter un numéro différent chez chaque fournisseur :
 // une seule fiche d'inventaire, et un lien par fournisseur avec son numéro
 // et son dernier prix (mis à jour à chaque réception).
+// Liste de prix d'un fournisseur (lib/catalogueFournisseur.js) : ses
+// articles importés d'un fichier Excel ou CSV, sans en faire des pièces
+// d'inventaire — cherchés depuis une commande en brouillon (ajoutés alors à
+// l'inventaire) et depuis les pièces hors inventaire d'un bon. Remplacée en
+// entier à chaque import. numeroCle : le numéro en majuscules sans espaces
+// ni tirets, pour retrouver « LF-3973 » en tapant « lf3973 ».
+model ArticleCatalogue {
+  id            String      @id @default(cuid())
+  fournisseurId String
+  fournisseur   Fournisseur @relation(fields: [fournisseurId], references: [id], onDelete: Cascade)
+  numero        String
+  numeroCle     String
+  description   String
+  coutant       Float? // prix net au garage, avant taxes
+  prixSuggere   Float? // prix de détail suggéré (PDSF), s'il est dans la liste
+  codeBarre     String?
+  marque        String?
+  majLe         DateTime    @default(now())
+
+  @@unique([fournisseurId, numeroCle])
+  @@index([numeroCle])
+}
+
+// Un import de liste de prix : quand, quel fichier, combien d'articles
+model ImportCatalogue {
+  id            String      @id @default(cuid())
+  fournisseurId String
+  fournisseur   Fournisseur @relation(fields: [fournisseurId], references: [id], onDelete: Cascade)
+  fichier       String
+  nbArticles    Int
+  nbNouveaux    Int         @default(0)
+  nbHausses     Int         @default(0)
+  nbBaisses     Int         @default(0)
+  nbRetires     Int         @default(0)
+  nbPiecesMaj   Int         @default(0) // coûtants mis à jour sur les pièces en inventaire
+  creePar       String?
+  creeLe        DateTime    @default(now())
+
+  @@index([fournisseurId])
+}
+
 model PieceFournisseur {
   id                String      @id @default(cuid())
   pieceId           String
@@ -1507,6 +1548,8 @@ model Fournisseur {
   depenses     Depense[]
   piecesDefaut Piece[] // articles d'inventaire dont c'est le fournisseur habituel
   pieces       PieceFournisseur[]
+  catalogue    ArticleCatalogue[] // sa liste de prix importée (lib/catalogueFournisseur.js)
+  importsCatalogue ImportCatalogue[]
   commandes    CommandeFournisseur[]
   reglesBancaires RegleBancaire[] // classements appris des transactions bancaires
   travauxCopro    TravailCopro[] // bons de travail de la copropriété confiés à ce fournisseur
