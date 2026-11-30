@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { quantitesEnCommande } from "@/lib/commandesFournisseurs";
 import { suggestionReappro, ventesRecentes } from "@/lib/reapprovisionnement";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { limitesMoisQuebec } from "@/lib/temps";
+import { cleMoisQuebec } from "@/lib/regroupementDates";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import EnTete from "../../../components/EnTete";
 import CommandesClient from "./CommandesClient";
 
@@ -11,7 +15,10 @@ export default async function CommandesFournisseurs(props) {
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "inventaire"))) redirect("/mecanicien");
 
-  const [commandes, fournisseurs, pieces, enCommande, { venduParPiece, jours }] = await Promise.all([
+  // Réceptions de ce mois-ci : une facture du fournisseur par réception
+  const [an, mois] = cleMoisQuebec(new Date()).split("-").map(Number);
+  const { debut, fin } = limitesMoisQuebec(an, mois);
+  const [commandes, fournisseurs, pieces, enCommande, { venduParPiece, jours }, recuesMois, entreprise] = await Promise.all([
     prisma.commandeFournisseur.findMany({
       include: { fournisseur: true, lignes: { select: { qteCommandee: true, qteRecue: true, coutUnitaire: true } } },
       orderBy: { creeLe: "desc" },
@@ -24,6 +31,8 @@ export default async function CommandesFournisseurs(props) {
     quantitesEnCommande(prisma, undefined, { avecBrouillons: true }),
     // Ventes des derniers mois (moins les retours) : le rythme de chaque pièce
     ventesRecentes(prisma),
+    prisma.depense.aggregate({ where: { commandeFournisseurId: { not: null }, creeLe: { gte: debut, lte: fin } }, _count: true, _sum: { montant: true } }),
+    obtenirInfosEntreprise(),
   ]);
 
   // Pièces à réapprovisionner : au seuil minimum ou sous lui, ou bientôt
@@ -52,6 +61,11 @@ export default async function CommandesFournisseurs(props) {
         suggestions={suggestions}
         joursVentes={jours}
         fournisseurInitial={typeof searchParams?.fournisseur === "string" ? searchParams.fournisseur : ""}
+        recuesMois={{ n: recuesMois._count, total: recuesMois._sum.montant || 0 }}
+        nomEntreprise={entreprise.nomEntreprise}
+        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        vueInitiale={typeof searchParams?.vue === "string" ? searchParams.vue : "encours"}
       />
     </div>
   );

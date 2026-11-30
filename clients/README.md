@@ -749,6 +749,30 @@ on décide quand et à qui une modification s'applique.
   minimum dont déjà en commande), puces et bouton « Voir les N sous le
   minimum ». Liste filtrée par rayon ou stock bas (puces à retirer),
   catégorie de chaque pièce dans sa couleur, pièce basse bordée de rouge.
+- **Commandes de pièces** (`/secretaire/inventaire/commandes`) : en tête, le
+  **quai de réception** de notre local sous le ciel du moment
+  (`QuaiReception.js`, `lib/commandesVisuel.js`, vérifié par
+  `npm run test:garage`) — sur la route, chaque commande passée roule vers
+  nous dans le camion à la couleur de son fournisseur (`couleurFournisseur`),
+  son numéro sur la caisse, « ! » orange à relancer (passée depuis 7 jours,
+  `JOURS_RELANCE`, pas encore reçue au complet) ; au quai, devant une porte,
+  celle reçue en partie avec ses boîtes et « 4/6 REÇUES » ; au mur, le
+  tableau « À PASSER » des brouillons épinglés, l'affiche des pièces à
+  réapprovisionner et la pile des réceptions du mois (factures du
+  fournisseur venues d'une commande) ; un clic sur un camion ou une fiche
+  ouvre la commande, sur le tableau, la pile ou l'affiche il choisit la
+  liste ou déplie les suggestions (3 camions, 2 portes, 3 fiches au bureau ;
+  1, 1, 2 au téléphone, « +N »). Phrase et puces (en route, pièces
+  attendues, à relancer, brouillons, à réapprovisionner, réceptions du
+  mois), légende. Puis la nouvelle commande, les suggestions de
+  réapprovisionnement, le **choix En cours / Reçues / Annulées / Toutes**
+  (nombre et total avant taxes, gardé dans l'adresse `?vue=`) avec les
+  sous-filtres des en cours (reçue en partie, en route, à relancer, à
+  passer — `filtrerCommandes` : reçues en partie, puis en route la plus
+  ancienne d'abord, puis brouillons), la recherche (signale ce qui est dans
+  les autres vues) et les cartes : bande et fond de la couleur de l'état,
+  entrepôt du fournisseur à sa couleur, depuis quand, pièces et lignes,
+  barre des pièces reçues, total avant taxes ; deux colonnes au bureau.
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

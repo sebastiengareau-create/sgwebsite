@@ -26,6 +26,7 @@ const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauR
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
+const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande } = await import("../lib/commandesVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -573,6 +574,66 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(ordreDesLignes(["t1", "t2"], ["t1", "t1"], estTache), null);
     assert.equal(ordreDesLignes(["t1", "t2"], ["t1", "t9"], estTache), null);
     assert.equal(ordreDesLignes(["t1", "p1"], ["t1", "p1"], estTache), null);
+  });
+}
+
+{
+  const t = (x) => x.replace(/\u00a0/g, " ");
+  const maintenant = new Date("2026-11-30T15:00:00Z");
+  const jour = (j) => new Date(maintenant.getTime() - j * 86400000);
+  const f = (id, nom) => ({ fournisseurId: id, fournisseur: { nom } });
+  const commandes = [
+    { id: "c1", numero: "CMD-001", statut: "BROUILLON", creeLe: jour(1), ...f("f1", "Pièces VR Plus"), lignes: [{ qteCommandee: 2, qteRecue: 0, coutUnitaire: 10 }] },
+    { id: "c2", numero: "CMD-002", statut: "ENVOYEE", creeLe: jour(12), dateEnvoi: jour(10), ...f("f1", "Pièces VR Plus"), lignes: [{ qteCommandee: 4, qteRecue: 0, coutUnitaire: 25 }] },
+    { id: "c3", numero: "CMD-003", statut: "ENVOYEE", creeLe: jour(2), dateEnvoi: jour(2), ...f("f2", "Dometic"), lignes: [{ qteCommandee: 1, qteRecue: 0, coutUnitaire: 300 }, { qteCommandee: 3, qteRecue: 0, coutUnitaire: 5 }] },
+    { id: "c4", numero: "CMD-004", statut: "RECUE_PARTIELLE", creeLe: jour(5), dateEnvoi: jour(4), ...f("f2", "Dometic"), lignes: [{ qteCommandee: 6, qteRecue: 4, coutUnitaire: 10 }] },
+    { id: "c5", numero: "CMD-005", statut: "RECUE", creeLe: jour(20), dateEnvoi: jour(19), ...f("f3", "Atwood"), lignes: [{ qteCommandee: 2, qteRecue: 2, coutUnitaire: 50 }] },
+    { id: "c6", numero: "CMD-006", statut: "ANNULEE", creeLe: jour(30), ...f("f3", "Atwood"), lignes: [] },
+  ];
+
+  test("commandes : totaux, reste à recevoir, relance", () => {
+    assert.equal(totalCommande(commandes[2]), 315);
+    assert.equal(resteARecevoir(commandes[3]), 2);
+    assert.equal(joursDepuis(jour(10), maintenant), 10);
+    assert.equal(aRelancerCommande(commandes[1], maintenant), true); // passée il y a 10 jours
+    assert.equal(aRelancerCommande(commandes[2], maintenant), false); // il y a 2 jours
+    assert.equal(aRelancerCommande(commandes[0], maintenant), false); // brouillon
+    assert.equal(aRelancerCommande(commandes[4], maintenant), false); // reçue
+    assert.equal(texteDepuis(commandes[0], maintenant), "Brouillon commencé hier");
+    assert.equal(texteDepuis(commandes[1], maintenant), "Passée il y a 10 jours");
+    assert.equal(numeroCourtCommande("CMD-012"), "012");
+  });
+
+  test("commandes : filtres et ordre de la liste", () => {
+    const ids = (l) => l.map((c) => c.id);
+    // En cours : reçue en partie, puis en route (la plus ancienne d'abord), puis brouillons
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "encours" }, maintenant)), ["c4", "c2", "c3", "c1"]);
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "encours", etat: "RELANCER" }, maintenant)), ["c2"]);
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "encours", etat: "BROUILLON" }, maintenant)), ["c1"]);
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "encours", fournisseurId: "f2" }, maintenant)), ["c4", "c3"]);
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "recues" }, maintenant)), ["c5"]);
+    assert.deepEqual(ids(filtrerCommandes(commandes, { vue: "toutes" }, maintenant)), ["c4", "c2", "c3", "c1", "c5", "c6"]);
+  });
+
+  test("commandes : chiffres et phrase de l'en-tête", () => {
+    const r = resumeCommandes(commandes, { recuesMois: { n: 3, total: 1234.5 }, aReappro: 5, maintenant });
+    assert.deepEqual(r.vues.encours, { n: 4, total: 495 });
+    assert.deepEqual(r.vues.recues, { n: 1, total: 100 });
+    assert.deepEqual(r.vues.toutes.n, 6);
+    assert.deepEqual([r.relancer.n, r.piecesEnRoute, r.fournisseursEnRoute], [1, 10, 2]);
+    assert.equal(t(phraseCommandes(r, maintenant)),
+      "3 commandes en route chez 2 fournisseurs (10 pièces attendues), dont 1 à relancer · 1 brouillon à passer · 5 pièces à réapprovisionner · 3 réceptions en novembre.");
+    assert.equal(phraseCommandes(resumeCommandes([], { maintenant }), maintenant), "Aucune marchandise attendue.");
+  });
+
+  test("commandes : camions du quai de réception", () => {
+    const q = quaiReception(commandes, maintenant);
+    assert.deepEqual(q.enRoute.map((x) => x.id), ["c2", "c3"]);
+    assert.deepEqual(q.auQuai.map((x) => [x.id, x.reste, x.pieces]), [["c4", 2, 6]]);
+    assert.deepEqual(q.brouillons.map((x) => x.id), ["c1"]);
+    assert.equal(q.enRoute[0].relancer, true);
+    assert.equal(q.enRoute[0].court, "002");
+    assert.equal(t(q.auQuai[0].texte), "CMD-004 · Dometic · Reçue en partie · 4 sur 6 pièces reçues · 60,00 $ · passée il y a 4 jours");
   });
 }
 
