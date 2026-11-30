@@ -757,8 +757,36 @@ on décide quand et à qui une modification s'applique.
   1er janvier ; en banque), la liste **À faire** (`aFaireCompta` : factures
   de fournisseurs échues, transactions bancaires à examiner, conciliation
   de plus de 45 jours, factures de clients impayées depuis 30 jours,
-  retenues sur la paie, TPS et TVQ à remettre, mois passé pas encore fermé),
-  et les 12 mois en tableau.
+  retenues sur la paie, TPS et TVQ à remettre, mois passé pas encore fermé —
+  les factures échues ouvrent les Comptes à payer sur « En retard »,
+  `?tranche=retard`), et les 12 mois en tableau.
+- **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
+  `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
+  en tête, sous le ciel du moment, le **casier à courrier « À payer »**
+  (`CasierAPayer.js`) — un compartiment par échéance (en retard, d'ici 7
+  jours, d'ici 30 jours, plus tard ou sans échéance ; nombre et total de
+  chacun), chaque facture impayée en enveloppe (fournisseur, montant, jours
+  avant l'échéance ou de retard, timbre à la couleur du fournisseur — la
+  même que sur sa fiche, `couleurFournisseur` ; 4 par compartiment au
+  bureau, 2 au téléphone) ; un clic sur un compartiment choisit sa tranche,
+  un clic sur une enveloppe montre sa facture surlignée ; sur le bureau, le
+  chéquier affiche ce qui a été payé ce mois-ci (un clic : les Payées).
+  Phrase et puces (à payer, en retard, d'ici 7 jours, fournisseurs, payé ce
+  mois-ci), légende des tranches. Puis « Nouvelle dépense », le **choix À
+  payer / Payées / Toutes** (nombre et total de chacune — toutes les
+  payées, la liste n'en montrant que les 50 dernières —, gardé dans
+  l'adresse `?vue=`) avec les tranches d'échéance (`?tranche=`), le **solde
+  dû par fournisseur** (entrepôt à sa couleur, barre de ce qu'on lui doit
+  dont la part en retard en rouge ; les 3 plus gros, les autres sur
+  demande ; un clic ne montre que ses factures), la recherche (signale ce
+  qui est dans l'autre vue) et les cartes par tranche, la plus urgente
+  d'abord : bande et fond de la couleur de la tranche, entrepôt du
+  fournisseur, échéance, postes, mode et date du paiement d'une payée ;
+  une facture venue de l'Immobilier, de la Copropriété ou de l'Élevage le
+  dit et n'offre que « Payer » (elle se corrige dans son module) ; deux
+  colonnes au bureau, la carte ouverte en paiement ou en correction sur
+  toute la largeur. Le paiement groupé de plusieurs factures d'un même
+  fournisseur reste comme avant.
 - **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond

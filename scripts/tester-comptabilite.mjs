@@ -17,6 +17,7 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
+const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
@@ -147,5 +148,59 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     "Prochaine paie vendredi 4 décembre, dans 5 jours · 1 lot en brouillon à comptabiliser · dernier lot #12 : 8 420,00 $ versés à 6 employés.");
   assert.equal(phrasePaie({ nbEmployes: 3 }), "3 employés actifs · aucun lot de paie encore : calcule la première paie.");
 });
+
+// ---------- Comptes à payer (lib/comptesAPayerVisuel.js) ----------
+{
+  const tt = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const maintenant = new Date("2026-11-30T17:00:00Z"); // lundi 30 novembre, midi au Québec
+  const le = (jours) => new Date(new Date("2026-11-30T17:00:00Z").getTime() + jours * 86400000).toISOString();
+  const dep = (id, o) => ({ id, statut: "IMPAYEE", montant: 100, dateFacture: le(-20), dateEcheance: le(10), fournisseurId: "f1", fournisseur: { nom: "Pièces Rive-Sud" }, description: `Facture ${id}`, ...o });
+  const liste = [
+    dep("a", { dateEcheance: le(-5), montant: 500 }), // en retard
+    dep("b", { dateEcheance: le(0), montant: 200, fournisseurId: "f2", fournisseur: { nom: "Huiles Pro" } }), // due aujourd'hui
+    dep("c", { dateEcheance: le(6), montant: 300 }),
+    dep("d", { dateEcheance: le(20), montant: 400, fournisseurId: "f2", fournisseur: { nom: "Huiles Pro" } }),
+    dep("e", { dateEcheance: le(45), montant: 50 }),
+    dep("f", { dateEcheance: null, montant: 25, fournisseurId: "f3", fournisseur: { nom: "Bureau Plus" } }), // sans échéance
+    dep("g", { statut: "PAYEE", montant: 80, datePaiement: le(-2) }),
+    dep("h", { statut: "PAYEE", montant: 120, datePaiement: le(-1) }),
+  ];
+
+  test("comptes à payer : tranches d'échéance", () => {
+    assert.deepEqual([-3, 0, 7, 8, 30, 31, null].map(trancheJours), ["RETARD", "SEMAINE", "SEMAINE", "MOIS", "MOIS", "PLUS_TARD", "PLUS_TARD"]);
+    assert.equal(joursAvant(le(-5), maintenant), -5);
+    assert.equal(joursAvant(null, maintenant), null);
+    assert.deepEqual(liste.map((d) => trancheDepense(d, maintenant)), ["RETARD", "SEMAINE", "SEMAINE", "MOIS", "PLUS_TARD", "PLUS_TARD", null, null]);
+    assert.deepEqual(liste.slice(0, 7).map((d) => texteEcheance(d, maintenant)).map(tt),
+      ["En retard de 5 j", "Due aujourd'hui", "Due dans 6 j", "Due le 20 déc.", "Due le 14 janv.", "Sans échéance", "Payée"]);
+  });
+
+  test("comptes à payer : vues, groupes et soldes par fournisseur", () => {
+    const ids = (l) => l.map((d) => d.id);
+    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "IMPAYEE" }, maintenant)), ["a", "b", "c", "d", "e", "f"]);
+    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "IMPAYEE", tranche: "SEMAINE" }, maintenant)), ["b", "c"]);
+    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "PAYEE" }, maintenant)), ["h", "g"]); // payées : les plus récentes d'abord
+    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "TOUTES", fournisseurId: "f2" }, maintenant)), ["b", "d"]);
+    assert.deepEqual(groupesDepenses(filtrerDepenses(liste, { vue: "TOUTES" }, maintenant), maintenant).map((g) => [g.cle, ids(g.elements), g.total]),
+      [["RETARD", ["a"], 500], ["SEMAINE", ["b", "c"], 500], ["MOIS", ["d"], 400], ["PLUS_TARD", ["e", "f"], 75], ["PAYEE", ["h", "g"], 200]]);
+    assert.deepEqual(soldesParFournisseur(liste, maintenant).map((f) => [f.nom, f.total, f.nombre, f.enRetard, f.nbEnRetard]),
+      [["Pièces Rive-Sud", 850, 3, 500, 1], ["Huiles Pro", 600, 2, 0, 0], ["Bureau Plus", 25, 1, 0, 0]]);
+  });
+
+  test("comptes à payer : chiffres, phrase et casier de l'en-tête", () => {
+    const r = resumeComptesAPayer(liste, { payees: { n: 57, total: 9000 }, payeMois: { n: 2, total: 200 }, maintenant });
+    assert.deepEqual([r.IMPAYEE.n, r.IMPAYEE.total, r.PAYEE.n, r.TOUTES.n, r.fournisseurs], [6, 1475, 57, 63, 3]);
+    assert.deepEqual(Object.values(r.tranches).map((x) => [x.n, x.total]), [[1, 500], [2, 500], [1, 400], [2, 75]]);
+    assert.equal(tt(phraseComptesAPayer(r, maintenant)),
+      "6 factures à payer à 3 fournisseurs (1 475 $), dont 1 en retard (500 $) · 500 $ à payer d'ici 7 jours · 200 $ payés en novembre.");
+    assert.equal(phraseComptesAPayer(resumeComptesAPayer([liste[6]], { maintenant }), maintenant), "Rien à payer : tous les fournisseurs sont à jour.");
+    // Sans le total des payées, celles de la liste
+    assert.equal(resumeComptesAPayer(liste, { maintenant }).PAYEE.n, 2);
+    const e = enveloppesCasier(liste, maintenant);
+    assert.deepEqual(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.map((x) => x.id)])), { RETARD: ["a"], SEMAINE: ["b", "c"], MOIS: ["d"], PLUS_TARD: ["e", "f"] });
+    assert.equal(tt(e.RETARD[0].texte), "Pièces Rive-Sud · 500,00 $ · en retard de 5 jours · Facture a");
+    assert.equal(e.PLUS_TARD[1].jours, null);
+  });
+}
 
 console.log(`\n${reussis} tests réussis`);
