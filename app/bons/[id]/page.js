@@ -19,6 +19,9 @@ import EnTete from "../../components/EnTete";
 import BonDetailClient from "../BonDetailClient";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { ORDRE_TACHES } from "@/lib/ordreTaches";
+import { historiqueTemps } from "@/lib/baremeTempsDonnees";
+import { estimerTemps } from "@/lib/baremeTemps";
+import { estLignePieceSoumission } from "@/lib/piecesSoumission";
 
 export default async function DetailBonPage(props) {
   const params = await props.params;
@@ -165,12 +168,21 @@ export default async function DetailBonPage(props) {
       : null,
   ]);
 
+  // Barème de temps appris de l'atelier (lib/baremeTemps.js) : le temps
+  // habituel de chaque tâche, d'après les travaux semblables déjà faits —
+  // le bon lui-même écarté ; pas sur une facture comptoir
+  const historique = bon.comptoir ? [] : await historiqueTemps();
+  const bonAvecBareme = bon.comptoir ? bon : {
+    ...bon,
+    problemes: bon.problemes.map((pr) => (estLignePieceSoumission(pr) ? pr : { ...pr, bareme: estimerTemps(pr.description, historique, { sauf: bon.id, marque: bon.vehicule?.marque }) })),
+  };
+
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <BonDetailClient
         nomEntreprise={nomEntreprise}
-        bon={bon}
+        bon={bonAvecBareme}
         inventaire={inventaire}
         employes={employes}
         postesRevenu={postesRevenu}

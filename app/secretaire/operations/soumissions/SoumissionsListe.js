@@ -205,6 +205,9 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
         <BoutonPlein href="/secretaire/operations/soumissions/nouvelle" icone="plus">Nouvelle soumission</BoutonPlein>
         <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Estimés à donner avant de commencer les travaux.</span>
+        <Link href="/secretaire/bareme-temps" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none" }}>
+          📏 Barème de l&apos;atelier
+        </Link>
       </div>
 
       {/* Choix de la vue : En attente, Acceptées, Toutes */}

@@ -584,6 +584,28 @@ on décide quand et à qui une modification s'applique.
   même à l'horodateur, à l'impression, sur la facture et au portail
   (`Probleme.ordre`, `ORDRE_TACHES`, `lib/ordreTaches.js`, vérifié par
   `npm run test:garage` ; une tâche ajoutée arrive à la fin).
+  **Barème de temps appris de l'atelier** (`lib/baremeTemps.js`, données
+  `lib/baremeTempsDonnees.js`, vérifié par `npm run test:garage`) : le temps
+  réel des tâches des bons facturés des deux dernières années (somme des
+  poinçons terminés, tous employés ; lignes de pièces, poinçons de moins de
+  3 minutes et temps aberrants écartés, gardé 10 minutes en mémoire) ; deux
+  travaux sont semblables quand leurs descriptions partagent assez de
+  mots-clés (accents, pluriels et synonymes du métier confondus —
+  « Chgt huile + filtre » = « Changement d'huile et filtre » ; verbes
+  génériques et type de véhicule à demi-poids). Temps habituel = médiane des
+  30 dernières fois (au moins 3), fourchette du quart le plus rapide au quart
+  le plus lent, temps proposé au quart d'heure, et le même chiffre sur la
+  marque du véhicule quand il y a assez d'exemples. **Soumission** : sous le
+  temps estimé de chaque tâche (`IndiceBareme.js`, `GET /api/bareme-temps`),
+  avec « Utiliser » et un mot si le temps saisi s'en écarte ; **fiche du
+  bon** : sous « Temps sur cette tâche » (le bon lui-même écarté), « Déjà
+  au-delà du temps habituel » au besoin ; **page Barème de l'atelier**
+  (`/secretaire/bareme-temps`, accès « Opérations », lien depuis les
+  Soumissions) : le tableau noir de l'atelier sous le ciel du moment
+  (`TableauBareme.js` : les travaux les plus fréquents et leur temps à la
+  craie, l'horloge ; un clic montre le travail), puis une carte par type de
+  travail (`typesDeTravaux` : temps habituel, fourchette, temps proposé,
+  dernière fois, façons de l'écrire, dernières fois).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
   tête, le **bureau des estimés** sous le ciel du moment
   (`TableauSoumissions.js`, `lib/soumissionsVisuel.js`, vérifié par

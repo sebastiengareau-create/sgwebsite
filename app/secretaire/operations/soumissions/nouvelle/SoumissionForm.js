@@ -17,6 +17,7 @@ import BoutonEnvoiCourriel from "@/app/components/BoutonEnvoiCourriel";
 import { argent } from "@/lib/format";
 import TableauRentabilite from "@/app/components/TableauRentabilite";
 import BandeauSection from "@/app/components/BandeauSection";
+import IndiceBareme from "@/app/components/IndiceBareme";
 import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 
 // Profil piecesEnHautDuBon : comme sur le bon, une seule section « Pièces »
@@ -176,6 +177,10 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
   }
 
   const totalTemps = taches.reduce((s, t) => s + (Number(t.tempsEstime) || 0), 0);
+  // Marque du véhicule (barème de temps : le même travail sur cette marque)
+  const marqueVehicule = choixVehicule === "nouveau"
+    ? vehicule?.marque || ""
+    : (clientSelectionne?.vehicules || []).find((v) => v.id === choixVehicule)?.marque || "";
   const totalMainOeuvre = totalTemps * tauxHoraireClient;
   const montantPieces = (liste) => liste.reduce((s, p) => s + (Number(p.prixEstime) || 0) * (Number(p.qte) || 0), 0);
   const totalPieces = PIECES_EN_HAUT ? montantPieces(piecesHaut) : taches.reduce((s, t) => s + montantPieces(t.pieces), 0);
@@ -401,7 +406,7 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
                 {taches.length > 1 && <BoutonIconeSuppr titre="Retirer la tâche" onClick={() => supprimerTache(t.id)} />}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: PIECES_EN_HAUT ? 0 : 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 0 }}>
                 <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Temps estimé</span>
                 <input
                   type="number" min={0} step="0.25"
@@ -411,6 +416,10 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
                 />
                 <span style={{ fontSize: 13, color: "var(--text-muted)" }}>h</span>
                 {t.tempsEstime && <span style={{ marginLeft: "auto", fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(Number(t.tempsEstime) * tauxHoraireClient)}</span>}
+              </div>
+              {/* Temps habituel de ce travail à l'atelier (barème appris des poinçons) */}
+              <div style={{ marginBottom: PIECES_EN_HAUT ? 0 : 10 }}>
+                <IndiceBareme description={t.description} marque={marqueVehicule} valeur={t.tempsEstime} onUtiliser={(h) => majTache(t.id, "tempsEstime", String(h))} />
               </div>
 
               {!PIECES_EN_HAUT && (

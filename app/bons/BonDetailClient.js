@@ -23,6 +23,7 @@ import { heuresFacturablesTache, tacheAuForfait, libelleContenuKit } from "@/lib
 import TableauRentabilite from "@/app/components/TableauRentabilite";
 import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces } from "@/lib/piecesSoumission";
 import { deplacerTache as deplacerDansListe } from "@/lib/ordreTaches";
+import { heuresLisibles, fourchetteLisible } from "@/lib/baremeTemps";
 import { nomClientBon } from "@/lib/nomClient";
 import { ResultatPourBon } from "../components/ResultatsRecherchePieces";
 import PiecesACommander from "./PiecesACommander";
@@ -1378,6 +1379,16 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
             </button>
           )}
         </div>
+        {/* Temps habituel de ce travail à l'atelier (barème appris des poinçons, lib/baremeTemps.js) */}
+        {probleme.bareme?.suffisant && (
+          <div title={`Derniers travaux semblables :\n${probleme.bareme.exemples.map((x) => `• ${x.description} — ${heuresLisibles(x.heures)}`).join("\n")}`}
+            style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 6px" }}>
+            📏 Temps habituel à l&apos;atelier : <strong style={{ color: "var(--text)" }}>{heuresLisibles(probleme.bareme.mediane)}</strong>
+            {" "}({probleme.bareme.n} travaux, {fourchetteLisible(probleme.bareme.bas, probleme.bareme.haut)})
+            {probleme.bareme.marque && <> · sur {probleme.bareme.marque.nom} : {heuresLisibles(probleme.bareme.marque.mediane)}</>}
+            {heuresTerminees > probleme.bareme.haut * 1.1 && <strong style={{ display: "block", color: "#d08a12" }}>Déjà au-delà du temps habituel.</strong>}
+          </div>
+        )}
         {lignesTemps.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {lignesTemps.map((l) => (
