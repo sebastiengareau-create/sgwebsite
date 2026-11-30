@@ -24,6 +24,7 @@ const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehic
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
+const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -482,6 +483,69 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(t(phraseProductivite({ dateStr: "2026-11-30", resume: r, total: 4, poinconsOublies: 1 })),
       "Lundi 30 novembre : 3 présents sur 4 · 10h00 sur des bons (présence à 52 %) · marge de -5 % (−50 $) · 1 poinçon oublié.");
     assert.equal(phraseProductivite({ dateStr: "2026-11-29", resume: resumeEquipe([cam]), total: 1 }), "Dimanche 29 novembre : personne n'a poinçonné.");
+  });
+}
+
+// ---------- Factures (lib/facturesVisuel.js) ----------
+{
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const maintenant = new Date("2026-11-30T17:00:00Z");
+  const il = (jours) => new Date(maintenant.getTime() - jours * 86400000).toISOString();
+  const fac = (id, o) => ({ id, numero: `F-2026-${id}`, statut: "IMPAYEE", totalAvecTaxes: 100, montantPaye: 0, dateEmission: il(2), bon: { id: `b${id}` }, client: `${id} Roy`, ...o });
+  const liste = [
+    fac("001", { dateEmission: il(3) }), // à payer
+    fac("002", { dateEmission: il(45), totalAvecTaxes: 200, montantPaye: 50 }), // en retard, partiel
+    fac("003", { dateEmission: il(75), totalAvecTaxes: 300 }),
+    fac("004", { dateEmission: il(120), totalAvecTaxes: 400 }),
+    fac("005", { totalAvecTaxes: -80 }), // retour à remettre
+    fac("006", { statut: "PAYEE", totalAvecTaxes: 150, montantPaye: 150, dateEmission: il(1) }),
+    fac("007", { statut: "ANNULEE", totalAvecTaxes: 90, dateEmission: il(5) }),
+  ];
+
+  test("factures : état et tranche d'âge", () => {
+    assert.deepEqual(liste.map((f) => etatFacture(f, maintenant)), ["A_PAYER", "RETARD", "RETARD", "RETARD", "RETOUR", "PAYEE", "ANNULEE"]);
+    assert.deepEqual([0, 30, 31, 60, 61, 90, 91, 400].map(trancheAge), ["J30", "J30", "J60", "J60", "J90", "J90", "PLUS", "PLUS"]);
+    assert.equal(couleurFacture(liste[3], maintenant), TRANCHES_AGE.PLUS.couleur);
+    assert.equal(soldeFacture(liste[1]), 150);
+    assert.equal(ageLisible(0), "aujourd'hui");
+    assert.equal(ageLisible(12), "il y a 12 jours");
+  });
+
+  test("factures : vues, sous-filtres et groupes par tranche", () => {
+    const ids = (l) => l.map((f) => f.id);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "IMPAYEE" }, maintenant)), ["001", "002", "003", "004", "005"]);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "IMPAYEE", filtre: "J60" }, maintenant)), ["002"]);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "IMPAYEE", filtre: "PARTIEL" }, maintenant)), ["002"]);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "IMPAYEE", filtre: "RETOUR" }, maintenant)), ["005"]);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "PAYEE" }, maintenant)), ["006"]);
+    assert.equal(filtrerFactures(liste, { vue: "TOUTES" }, maintenant).length, 7);
+    // La plus vieille tranche d'abord, les retours à la fin
+    assert.deepEqual(groupesImpayees(filtrerFactures(liste, { vue: "IMPAYEE" }, maintenant), maintenant).map((g) => [g.cle, ids(g.elements), g.solde]),
+      [["PLUS", ["004"], 400], ["J90", ["003"], 300], ["J60", ["002"], 150], ["J30", ["001"], 100], ["RETOUR", ["005"], -80]]);
+  });
+
+  test("factures : chiffres du sélecteur et phrase de l'en-tête", () => {
+    // Mois passés : 3 payées et 1 annulée, plus les impayées (déjà comptées dans la page)
+    const moisAnciens = [{ cle: "2026-10", statuts: { PAYEE: { nombre: 3, total: 600 }, ANNULEE: { nombre: 1, total: 50 }, IMPAYEE: { nombre: 1, total: 200 } } },
+      { cle: "2026-09", statuts: { IMPAYEE: { nombre: 1, total: 300 } } }, { cle: "2026-07", statuts: { IMPAYEE: { nombre: 1, total: 400 } } }];
+    const r = resumeFactures(liste, moisAnciens, { encaisse: 1234.5, maintenant });
+    assert.deepEqual([r.IMPAYEE.n, r.IMPAYEE.total], [5, 950]); // soldes : 100 + 150 + 300 + 400
+    assert.deepEqual([r.PAYEE.n, r.PAYEE.total], [4, 750]);
+    assert.deepEqual([r.ANNULEE.n, r.ANNULEE.total], [2, 140]);
+    assert.equal(r.TOUTES.n, 4 + 7); // ce mois-ci (001, 005, 006, 007) et les mois passés, tous statuts
+    assert.deepEqual([r.retard.n, r.retard.total, r.partiel, r.retour.n, r.retour.total], [3, 850, 1, 1, 80]);
+    assert.deepEqual(Object.values(r.tranches).map((x) => x.n), [1, 1, 1, 1]);
+    assert.equal(r.moisPayees, 1);
+    assert.equal(t(phraseFactures(r, maintenant)),
+      "4 factures à encaisser (950 $), dont 3 en retard de plus de 30 jours (850 $) · 1 retour à remettre au client · 1 235 $ encaissés en novembre.");
+    assert.equal(phraseFactures(resumeFactures([liste[5]], [], { maintenant }), maintenant).startsWith("Toutes les factures sont payées"), true);
+  });
+
+  test("factures : fiches de l'échéancier", () => {
+    const f = fichesEcheancier(liste, maintenant, (x) => x.client);
+    assert.deepEqual(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.map((x) => x.court)])), { J30: ["001"], J60: ["002"], J90: ["003"], PLUS: ["004"] });
+    assert.deepEqual([f.J60[0].client, f.J60[0].solde, f.J60[0].jours, f.J60[0].partiel, f.J60[0].bonId], ["002", 150, 45, true, "b002"]);
+    assert.equal(t(f.J60[0].texte), "Facture F-2026-002 · 002 Roy · solde 150,00 $ · émise il y a 45 jours · paiement partiel");
   });
 }
 
