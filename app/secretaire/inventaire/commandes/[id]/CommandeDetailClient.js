@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ScannerCodeBarres from "../../../../components/ScannerCodeBarres";
@@ -12,6 +12,8 @@ import { suggestionReappro } from "@/lib/reapprovisionnement";
 import { trouverPieceParScan, pieceCorrespond } from "@/lib/codesBarres";
 import { fournisseurPropose } from "@/lib/recherchePieces";
 import { argent } from "@/lib/format";
+import { prixVenteArticle, cleNumero } from "@/lib/catalogueFournisseur";
+import { CLIENT } from "@/lib/client";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "../../../../components/StyleSection";
 import HeroRue from "../../../../components/HeroRue";
 import LivraisonCommande from "./LivraisonCommande";
@@ -256,7 +258,8 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
 
             {modifiable && (
               <>
-                <AjoutPiece pieces={pieces} onAjouter={(p) => ajouterPiece(p)} />
+                <AjoutPiece pieces={pieces} onAjouter={(p) => ajouterPiece(p)}
+                  catalogue={commande.statut === "BROUILLON" ? { commande, onAjoutee: ligneAjoutee, avantAjout: async () => !modifie || (await enregistrer()) } : null} />
                 {(() => {
                   const outils = [
                     commande.statut === "BROUILLON" && { cle: "rech", icone: "loupe", label: "Rechercher chez nos fournisseurs", onClick: ouvrirRecherche },
@@ -448,15 +451,61 @@ function LigneCommande({ ligne, piece, ligneServeur, fournisseurId, modifiable, 
 // Pièces suggérées d'un coup : l'inventaire peut en compter des milliers
 const MAX_SUGGESTIONS = 50;
 
-function AjoutPiece({ pieces, onAjouter }) {
+// catalogue : sur une commande en brouillon, la liste de prix du
+// fournisseur (lib/catalogueFournisseur.js) est cherchée aussi ; un article
+// s'ajoute par la recherche de pièces (fiche d'inventaire créée au besoin).
+function AjoutPiece({ pieces, onAjouter, catalogue = null }) {
   const [recherche, setRecherche] = useState("");
   const [scanner, setScanner] = useState(false);
   const [message, setMessage] = useState("");
+  const [articles, setArticles] = useState([]);
+  const [ajoutEnCours, setAjoutEnCours] = useState(null);
 
   const q = recherche.trim().toLowerCase();
   const suggestions = q
     ? pieces.filter((p) => pieceCorrespond(p, q))
     : [];
+
+  // Liste de prix du fournisseur : cherchée une demi-seconde après la frappe
+  const fournisseurId = catalogue?.commande.fournisseurId;
+  useEffect(() => {
+    if (!fournisseurId || q.length < 2) { setArticles([]); return; }
+    let annule = false;
+    const minuterie = setTimeout(async () => {
+      const res = await fetch(`/api/fournisseurs/${fournisseurId}/catalogue?q=${encodeURIComponent(q)}`).catch(() => null);
+      const data = await res?.json().catch(() => ({}));
+      if (!annule) setArticles(res?.ok ? data.articles || [] : []);
+    }, 500);
+    return () => { annule = true; clearTimeout(minuterie); };
+  }, [q, fournisseurId]);
+  // Un article déjà en inventaire (même numéro ou même numéro chez ce
+  // fournisseur) paraît déjà dans les pièces : pas deux fois
+  const clesInventaire = new Set(suggestions.flatMap((p) => [p.numero, ...(p.fournisseurs || []).filter((f) => f.fournisseurId === fournisseurId).map((f) => f.numeroFournisseur)]).filter(Boolean).map(cleNumero));
+  const articlesAffiches = articles.filter((a) => !clesInventaire.has(a.numeroCle));
+
+  async function ajouterArticle(a) {
+    if (!(await catalogue.avantAjout())) return;
+    let prixVente = prixVenteArticle(a, CLIENT.margePrixVente);
+    const existe = pieces.some((p) => cleNumero(p.numero) === a.numeroCle);
+    if (!existe && prixVente == null) {
+      const saisi = window.prompt(`Prix de vente au client de « ${a.description} » (nouvelle pièce d'inventaire) :`, a.coutant != null ? String(a.coutant) : "");
+      if (saisi === null) return;
+      prixVente = saisi;
+    }
+    setAjoutEnCours(a.id);
+    const res = await fetch("/api/commandes-fournisseurs/recherche", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: a.description, numero: a.numero, qte: 1, coutUnitaire: a.coutant ?? "", prixVente, commandeId: catalogue.commande.id }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    setAjoutEnCours(null);
+    if (!res?.ok) { setMessage(data?.erreur || "L'article n'a pas été ajouté."); return; }
+    catalogue.onAjoutee({ piece: data.piece, ligne: data.ligne });
+    setRecherche("");
+    setMessage(`${a.description} ajoutée${data.pieceCreee ? " (nouvelle fiche d'inventaire)" : ""}`);
+    setTimeout(() => setMessage(""), 2500);
+  }
 
   function choisir(p) {
     onAjouter(p);
@@ -502,7 +551,27 @@ function AjoutPiece({ pieces, onAjouter }) {
           )}
         </div>
       )}
-      {q && suggestions.length === 0 && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "6px 0 0" }}>Aucune pièce trouvée — crée-la d'abord dans l'inventaire.</p>}
+      {articlesAffiches.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)", marginBottom: 4 }}>
+            Dans la liste de prix de {catalogue.commande.fournisseur.nom} — pas encore en inventaire
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 320, overflowY: "auto" }}>
+            {articlesAffiches.map((a) => (
+              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, border: "1px dashed var(--border)", background: "var(--surface)" }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                  {a.description} <span style={{ color: "var(--text-muted)", fontFamily: "monospace" }}>— {a.numero}{a.marque ? ` · ${a.marque}` : ""}</span>
+                </div>
+                <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{a.coutant != null ? fmt(a.coutant) : "—"}</span>
+                <button type="button" onClick={() => ajouterArticle(a)} disabled={!!ajoutEnCours} style={{ flexShrink: 0, padding: "6px 10px", borderRadius: 999, border: "none", background: "var(--marque, var(--accent))", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
+                  {ajoutEnCours === a.id ? "…" : "+ Ajouter"}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {q && suggestions.length === 0 && articlesAffiches.length === 0 && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "6px 0 0" }}>Aucune pièce trouvée{catalogue ? " dans l'inventaire ni dans la liste de prix du fournisseur" : ""} — crée-la d'abord dans l'inventaire.</p>}
       {message && <p style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent-ombre)", margin: "6px 0 0" }}>{message}</p>}
     </div>
   );

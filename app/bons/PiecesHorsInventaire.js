@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CLIENT } from "@/lib/client";
 import { ligneDePieceSoumission } from "@/lib/piecesSoumission";
 import { argent } from "@/lib/format";
@@ -125,6 +125,15 @@ export default function PiecesHorsInventaire({ bonId, lignes, modifiable, onRafr
           <p style={{ fontSize: 11, color: "var(--text-muted)", margin: 0 }}>
             Pièce achetée pour ce bon seulement : facturée sans fiche d&apos;inventaire ni mouvement de stock.
           </p>
+          {!formulaire.id && (
+            <ChercherListesPrix onChoisir={(a) => setFormulaire((f) => ({
+              ...f,
+              description: `${a.description} (${a.numero})`.slice(0, 150),
+              coutant: a.coutant != null ? String(a.coutant) : f.coutant,
+              prix: a.prixVente != null ? Number(a.prixVente).toFixed(2) : f.prix,
+              prixManuel: a.prixVente != null || f.prixManuel,
+            }))} />
+          )}
           <label style={etiquette}>
             Description
             <input value={formulaire.description} onChange={(e) => setFormulaire({ ...formulaire, description: e.target.value })} autoFocus required style={champ} />
@@ -165,3 +174,51 @@ const champ = {
   background: "var(--surface)", color: "var(--text)", fontSize: 13, boxSizing: "border-box",
 };
 const boutonIcone = { background: "none", border: "none", cursor: "pointer", fontSize: 13, padding: 2 };
+
+// Recherche dans les listes de prix de tous les fournisseurs
+// (lib/catalogueFournisseur.js, GET /api/catalogue) : un article choisi
+// remplit la description, le coûtant et le prix de vente proposé (PDSF de la
+// liste, sinon marge du profil)
+function ChercherListesPrix({ onChoisir }) {
+  const [q, setQ] = useState("");
+  const [articles, setArticles] = useState(null);
+  const texte = q.trim();
+
+  useEffect(() => {
+    if (texte.length < 2) { setArticles(null); return; }
+    let annule = false;
+    const minuterie = setTimeout(async () => {
+      const res = await fetch(`/api/catalogue?q=${encodeURIComponent(texte)}`).catch(() => null);
+      const data = await res?.json().catch(() => ({}));
+      if (!annule) setArticles(res?.ok ? data.articles || [] : []);
+    }, 400);
+    return () => { annule = true; clearTimeout(minuterie); };
+  }, [texte]);
+
+  return (
+    <div>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Chercher dans les listes de prix des fournisseurs (numéro ou description)…"
+        aria-label="Chercher dans les listes de prix des fournisseurs" style={{ ...champ, marginTop: 0 }} />
+      {articles && articles.length === 0 && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "4px 0 0" }}>Rien dans les listes de prix — remplis la pièce à la main.</p>}
+      {articles && articles.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4, maxHeight: 240, overflowY: "auto" }}>
+          {articles.map((a) => (
+            <button key={a.id} type="button" onClick={() => { onChoisir(a); setQ(""); setArticles(null); }} style={{
+              display: "flex", justifyContent: "space-between", gap: 10, textAlign: "left", padding: "7px 10px", borderRadius: 8, border: "1px solid var(--border)",
+              background: "var(--surface)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit",
+            }}>
+              <span style={{ minWidth: 0, fontSize: 12.5 }}>
+                {a.description}
+                <span style={{ display: "block", fontSize: 11, color: "var(--text-muted)" }}>{a.numero} · {a.fournisseur.nom}</span>
+              </span>
+              <span style={{ flexShrink: 0, textAlign: "right", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                {a.coutant != null && <span style={{ display: "block", fontWeight: 700 }}>coûtant {argent(a.coutant)}</span>}
+                {a.prixVente != null && <span style={{ color: "var(--text-muted)" }}>vente {argent(a.prixVente)}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

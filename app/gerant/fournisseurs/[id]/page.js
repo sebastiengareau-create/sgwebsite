@@ -36,7 +36,7 @@ export default async function FicheFournisseur(props) {
   const aujourdhui = dateAujourdhuiQuebec();
   const maintenant = new Date(`${aujourdhui}T12:00:00Z`);
   const debutAnnee = new Date(`${aujourdhui.slice(0, 4)}-01-01T00:00:00Z`);
-  const [enRetard, achatsAnnee, toutes, enRoute, entreprise] = await Promise.all([
+  const [enRetard, achatsAnnee, toutes, enRoute, entreprise, nbArticles, imports] = await Promise.all([
     prisma.depense.aggregate({
       where: { fournisseurId: fournisseur.id, statut: "IMPAYEE", dateEcheance: { lt: maintenant } },
       _sum: { montant: true }, _count: true,
@@ -50,6 +50,9 @@ export default async function FicheFournisseur(props) {
     // En-tête : son camion en route quand des commandes sont envoyées
     prisma.commandeFournisseur.count({ where: { fournisseurId: fournisseur.id, statut: { in: STATUTS_EN_ATTENTE } } }),
     obtenirInfosEntreprise(),
+    // Sa liste de prix (lib/catalogueFournisseur.js) et ses derniers imports
+    prisma.articleCatalogue.count({ where: { fournisseurId: fournisseur.id } }),
+    prisma.importCatalogue.findMany({ where: { fournisseurId: fournisseur.id }, orderBy: { creeLe: "desc" }, take: 5 }),
   ]);
 
   return (
@@ -60,6 +63,7 @@ export default async function FicheFournisseur(props) {
         enRetard={enRetard._sum.montant || 0} nbEnRetard={enRetard._count}
         achatsAnnee={achatsAnnee._sum.montant || 0} nbAchatsAnnee={achatsAnnee._count}
         parAnnee={achatsParAnnee(toutes)} enRoute={enRoute} nomEntreprise={entreprise.nomEntreprise} visuel={momentQuebec()}
+        listePrix={{ nbArticles, imports }}
       />
       <NavigationFiches cle="fournisseurs" idCourant={fournisseur.id} base="/gerant/fournisseurs" voisinsParDefaut={voisinsFiche(ordre.map((f) => f.id), fournisseur.id)} />
     </div>

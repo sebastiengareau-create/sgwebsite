@@ -703,6 +703,27 @@ on décide quand et à qui une modification s'applique.
   boutons Comptes à payer et Commandes de pièces. Liste : entrepôt en
   vignette à sa couleur (`TuileEntrepot`, point rouge ou ambre), à payer et
   en retard, commandes en route, achats de l'année.
+- **Listes de prix des fournisseurs** (`lib/catalogueFournisseur.js`,
+  vérifié par `npm run test:comptabilite` ; tables `ArticleCatalogue` et
+  `ImportCatalogue`) : sur la fiche d'un fournisseur, panneau **Liste de
+  prix** (`ListePrix.js`, `/api/fournisseurs/<id>/catalogue`) — son fichier
+  Excel ou CSV importé (colonnes reconnues comme l'import d'inventaire :
+  numéro obligatoire, description, coûtant ou prix net / dealer, PDSF,
+  code-barres, marque ; ligne de titre au-dessus des en-têtes acceptée), en
+  deux temps : **aperçu** (articles, nouveaux, hausses et baisses avec leur
+  écart en %, retirés, lignes ignorées, pièces de l'inventaire touchées)
+  puis **Appliquer**, qui remplace sa liste et, coché par défaut, met à jour
+  le **coûtant chez ce fournisseur** des pièces de l'inventaire qu'elle
+  touche (par leur numéro chez lui, sinon leur numéro, un autre numéro ou
+  leur code-barres — lien ajouté au besoin) ; le coût moyen du stock ne
+  change qu'aux réceptions. Recherche dans la liste, « Vider la liste »,
+  derniers imports. Sans être mis en inventaire, ses articles se cherchent
+  dans **« Ajouter une pièce » d'une commande en brouillon** (« + Ajouter »
+  crée la fiche d'inventaire au besoin, prix de vente : PDSF de la liste,
+  sinon la marge du profil, sinon demandé) et dans les **pièces hors
+  inventaire d'un bon** (toutes les listes, `GET /api/catalogue` : un choix
+  remplit description et numéro, coûtant et prix de vente). Numéros
+  comparés sans tirets ni espaces (`cleNumero` : « LF-3973 » = « lf3973 »).
 - **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : en tête, sous le
   ciel du moment (`LivraisonFournisseur.js`), son **entrepôt** (toit en dents
   de scie, enseigne à son nom dans une couleur tirée de son identifiant,

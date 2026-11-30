@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import ListePrix from "./ListePrix";
 import { Icone, TEINTES, CarteChiffre, CarteLien, TitreGroupe, Pastille, TitrePanneau, BoutonAction, LigneDetail, stylePanneau } from "../../../components/StyleSection";
 import SelectProvince from "../../../components/SelectProvince";
 import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../../components/ChampsAdresse";
@@ -16,7 +17,7 @@ import { anneeFacture, phraseFournisseur } from "@/lib/fournisseurVisuel";
 
 const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 
-export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpayees, enRetard = 0, nbEnRetard = 0, achatsAnnee = 0, nbAchatsAnnee = 0, parAnnee = [], enRoute = 0, nomEntreprise = "", visuel = null }) {
+export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpayees, enRetard = 0, nbEnRetard = 0, achatsAnnee = 0, nbAchatsAnnee = 0, parAnnee = [], enRoute = 0, nomEntreprise = "", visuel = null, listePrix = null }) {
   const router = useRouter();
   const [modeEdition, setModeEdition] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -221,6 +222,8 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
               </div>
             ))}
           </div>
+
+          {listePrix && <ListePrix fournisseur={fournisseur} nbArticles={listePrix.nbArticles} imports={listePrix.imports} />}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 16 }}>
             <BoutonAction icone="crayon" onClick={() => setModeEdition(true)}>Modifier</BoutonAction>
