@@ -1806,7 +1806,11 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                       {l.piece.nom}
                     </div>
                     <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      {l.qte} × {argent(l.prix)}{l.bo ? " · en commande, pas encore reçue" : ""}
+                      {l.qte} × {argent(l.prix)}
+                      {/* Profil coutantPiecesBon : coûtant unitaire de la ligne (figé à la sortie du stock ; pièce en B/O ou
+                          ligne ancienne : celui de la pièce) — à l'écran seulement, jamais sur la facture */}
+                      {CLIENT.coutantPiecesBon && (l.coutant ?? l.piece?.coutant) != null && ` · coûtant ${argent(l.coutant ?? l.piece.coutant)}`}
+                      {l.bo ? " · en commande, pas encore reçue" : ""}
                       {l.retourDeId && ` · facture ${l.retourFacture}${l.defectueuse ? " · défectueuse, pas remise en stock" : " · remise en stock"}`}
                     </div>
                     {l.kit && <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Kit, par unité : {libelleContenuKit(l.kit)}</div>}
