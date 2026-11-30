@@ -124,6 +124,13 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   entre « Pièces du bon » et les tâches : texte libre pour l'équipe
   (`noteInterne` du bon, enregistré avec le bouton « Enregistrer »), consulté
   à l'écran seulement — jamais imprimé, ni sur la facture ou son PDF.
+- `coutantPiecesBon: true` — sur le bon, chaque **pièce d'inventaire**
+  affiche son **coûtant** sur sa ligne (« 2 × 16,67 $ · coûtant 10,00 $ »),
+  à l'écran seulement et pour qui peut modifier le bon : jamais sur la
+  facture ni le bon imprimé. Coûtant figé à la sortie du stock ; pour une
+  pièce en B/O (pas encore sortie), celui de la fiche de la pièce. Les
+  pièces hors inventaire montraient déjà le leur. Propre à VR Premium (pas
+  dans la démo Premium).
 - `stockNegatifBons: true` — sur le bon, une pièce (ou un kit) **s'ajoute
   même si l'inventaire est à 0 ou insuffisant** : pas de refus ni de
   proposition de commande en B/O, le stock de la pièce **tombe en négatif**
