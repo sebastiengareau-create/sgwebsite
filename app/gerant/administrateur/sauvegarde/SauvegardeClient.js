@@ -1,5 +1,6 @@
 "use client";
 
+import { sectionRetiree } from "@/lib/client";
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { nombre } from "@/lib/format";
@@ -131,7 +132,10 @@ export default function SauvegardeClient({ peutRestaurer, courrielAutoInit, dern
 
   return (
     <div className="conteneur-page">
-      <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Paramètres</Link>
+      {/* Sans Paramètres dans l'installation (Ferme, Immobilier, Copropriété) : retour à l'Administrateur */}
+      {sectionRetiree("parametres")
+        ? <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à l&apos;Administrateur</Link>
+        : <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Paramètres</Link>}
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="💾" titre="Sauvegarde des données" sousTitre="Toutes les données de l'installation dans un seul fichier — garde-le où tu veux (ordinateur, Google Drive, Dropbox…)." />
       </div>
