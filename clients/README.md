@@ -540,20 +540,22 @@ on décide quand et à qui une modification s'applique.
   Copropriété retirent celles du garage (`SECTIONS_GARAGE` : bons et factures, clients,
   calendrier, horodateur, inventaire, pneus, jobs, productivité, vue
   d'ensemble) ; à reprendre pour un vrai client éleveur, propriétaire ou
-  syndicat. Elles retirent aussi **Paramètres** (`SANS_PARAMETRES` : taux
-  horaires, horaire et heures d'ouverture, taxes, QuickBooks, calendrier,
-  grilles d'inspection, paiement en ligne, textos, sites de pièces — rien
-  ne les concerne) ; les messages qui y renvoyaient en tiennent compte
-  (`sectionRetiree`, `OU_TEXTOS`, `lib/client.js`) et la Sauvegarde
-  ramène à l'Administrateur. La Ferme garde l'**horodateur**
-  (`SECTIONS_GARAGE_FERME`) : les employés y pointent leurs quarts et leurs
-  tâches internes (soins du troupeau, foins, entretien des bâtiments), qui
-  se gèrent alors dans **Employés** (`TachesInternesSection`,
-  `lib/tachesInternes.js` : Paramètres retiré, horodateur gardé ; textes de
-  la Ferme, historique ouvert depuis Employés) ; sans atelier (section
-  « operations » retirée), l'horodateur montre en tête la scène de la
-  déclinaison (`SceneDeclinaison.js`, la ferme) et ni bons de travail ni bons
-  à venir.
+  syndicat. **Paramètres** n'y montre que ce qui les concerne, selon les
+  sections présentes (`sectionRetiree`, `lib/client.js` ;
+  `app/gerant/parametres/page.js`) : coût horaire des employés (taux de
+  paie par défaut), horaire de travail attendu, taxes, sauvegarde et à
+  propos ; avec l'horodateur (la Ferme), les heures d'ouverture (rappel des
+  poinçons oubliés, feuilles de temps) et les tâches internes, aux textes de
+  la Ferme ; avec les mémos (Immobilier, Copropriété), les Textos
+  automatiques réduits à « Envoyer depuis l'appli » — sans le taux facturé
+  au client, le coût réel et la marge par heure, la réservation en ligne,
+  la synchronisation du calendrier, QuickBooks, les grilles d'inspection,
+  le paiement en ligne, les sites de pièces ni PartsTech. La Ferme garde
+  l'**horodateur** (`SECTIONS_GARAGE_FERME`) : les employés y pointent leurs
+  quarts et leurs tâches internes (soins du troupeau, foins, entretien des
+  bâtiments) ; sans atelier (section « operations » retirée), l'horodateur
+  montre en tête la scène de la déclinaison (`SceneDeclinaison.js`, la
+  ferme) et ni bons de travail ni bons à venir.
 - **Vue d'ensemble du garage** : en tête, l'**atelier illustré**
   (`app/components/AtelierIllustre.js`, `lib/garageVisuel.js`, vérifié par
   `npm run test:garage`) — enseigne au nom de l'entreprise, une porte par

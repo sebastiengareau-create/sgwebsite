@@ -18,7 +18,10 @@ const JOURS = [
   { cle: "dim", label: "Dimanche" },
 ];
 
+// sections : ce que l'installation offre (page.js) — { atelier, calendrier,
+// horodateur } ; seuls les réglages qui s'y rapportent sont montrés
 export default function ParametresClient({
+  sections = { atelier: true, calendrier: true, horodateur: true },
   tauxHoraireInit, coutHoraireInit, horaireInit,
   employesFacturablesInit, depensesMoisPrecedent, joursMoisPrecedent, libelleMoisPrecedent,
   heuresOuvertureInit, intervalleReservationInit, capaciteReservationInit,
@@ -161,6 +164,14 @@ export default function ParametresClient({
       <BandeauSection icone="🛠️" titre="Paramètres" sousTitre="Valeurs clés utilisées dans tout le logiciel." />
 
       <form onSubmit={sauvegarder}>
+        {!sections.atelier && (
+          <div style={stylePanneau}>
+            <TitrePanneau icone="calculatrice" teinte={TEINTES.ambre} titre="Coût horaire des employés" sousTitre="Taux de paie par défaut" />
+            <p style={sousTexte}>Payé aux employés à l&apos;heure qui n&apos;ont pas de taux sur leur fiche{sections.horodateur ? ", et coût des heures pointées (tâches internes)" : ""}.</p>
+            <ChampMontant valeur={coutHoraire} onChange={setCoutHoraire} />
+          </div>
+        )}
+        {sections.atelier && (
         <div style={stylePanneau}>
         <TitrePanneau icone="calculatrice" teinte={TEINTES.ambre} titre="Taux horaires" sousTitre="Ce qui est facturé au client et ce que ça coûte au garage" />
         <label style={labelStyle}>Taux horaire facturé au client ($/h)</label>
@@ -195,10 +206,13 @@ export default function ParametresClient({
           <span style={{ fontSize: 20, fontWeight: 800, color: marge >= 0 ? "var(--success)" : "var(--danger)", fontVariantNumeric: "tabular-nums" }}>{argent(marge)}</span>
         </div>
         </div>
+        )}
 
         <div style={stylePanneau}>
           <TitrePanneau icone="horloge" teinte={TEINTES.bleu} titre="Horaire de travail attendu" droite={<Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>{totalHeuresSemaine} h / semaine</Pastille>} />
-          <p style={sousTexte}>Heures prévues par jour — sert de référence dans le rapport journalier pour comparer au temps réellement poinçonné. Le coûtant s'applique à ces heures prévues, poinçonnées ou non.</p>
+          <p style={sousTexte}>{sections.atelier
+            ? "Heures prévues par jour — sert de référence dans le rapport journalier pour comparer au temps réellement poinçonné. Le coûtant s'applique à ces heures prévues, poinçonnées ou non."
+            : "Heures prévues par jour — la paie s'en sert pour les heures de chaque journée travaillée."}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {JOURS.map((j) => (
               <div key={j.cle} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -215,9 +229,12 @@ export default function ParametresClient({
           </div>
         </div>
 
+        {(sections.calendrier || sections.horodateur) && (
         <div style={stylePanneau}>
           <TitrePanneau icone="calendrier" teinte={TEINTES.vert} titre="Heures d'ouverture" />
-          <p style={sousTexte}>Plages où le calendrier et le site de réservation offrent des rendez-vous. Indépendant de l'horaire de paie ci-dessus.</p>
+          <p style={sousTexte}>{sections.calendrier
+            ? "Plages où le calendrier et le site de réservation offrent des rendez-vous. Indépendant de l'horaire de paie ci-dessus."
+            : "Heures de travail sur place : le rappel des poinçons oubliés part à la fermeture, et les feuilles de temps peuvent payer à partir de l'ouverture. Indépendant de l'horaire de paie ci-dessus."}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {JOURS.map((j) => (
               <div key={j.cle} style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -238,6 +255,7 @@ export default function ParametresClient({
             ))}
           </div>
 
+          {sections.calendrier && (<>
           <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Cases de rendez-vous aux</label>
@@ -259,7 +277,9 @@ export default function ParametresClient({
           <p style={{ ...sousTexte, marginTop: 6 }}>
             Dès que ce nombre de rendez-vous se chevauchent (web, calendrier ou bons), la case n'est plus offerte sur le site de réservation.
           </p>
+          </>)}
         </div>
+        )}
 
         <div style={stylePanneau}>
           <TitrePanneau icone="banque" teinte={TEINTES.neutre} titre="Taxes" sousTitre="Numéros et taux imprimés sur les factures" />
@@ -291,7 +311,7 @@ export default function ParametresClient({
         </button>
       </form>
 
-      {CLIENT.quickbooks && (
+      {CLIENT.quickbooks && sections.atelier && (
       <div style={stylePanneau}>
         <TitrePanneau icone="echange" teinte={TEINTES.vert} titre="QuickBooks" />
 
@@ -328,6 +348,7 @@ export default function ParametresClient({
       </div>
       )}
 
+      {sections.calendrier && (
       <div style={stylePanneau}>
         <TitrePanneau icone="calendrier" teinte={TEINTES.bleu} titre="Outlook / Google Calendar" sousTitre="Synchronisation des rendez-vous" />
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
@@ -366,6 +387,7 @@ export default function ParametresClient({
           {regenerationEnCours ? "Régénération…" : "🔄 Régénérer le lien (si compromis)"}
         </button>
       </div>
+      )}
 
       <CarteLien href="/gerant/administrateur/sauvegarde" icone="boite" teinte={TEINTES.bleu} label="Sauvegarde des données" detail="Télécharger ou recevoir une copie" />
     </div>
