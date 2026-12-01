@@ -25,9 +25,17 @@ const CHOIX = [
   { cle: "reponses", titre: "Réponses des clients", detail: "Les réponses arrivent dans la page Textos, avec un avis à l'atelier. Sinon, le client reçoit une réponse automatique avec le numéro de l'atelier." },
 ];
 
+// Sans atelier (Immobilier, Copropriété) : seul l'envoi depuis l'appli
+// compte — les textos des mémos et de « Écrire à tous »
+const CHOIX_MEMOS = [
+  { cle: "envoiDirect", titre: "Envoyer depuis l'appli", detail: "Les textos des mémos et de « Écrire à tous » partent du numéro de l'entreprise, sans ouvrir Messages." },
+];
+
 // Paramètres → Textos automatiques (module Textos automatiques,
-// lib/textosAuto.js) : ce qui part tout seul, texto d'essai, journal
-export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesInit, journal, mois, nbRefus }) {
+// lib/textosAuto.js) : ce qui part tout seul, texto d'essai, journal ;
+// atelier : les envois du garage (véhicule prêt, rappel de rendez-vous,
+// réponses) ; conversations : le lien vers la page Textos (accès Clients)
+export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesInit, journal, mois, nbRefus, atelier = true, conversations = true }) {
   const [reglages, setReglages] = useState(reglagesInit);
   const [message, setMessage] = useState(null);
   const [enCours, setEnCours] = useState(false);
@@ -68,7 +76,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {CHOIX.map((c) => (
+          {(atelier ? CHOIX : CHOIX_MEMOS).map((c) => (
             <div key={c.cle} style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12 }}>
               <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
                 <input
@@ -107,7 +115,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
 
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", margin: "16px 0 6px" }}>
           <div style={{ fontSize: 13.5, fontWeight: 800, flex: 1 }}>Ce mois-ci</div>
-          <Link href="/textos" style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text)" }}>Ouvrir les conversations →</Link>
+          {conversations && <Link href="/textos" style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text)" }}>Ouvrir les conversations →</Link>}
         </div>
         <p style={{ fontSize: 13, margin: "0 0 10px" }}>
           {mois.envoyes} envoyé{mois.envoyes > 1 ? "s" : ""} · {mois.recus} reçu{mois.recus > 1 ? "s" : ""}

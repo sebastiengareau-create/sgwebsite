@@ -1,4 +1,4 @@
-import { obtenirSession, aAccesSection, estGerantOuDev, estDeveloppeur, nomAffichageRole, estNiveauMaxOuDev, niveauRole, ROLES_VALIDES } from "@/lib/auth";
+import { obtenirSession, aAccesSection, estDeveloppeur, nomAffichageRole, estNiveauMaxOuDev, niveauRole, ROLES_VALIDES } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { dateAujourdhuiQuebec, limitesJourQuebec, jourSemaineQuebec } from "@/lib/temps";
@@ -7,8 +7,6 @@ import { etatsEquipe, heuresParEmploye } from "@/lib/equipeVisuel";
 import { redirect } from "next/navigation";
 import EnTete from "../../components/EnTete";
 import EmployesClient from "./EmployesClient";
-import TachesInternesSection from "../parametres/TachesInternesSection";
-import { tachesInternesDansEmployes, tachesInternesDuMois } from "@/lib/tachesInternes";
 
 export default async function GestionEmployes() {
   const session = await obtenirSession();
@@ -46,11 +44,6 @@ export default async function GestionEmployes() {
   });
   const heures = heuresParEmploye([...entrees, ...entreesInternes], debutSemaine, maintenant);
 
-  // Sans Paramètres dans l'installation (la Ferme), les tâches internes
-  // pointées à l'horodateur se gèrent ici — gérant et développeur, comme
-  // leur route (/api/taches-internes)
-  const tachesInternes = tachesInternesDansEmployes() && estGerantOuDev(session) ? await tachesInternesDuMois() : null;
-
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
@@ -59,7 +52,6 @@ export default async function GestionEmployes() {
         etats={etats} heures={heures} nomEntreprise={entreprise.nomEntreprise}
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
       />
-      {tachesInternes && <TachesInternesSection tachesInitiales={tachesInternes} conteneur="conteneur-page" />}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { tachesInternesDansEmployes } from "@/lib/tachesInternes";
 import { prisma } from "@/lib/prisma";
 import { dateAujourdhuiQuebec, limitesJourQuebec, dateQuebecStr, FUSEAU } from "@/lib/temps";
 import EnTete from "../../../../components/EnTete";
@@ -42,9 +41,7 @@ function fmtJour(dateStr) {
 export default async function HistoriqueTachesInternes(props) {
   const searchParams = (await props.searchParams) || {};
   const session = await obtenirSession();
-  // Paramètres, ou Employés quand les tâches internes s'y gèrent (la Ferme)
-  const depuisEmployes = tachesInternesDansEmployes();
-  if (!(await aAccesSection(session, depuisEmployes ? "employes" : "parametres"))) redirect(session.role === "GERANT" ? "/secretaire" : "/gerant");
+  if (!(await aAccesSection(session, "parametres"))) redirect(session.role === "GERANT" ? "/secretaire" : "/gerant");
 
   const aujourdhui = dateAujourdhuiQuebec();
   const debutStr = DATE_VALIDE.test(searchParams.debut || "") ? searchParams.debut : `${aujourdhui.slice(0, 7)}-01`;
@@ -111,7 +108,7 @@ export default async function HistoriqueTachesInternes(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <div className="conteneur-page">
-        <Link href={depuisEmployes ? "/gerant/employes" : "/gerant/parametres"} style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>{depuisEmployes ? "← Retour aux employés" : "← Retour aux paramètres"}</Link>
+        <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux paramètres</Link>
         <div style={{ marginTop: 8 }}>
           <BandeauSection
             icone="🛠️" titre={`Historique des tâches internes${tacheChoisie ? ` — ${tacheChoisie.nom}` : ""}`}

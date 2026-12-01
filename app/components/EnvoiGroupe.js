@@ -12,7 +12,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { champStyle, labelStyle, Erreur } from "../elevage/ui";
 import { segmentsTexto } from "@/lib/textos";
-import { OU_TEXTOS } from "@/lib/client";
 import { modelesDu, personnaliser, crochetsRestants } from "@/lib/memosCalculs";
 
 const TEINTES = {
@@ -144,7 +143,7 @@ export default function EnvoiGroupe({ module, lieu = null, lieux = [], textosDir
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
               <input type="checkbox" checked={courriel} onChange={(e) => setCourriel(e.target.checked)} /> ✉️ Courriel <span style={{ color: "var(--text-muted)" }}>({avecCourriel} sur {choisis.length})</span>
             </label>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: textosDirects ? "pointer" : "not-allowed", opacity: textosDirects ? 1 : 0.55 }} title={textosDirects ? undefined : `Exige les Textos automatiques (${OU_TEXTOS})`}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: textosDirects ? "pointer" : "not-allowed", opacity: textosDirects ? 1 : 0.55 }} title={textosDirects ? undefined : "Exige les Textos automatiques (Paramètres)"}>
               <input type="checkbox" checked={texto} disabled={!textosDirects} onChange={(e) => setTexto(e.target.checked)} /> 💬 Texto <span style={{ color: "var(--text-muted)" }}>({avecTexto} sur {choisis.length}){textosDirects ? "" : " — exige les Textos automatiques"}</span>
             </label>
           </div>

@@ -21,7 +21,9 @@ import { inspectionActive, lireGrilles, CLE_GRILLES } from "@/lib/inspections";
 import { nbPointsGrille } from "@/lib/grillesInspection";
 import { lireConfig as lireConfigPartsTech } from "@/lib/partstech";
 import { CLE as CLE_SITES_PIECES, lireSites } from "@/lib/recherchePieces";
-import { CLIENT } from "@/lib/client";
+import { CLIENT, sectionRetiree } from "@/lib/client";
+import { immobilierActif } from "@/lib/immobilier";
+import { coproprieteActive } from "@/lib/copropriete";
 import { tachesInternesDuMois } from "@/lib/tachesInternes";
 
 export default async function Parametres() {
@@ -115,10 +117,26 @@ export default async function Parametres() {
     };
   }
 
+  // Seulement ce qui concerne l'installation, selon ses sections : sans
+  // atelier (Ferme, Immobilier, Copropriété), ni taux facturé au client, ni
+  // grilles d'inspection, paiement en ligne, sites de pièces, PartsTech ou
+  // QuickBooks (inventaire et clients) ; sans calendrier, ni synchronisation
+  // ni réservation en ligne ; heures d'ouverture et tâches internes avec
+  // l'horodateur ; textos avec l'atelier ou les mémos (Immobilier,
+  // Copropriété)
+  const sections = {
+    atelier: !sectionRetiree("operations"),
+    calendrier: !sectionRetiree("calendrier"),
+    horodateur: !sectionRetiree("horodateur"),
+    clients: !sectionRetiree("clients"),
+  };
+  const memos = (await immobilierActif()) || (await coproprieteActive());
+
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <ParametresClient
+        sections={sections}
         tauxHoraireInit={dict.taux_horaire_client || "195"}
         coutHoraireInit={dict.cout_horaire_mecanicien || "95"}
         employesFacturablesInit={dict.employes_facturables || ""}
@@ -144,12 +162,12 @@ export default async function Parametres() {
         quickbooksConnecte={!!dict.qb_access_token}
         urlFluxCalendrier={urlFlux}
       />
-      <TachesInternesSection tachesInitiales={tachesInternes} />
-      {grillesInspection && <GrillesInspectionSection grilles={grillesInspection} personnalisees={!!dict[CLE_GRILLES]} />}
-      {paiementEnLigne && <PaiementEnLigneSection {...paiementEnLigne} />}
-      {textos && <TextosSection {...textos} />}
-      <SitesPiecesSection sitesInitiaux={lireSites(dict[CLE_SITES_PIECES])} />
-      {CLIENT.partstech && <PartsTechSection configInitiale={await lireConfigPartsTech()} />}
+      {sections.horodateur && <TachesInternesSection tachesInitiales={tachesInternes} />}
+      {sections.atelier && grillesInspection && <GrillesInspectionSection grilles={grillesInspection} personnalisees={!!dict[CLE_GRILLES]} />}
+      {sections.atelier && paiementEnLigne && <PaiementEnLigneSection {...paiementEnLigne} />}
+      {textos && (sections.atelier || memos) && <TextosSection {...textos} atelier={sections.atelier} conversations={sections.clients} />}
+      {sections.atelier && <SitesPiecesSection sitesInitiaux={lireSites(dict[CLE_SITES_PIECES])} />}
+      {sections.atelier && CLIENT.partstech && <PartsTechSection configInitiale={await lireConfigPartsTech()} />}
       <AProposSection />
     </div>
   );

@@ -13,8 +13,7 @@ function fmtHeures(h) {
   return min === 60 ? `${heures + 1}h00` : `${heures}h${String(min).padStart(2, "0")}`;
 }
 
-// Textes du panneau : ceux du garage, ou ceux de la Ferme (secteurMarque),
-// où les tâches internes se gèrent dans Employés (lib/tachesInternes.js)
+// Textes du panneau : ceux du garage, ou ceux de la Ferme (secteurMarque)
 const TEXTES = {
   garage: {
     description: "Pour suivre les mécaniciens même quand ils ne sont pas sur un bon client (nettoyage, formation, entretien de l'atelier…). Ces heures comptent comme présence, mais jamais comme facturable. Leur coût = heures × coût horaire du garage.",
@@ -26,8 +25,7 @@ const TEXTES = {
   },
 };
 
-// conteneur : largeur de la page qui l'accueille (Paramètres, ou Employés)
-export default function TachesInternesSection({ tachesInitiales, conteneur = "conteneur-page-large" }) {
+export default function TachesInternesSection({ tachesInitiales }) {
   const textes = TEXTES[CLIENT.secteurMarque] || TEXTES.garage;
   const router = useRouter();
   const [taches, setTaches] = useState(tachesInitiales);
@@ -77,7 +75,7 @@ export default function TachesInternesSection({ tachesInitiales, conteneur = "co
   }
 
   return (
-    <div className={conteneur} style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Tâches internes" />
