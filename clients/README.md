@@ -127,7 +127,23 @@ on décide quand et à qui une modification s'applique.
   répartie** (sur les bons, tâches internes, non poinçonné), coût, revenu
   et marge en cases, frise et poinçons ; seuls l'identifiant, le nom et le
   rôle des employés vont à la page — jamais leur salaire ni leur date de
-  naissance), **Élevage** (troupeau de bœuf wagyu, découpe et vente
+  naissance ; **Rentabilité par période** `/gerant/rapports/rentabilite` :
+  en tête, sous le ciel du moment, **la balance** de chaque employé qui a
+  travaillé sur des bons (`BalancesRentabilite.js`,
+  `lib/rentabiliteVisuel.js`, vérifié par `npm run test:garage`) — pièces
+  d'or du revenu à gauche, jetons grenat du coût à droite, le plateau le
+  plus lourd penche ; l'employé à côté, son prénom et sa marge verte ou
+  rouge dessous, un clic montre sa carte (5 au bureau, 2 au téléphone) ;
+  phrase (période, revenu, coût, marge ou perte), puces (meilleure marge,
+  rentables, heures pas encore facturées) et jauge des heures sur les bons
+  sur les heures payées ; périodes rapides (cette semaine, ce mois-ci, le
+  mois passé, ce trimestre, cette année — `periodesRapides`) ou du … au …,
+  en journées du Québec ; quatre chiffres (revenu, coût, marge,
+  rentabilité : rentable dès 20 %, juste de 0 à 20 %, à perte sous 0 %),
+  puis une carte par employé, la meilleure marge d'abord (🏆) : revenu et
+  coût en barres, heures sur les bons sur les heures payées, tâches
+  internes, heures au taux client d'un bon pas encore facturé, rentabilité
+  — deux colonnes au bureau), **Élevage** (troupeau de bœuf wagyu, découpe et vente
   de viande, registre de soins avec délai de retrait, saillies, vêlages et lignée
   avec alerte de consanguinité, courbe de poids et gain visé, date d'abattage prévue selon le poids visé, boucle ATQ validée, déplacements et
   registre à déclarer à Agri-Traçabilité Québec (`lib/registreElevage.js`),
