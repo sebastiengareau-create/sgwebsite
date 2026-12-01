@@ -193,10 +193,15 @@ export default function CommandesClient({ commandes, fournisseurs, suggestions, 
         </div>
       )}
 
-      <input
-        type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un numéro ou un fournisseur…"
-        aria-label="Rechercher une commande" style={{ ...champStyle, padding: "11px 12px", borderRadius: 12, marginBottom: 12 }}
-      />
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <input
+          type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un numéro ou un fournisseur…"
+          aria-label="Rechercher une commande" style={{ ...champStyle, padding: "11px 12px", borderRadius: 12, marginBottom: 0, flex: 1, minWidth: 0 }}
+        />
+        {/* PDF de la liste affichée : même vue, sous-filtre et recherche (lib/pdfListeCommandes.js) */}
+        <a href={`/api/commandes-fournisseurs/pdf?${new URLSearchParams({ vue, etat: vue === "encours" ? etat : "", q: recherche.trim() })}`} target="_blank" rel="noopener"
+          title="PDF de la liste affichée" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>📄 PDF</a>
+      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 10 }}>
         {affichees.map((c) => <CarteCommande key={c.id} c={c} maintenant={maintenant} />)}
