@@ -540,9 +540,17 @@ on décide quand et à qui une modification s'applique.
   Copropriété retirent celles du garage (`SECTIONS_GARAGE` : bons et factures, clients,
   calendrier, horodateur, inventaire, pneus, jobs, productivité, vue
   d'ensemble) ; à reprendre pour un vrai client éleveur, propriétaire ou
-  syndicat. La Ferme garde l'**horodateur** (`SECTIONS_GARAGE_FERME`) : les
-  employés y pointent leurs quarts et leurs tâches internes (soins du
-  troupeau, foins, entretien des bâtiments) ; sans atelier (section
+  syndicat. Elles retirent aussi **Paramètres** (`SANS_PARAMETRES` : taux
+  horaires, horaire et heures d'ouverture, taxes, QuickBooks, calendrier,
+  grilles d'inspection, paiement en ligne, textos, sites de pièces — rien
+  ne les concerne) ; les messages qui y renvoyaient en tiennent compte
+  (`sectionRetiree`, `OU_TEXTOS`, `lib/client.js`) et la Sauvegarde
+  ramène à l'Administrateur. La Ferme garde l'**horodateur**
+  (`SECTIONS_GARAGE_FERME`) : les employés y pointent leurs quarts et leurs
+  tâches internes (soins du troupeau, foins, entretien des bâtiments), qui
+  se gèrent alors dans **Employés** (`TachesInternesSection`,
+  `lib/tachesInternes.js` : Paramètres retiré, horodateur gardé ; textes de
+  la Ferme, historique ouvert depuis Employés) ; sans atelier (section
   « operations » retirée), l'horodateur montre en tête la scène de la
   déclinaison (`SceneDeclinaison.js`, la ferme) et ni bons de travail ni bons
   à venir.

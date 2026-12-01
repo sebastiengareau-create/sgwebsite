@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import TacheInternePoincon from "./TacheInternePoincon";
+import { sectionRetiree } from "@/lib/client";
 import { Icone, TEINTES, Pastille, stylePanneau, styleTuile } from "../components/StyleSection";
 import { CLIENT } from "@/lib/client";
 
@@ -43,7 +44,7 @@ export default function SectionTachesInternes({ taches, monId }) {
       {ouvert && (
         <div style={{ padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
           {taches.length === 0 && (
-            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Aucune tâche interne configurée — le gérant peut en ajouter dans Paramètres.</p>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Aucune tâche interne configurée — le gérant peut en ajouter dans {sectionRetiree("parametres") ? "Employés" : "Paramètres"}.</p>
           )}
           {taches.map((t) => {
             const monEntree = t.entreesTemps.find((e) => e.employeId === monId && !e.fin);

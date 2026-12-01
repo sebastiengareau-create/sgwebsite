@@ -6,6 +6,7 @@
 // export), le ruban de ses jours, les chiffres, puis une carte par employé
 // — ses jours en chronologie (travail, dîner, pause) une fois ouverte.
 
+import { sectionRetiree } from "@/lib/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { TEINTES, CarteChiffre, Pastille, BoutonAction, stylePanneau, Avatar, TitrePanneau, FOND_MARQUE } from "../../components/StyleSection";
@@ -492,7 +493,7 @@ function Reglages({ reglages, agir, occupe }) {
       </label>
       <label style={ligne}>
         <input type="checkbox" checked={valeurs.calerOuverture} onChange={(e) => setValeurs({ ...valeurs, calerOuverture: e.target.checked })} />
-        <span><strong>Arrivée avant l'ouverture : payer à partir de l'ouverture du commerce</strong><br /><span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sauf si une tâche a été poinçonnée plus tôt (le temps payé part alors de cette tâche), ou si le gérant a corrigé le quart. Heures d'ouverture : Paramètres.</span></span>
+        <span><strong>Arrivée avant l'ouverture : payer à partir de l'ouverture du commerce</strong><br /><span style={{ fontSize: 12, color: "var(--text-muted)" }}>Sauf si une tâche a été poinçonnée plus tôt (le temps payé part alors de cette tâche), ou si le gérant a corrigé le quart.{sectionRetiree("parametres") ? "" : " Heures d'ouverture : Paramètres."}</span></span>
       </label>
       <label style={ligne}>
         <input type="checkbox" checked={valeurs.dinerPaye} onChange={(e) => setValeurs({ ...valeurs, dinerPaye: e.target.checked })} />

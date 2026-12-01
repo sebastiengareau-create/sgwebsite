@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { argent } from "@/lib/format";
+import { CLIENT } from "@/lib/client";
 import { TitrePanneau, stylePanneau, TEINTES } from "../../components/StyleSection";
 
 function fmtHeures(h) {
@@ -12,7 +13,22 @@ function fmtHeures(h) {
   return min === 60 ? `${heures + 1}h00` : `${heures}h${String(min).padStart(2, "0")}`;
 }
 
-export default function TachesInternesSection({ tachesInitiales }) {
+// Textes du panneau : ceux du garage, ou ceux de la Ferme (secteurMarque),
+// où les tâches internes se gèrent dans Employés (lib/tachesInternes.js)
+const TEXTES = {
+  garage: {
+    description: "Pour suivre les mécaniciens même quand ils ne sont pas sur un bon client (nettoyage, formation, entretien de l'atelier…). Ces heures comptent comme présence, mais jamais comme facturable. Leur coût = heures × coût horaire du garage.",
+    exemple: "Ex : Nettoyage de l'atelier",
+  },
+  ferme: {
+    description: "Le travail que les employés pointent à l'horodateur : soins du troupeau, foins, entretien des bâtiments et de la machinerie… Ces heures comptent comme présence (feuilles de temps, paie). Leur coût = heures × coût horaire.",
+    exemple: "Ex : Soins du troupeau",
+  },
+};
+
+// conteneur : largeur de la page qui l'accueille (Paramètres, ou Employés)
+export default function TachesInternesSection({ tachesInitiales, conteneur = "conteneur-page-large" }) {
+  const textes = TEXTES[CLIENT.secteurMarque] || TEXTES.garage;
   const router = useRouter();
   const [taches, setTaches] = useState(tachesInitiales);
   const [nouveauNom, setNouveauNom] = useState("");
@@ -61,7 +77,7 @@ export default function TachesInternesSection({ tachesInitiales }) {
   }
 
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className={conteneur} style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Tâches internes" />
@@ -70,9 +86,7 @@ export default function TachesInternesSection({ tachesInitiales }) {
           </Link>
         </div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
-          Pour suivre les mécaniciens même quand ils ne sont pas sur un bon client (nettoyage, formation, entretien
-          de l'atelier…). Ces heures comptent comme présence, mais jamais comme facturable. Leur coût = heures ×
-          coût horaire du garage.
+          {textes.description}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
@@ -129,7 +143,7 @@ export default function TachesInternesSection({ tachesInitiales }) {
           <input
             value={nouveauNom}
             onChange={(e) => setNouveauNom(e.target.value)}
-            placeholder="Ex : Nettoyage de l'atelier"
+            placeholder={textes.exemple}
             style={{ flex: 1, padding: "9px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13 }}
           />
           <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: "9px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700 }}>

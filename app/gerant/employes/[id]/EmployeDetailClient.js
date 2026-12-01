@@ -17,6 +17,10 @@ import RetenuesEmploye from "./RetenuesEmploye";
 import HeroRue from "../../../components/HeroRue";
 import EquipeIllustree from "../EquipeIllustree";
 import { formaterHeures as heuresCourtes } from "@/lib/equipeVisuel";
+import { sectionRetiree } from "@/lib/client";
+
+// Le taux global se règle dans Paramètres, sauf là où la section est retirée
+const PARAMETRES = sectionRetiree("parametres") ? "" : " des Paramètres";
 
 export default function EmployeDetailClient({ employe, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite, etat = null, visuel = null, nomEntreprise = "" }) {
   const router = useRouter();
@@ -120,7 +124,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
   ].filter(Boolean);
   const remuneration = employe.typeRemuneration === "SALAIRE"
     ? { titre: "Salaire annuel", montant: employe.salaireAnnuel ? argent(employe.salaireAnnuel) : "—", note: "Salarié (montant fixe)" }
-    : { titre: "Taux horaire", montant: employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h` : "Global", note: employe.tauxHoraireEmploye ? "Taux propre à cet employé" : "Taux global des Paramètres" };
+    : { titre: "Taux horaire", montant: employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h` : "Global", note: employe.tauxHoraireEmploye ? "Taux propre à cet employé" : `Taux global${PARAMETRES}` };
   // Taux de vacances appliqué aujourd'hui : celui de la fiche, ou 6 % selon
   // l'ancienneté s'il est plus élevé (lib/vacances.js)
   const vacances = tauxVacancesApplique(employe, dateAujourdhuiQuebec());
@@ -260,7 +264,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
             </select>
             {typeRemuneration === "HORAIRE" ? (
               <>
-                <label className="etiquette">Taux horaire spécifique (vide = taux global des Paramètres)</label>
+                <label className="etiquette">Taux horaire spécifique (vide = taux global{PARAMETRES})</label>
                 <input type="number" min={0} step="0.01" value={tauxHoraireEmploye} onChange={(e) => setTauxHoraireEmploye(e.target.value)} className="champ" />
               </>
             ) : (
@@ -363,7 +367,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
             {employe.typeRemuneration === "SALAIRE" ? (
               <LigneDetail label="Salaire annuel" valeur={employe.salaireAnnuel ? argent(employe.salaireAnnuel) : null} />
             ) : (
-              <LigneDetail label="Taux horaire" valeur={employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h (spécifique)` : "Taux global des Paramètres"} />
+              <LigneDetail label="Taux horaire" valeur={employe.tauxHoraireEmploye ? `${argent(employe.tauxHoraireEmploye)}/h (spécifique)` : `Taux global${PARAMETRES}`} />
             )}
             <LigneDetail label="Fréquence de paie" valeur={{ HEBDOMADAIRE: "Chaque semaine", BIHEBDOMADAIRE: "Aux 2 semaines", BIMENSUEL: "2 fois par mois", MENSUEL: "Chaque mois" }[employe.frequencePaie]} />
             <LigneDetail label="Taux de vacances" valeur={noteVacances} />
