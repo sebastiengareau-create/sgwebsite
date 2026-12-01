@@ -3,6 +3,8 @@ import { obtenirSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerModelesDocuments } from "@/lib/documents";
 import { destinatairesPermis } from "@/lib/documentsServeur";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import EnTete from "../../components/EnTete";
 import DocumentsClient from "./DocumentsClient";
 
@@ -27,12 +29,27 @@ export default async function Documents(props) {
   }
 
   await assurerModelesDocuments(prisma);
-  const modeles = await prisma.modeleDocument.findMany({ where: { destinataire: { in: permis } }, orderBy: { nom: "asc" } });
+  // Historique de la dernière année, sans les destinataires ni le texte :
+  // l'usage de chaque modèle et les courriels du mois (lib/documentsVisuel.js)
+  const ilYaUnAn = new Date(Date.now() - 366 * 86400000);
+  const [modeles, envois, entreprise] = await Promise.all([
+    prisma.modeleDocument.findMany({ where: { destinataire: { in: permis } }, orderBy: { nom: "asc" } }),
+    prisma.envoiCourrielDocument.findMany({
+      where: { destinataire: { in: permis }, creeLe: { gte: ilYaUnAn } },
+      select: { modeleNom: true, destinataire: true, groupe: true, nbEnvoyes: true, nbEchecs: true, creeLe: true },
+      orderBy: { creeLe: "desc" },
+    }),
+    obtenirInfosEntreprise(),
+  ]);
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <DocumentsClient modeles={modeles} destinataires={permis} pour={pour} />
+      <DocumentsClient
+        modeles={modeles} destinataires={permis} pour={pour} envois={envois} nomEntreprise={entreprise.nomEntreprise}
+        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+      />
     </div>
   );
 }

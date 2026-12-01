@@ -523,6 +523,23 @@ on décide quand et à qui une modification s'applique.
   **Double vérification à la connexion** (inactive par défaut : gérants et
   niveau 4 reçoivent un code par courriel après leur mot de passe,
   `lib/protectionConnexion.js` — exige l'envoi de courriel configuré).
+- **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
+  le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
+  `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un
+  classeur par destinataire permis (employés en bleu, clients en vert ;
+  `tiroirsClasseur`), son tiroir du haut ouvert avec un dossier par modèle
+  de lettre, l'onglet à son nom, les plus envoyés devant (4 au bureau, 3 au
+  téléphone, « +N autres ») ; un clic sur un classeur choisit ses lettres,
+  sur un onglet montre le modèle ; l'imprimante qui sort une lettre et le
+  bac des envois avec les courriels du mois (un clic : l'historique).
+  Phrase et puces (modèles par destinataire, courriels du mois, échecs,
+  dernier envoi) ; puis Nouveau modèle, Historique des courriels, le choix
+  Tous / Employés / Clients, la recherche (nom et texte, accents
+  confondus) et une carte par modèle : la page en vignette, l'objet (ses
+  champs par leur nom), les champs remplis tout seuls, les passages
+  [à compléter], l'usage par courriel de la dernière année
+  (`usageModeles`, d'après l'historique, sans destinataires ni texte),
+  Rédiger, Modifier, Envoi groupé (clients) ; deux colonnes au bureau.
 - **Atelier de démonstration** (Administrateur → Atelier de démonstration,
   `lib/atelierDemo.js`) : clients, véhicules, inventaire, fournisseurs, deux
   mécaniciens, bons à chaque étape, dix semaines de factures, soumissions,
