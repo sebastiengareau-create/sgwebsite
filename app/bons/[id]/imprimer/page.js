@@ -53,8 +53,18 @@ export default async function ImprimerBon(props) {
 
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
   const { pieces: piecesSoumission, taches: tachesAffichees } = separerPiecesSoumission(bon.problemes);
-  // Facture comptoir : sans sa ligne « Vente au comptoir » quand elle est vide
-  const tachesImprimees = bon.comptoir ? tachesAffichees.filter((pr) => !ligneComptoirVide(pr, !CLIENT.piecesEnHautDuBon)) : tachesAffichees;
+  // Pièces dans leur section : profil piecesEnHautDuBon, et toujours sur une
+  // facture comptoir — au début, et sa ligne « Vente au comptoir » qui les
+  // porte n'est pas imprimée ; les services et la main-d'œuvre ajoutés à la
+  // main deviennent les points 1, 2…
+  const piecesAPart = CLIENT.piecesEnHautDuBon || bon.comptoir;
+  const tachesImprimees = bon.comptoir ? tachesAffichees.filter((pr) => !ligneComptoirVide(pr, false)) : tachesAffichees;
+  const sectionPieces = piecesAPart && tachesAffichees.some((pr) => pr.pieces.length > 0) ? (
+    <div style={{ marginBottom: 14, pageBreakInside: "avoid" }}>
+      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 3 }}>Pièces</div>
+      {tachesAffichees.flatMap((pr) => pr.pieces).map((l) => <LignePiece key={l.id} l={l} />)}
+    </div>
+  ) : null;
 
   // Temps total seulement : le nom des employés qui ont poinçonné n'apparaît
   // pas sur la facture du client
@@ -172,6 +182,8 @@ export default async function ImprimerBon(props) {
             ))}
           </div>
         )}
+        {/* Facture comptoir : ses pièces d'abord, puis les points 1, 2… */}
+        {bon.comptoir && sectionPieces}
         {tachesImprimees.map((pr, idx) => {
           const estMainOeuvre = (pr.categorieRevenu || "MAIN_OEUVRE") === "MAIN_OEUVRE";
           const heuresTache = heuresFacturablesTache(pr);
@@ -191,7 +203,7 @@ export default async function ImprimerBon(props) {
                 ? <LigneTravail description={pr.factureDescription || "Main-d'œuvre"} hrs={fmtHeures(pr.factureQte ?? 1)} prix={pr.facturePrixUnitaire || 0} total={montantManuel} />
                 : <LigneTravail description={pr.factureDescription || "Service"} qte={pr.factureQte ?? 1} prix={pr.facturePrixUnitaire || 0} total={montantManuel} />
             )}
-            {!CLIENT.piecesEnHautDuBon && pr.pieces.map((l) => <LignePiece key={l.id} l={l} />)}
+            {!piecesAPart && pr.pieces.map((l) => <LignePiece key={l.id} l={l} />)}
 
             {CLIENT.photosTachesImprimees && pr.photos.length > 0 && (
               <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
@@ -205,12 +217,7 @@ export default async function ImprimerBon(props) {
         })}
 
         {/* Profil piecesEnHautDuBon : toutes les pièces du bon dans une section à part */}
-        {CLIENT.piecesEnHautDuBon && tachesAffichees.some((pr) => pr.pieces.length > 0) && (
-          <div style={{ marginBottom: 14, pageBreakInside: "avoid" }}>
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 3 }}>Pièces</div>
-            {tachesAffichees.flatMap((pr) => pr.pieces).map((l) => <LignePiece key={l.id} l={l} />)}
-          </div>
-        )}
+        {!bon.comptoir && CLIENT.piecesEnHautDuBon && sectionPieces}
 
         {/* Au bas des travaux : heures facturées × taux (lib/materielAtelier.js) */}
         {totalMaterielAtelier > 0.005 && (
