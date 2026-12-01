@@ -21,7 +21,7 @@ import { LIBELLE_MATERIEL_ATELIER, TAUX_MATERIEL_ATELIER, montantMaterielAtelier
 import { montantEscompte, libelleEscompte } from "@/lib/escompte";
 import { heuresFacturablesTache, tacheAuForfait, libelleContenuKit } from "@/lib/kits";
 import TableauRentabilite from "@/app/components/TableauRentabilite";
-import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces } from "@/lib/piecesSoumission";
+import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces, estLigneService } from "@/lib/piecesSoumission";
 import { deplacerTache as deplacerDansListe } from "@/lib/ordreTaches";
 import { heuresLisibles, fourchetteLisible } from "@/lib/baremeTemps";
 import { nomClientBon } from "@/lib/nomClient";
@@ -29,6 +29,7 @@ import { ResultatPourBon } from "../components/ResultatsRecherchePieces";
 import PiecesACommander from "./PiecesACommander";
 import { STATUTS_COMMANDE } from "@/lib/commandesFournisseurs";
 import PiecesHorsInventaire from "./PiecesHorsInventaire";
+import LignesService from "./LignesService";
 import CarteInspection from "./CarteInspection";
 import CartePneus from "./CartePneus";
 import LienPaiementFacture from "./LienPaiementFacture";
@@ -82,7 +83,8 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   // Fenêtre « Rechercher des pièces » : null (fermée) ou la pièce de départ
   const [rechercheWeb, setRechercheWeb] = useState(null);
   // Il faut au moins le NIV, ou la marque et le modèle, pour chercher
-  // Facture comptoir (lib/comptoir.js) : sans véhicule ni main-d'œuvre
+  // Facture comptoir (lib/comptoir.js) : sans véhicule ni poinçon — ses
+  // services et sa main-d'œuvre sont des lignes à prix fixe
   const comptoir = !!bon.comptoir;
   // Pièces de l'inventaire dans une section en haut (profil
   // piecesEnHautDuBon) — toujours sur une facture comptoir, pour y arriver
@@ -113,6 +115,16 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
     ? ordreLocal.map((id) => tachesDuBon.find((pr) => pr.id === id)).filter(Boolean)
     : tachesDuBon;
   const piecesDesTaches = tachesAffichees.flatMap((pr) => pr.pieces);
+  // Facture comptoir : services et main-d'œuvre à prix fixe dans leur
+  // section (LignesService) ; les pièces de l'inventaire vont sur sa ligne
+  // « Vente au comptoir » (la première au poste Main-d'œuvre par défaut),
+  // dont la carte n'est montrée que si elle porte du temps ou une note —
+  // comme toute autre ligne restée à ce poste
+  const lignesService = comptoir ? tachesAffichees.filter(estLigneService) : [];
+  const ligneDesPieces = (comptoir && tachesAffichees.find((pr) => !estLigneService(pr))) || tachesAffichees[0];
+  const cartesTaches = comptoir
+    ? tachesAffichees.filter((pr) => !estLigneService(pr) && (pr.id !== ligneDesPieces?.id || pr.entreesTemps.length > 0 || pr.notes))
+    : tachesAffichees;
   // Pièce commandée pas encore reçue : le bon ne se facture pas avant
   const aDesPiecesBo = piecesBo(bon).length > 0;
   // Bon interne sur un véhicule à vendre : sa facture (sans taxes) est payée
@@ -379,7 +391,8 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   );
   const totalHeuresTerminees = bon.problemes.reduce((s, pr) => s + heuresFacturablesTache(pr), 0);
   const heuresEnCours = toutesEntreesTempsMainOeuvre.some((t) => !t.fin);
-  const totalMainOeuvre = totalHeuresTerminees * tauxHoraireEffectif;
+  // Plus la main-d'œuvre à prix fixe (compte 4000 : soumission, facture comptoir)
+  const totalMainOeuvre = totalHeuresTerminees * tauxHoraireEffectif + lignesFixes.mainOeuvre;
   const totalAutresRevenus = lignesFixes.autres;
   const totalMaterielAtelier = montantMaterielAtelier(totalHeuresTerminees);
   const sousTotalAvantEscompte = totalPieces + totalMainOeuvre + totalAutresRevenus + totalMaterielAtelier;
@@ -438,7 +451,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         <PiecesBon
           titre={comptoir ? "Pièces de l'inventaire" : "Pièces du bon"}
           style={{ marginTop: 20, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: 18 }}
-          bonId={bon.id} problemeId={tachesAffichees[0].id} pieces={piecesDesTaches}
+          bonId={bon.id} problemeId={ligneDesPieces.id} pieces={piecesDesTaches}
           inventaire={inventaire} fournisseurs={fournisseurs} peutCommander={peutCommander} verrouille={factureExiste}
           onRechercherPieces={vehiculeRecherchable ? () => setRechercheWeb("") : null} onRafraichir={() => router.refresh()}
         />
@@ -448,19 +461,28 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
           (achetées pour ce bon seulement) — au début, avant les tâches */}
       <PiecesHorsInventaire bonId={bon.id} lignes={piecesSoumission} modifiable={peutModifier && !factureExiste} onRafraichir={() => router.refresh()} />
 
+      {/* Facture comptoir : services et main-d'œuvre, quantité × prix */}
+      {comptoir && (
+        <LignesService
+          bonId={bon.id} lignes={lignesService} postesRevenu={postesRevenu} tauxHoraire={tauxHoraireEffectif}
+          modifiable={peutModifier && !factureExiste} peutRetirer={bon.problemes.length > 1}
+          onRafraichir={() => router.refresh()}
+        />
+      )}
+
       {CLIENT.noteInterneBon && (
         <NoteInterne bonId={bon.id} note={bon.noteInterne || ""} modifiable={peutModifier} onRafraichir={() => router.refresh()} />
       )}
 
-      <div style={{ marginTop: 24 }}>
-        <TitreGroupe couleur="var(--accent)" droite={<Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.14)">{tachesAffichees.length} tâche{tachesAffichees.length > 1 ? "s" : ""}</Pastille>}>
+      {!(comptoir && cartesTaches.length === 0) && <div style={{ marginTop: 24 }}>
+        <TitreGroupe couleur="var(--accent)" droite={<Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.14)">{cartesTaches.length} {comptoir ? "ligne" : "tâche"}{cartesTaches.length > 1 ? "s" : ""}</Pastille>}>
           {comptoir ? "Lignes" : "Tâches"}
         </TitreGroupe>
-      </div>
+      </div>}
 
       {erreurOrdre && <p role="alert" style={{ fontSize: 12.5, color: "var(--danger)", margin: "0 0 8px" }}>{erreurOrdre}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {tachesAffichees.map((pr, idx) => (
+        {cartesTaches.map((pr, idx) => (
           <LigneTache
             key={pr.id}
             probleme={pr}
@@ -478,10 +500,10 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
             estGerant={estGerant}
             moi={moi}
             verrouille={factureExiste}
-            peutSupprimer={peutModifier && !factureExiste && tachesAffichees.length > 1}
-            onMonter={peutModifier && !factureExiste && idx > 0 ? () => deplacerTache(pr.id, -1) : null}
-            onDescendre={peutModifier && !factureExiste && idx < tachesAffichees.length - 1 ? () => deplacerTache(pr.id, 1) : null}
-            deplacable={peutModifier && !factureExiste && tachesAffichees.length > 1}
+            peutSupprimer={peutModifier && !factureExiste && (comptoir ? pr.id !== ligneDesPieces?.id : tachesAffichees.length > 1)}
+            onMonter={!comptoir && peutModifier && !factureExiste && idx > 0 ? () => deplacerTache(pr.id, -1) : null}
+            onDescendre={!comptoir && peutModifier && !factureExiste && idx < tachesAffichees.length - 1 ? () => deplacerTache(pr.id, 1) : null}
+            deplacable={!comptoir && peutModifier && !factureExiste && tachesAffichees.length > 1}
             onSupprimer={() => {
               if (pr.pieces.length > 0 && !window.confirm(`Supprimer la tâche « ${pr.description} » ? Ses pièces retourneront en stock.`)) return;
               supprimerProbleme(pr.id);
@@ -492,7 +514,8 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         ))}
       </div>
 
-      {peutModifier && !factureExiste && (
+      {/* Facture comptoir : les lignes s'ajoutent dans « Services et main-d'œuvre » */}
+      {peutModifier && !factureExiste && !comptoir && (
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           <input
             value={nouveauProbleme}
@@ -661,7 +684,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
 
       {comptoir && (
         <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 14 }}>
-          Ajoute les pièces de l'inventaire à une ligne, ou change le poste d'une ligne pour facturer un service à prix fixe, puis émets la facture.
+          Ajoute les pièces (de l'inventaire ou hors inventaire), les services et la main-d'œuvre — quantité × prix, sur le poste de ton choix —, puis émets la facture.
         </div>
       )}
 
@@ -684,7 +707,8 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
             </div>
             {!(comptoir && bon.facture.totalMainOeuvre <= 0.005) && (
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-                <span style={{ color: "var(--text-muted)" }}>Main-d'œuvre ({fmtHeures(bon.facture.heuresFacturees)} × {argent(bon.facture.tauxHoraireUtilise)}/h)</span>
+                {/* Main-d'œuvre à prix fixe à un autre taux : les heures seulement */}
+                <span style={{ color: "var(--text-muted)" }}>Main-d'œuvre ({fmtHeures(bon.facture.heuresFacturees)}{Math.abs(bon.facture.totalMainOeuvre - bon.facture.heuresFacturees * bon.facture.tauxHoraireUtilise) < 0.01 && <> × {argent(bon.facture.tauxHoraireUtilise)}/h</>})</span>
                 <span style={{ fontWeight: 600 }}>{argent(bon.facture.totalMainOeuvre)}</span>
               </div>
             )}
@@ -880,7 +904,10 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
             {/* Facture comptoir : pas de main-d'œuvre, sauf du temps entré quand même */}
             {!(comptoir && totalMainOeuvre <= 0.005 && !heuresEnCours) && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
               <span style={{ color: "var(--text-muted)" }}>
-                Main-d'œuvre ({fmtHeures(totalHeuresTerminees)} × {argent(tauxHoraireEffectif)}/h){heuresEnCours ? " *" : ""}
+                {/* Avec de la main-d'œuvre à prix fixe : poinçonnées + fixes */}
+                {lignesFixes.mainOeuvre > 0.005
+                  ? <>Main-d&apos;œuvre ({fmtHeures(totalHeuresTerminees + lignesFixes.heuresMainOeuvre)}){heuresEnCours ? " *" : ""}</>
+                  : <>Main-d&apos;œuvre ({fmtHeures(totalHeuresTerminees)} × {argent(tauxHoraireEffectif)}/h){heuresEnCours ? " *" : ""}</>}
                 {peutModifier && (
                   <button onClick={() => setAfficherTauxHoraire((v) => !v)} style={{ background: "none", border: "none", color: "var(--accent)", fontSize: 11, cursor: "pointer", marginLeft: 4, padding: 0 }}>✏️</button>
                 )}

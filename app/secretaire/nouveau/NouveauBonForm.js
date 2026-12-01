@@ -242,7 +242,7 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
       </button>
       <div style={{ marginTop: 8 }}>
         {comptoir ? (
-          <BandeauSection icone="🧾" titre="Facture comptoir" sousTitre="Vente de pièces ou de services sans véhicule ni main-d'œuvre — la fiche s'ouvre ensuite pour ajouter les pièces et facturer." />
+          <BandeauSection icone="🧾" titre="Facture comptoir" sousTitre="Vente de pièces, de services ou de main-d'œuvre sans véhicule — la fiche s'ouvre ensuite pour ajouter les pièces et les services, puis facturer." />
         ) : (
           <BandeauSection icone="🔧" titre="Nouveau bon de travail" sousTitre="Le client, son véhicule et les problèmes à régler — le bon s'ouvre ensuite pour l'équipe." />
         )}

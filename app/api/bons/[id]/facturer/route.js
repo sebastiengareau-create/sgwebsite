@@ -73,10 +73,14 @@ export async function POST(request, props) {
     (s, pr) => s + pr.pieces.reduce((s2, l) => s2 + l.qte * l.prix, 0),
     0
   );
-  const heuresFacturees = bon.problemes.reduce((s, pr) => s + heuresFacturablesTache(pr), 0);
-  const totalMainOeuvre = heuresFacturees * tauxHoraireClient;
+  // Main-d'œuvre : heures poinçonnées × taux du bon, plus la main-d'œuvre à
+  // prix fixe (compte 4000 : heures × taux saisis sur la ligne — soumission,
+  // facture comptoir). Les fournitures d'atelier suivent les heures poinçonnées.
+  const heuresPoinconnees = bon.problemes.reduce((s, pr) => s + heuresFacturablesTache(pr), 0);
+  const heuresFacturees = heuresPoinconnees + lignesFixes.heuresMainOeuvre;
+  const totalMainOeuvre = heuresPoinconnees * tauxHoraireClient + lignesFixes.mainOeuvre;
   const totalAutresRevenus = lignesFixes.autres;
-  const totalMaterielAtelier = montantMaterielAtelier(heuresFacturees);
+  const totalMaterielAtelier = montantMaterielAtelier(heuresPoinconnees);
   const sousTotalAvantEscompte = totalPieces + totalMainOeuvre + totalAutresRevenus + totalMaterielAtelier;
   const escompte = montantEscompte(bon, sousTotalAvantEscompte);
   const totalFacture = sousTotalAvantEscompte - escompte;

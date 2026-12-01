@@ -29,6 +29,8 @@ const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayee
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
 const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
 const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
+const { totauxLignesFixes, lireLigneService, estLigneService, estLigneMainOeuvreFixe, ligneComptoirVide } = await import("../lib/piecesSoumission.js");
+const { totalAvantTaxesBon } = await import("../lib/totalBon.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -754,5 +756,36 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite([]) }), "Du 1er au 30 novembre 2026 : aucune heure poinçonnée sur un bon.");
   });
 }
+
+test("facture comptoir : services et main-d'œuvre à prix fixe", () => {
+  // Ligne « Vente au comptoir » (pièces), main-d'œuvre 1,5 h × 90 $, remorquage 1 × 125 $, pièce hors inventaire 2 × 10 $
+  const problemes = [
+    { categorieRevenu: "MAIN_OEUVRE", pieces: [{ qte: 1, prix: 40 }], entreesTemps: [] },
+    { categorieRevenu: "4000", factureQte: 1.5, facturePrixUnitaire: 90, pieces: [], entreesTemps: [] },
+    { categorieRevenu: "4050", factureQte: 1, facturePrixUnitaire: 125, pieces: [], entreesTemps: [] },
+    { categorieRevenu: "4010", factureQte: 2, facturePrixUnitaire: 10, pieces: [], entreesTemps: [] },
+  ];
+  assert.deepEqual(totauxLignesFixes(problemes), { pieces: 20, mainOeuvre: 135, heuresMainOeuvre: 1.5, autres: 125 });
+  assert.deepEqual(problemes.map(estLigneService), [false, true, true, false]);
+  assert.deepEqual(problemes.map(estLigneMainOeuvreFixe), [false, true, false, false]);
+  // 40 + 20 (pièces) + 135 (main-d'œuvre) + 125 (remorquage) ; le taux du bon ne touche pas la ligne fixe
+  assert.equal(totalAvantTaxesBon({ problemes }, 195), 320);
+
+  assert.deepEqual(lireLigneService({ description: " Remorquage ", poste: "4050", qte: "1", prix: "125,50" }),
+    { data: { description: "Remorquage", categorieRevenu: "4050", factureQte: 1, facturePrixUnitaire: 125.5 } });
+  assert.deepEqual(lireLigneService({ description: "Pose", poste: "4000", qte: "0,75", prix: "95" }).data.factureQte, 0.75);
+  assert.equal(lireLigneService({ description: "", poste: "4050", qte: 1, prix: 1 }).erreur, "Description requise.");
+  assert.equal(lireLigneService({ description: "X", poste: "4010", qte: 1, prix: 1 }).erreur, "Choisis un poste.");
+  assert.equal(lireLigneService({ description: "X", poste: "MAIN_OEUVRE", qte: 1, prix: 1 }).erreur, "Choisis un poste.");
+  assert.equal(lireLigneService({ description: "X", poste: "4000", qte: "0", prix: 1 }).erreur, "Nombre d'heures invalide.");
+  assert.equal(lireLigneService({ description: "X", poste: "4050", qte: "abc", prix: 1 }).erreur, "Quantité invalide.");
+  assert.equal(lireLigneService({ description: "X", poste: "4050", qte: 1, prix: "-1" }).erreur, "Prix unitaire invalide.");
+
+  // Impression : la « Vente au comptoir » vide n'est pas imprimée
+  assert.equal(ligneComptoirVide(problemes[0], false), true);
+  assert.equal(ligneComptoirVide(problemes[0], true), false); // ses pièces sont imprimées sous elle
+  assert.equal(ligneComptoirVide({ ...problemes[0], notes: "Garantie 90 jours" }, false), false);
+  assert.equal(ligneComptoirVide(problemes[1], false), false);
+});
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

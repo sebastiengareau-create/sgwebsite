@@ -14,7 +14,7 @@ import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { nomClientBon } from "@/lib/nomClient";
 import PiedFacture, { LibelleTaxe } from "@/app/components/PiedFacture";
 import ConditionsGenerales from "@/app/components/ConditionsGenerales";
-import { separerPiecesSoumission, ligneDePieceSoumission, totauxLignesFixes } from "@/lib/piecesSoumission";
+import { separerPiecesSoumission, ligneDePieceSoumission, totauxLignesFixes, estLigneMainOeuvreFixe, ligneComptoirVide } from "@/lib/piecesSoumission";
 import { nomPieceFacture } from "@/lib/numeroPieceFacture";
 import { argent } from "@/lib/format";
 import { ORDRE_TACHES } from "@/lib/ordreTaches";
@@ -53,6 +53,8 @@ export default async function ImprimerBon(props) {
 
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
   const { pieces: piecesSoumission, taches: tachesAffichees } = separerPiecesSoumission(bon.problemes);
+  // Facture comptoir : sans sa ligne « Vente au comptoir » quand elle est vide
+  const tachesImprimees = bon.comptoir ? tachesAffichees.filter((pr) => !ligneComptoirVide(pr, !CLIENT.piecesEnHautDuBon)) : tachesAffichees;
 
   // Temps total seulement : le nom des employés qui ont poinçonné n'apparaît
   // pas sur la facture du client
@@ -66,12 +68,14 @@ export default async function ImprimerBon(props) {
     ? bon.facture.totalPieces
     : totauxLignesFixes(bon.problemes).pieces + bon.problemes.reduce((s, pr) => s + pr.pieces.reduce((s2, l) => s2 + l.qte * l.prix, 0), 0);
   const tauxHoraireClient = estFacturee ? bon.facture.tauxHoraireUtilise : (bon.tauxHoraireOverride ?? Number(dict.taux_horaire_client || 195));
-  const totalHeures = estFacturee ? bon.facture.heuresFacturees : heuresPoinconnees;
-  const totalMainOeuvre = estFacturee ? bon.facture.totalMainOeuvre : totalHeures * tauxHoraireClient;
+  // Plus la main-d'œuvre à prix fixe (compte 4000, lib/piecesSoumission.js)
+  const lignesFixes = totauxLignesFixes(bon.problemes);
+  const totalHeures = estFacturee ? bon.facture.heuresFacturees : heuresPoinconnees + lignesFixes.heuresMainOeuvre;
+  const totalMainOeuvre = estFacturee ? bon.facture.totalMainOeuvre : heuresPoinconnees * tauxHoraireClient + lignesFixes.mainOeuvre;
   const totalAutresRevenus = estFacturee
     ? (bon.facture.totalAutresRevenus || 0)
     : totauxLignesFixes(bon.problemes).autres;
-  const totalMaterielAtelier = estFacturee ? (bon.facture.totalMaterielAtelier || 0) : montantMaterielAtelier(totalHeures);
+  const totalMaterielAtelier = estFacturee ? (bon.facture.totalMaterielAtelier || 0) : montantMaterielAtelier(heuresPoinconnees);
   const sousTotalAvantEscompte = estFacturee
     ? bon.facture.totalFacture + (bon.facture.escompteApplique || 0)
     : totalPieces + totalMainOeuvre + totalAutresRevenus + totalMaterielAtelier;
@@ -168,7 +172,7 @@ export default async function ImprimerBon(props) {
             ))}
           </div>
         )}
-        {tachesAffichees.map((pr, idx) => {
+        {tachesImprimees.map((pr, idx) => {
           const estMainOeuvre = (pr.categorieRevenu || "MAIN_OEUVRE") === "MAIN_OEUVRE";
           const heuresTache = heuresFacturablesTache(pr);
           const montantManuel = !estMainOeuvre ? (pr.facturePrixUnitaire || 0) * (pr.factureQte ?? 1) : 0;
@@ -183,7 +187,9 @@ export default async function ImprimerBon(props) {
               <LigneTravail description="Main-d'œuvre" hrs={fmtHeures(heuresTache)} prix={tauxHoraireClient} total={heuresTache * tauxHoraireClient} />
             )}
             {!estMainOeuvre && montantManuel > 0.005 && (
-              <LigneTravail description={pr.factureDescription || "Service"} qte={pr.factureQte ?? 1} prix={pr.facturePrixUnitaire || 0} total={montantManuel} />
+              estLigneMainOeuvreFixe(pr)
+                ? <LigneTravail description={pr.factureDescription || "Main-d'œuvre"} hrs={fmtHeures(pr.factureQte ?? 1)} prix={pr.facturePrixUnitaire || 0} total={montantManuel} />
+                : <LigneTravail description={pr.factureDescription || "Service"} qte={pr.factureQte ?? 1} prix={pr.facturePrixUnitaire || 0} total={montantManuel} />
             )}
             {!CLIENT.piecesEnHautDuBon && pr.pieces.map((l) => <LignePiece key={l.id} l={l} />)}
 
