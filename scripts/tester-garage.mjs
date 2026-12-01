@@ -22,6 +22,7 @@ const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = 
 const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
+const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
@@ -710,6 +711,47 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(ecartEstime(0.5, e), "bas");
     assert.equal(ecartEstime(2, e), "haut");
     assert.equal(ecartEstime(0, e), null);
+  });
+}
+
+// ---------- Rentabilité par période (lib/rentabiliteVisuel.js) ----------
+{
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const d = (id, nom, revenu, cout, o = {}) => ({ employe: { id, nom, role: "MECANICIEN" }, revenuGenere: revenu, coutReel: cout, marge: revenu - cout, heuresPayees: cout / 50, heuresFacturables: revenu / 100, heuresInternes: 0, coutInternes: 0, heuresEstimees: 0, ...o });
+  const donnees = [d("a", "Ali Roy", 2000, 1000, { heuresEstimees: 2 }), d("b", "Béa Roy", 800, 700, { heuresInternes: 3, coutInternes: 150 }), d("c", "Cam Roy", 300, 800)];
+
+  test("rentabilité : totaux de l'équipe et niveaux", () => {
+    const r = resumeRentabilite(donnees);
+    assert.deepEqual([r.n, r.revenu, r.cout, r.marge, Math.round(r.taux), r.niveau, r.rentables], [3, 3100, 2500, 600, 19, "MOYEN", 2]);
+    assert.equal(Math.round(r.utilisation * 100), 62); // 31 h sur les bons ÷ 50 h payées
+    assert.deepEqual([r.heuresInternes, r.coutInternes, r.heuresEstimees], [3, 150, 2]);
+    assert.deepEqual(r.meilleur, { id: "a", nom: "Ali Roy", marge: 1000 });
+    assert.deepEqual([25, 20, 5, 0, -3, null].map(niveauRentabilite), ["BON", "BON", "MOYEN", "MOYEN", "PERTE", "AUCUN"]);
+    assert.equal(resumeRentabilite([]).meilleur, null);
+  });
+
+  test("rentabilité : balances de l'en-tête", () => {
+    const b = balances(donnees);
+    assert.deepEqual(b.map((x) => [x.prenom, x.angle, x.pieces, x.jetons, x.niveau]),
+      [["Ali", 8, 8, 4, "BON"], ["Béa", 2, 3, 3, "MOYEN"], ["Cam", -10, 1, 3, "PERTE"]]);
+  });
+
+  test("rentabilité : périodes rapides et phrase", () => {
+    const p = Object.fromEntries(periodesRapides("2026-12-01").map((x) => [x.cle, [x.debut, x.fin]])); // mardi
+    assert.deepEqual(p, {
+      semaine: ["2026-11-30", "2026-12-01"], mois: ["2026-12-01", "2026-12-01"], "mois-passe": ["2026-11-01", "2026-11-30"],
+      trimestre: ["2026-10-01", "2026-12-01"], annee: ["2026-01-01", "2026-12-01"],
+    });
+    assert.equal(periodesRapides("2026-01-15").find((x) => x.cle === "mois-passe").debut, "2025-12-01");
+    assert.equal(periodeLisible("2026-11-01", "2026-11-30"), "Du 1er au 30 novembre 2026");
+    assert.equal(periodeLisible("2026-10-28", "2026-11-03"), "Du 28 octobre au 3 novembre 2026");
+    assert.equal(periodeLisible("2025-12-29", "2026-01-01"), "Du 29 décembre 2025 au 1er janvier 2026");
+    assert.equal(periodeLisible("2026-11-05", "2026-11-05"), "Le 5 novembre 2026");
+    assert.equal(t(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite(donnees) })),
+      "Du 1er au 30 novembre 2026 : 3 employés sur des bons · 3 100 $ de revenu pour 2 500 $ de coût · marge de 600 $ (19 %).");
+    assert.equal(t(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite([donnees[2]]) })),
+      "Du 1er au 30 novembre 2026 : 1 employé sur des bons · 300 $ de revenu pour 800 $ de coût · perte de 500 $.");
+    assert.equal(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite([]) }), "Du 1er au 30 novembre 2026 : aucune heure poinçonnée sur un bon.");
   });
 }
 

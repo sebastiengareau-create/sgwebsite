@@ -1,12 +1,17 @@
 import { obtenirSession, estGerantOuDev, ROLES_VALIDES } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { dateAujourdhuiQuebec, limitesJourQuebec } from "@/lib/temps";
+import { obtenirInfosEntreprise } from "@/lib/config";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import { chargerHoraireOuverture } from "@/lib/paie";
 import { chargerHeuresJour, heuresJoursTravailles } from "@/lib/heuresJour";
 import { productiviteActif } from "@/lib/productivite";
 import EnTete from "../../../components/EnTete";
 import RentabiliteClient from "./RentabiliteClient";
+
+// "YYYY-MM-DD" d'une vraie journée (pas 2026-13-99)
+const dateValide = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
 
 function dureeHeures(debutISO, finISO) {
   return (new Date(finISO) - new Date(debutISO)) / 3600000;
@@ -20,28 +25,28 @@ export default async function RapportRentabilite(props) {
 
   const aujourdhui = dateAujourdhuiQuebec();
   const [an, mois] = aujourdhui.split("-");
-  const debutStr = searchParams?.debut || `${an}-${mois}-01`;
-  const finStr = searchParams?.fin || aujourdhui;
-  const debut = new Date(`${debutStr}T00:00:00`);
-  const fin = new Date(`${finStr}T23:59:59`);
+  // Période en journées civiles du Québec (le serveur tourne en UTC) ; une
+  // date mal écrite reprend le mois en cours, et les dates inversées
+  // s'échangent
+  let debutStr = dateValide(searchParams?.debut) ? searchParams.debut : `${an}-${mois}-01`;
+  let finStr = dateValide(searchParams?.fin) ? searchParams.fin : aujourdhui;
+  if (debutStr > finStr) [debutStr, finStr] = [finStr, debutStr];
+  const debut = limitesJourQuebec(debutStr).debut;
+  const fin = limitesJourQuebec(finStr).fin;
 
-  const [employes, entreesBon, entreesInternes, parametreCout, parametreTauxClient, horaire, heuresJour] = await Promise.all([
+  const [employes, entreesBon, entreesInternes, parametreCout, parametreTauxClient, horaire, heuresJour, entreprise] = await Promise.all([
     prisma.user.findMany({ where: { actif: true, role: { in: ROLES_VALIDES } }, orderBy: { nom: "asc" } }),
     prisma.entreeTemps.findMany({
       where: { fin: { not: null }, debut: { gte: debut, lte: fin } },
-      include: {
-        probleme: {
-          include: {
-            bon: { include: { facture: true, client: true } },
-          },
-        },
-      },
+      // Seulement le taux réel de la facture du bon, s'il est facturé
+      include: { probleme: { select: { bon: { select: { facture: { select: { tauxHoraireUtilise: true } } } } } } },
     }),
     prisma.entreeTempsInterne.findMany({ where: { fin: { not: null }, debut: { gte: debut, lte: fin } } }),
     prisma.parametre.findUnique({ where: { cle: "cout_horaire_mecanicien" } }),
     prisma.parametre.findUnique({ where: { cle: "taux_horaire_client" } }),
     chargerHoraireOuverture(),
     chargerHeuresJour(debutStr, finStr),
+    obtenirInfosEntreprise(),
   ]);
 
   // Coût réel : toujours le coût horaire inscrit dans les paramètres
@@ -110,7 +115,11 @@ export default async function RapportRentabilite(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <RentabiliteClient donnees={parEmploye} debutStr={debutStr} finStr={finStr} />
+      <RentabiliteClient
+        donnees={parEmploye} debutStr={debutStr} finStr={finStr} aujourdhui={aujourdhui} nomEntreprise={entreprise.nomEntreprise}
+        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
+        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+      />
     </div>
   );
 }
