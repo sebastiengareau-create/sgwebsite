@@ -20,6 +20,7 @@ const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs,
 const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
+const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
 const t = (texte) => texte.replace(/\u00a0/g, " ");
@@ -256,6 +257,40 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.equal(prixVenteArticle({ coutant: 6, prixSuggere: null }, null), null);
     assert.deepEqual(filtreRecherche("lf-39"), { OR: [{ numeroCle: { contains: "LF39" } }, { AND: [{ description: { contains: "lf-39", mode: "insensitive" } }] }] });
     assert.deepEqual(filtreRecherche("filtre huile").OR[1], { AND: [{ description: { contains: "filtre", mode: "insensitive" } }, { description: { contains: "huile", mode: "insensitive" } }] });
+  });
+}
+
+{
+  const brut = {
+    fournisseurs: [
+      { partstechId: 4242, nom: "Dometic Canada", magasin: "Montréal", pieces: [{ numero: "DM-1", nom: "Pompe", qte: 2, cout: 85, detail: 149.99, consigne: 0 }, { numero: "", nom: "sans numéro", qte: 1, cout: 1 }] },
+      { externeId: "napa", nom: "NAPA Pièces d'auto", magasin: "", pieces: [{ numero: "FO-2201", nom: "Filtre", qte: 0, cout: "8,60", detail: null, consigne: 5 }] },
+      { externeId: "x", nom: "Vide", pieces: [] },
+    ],
+  };
+
+  test("panier fournisseur : forme commune", () => {
+    const n = normaliserPanier(brut);
+    assert.equal(n.fournisseurs.length, 2); // le fournisseur sans pièce est écarté
+    assert.equal(n.fournisseurs[0].externeId, "4242"); // ancien panier PartsTech : partstechId repris
+    assert.deepEqual(n.fournisseurs[0].pieces.map((p) => p.numero), ["DM-1"]); // la pièce sans numéro est écartée
+    assert.deepEqual(n.fournisseurs[1].pieces[0], { numero: "FO-2201", nom: "Filtre", qte: 1, cout: 8.6, liste: null, detail: null, consigne: 5 });
+    assert.deepEqual(normaliserPanier(null), { fournisseurs: [] });
+    assert.deepEqual(totalPanier(n.fournisseurs), { total: 178.6, pieces: 3 });
+  });
+
+  test("panier fournisseur : fournisseurs proposés et prix de vente", () => {
+    const { fournisseurs: g } = normaliserPanier(brut);
+    const appli = [{ id: "f1", nom: "Pièces VR Plus" }, { id: "f2", nom: "Dometic Canada" }, { id: "f9", nom: "NAPA pièces d’auto" }];
+    // Association retenue, puis même nom (accents et apostrophes confondus)
+    assert.deepEqual(associationsProposees(g, appli, { liens: [{ externeId: "4242", fournisseurId: "f2" }] }), ["f2", "f9"]);
+    // Un seul fournisseur dans le panier : celui de la commande, s'il n'est lié à rien d'autre
+    assert.deepEqual(associationsProposees([g[1]], appli, { commande: { fournisseurId: "f1" } }), ["f1"]);
+    assert.deepEqual(associationsProposees([g[1]], appli, { commande: { fournisseurId: "f1" }, liens: [{ externeId: "autre", fournisseurId: "f1" }] }), ["f9"]);
+    // Lien vers un fournisseur inactif (absent de la liste) : ignoré
+    assert.deepEqual(associationsProposees([g[0]], [{ id: "f1", nom: "Autre" }], { liens: [{ externeId: "4242", fournisseurId: "f2" }] }), [""]);
+    assert.deepEqual(prixVenteProposes(g, 40), { "0-0": "149.99", "1-0": "14.33" });
+    assert.deepEqual(prixVenteProposes(g, null), { "0-0": "149.99", "1-0": "" });
   });
 }
 

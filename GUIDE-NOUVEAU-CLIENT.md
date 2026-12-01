@@ -76,7 +76,9 @@ Chaque client a son **propre projet Railway complet** :
    PartsTech ; `PARTSTECH_API_URL=https://api.beta.partstech.com` pour les
    essais). `APP_URL` doit être l'adresse publique : PartsTech y renvoie le
    panier. Le compte PartsTech du garage s'entre ensuite dans l'appli
-   (Administrateur → Paramètres → PartsTech). Voir `lib/partstech.js`.
+   (Administrateur → Paramètres → PartsTech). Voir `lib/partstech.js` et,
+   pour les paniers de toutes les sources de pièces, `lib/paniersFournisseurs.js`
+   (adresse de retour : `APP_URL/api/paniers/partstech/<jeton>`).
 9. Suggestions d'adresses (facultatif) : une clé Google « Places API
    (New) » s'entre dans l'appli (Paramètres → Google Places), ou dans la
    variable `GOOGLE_PLACES_API_KEY`. Sans clé, les champs Ville et Code

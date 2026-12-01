@@ -6,7 +6,7 @@ import Link from "next/link";
 import ScannerCodeBarres from "../../../../components/ScannerCodeBarres";
 import RecherchePieces from "../../../../components/RecherchePieces";
 import { ResultatPourCommande } from "../../../../components/ResultatsRecherchePieces";
-import { BoutonPartsTech, PanierPartsTech, AttentePanierPartsTech } from "./PartsTech";
+import { BoutonPanier, SourceAConfigurer, PanierRecu, AttentePanier } from "./PaniersFournisseurs";
 import { resteARecevoir } from "@/lib/commandesFournisseurs";
 import { suggestionReappro } from "@/lib/reapprovisionnement";
 import { trouverPieceParScan, pieceCorrespond } from "@/lib/codesBarres";
@@ -24,7 +24,7 @@ const aujourdhui = () => new Date().toLocaleDateString("en-CA", { timeZone: "Ame
 const arrondi = (n) => Math.round(n * 100) / 100;
 const fmt = (n) => `${argent(n)}`;
 
-export default function CommandeDetailClient({ commande, pieces, fournisseurs, enCommande, ventes = { venduParPiece: {}, jours: 90 }, tpsTaux, tvqTaux, peutVoirDepenses, sitesPieces, partstech = null, paniersPartsTech = [], attentePanierPartsTech = false, visuel = null, nomEntreprise = "" }) {
+export default function CommandeDetailClient({ commande, pieces, fournisseurs, enCommande, ventes = { venduParPiece: {}, jours: 90 }, tpsTaux, tvqTaux, peutVoirDepenses, sitesPieces, connecteurs = [], paniers = [], attentePanier = null, visuel = null, nomEntreprise = "" }) {
   const router = useRouter();
   const refActions = useRef(null);
   const dejaRecue = commande.lignes.some((l) => l.qteRecue > 0);
@@ -223,9 +223,9 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
           ses pièces iront alors au brouillon de leur fournisseur */}
       {!modeReception && (
         <>
-          {attentePanierPartsTech && paniersPartsTech.length === 0 && commande.statut === "BROUILLON" && <AttentePanierPartsTech />}
-          {paniersPartsTech.map((p) => (
-            <PanierPartsTech key={p.id} commande={commande} panier={p} fournisseurs={listeFournisseurs} inventaire={[...pieces, ...piecesAjoutees]} />
+          {attentePanier && paniers.length === 0 && commande.statut === "BROUILLON" && <AttentePanier nom={attentePanier.nom} />}
+          {paniers.map((p) => (
+            <PanierRecu key={p.id} commande={commande} panier={p} fournisseurs={listeFournisseurs} inventaire={[...pieces, ...piecesAjoutees]} />
           ))}
         </>
       )}
@@ -272,16 +272,10 @@ export default function CommandeDetailClient({ commande, pieces, fournisseurs, e
                     </div>
                   );
                 })()}
-                {commande.statut === "BROUILLON" && partstech?.actif && (
-                  <BoutonPartsTech commande={commande} desactive={enCours} avantOuverture={async () => !modifie || (await enregistrer())} />
-                )}
-                {commande.statut === "BROUILLON" && partstech && !partstech.actif && (
-                  <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>
-                    🔌 PartsTech pas encore configuré : {!partstech.partenaire
-                      ? "identifiants partenaire manquants (variables PARTSTECH_PARTNER_ID et PARTSTECH_PARTNER_KEY sur Railway)"
-                      : "entre l'utilisateur et la clé API du garage dans Paramètres → PartsTech"}.
-                  </p>
-                )}
+                {/* Sources de pièces (PartsTech…) : panier « punchout » (lib/paniersFournisseurs.js) */}
+                {commande.statut === "BROUILLON" && connecteurs.map((c) => (c.actif
+                  ? <BoutonPanier key={c.source} connecteur={c} commande={commande} desactive={enCours} avantOuverture={async () => !modifie || (await enregistrer())} />
+                  : <SourceAConfigurer key={c.source} connecteur={c} />))}
                 {rechercheOuverte && (
                   <RecherchePieces
                     sites={triesParFournisseur(sitesPieces, commande.fournisseur.nom)}

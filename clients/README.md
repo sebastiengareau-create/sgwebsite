@@ -605,7 +605,10 @@ on décide quand et à qui une modification s'applique.
   (`TableauBareme.js` : les travaux les plus fréquents et leur temps à la
   craie, l'horloge ; un clic montre le travail), puis une carte par type de
   travail (`typesDeTravaux` : temps habituel, fourchette, temps proposé,
-  dernière fois, façons de l'écrire, dernières fois).
+  dernière fois, façons de l'écrire, dernières fois) ; **PDF du barème**
+  (« 📄 PDF » à côté de la recherche, `/api/bareme-temps/pdf`,
+  `lib/pdfBareme.js` : d'où viennent ces temps, puis un travail par ligne —
+  fois, temps habituel, fourchette, proposé, dernière fois).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
   tête, le **bureau des estimés** sous le ciel du moment
   (`TableauSoumissions.js`, `lib/soumissionsVisuel.js`, vérifié par
@@ -816,6 +819,12 @@ on décide quand et à qui une modification s'applique.
   les autres vues) et les cartes : bande et fond de la couleur de l'état,
   entrepôt du fournisseur à sa couleur, depuis quand, pièces et lignes,
   barre des pièces reçues, total avant taxes ; deux colonnes au bureau.
+  **PDF de la liste** (bouton « 📄 PDF » à côté de la recherche,
+  `/api/commandes-fournisseurs/pdf`, `lib/pdfListeCommandes.js`) : la vue,
+  le sous-filtre et la recherche affichés, groupés par état (reçues en
+  partie, en route, à passer, reçues, annulées) avec fournisseur, date,
+  pièces reçues sur commandées, total avant taxes, « À relancer » et note ;
+  sous-totaux par état, total, numéros de page.
   **Fiche d'une commande** (`/secretaire/inventaire/commandes/<id>`) : en
   tête, sous le ciel du moment (`LivraisonCommande.js`), l'entrepôt du
   fournisseur à sa couleur, notre local et le camion du fournisseur là où
@@ -830,6 +839,24 @@ on décide quand et à qui une modification s'applique.
   Annulée, `etapesCommande`) ; le choix du fournisseur d'un brouillon en
   panneau ; le reste de la fiche (pièces, note, actions, réception,
   factures) comme avant.
+  **Paniers des sources de pièces** (« punchout »,
+  `lib/paniersFournisseurs.js`, forme commune et calculs dans
+  `lib/panierFournisseur.js`, vérifiés par `npm run test:comptabilite`) :
+  sur une commande en brouillon, un bouton « Chercher dans <source> » par
+  source offerte et prête (`CONNECTEURS` : PartsTech aujourd'hui, réglage
+  `partstech` du profil ; NAPA PROLink, Nexpart… à ajouter quand leurs
+  ententes seront signées — un connecteur : configuration, ouverture de
+  session, lecture du retour) ; la source renvoie le panier à
+  `/api/paniers/<source>/<jeton>` (jeton secret, session de 24 h ;
+  l'ancienne `/api/partstech/panier/<jeton>` répond encore), il attend sur
+  la commande (`?panier=<id>`) puis s'ajoute aux commandes : chaque
+  fournisseur du panier associé à un fournisseur de l'appli — proposé
+  d'après l'association retenue (`LienFournisseurExterne`, qui reprend
+  `Fournisseur.partstechId`), sinon le fournisseur de la commande, sinon le
+  même nom —, ses pièces dans cette commande ou le brouillon de leur
+  fournisseur, fiche créée au besoin au prix de détail de la source ou à la
+  marge du profil. Sessions : table `SessionPanier` (table d'origine
+  `SessionPartsTech`, colonne `source`).
 - **Accueil de la Comptabilité** (`/gerant/comptabilite`,
   `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
   sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur

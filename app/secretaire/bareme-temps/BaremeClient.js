@@ -58,8 +58,13 @@ export default function BaremeClient({ types, nbTravaux, visuel, nomEntreprise }
       </div>
 
       {types.length > 0 && (
-        <input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setChoisi(null); }} placeholder="Rechercher un travail…" aria-label="Rechercher un travail"
-          style={{ width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, marginBottom: 12 }} />
+        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          <input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setChoisi(null); }} placeholder="Rechercher un travail…" aria-label="Rechercher un travail"
+            style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "11px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14 }} />
+          {/* PDF du barème, recherche comprise (lib/pdfBareme.js) */}
+          <a href={`/api/bareme-temps/pdf${recherche.trim() ? `?q=${encodeURIComponent(recherche.trim())}` : ""}`} target="_blank" rel="noopener"
+            title="PDF du barème" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>📄 PDF</a>
+        </div>
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 10 }}>

@@ -4,12 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { redirect, notFound } from "next/navigation";
 import { quantitesEnCommande } from "@/lib/commandesFournisseurs";
 import { CLE as CLE_SITES_PIECES, lireSites } from "@/lib/recherchePieces";
-import { lireConfig as lireConfigPartsTech } from "@/lib/partstech";
+import { etatConnecteurs, paniersDeCommande } from "@/lib/paniersFournisseurs";
 import EnTete from "../../../../components/EnTete";
 import CommandeDetailClient from "./CommandeDetailClient";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../../components/NavigationFiches";
-import { CLIENT } from "@/lib/client";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 
@@ -29,7 +28,7 @@ export default async function DetailCommande(props) {
   });
   if (!commande) notFound();
 
-  const [pieces, fournisseurs, parametres, enCommande, ventes, peutVoirDepenses, configPartsTech, sessionsPartsTech, entreprise] = await Promise.all([
+  const [pieces, fournisseurs, parametres, enCommande, ventes, peutVoirDepenses, connecteurs, paniers, entreprise] = await Promise.all([
     prisma.piece.findMany({
       where: { actif: true, estKit: false },
       include: { fournisseurs: { include: { fournisseur: { select: { nom: true } } } } },
@@ -40,14 +39,14 @@ export default async function DetailCommande(props) {
     quantitesEnCommande(prisma, undefined, { avecBrouillons: true }),
     ventesRecentes(prisma), // rythme des ventes (lib/reapprovisionnement.js)
     aAccesSection(session, "fournisseurs"),
-    lireConfigPartsTech(),
-    // Paniers PartsTech reçus pas encore ajoutés, et la session d'où l'on
-    // revient (?partstech=<id>) si son panier n'est pas encore arrivé
-    prisma.sessionPartsTech.findMany({ where: { commandeId: commande.id, importeLe: null }, orderBy: { creeLe: "asc" } }),
+    // Sources de pièces (PartsTech…) offertes et prêtes, paniers reçus pas
+    // encore ajoutés, et la session d'où l'on revient (?panier=<id>, ou
+    // ?partstech=<id> des sessions ouvertes avant) si son panier n'est pas
+    // encore arrivé (lib/paniersFournisseurs.js)
+    etatConnecteurs(),
+    paniersDeCommande(commande.id, searchParams?.panier || searchParams?.partstech || null),
     obtenirInfosEntreprise(),
   ]);
-  const paniersPartsTech = sessionsPartsTech.filter((s) => s.recuLe && s.panier).map((s) => ({ id: s.id, panier: s.panier, recuLe: s.recuLe }));
-  const attentePanierPartsTech = sessionsPartsTech.some((s) => s.id === searchParams?.partstech && !s.recuLe);
   // Ordre par défaut de la liste : même groupe de statuts, plus récentes d'abord
   const groupes = [["BROUILLON", "ENVOYEE", "RECUE_PARTIELLE"], ["RECUE"], ["ANNULEE"]];
   const groupe = groupes.find((g) => g.includes(commande.statut));
@@ -67,9 +66,9 @@ export default async function DetailCommande(props) {
         tvqTaux={Number(dict.tvq_taux || 9.975)}
         peutVoirDepenses={peutVoirDepenses}
         sitesPieces={lireSites(dict[CLE_SITES_PIECES])}
-        partstech={CLIENT.partstech ? configPartsTech : null}
-        paniersPartsTech={paniersPartsTech}
-        attentePanierPartsTech={attentePanierPartsTech}
+        connecteurs={connecteurs}
+        paniers={paniers.recus}
+        attentePanier={paniers.attente}
         // En-tête illustré : ciel du moment au Québec
         visuel={momentQuebec()}
         nomEntreprise={entreprise.nomEntreprise}
