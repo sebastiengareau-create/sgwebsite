@@ -14,7 +14,7 @@ const avecIds = (grilles) => grilles.map((g) => ({
   sections: g.sections.map((s) => ({ ...s, _id: id(), points: s.points.map((p) => ({ ...p, _id: id() })) })),
 }));
 const sansIds = (grilles) => grilles.map((g) => ({
-  cle: g.cle, titre: g.titre, active: g.active,
+  cle: g.cle, titre: g.titre, active: g.active, ...(g.mention?.trim() && { mention: g.mention }),
   sections: g.sections.map((s) => ({ titre: s.titre, points: s.points.map((p) => ({ libelle: p.libelle, unite: p.unite })) })),
 }));
 const empreinte = (grilles) => JSON.stringify(sansIds(grilles));
@@ -71,7 +71,7 @@ export default function EditeurGrilles({ grillesInitiales, personnalisees: perso
     const sections = modele
       ? structuredClone(modele.sections).map((s) => ({ ...s, _id: id(), points: s.points.map((p) => ({ ...p, _id: id() })) }))
       : [{ _id: id(), titre: "Général", points: [{ _id: id(), libelle: "", unite: "" }] }];
-    modifier((gs) => gs.push({ cle, titre, active: true, sections }));
+    modifier((gs) => gs.push({ cle, titre, active: true, ...(modele?.mention && { mention: modele.mention }), sections }));
     setOuverte(cle);
   }
 
@@ -268,6 +268,15 @@ function Grille({ grille, ouverte, seule, onBasculer, onModifier, onDupliquer, c
               Offerte sur les bons
             </label>
           </div>
+          <label style={{ display: "block" }}>
+            <span style={etiquette}>Mention au bas du rapport (facultatif)</span>
+            <textarea
+              value={grille.mention || ""} maxLength={L.mention} rows={2} className="champ"
+              placeholder="Ex. une précision ou une décharge de responsabilité, montrée au technicien et au client"
+              style={{ fontSize: 13.5, resize: "vertical" }}
+              onChange={(e) => onModifier((g) => { g.mention = e.target.value; })}
+            />
+          </label>
 
           {grille.sections.map((s, i) => (
             <Section

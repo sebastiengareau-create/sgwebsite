@@ -50,6 +50,8 @@ export default async function DetailBonPage(props) {
             retourPiece: { select: { numero: true, nom: true } }, // retour d'une pièce hors inventaire (lib/retours.js)
             pieces: { include: { piece: true } },
             entreesTemps: { include: { employe: true } },
+            // Inspection donnée en tâche : où elle en est
+            inspection: { select: { id: true, statut: true, points: { select: { etat: true } } } },
           },
         },
         facture: {
@@ -78,7 +80,7 @@ export default async function DetailBonPage(props) {
         inspections: {
           orderBy: { creeLe: "asc" },
           select: {
-            id: true, titre: true, statut: true, creeLe: true, envoyeeLe: true, reponseClient: true,
+            id: true, titre: true, statut: true, creeLe: true, envoyeeLe: true, reponseClient: true, problemeId: true,
             points: { select: { etat: true, approbation: true, problemeId: true } },
           },
         },

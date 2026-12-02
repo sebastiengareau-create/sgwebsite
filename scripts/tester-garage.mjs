@@ -35,6 +35,7 @@ const { arrondirQte, lireQte, qteOuMinimum, formaterQte, stockSuffit, montantLig
 const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await import("../lib/kits.js");
 const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
 const { suggestionReappro } = await import("../lib/reapprovisionnement.js");
+const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -869,6 +870,58 @@ test("commandes au fournisseur en unités entières même avec un stock au dixi�
   assert.equal(quantiteSuggeree({ qte: 2.5, qteMin: 2, qteMax: 6 }), 0);
   const s = suggestionReappro({ qte: 1.5, qteMin: 2, qteMax: null }, { vendu: 30, jours: 90 });
   assert.ok(Number.isInteger(s.qte));
+});
+
+test("inspection sommaire de VR Premium : grilles du profil", () => {
+  const cles = ["sommaire-mecanique", "sommaire-maison"];
+  // Modèle de base : rien de changé
+  assert.deepEqual(grillesParDefaut("vr").map((g) => g.cle), ["vr", "rapide"]);
+  // Profil : ses grilles en tête, avec leur mention
+  const grilles = grillesParDefaut("vr", cles);
+  assert.deepEqual(grilles.map((g) => g.cle), [...cles, "vr", "rapide"]);
+  const [meca, maison] = grilles;
+  assert.equal(meca.titre, "Inspection sommaire — Aspect mécanique");
+  assert.equal(meca.sections.length, 9);
+  assert.equal(nbPointsGrille(meca), 45);
+  assert.equal(maison.sections.length, 11);
+  assert.equal(nbPointsGrille(maison), 46);
+  assert.match(maison.mention, /thermographie infrarouge/);
+  assert.equal(meca.mention, undefined);
+  // Unités offertes dans l'éditeur, et grilles valides telles quelles (mention gardée)
+  for (const g of grilles) for (const s of g.sections) for (const pt of s.points) assert.ok(UNITES_MESURE.includes(pt.unite), pt.libelle);
+  const { grilles: normalisees, erreur } = normaliserGrilles(grilles);
+  assert.equal(erreur, undefined);
+  assert.equal(normalisees[1].mention, maison.mention);
+  assert.equal(normaliserGrilles([{ ...meca, mention: "   " }]).grilles[0].mention, undefined);
+  assert.equal(pointsDeGrille(meca).find((pt) => pt.libelle === "Pneus avant").unite, "%");
+  // Clé inconnue ignorée
+  assert.deepEqual(grillesDuProfil(["inconnue"]), []);
+  assert.ok(GRILLES_PROFIL["sommaire-maison"]);
+});
+
+test("grilles du profil ajoutées une fois aux grilles déjà modifiées par le garage", () => {
+  const cles = ["sommaire-mecanique", "sommaire-maison"];
+  const garage = grillesParDefaut("vr").map((g) => ({ ...g, titre: `${g.titre} (garage)` }));
+  // Jamais vues : ajoutées en tête
+  assert.deepEqual(completerAvecProfil(garage, cles, []).map((g) => g.cle), [...cles, "vr", "rapide"]);
+  // Déjà là (modifiées) : gardées telles quelles, pas en double
+  const avecMaison = [{ ...grillesDuProfil(["sommaire-maison"])[0], titre: "Maison (modifiée)" }, ...garage];
+  const r = completerAvecProfil(avecMaison, cles, []);
+  assert.deepEqual(r.map((g) => g.cle), ["sommaire-mecanique", "sommaire-maison", "vr", "rapide"]);
+  assert.equal(r[1].titre, "Maison (modifiée)");
+  // Vues puis retirées par le garage : ne reviennent pas
+  assert.deepEqual(completerAvecProfil(garage, cles, cles).map((g) => g.cle), ["vr", "rapide"]);
+});
+
+test("noms des états d'un point selon le profil (Bon, À prévoir, Majeur, N/A)", () => {
+  const base = etatsPoint(null);
+  assert.equal(base.OK.libelle, "OK");
+  assert.equal(base.URGENT.libelleClient, "À faire maintenant");
+  const vr = etatsPoint({ OK: { libelle: "Bon", libelleClient: "Bon" }, URGENT: { libelle: "Majeur", libelleClient: "Majeur" } });
+  assert.equal(vr.OK.libelle, "Bon");
+  assert.equal(vr.URGENT.libelleClient, "Majeur");
+  assert.equal(vr.URGENT.couleur, base.URGENT.couleur);
+  assert.equal(vr.SURVEILLER.libelle, "À surveiller");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

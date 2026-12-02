@@ -98,6 +98,7 @@ export default async function PageRapportInspection(props) {
             kilometrage: inspection.kilometrage,
             technicienNom: inspection.technicienNom,
             noteGenerale: inspection.noteGenerale,
+            mention: inspection.mention,
             reponseLe: inspection.reponseLe,
             signataireNom: inspection.signataireNom,
             signatureClient: inspection.signatureClient,

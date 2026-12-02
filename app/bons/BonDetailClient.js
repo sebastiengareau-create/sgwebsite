@@ -352,6 +352,18 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
     setNouveauProbleme("");
   }
 
+  // Inspection donnée à faire à l'atelier : une tâche à son nom, que le
+  // mécanicien ouvre de l'horodateur (lib/inspections.js, creerInspection)
+  const [erreurInspectionTache, setErreurInspectionTache] = useState("");
+  async function ajouterInspectionEnTache(grille) {
+    setErreurInspectionTache("");
+    const res = await appel(`/api/bons/${bon.id}/inspections`, { method: "POST", body: { grille, enTache: true } });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setErreurInspectionTache(data.erreur || "L'inspection n'a pas pu être ajoutée.");
+    }
+  }
+
   function deplacerTache(problemeId, sens) {
     const ids = deplacerDansListe(tachesAffichees.map((pr) => pr.id), problemeId, sens);
     setOrdreLocal(ids);
@@ -527,6 +539,23 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
           <button onClick={ajouterProbleme} disabled={enCours} aria-label="Ajouter la tâche" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 46, borderRadius: 12, border: "none", background: "var(--accent)", color: "#221f18", cursor: "pointer" }}>
             <Icone nom="plus" taille={20} />
           </button>
+        </div>
+      )}
+      {/* Inspection en tâche : le mécanicien l'ouvre de l'horodateur et
+          poinçonne son temps sur cette tâche */}
+      {peutModifier && !factureExiste && !comptoir && moduleInspection && grillesInspection.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Inspection en tâche :</span>
+          {grillesInspection.map((g) => (
+            <button
+              key={g.cle} type="button" onClick={() => ajouterInspectionEnTache(g.cle)} disabled={enCours}
+              title={`Ajoute la tâche « ${g.titre} » (${g.nbPoints} points), à faire de l'horodateur`}
+              style={{ fontSize: 12.5, fontWeight: 700, padding: "6px 11px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", cursor: "pointer" }}
+            >
+              📋 {g.titre}
+            </button>
+          ))}
+          {erreurInspectionTache && <span role="alert" style={{ flexBasis: "100%", fontSize: 12, color: "var(--danger)" }}>{erreurInspectionTache}</span>}
         </div>
       )}
 
@@ -1291,6 +1320,8 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
         )}
       </div>
       {erreurNom && <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 4 }}>{erreurNom}</p>}
+
+      {probleme.inspection && <LienInspectionTache bonId={bonId} inspection={probleme.inspection} />}
 
       <NotesTache
         bonId={bonId}
@@ -2798,6 +2829,30 @@ function EnvoiPhotosBon({ bon }) {
         <p style={{ fontSize: 12, marginTop: 8, color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>
       )}
     </div>
+  );
+}
+
+// Tâche qui porte une inspection (donnée en tâche) : où elle en est, et le
+// lien pour la remplir
+function LienInspectionTache({ bonId, inspection }) {
+  const total = inspection.points.length;
+  const faits = inspection.points.filter((p) => p.etat).length;
+  const terminee = inspection.statut === "TERMINEE";
+  return (
+    <Link
+      href={`/bons/${bonId}/inspection/${inspection.id}`}
+      style={{
+        display: "flex", alignItems: "center", gap: 10, marginTop: 8, padding: "9px 12px", borderRadius: 12, textDecoration: "none", color: "var(--text)",
+        border: `1px solid ${terminee ? "var(--success)" : "var(--bleu)"}`, background: terminee ? "var(--success-fond)" : "var(--surface-alt)",
+      }}
+    >
+      <span style={{ fontSize: 18 }}>📋</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 13.5, fontWeight: 700 }}>{terminee ? "Inspection terminée" : faits ? "Continuer l'inspection" : "Faire l'inspection"}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{faits} / {total} points vérifiés</span>
+      </span>
+      <span style={{ fontSize: 13, fontWeight: 800, color: terminee ? "var(--success)" : "var(--bleu)" }}>Ouvrir →</span>
+    </Link>
   );
 }
 

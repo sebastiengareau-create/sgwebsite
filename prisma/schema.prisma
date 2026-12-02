@@ -461,6 +461,7 @@ model Probleme {
   photos              Photo[]
   pieces              PieceUtilisee[]
   entreesTemps        EntreeTemps[]
+  inspection          Inspection? // inspection numérique faite dans cette tâche (lib/inspections.js)
   pointsInspection    PointInspection[] // points d'inspection dont le travail recommandé est devenu cette tâche
 
   @@index([bonId])
@@ -524,6 +525,14 @@ model Inspection {
   signataireNom   String?
   signatureClient String? // image PNG de la signature (data URL)
   noteClient      String?
+  // Mention au bas du rapport (ex. décharge de responsabilité), copiée de la
+  // grille à la création
+  mention         String?
+  // Tâche du bon qui porte l'inspection (créée « en tâche » : le mécanicien
+  // l'ouvre de l'horodateur et poinçonne son temps sur cette tâche) ; vide :
+  // inspection commencée directement de la carte du bon
+  problemeId      String?           @unique
+  probleme        Probleme?         @relation(fields: [problemeId], references: [id], onDelete: SetNull)
   points          PointInspection[]
 
   @@index([bonId])

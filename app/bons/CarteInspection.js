@@ -177,13 +177,14 @@ function LigneInspection({ bonId, inspection }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 14, fontWeight: 800 }}>{inspection.titre}</span>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{date}</span>
+        {inspection.problemeId && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>· en tâche</span>}
         <span style={{ marginLeft: "auto" }}><Pastille couleur={etape.couleur} fond="var(--surface-alt)">{etape.libelle}</Pastille></span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 6, fontSize: 12.5, color: "var(--text-muted)" }}>
         {inspection.statut !== "TERMINEE" && <span>{r.total - r.aVerifier} / {r.total} vérifiés</span>}
-        <Compte couleur="var(--danger)" n={r.URGENT} libelle={r.URGENT > 1 ? "urgents" : "urgent"} />
-        <Compte couleur="var(--avertissement)" n={r.SURVEILLER} libelle="à surveiller" />
-        <Compte couleur="var(--success)" n={r.OK} libelle="OK" />
+        <Compte couleur="var(--danger)" n={r.URGENT} libelle={`${ETATS_POINT.URGENT.libelle.toLowerCase()}${r.URGENT > 1 && ETATS_POINT.URGENT.libelle === "Urgent" ? "s" : ""}`} />
+        <Compte couleur="var(--avertissement)" n={r.SURVEILLER} libelle={ETATS_POINT.SURVEILLER.libelle.toLowerCase()} />
+        <Compte couleur="var(--success)" n={r.OK} libelle={ETATS_POINT.OK.libelle === "OK" ? "OK" : ETATS_POINT.OK.libelle.toLowerCase()} />
         {approuves.length > 0 && (
           <span style={{ color: aAjouter ? "var(--success)" : "var(--text-muted)", fontWeight: aAjouter ? 700 : 400 }}>
             {approuves.length} approuvé{approuves.length > 1 ? "s" : ""}{aAjouter ? ` · ${aAjouter} à ajouter au bon` : " · sur le bon"}

@@ -497,7 +497,19 @@ on décide quand et à qui une modification s'applique.
   véhicule, la carte du bon montre les points restés à surveiller (à ajouter
   au bon ou à écarter), la nouvelle inspection montre ce qui avait été noté
   point par point, et le rappel d'entretien par courriel les mentionne
-  (`lib/rappelsInspection.js`).
+  (`lib/rappelsInspection.js`). **Inspection en tâche** : sous « Ajouter une
+  tâche… » du bon, une puce par grille (« 📋 … ») ajoute une tâche au nom de
+  la grille qui porte l'inspection (`Inspection.problemeId`,
+  `creerInspection({ enTache })`) ; le mécanicien l'ouvre de l'horodateur
+  (« Ouvrir l'inspection », N / M points), coche les points et poinçonne
+  son temps sur cette tâche — chrono aussi en tête de l'inspection,
+  retour à l'horodateur ; le premier qui note un point en devient le
+  technicien. Grilles propres à un profil (`grillesInspection`,
+  `GRILLES_PROFIL`, offertes en tête, ajoutées une fois aux grilles déjà
+  modifiées — `completerAvecProfil`), noms des états selon le profil
+  (`libellesEtatsInspection`), **mention** facultative d'une grille au bas
+  du rapport (technicien et client, `Inspection.mention`, modifiable dans
+  Paramètres → Grilles d'inspection) — vérifié par `npm run test:garage`.
   **Entreposage de pneus** (inactif par défaut, `lib/pneus.js`) : les jeux de
   pneus des clients gardés à l'atelier (`/pneus`, accès « Entreposage de
   pneus », offert par défaut à la secrétaire et au mécanicien) — numéro
