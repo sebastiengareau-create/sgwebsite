@@ -1843,6 +1843,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                       {l.bo && <span title="Commandée, pas encore reçue" style={{ fontSize: 10, fontWeight: 700, color: "#D9822B", border: "1px solid #D9822B", borderRadius: 4, padding: "0 4px", marginRight: 6 }}>B/O</span>}
                       {l.retourDeId && <span title="Pièce rapportée par le client" style={{ fontSize: 10, fontWeight: 700, color: "var(--success)", border: "1px solid var(--success)", borderRadius: 4, padding: "0 4px", marginRight: 6 }}>↩ RETOUR</span>}
                       {l.piece.nom}
+                      {l.piece.numero && <span style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "monospace" }}> · #{l.piece.numero}</span>}
                     </div>
                     <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
                       {l.qte} × {argent(l.prix)}
