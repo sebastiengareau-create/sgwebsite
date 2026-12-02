@@ -106,7 +106,8 @@ export const TEINTES = {
   neutre: { couleur: "var(--text-muted)", fond: "var(--surface-alt)", discret: true },
 };
 
-export function CarteChiffre({ titre, montant, couleur = "var(--text)", note, teinte, href, onClick, actif }) {
+// bas : ligne facultative en plus petit au bas de la carte, sous la note
+export function CarteChiffre({ titre, montant, couleur = "var(--text)", note, teinte, href, onClick, actif, bas }) {
   const contenu = (
     <div className={href || onClick ? "carte-chiffre-lien" : undefined} style={{
       position: "relative", overflow: "hidden", border: `1px solid ${actif ? "var(--marque, var(--accent))" : "var(--border)"}`,
@@ -120,6 +121,9 @@ export function CarteChiffre({ titre, montant, couleur = "var(--text)", note, te
         {montant}
       </div>
       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{note}</div>
+      {bas && (
+        <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 8, paddingTop: 7, borderTop: "1px dashed var(--border)", fontVariantNumeric: "tabular-nums" }}>{bas}</div>
+      )}
     </div>
   );
   if (!href && !onClick) return contenu;

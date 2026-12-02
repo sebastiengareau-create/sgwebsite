@@ -640,7 +640,9 @@ on décide quand et à qui une modification s'applique.
   son prix demandé, un clic ouvre sa fiche de vente. Le **bandeau des sections communes** (`BandeauSection`)
   prend la couleur et la silhouette de la déclinaison (`secteurMarque` :
   atelier orange du garage, VR dorés du Premium, grange de la Ferme, plex
-  de l'Immobilier, tours de la Copropriété).
+  de l'Immobilier, tours de la Copropriété). Carte « Travaux en cours » :
+  avec le réglage `depotsTravauxEnCours` du profil (VR Premium), le total
+  des dépôts reçus sur ces bons, en plus petit au bas de la carte.
 - **Horodateur** (`/mecanicien`) : en tête, le même atelier illustré que la
   Vue d'ensemble (`HeroAtelier.js`, commun aux deux) avec les bons actifs —
   véhicule sur le pont avec le mécanicien quand un chrono est en marche —,
