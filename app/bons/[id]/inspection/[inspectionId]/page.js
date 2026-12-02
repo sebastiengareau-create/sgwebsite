@@ -14,6 +14,8 @@ import InspectionClient from "./InspectionClient";
 // client et ajoute au bon les travaux approuvés.
 export default async function PageInspection(props) {
   const { id: bonId, inspectionId } = await props.params;
+  // Ouverte de l'horodateur : le retour y ramène
+  const { retour } = await props.searchParams;
   const session = await obtenirSession();
   if (!session) redirect("/login");
   if (!(await inspectionActive())) redirect(`/bons/${bonId}`);
@@ -30,6 +32,8 @@ export default async function PageInspection(props) {
             vehicule: true,
           },
         },
+        // Inspection donnée en tâche : la tâche et ses chronos en cours
+        probleme: { select: { id: true, description: true, entreesTemps: { where: { fin: null }, select: { employeId: true, debut: true } } } },
       },
     }),
     bonEstVerrouille(bonId),
@@ -42,7 +46,14 @@ export default async function PageInspection(props) {
   // Ce que la dernière inspection de ce véhicule avait noté, point par point
   const historique = await historiquePoints(inspection.bon.vehicule?.id, { inspectionId: inspection.id, avant: inspection.creeLe });
 
-  const { jetonClient, ...reste } = inspection;
+  const { jetonClient, probleme, ...reste } = inspection;
+  const monChrono = probleme?.entreesTemps.find((t) => t.employeId === session.id);
+  const tache = probleme && {
+    id: probleme.id,
+    description: probleme.description,
+    monDebut: monChrono ? monChrono.debut.toISOString() : null,
+    autres: probleme.entreesTemps.filter((t) => t.employeId !== session.id).length,
+  };
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
@@ -55,6 +66,8 @@ export default async function PageInspection(props) {
         nomEntreprise={nomEntreprise}
         seuils={seuils}
         historique={historique}
+        tache={tache}
+        retourHorodateur={retour === "horodateur"}
       />
     </div>
   );

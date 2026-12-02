@@ -23,6 +23,7 @@ import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { Icone, TEINTES, CarteLien, Pastille, TitreGroupe, TitrePanneau, stylePanneau, Avatar } from "../components/StyleSection";
 import { ORDRE_TACHES } from "@/lib/ordreTaches";
+import { inspectionActive } from "@/lib/inspections";
 
 const VIOLET = "#9A7FC7"; // bons à venir (planifiés plus tard)
 
@@ -49,20 +50,29 @@ export default async function EspaceMecanicien() {
   // Tous les mécaniciens voient tous les bons non terminés — n'importe qui
   // peut travailler sur n'importe quel bon, dépendant de la tâche.
   // (bons, tâches internes et module lus en parallèle)
-  const [bons, tachesInternes, moduleDeplacement] = await Promise.all([prisma.bonTravail.findMany({
+  const [bons, tachesInternes, moduleDeplacement, moduleInspection] = await Promise.all([prisma.bonTravail.findMany({
     // Facture comptoir (lib/comptoir.js) : rien à faire pour l'atelier
     where: { statut: { not: "TERMINE" }, comptoir: false },
     include: {
       client: true,
       vehicule: true,
-      problemes: { where: TACHES_SEULEMENT, orderBy: ORDRE_TACHES, include: { entreesTemps: { include: { employe: true } }, _count: { select: { photos: true } } } },
+      problemes: {
+        where: TACHES_SEULEMENT, orderBy: ORDRE_TACHES,
+        include: {
+          entreesTemps: { include: { employe: true } }, _count: { select: { photos: true } },
+          // Inspection donnée en tâche (lib/inspections.js) : à ouvrir d'ici
+          inspection: { select: { id: true, statut: true, points: { select: { etat: true } } } },
+        },
+      },
     },
     orderBy: { creeLe: "desc" },
   }), prisma.tacheInterne.findMany({
     where: { actif: true },
     include: { entreesTemps: { include: { employe: true } } },
     orderBy: { creeLe: "asc" },
-  }), jobsDeplacementActif()]);
+  }), jobsDeplacementActif(), inspectionActive()]);
+  // Module Inspection désactivé : les tâches restent, sans lien vers l'inspection
+  if (!moduleInspection) for (const b of bons) for (const pr of b.problemes) pr.inspection = null;
 
   // Les bons planifiés pour un jour à venir sont affichés à part, sous leur
   // journée — ils rejoignent les bons actifs le jour venu.
@@ -321,6 +331,7 @@ function BonReplie({ b, monId }) {
               <TachePoincon problemeId={mien.problemeId} actif debut={mien.debut} />
             </div>
           )}
+          {mien?.tache.inspection && <BoutonInspection bonId={b.id} inspection={mien.tache.inspection} />}
           {autres > 0 && <div>● {autres} autre{autres > 1 ? "s" : ""} chrono{autres > 1 ? "s" : ""} en cours</div>}
         </div>
       )}
@@ -356,9 +367,34 @@ function TachesBon({ b, monId }) {
                 <TachePoincon problemeId={pr.id} actif={!!monEntree} debut={monEntree?.debut} />
               </div>
             </div>
+            {pr.inspection && <BoutonInspection bonId={b.id} inspection={pr.inspection} />}
           </div>
         );
       })}
     </div>
+  );
+}
+
+// Tâche qui porte une inspection (donnée en tâche sur le bon) : l'ouvrir pour
+// cocher les points ; le chrono se part sur la tâche, ici ou dans l'inspection
+function BoutonInspection({ bonId, inspection }) {
+  const total = inspection.points.length;
+  const faits = inspection.points.filter((p) => p.etat).length;
+  const terminee = inspection.statut === "TERMINEE";
+  return (
+    <Link
+      href={`/bons/${bonId}/inspection/${inspection.id}?retour=horodateur`}
+      style={{
+        display: "flex", alignItems: "center", gap: 10, marginTop: 8, padding: "10px 12px", borderRadius: 12, textDecoration: "none", color: "var(--text)",
+        border: `1px solid ${terminee ? "var(--success)" : "var(--bleu)"}`, background: terminee ? "var(--success-fond)" : "var(--surface)",
+      }}
+    >
+      <span style={{ fontSize: 20 }}>📋</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 14, fontWeight: 800 }}>{terminee ? "Inspection terminée" : faits ? "Continuer l'inspection" : "Ouvrir l'inspection"}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{faits} / {total} points vérifiés</span>
+      </span>
+      <span style={{ fontSize: 13, fontWeight: 800, color: terminee ? "var(--success)" : "var(--bleu)" }}>→</span>
+    </Link>
   );
 }

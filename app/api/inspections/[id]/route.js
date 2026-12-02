@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { inspectionModifiable, refusInspection } from "@/lib/inspections";
+import { ETATS_POINT } from "@/lib/grillesInspection";
 
 // Modifie l'en-tête d'une inspection, ou change son statut :
 // { kilometrage?, noteGenerale?, action?: "terminer" | "rouvrir" }
@@ -22,7 +23,7 @@ export async function PATCH(request, props) {
   if (corps.action === "terminer") {
     const aVerifier = await prisma.pointInspection.count({ where: { inspectionId: inspection.id, etat: null } });
     if (aVerifier > 0) {
-      return NextResponse.json({ erreur: `Il reste ${aVerifier} point${aVerifier > 1 ? "s" : ""} à vérifier (mets « S. O. » sur ce qui ne s'applique pas).` }, { status: 400 });
+      return NextResponse.json({ erreur: `Il reste ${aVerifier} point${aVerifier > 1 ? "s" : ""} à vérifier (mets « ${ETATS_POINT.NA.libelle} » sur ce qui ne s'applique pas).` }, { status: 400 });
     }
     data.statut = "TERMINEE";
     data.termineeLe = new Date();

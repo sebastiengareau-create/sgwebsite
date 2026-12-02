@@ -57,6 +57,11 @@ export async function PATCH(request, props) {
     data,
     include: { photos: { select: { id: true } } },
   });
+  // Inspection donnée en tâche (sans technicien) : le premier qui note un
+  // point en devient le technicien, nommé au rapport
+  if ("etat" in corps && session.id) {
+    await prisma.inspection.updateMany({ where: { id: inspection.id, technicienId: null }, data: { technicienId: session.id, technicienNom: session.nom || null } });
+  }
   return NextResponse.json(maj);
 }
 

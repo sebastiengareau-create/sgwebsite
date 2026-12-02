@@ -250,6 +250,13 @@ export default function RapportClient({ jeton, etat: etatInitial, rapport, taux,
         ))}
       </div>
 
+      {/* Mention de la grille (ex. décharge de responsabilité) */}
+      {rapport.mention && (
+        <p style={{ fontSize: 13, fontWeight: 700, color: "var(--danger)", border: "1px solid var(--danger)", borderRadius: 14, padding: "10px 14px", margin: "16px 0 0", whiteSpace: "pre-wrap" }}>
+          {rapport.mention}
+        </p>
+      )}
+
       {conditions?.trim() && (
         <div style={{ marginTop: 26, paddingTop: 10, borderTop: "1px solid var(--border)", fontSize: 11, lineHeight: 1.45, color: "var(--text-muted)", whiteSpace: "pre-wrap" }}>
           {conditions.trim()}

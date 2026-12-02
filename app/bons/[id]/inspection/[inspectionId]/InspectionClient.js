@@ -13,18 +13,20 @@ import { useChoixPhoto } from "@/app/components/ChoixPhoto";
 import BoutonTexto from "@/app/components/BoutonTexto";
 import BoutonEnvoiCourriel from "@/app/components/BoutonEnvoiCourriel";
 import { Pastille } from "@/app/components/StyleSection";
+import TachePoincon from "@/app/mecanicien/TachePoincon";
 
-// Boutons d'état d'un point, dans l'ordre où le technicien les cherche
+// Boutons d'état d'un point, dans l'ordre où le technicien les cherche (noms
+// du profil au besoin : Bon, À prévoir, Majeur, N/A — ETATS_POINT)
 const BOUTONS_ETAT = [
-  { cle: "OK", libelle: "OK", fond: "var(--success)", texte: "#fff" },
-  { cle: "SURVEILLER", libelle: "À surveiller", fond: "var(--avertissement)", texte: "#17150f" },
-  { cle: "URGENT", libelle: "Urgent", fond: "var(--danger)", texte: "#fff" },
-  { cle: "NA", libelle: "S. O.", fond: "var(--text-muted)", texte: "var(--bg)" },
+  { cle: "OK", libelle: ETATS_POINT.OK.libelle, fond: "var(--success)", texte: "#fff" },
+  { cle: "SURVEILLER", libelle: ETATS_POINT.SURVEILLER.libelle, fond: "var(--avertissement)", texte: "#17150f" },
+  { cle: "URGENT", libelle: ETATS_POINT.URGENT.libelle, fond: "var(--danger)", texte: "#fff" },
+  { cle: "NA", libelle: ETATS_POINT.NA.libelle, fond: "var(--text-muted)", texte: "var(--bg)" },
 ];
 
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 
-export default function InspectionClient({ inspection: initiale, lien: lienInitial, verrouille, comptoir, taux, nomEntreprise, seuils, historique = {} }) {
+export default function InspectionClient({ inspection: initiale, lien: lienInitial, verrouille, comptoir, taux, nomEntreprise, seuils, historique = {}, tache = null, retourHorodateur = false }) {
   const router = useRouter();
   const [insp, setInsp] = useState(() => { const { points, ...reste } = initiale; return reste; });
   const [points, setPoints] = useState(initiale.points);
@@ -169,8 +171,8 @@ export default function InspectionClient({ inspection: initiale, lien: lienIniti
 
   return (
     <div className="conteneur-page" style={{ paddingBottom: 90 }}>
-      <Link href={`/bons/${bon.id}`} style={{ display: "inline-block", color: "var(--text-muted)", fontSize: 12.5, textDecoration: "none", marginBottom: 10 }}>
-        ← Bon #{bon.numero}
+      <Link href={retourHorodateur ? "/mecanicien" : `/bons/${bon.id}`} style={{ display: "inline-block", color: "var(--text-muted)", fontSize: 12.5, textDecoration: "none", marginBottom: 10 }}>
+        ← {retourHorodateur ? "Horodateur" : `Bon #${bon.numero}`}
       </Link>
 
       {/* En-tête : inspection, véhicule, progression */}
@@ -209,6 +211,21 @@ export default function InspectionClient({ inspection: initiale, lien: lienIniti
             <BarreProgression r={r} />
           </div>
         </div>
+
+        {/* Inspection donnée en tâche : le chrono de cette tâche, ici aussi */}
+        {tache && !verrouille && (
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 12,
+            background: tache.monDebut ? "var(--success-fond)" : "var(--bg)", border: `1px solid ${tache.monDebut ? "var(--success)" : "var(--border)"}`,
+          }}>
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Tâche du bon · ton temps se poinçonne ici</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tache.description}</div>
+              {tache.autres > 0 && <div style={{ fontSize: 12, color: "var(--success)", fontWeight: 600 }}>● {tache.autres} autre{tache.autres > 1 ? "s" : ""} chrono{tache.autres > 1 ? "s" : ""} en cours</div>}
+            </div>
+            <TachePoincon problemeId={tache.id} actif={!!tache.monDebut} debut={tache.monDebut} />
+          </div>
+        )}
       </div>
 
       {verrouille && (
@@ -235,6 +252,9 @@ export default function InspectionClient({ inspection: initiale, lien: lienIniti
         ))}
       </div>
 
+      {/* Mention de la grille, au bas du rapport */}
+      {insp.mention && <MentionRapport texte={insp.mention} />}
+
       {/* Mot au client */}
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 14, marginTop: 14 }}>
         <span style={etiquette}>Mot au client (en tête du rapport)</span>
@@ -259,7 +279,7 @@ export default function InspectionClient({ inspection: initiale, lien: lienIniti
               {enCours ? "…" : r.aVerifier ? `Terminer l'inspection (${r.aVerifier} à vérifier)` : "Terminer l'inspection"}
             </button>
             <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, textAlign: "center" }}>
-              Chaque point doit avoir un état. « S. O. » : sans objet pour ce véhicule.
+              Chaque point doit avoir un état. « {ETATS_POINT.NA.libelle} » : sans objet pour ce véhicule.
             </p>
           </>
         )}
@@ -483,7 +503,7 @@ function Section({ section, inspId, remplissable, comptoir, seuils, historique, 
         <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{r.total - r.aVerifier} / {r.total}</span>
         {remplissable && r.aVerifier > 0 && (
           <button type="button" onClick={onToutOk} style={{ fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 999, border: "1px solid var(--success)", background: "var(--success-fond)", color: "var(--success)", cursor: "pointer", whiteSpace: "nowrap" }}>
-            Reste OK
+            Le reste : {ETATS_POINT.OK.libelle}
           </button>
         )}
       </div>
@@ -790,3 +810,12 @@ const etiquette = { display: "block", fontSize: 12, color: "var(--text-muted)", 
 const boutonSecondaire = {
   padding: 12, borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, fontWeight: 700, cursor: "pointer",
 };
+
+// Mention de la grille (ex. décharge de responsabilité), comme au bas du rapport du client
+function MentionRapport({ texte }) {
+  return (
+    <p style={{ fontSize: 13, fontWeight: 700, color: "var(--danger)", border: "1px solid var(--danger)", borderRadius: 14, padding: "10px 14px", margin: "14px 0 0", whiteSpace: "pre-wrap" }}>
+      {texte}
+    </p>
+  );
+}

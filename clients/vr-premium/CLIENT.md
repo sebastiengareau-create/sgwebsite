@@ -192,6 +192,16 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   ces bons en attente et en cours (dépôts du bon ou de la soumission qui l'a
   créé, pas encore appliqués à une facture) et le nombre de bons qui en ont
   un : « 💰 Dépôts reçus : 1 500,00 $ · 2 bons » (`app/gerant/page.js`).
+- `grillesInspection: ["sommaire-mecanique", "sommaire-maison"]` et
+  `libellesEtatsInspection` — sa feuille papier **Inspection sommaire** en
+  inspection numérique : « Aspect mécanique » (9 sections, 45 points) et
+  « Aspect maison » (11 sections, 46 points, avec sa mention sur la
+  thermographie infrarouge au bas du rapport), en tête des grilles offertes
+  (`GRILLES_PROFIL`, `lib/grillesInspection.js` ; modifiables dans
+  Paramètres → Grilles d'inspection). États nommés comme sur la feuille :
+  **Bon, À prévoir, Majeur, N/A**. Pneus et freins en %, batteries en V.
+  Sur le bon, « 📋 Inspection sommaire — … » sous « Ajouter une tâche… » en
+  fait une tâche que le mécanicien ouvre de son horodateur, avec son chrono.
 - `images` — logo et icônes dans `public/clients/vr-premium/`.
 
 - `secteurMarque: "premium"` — la marque du logiciel en **déclinaison
