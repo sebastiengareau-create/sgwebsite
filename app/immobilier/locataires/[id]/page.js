@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
-import { comptesDesBaux, lienPortailLocataire } from "@/lib/immobilier";
+import { comptesDesBaux, lienPortailLocataire, bailOfficielDe } from "@/lib/immobilier";
 import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { donneesFil } from "@/lib/memos";
 import LocataireClient from "./LocataireClient";
+
+const CHAMPS_DOC_BAIL = { id: true, titre: true, genre: true, typeMime: true, signeLe: true, signatures: { select: { statut: true } } };
 
 export default async function FicheLocataire(props) {
   const { id } = await props.params;
@@ -25,6 +27,19 @@ export default async function FicheLocataire(props) {
     comptesDesBaux({ bail: { locataires: { some: { id } } } }),
   ]);
   if (!locataire) notFound();
+  // Le bail de chaque bail, à ouvrir d'ici : le bail officiel (celui du bail
+  // d'origine pour une reconduction), sinon le dernier bail signé déposé
+  const docsBaux = await Promise.all(locataire.baux.map(async (b) => {
+    const officiel = await bailOfficielDe(b);
+    if (officiel.document) return [b.id, officiel.document];
+    if (officiel.origine?.document) return [b.id, { ...officiel.origine.document, reconduit: true }];
+    const papier = await prisma.documentImmo.findFirst({ where: { bailId: b.id, categorie: "BAIL" }, select: CHAMPS_DOC_BAIL, orderBy: [{ date: "desc" }, { creeLe: "desc" }] });
+    return [b.id, papier];
+  }));
+  for (const [bailId, doc] of docsBaux) {
+    const b = locataire.baux.find((x) => x.id === bailId);
+    b.document = doc ? { id: doc.id, titre: doc.titre, genre: doc.genre, typeMime: doc.typeMime, signeLe: doc.signeLe, reconduit: Boolean(doc.reconduit), signatures: (doc.signatures || []).map((x) => ({ statut: x.statut })) } : null;
+  }
   const memos = await donneesFil("IMMO", { type: "LOCATAIRE", id }, session);
   return (
     <div>

@@ -9,5 +9,5 @@ export async function GET(request, props) {
   if (!l) return erreur("Lien invalide.", 404);
   const doc = await prisma.documentImmo.findFirst({ where: { id, ...filtreDocumentsLocataire(l.id, await bauxDuLocataire(l.id)) } });
   if (!doc) return erreur("Document introuvable.", 404);
-  return reponseFichier(versionDocument(doc, request), request);
+  return reponseFichier(await versionDocument(doc, request), request);
 }

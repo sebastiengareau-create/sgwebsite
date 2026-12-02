@@ -345,7 +345,16 @@ on décide quand et à qui une modification s'applique.
   et de tout PDF déposé : lien personnel par courriel (`/signature/<jeton>`),
   signature au doigt avec consentement, IP et empreinte SHA-256, version
   signée et certificat de signature envoyés aux locataires avec l'empreinte
-  de la version signée (conservée, `empreinteSignee`) ; pour un bail qui
+  de la version signée (conservée, `empreinteSignee`) ; **le document avec
+  ses signatures** à ouvrir partout où il paraît (`versionDocument`) : une
+  fois toutes reçues, « ✅ document signé » — le document généré avec les
+  signatures dans leurs cases et le certificat, ou le PDF déposé suivi de
+  son certificat (« certificat seul » à côté) — et, pendant la signature,
+  « 👁 signatures reçues (N sur M) », produit à la demande pour le
+  gestionnaire seulement ; dans la fiche du locataire, chaque bail a
+  « Ouvrir le bail » (le bail officiel, signé s'il l'est — celui du bail
+  d'origine pour une reconduction —, sinon le dernier bail signé déposé)
+  et « Fiche du bail » ; pour un bail qui
   mentionne la remise du règlement de l'immeuble, chaque locataire atteste
   en signant l'avoir reçu ; un document envoyé à la signature ne peut plus
   être supprimé (`lib/signatureImmo.js`), préparation et suivi des
