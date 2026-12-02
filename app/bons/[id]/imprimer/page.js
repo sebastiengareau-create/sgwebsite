@@ -17,6 +17,7 @@ import ConditionsGenerales from "@/app/components/ConditionsGenerales";
 import { separerPiecesSoumission, ligneDePieceSoumission, totauxLignesFixes, estLigneMainOeuvreFixe, ligneComptoirVide } from "@/lib/piecesSoumission";
 import { nomPieceFacture } from "@/lib/numeroPieceFacture";
 import { argent } from "@/lib/format";
+import { formaterQte, montantLigne } from "@/lib/quantites";
 import { ORDRE_TACHES } from "@/lib/ordreTaches";
 
 function fmtHeures(h) {
@@ -76,7 +77,7 @@ export default async function ImprimerBon(props) {
   const estFacturee = !!bon.facture;
   const totalPieces = estFacturee
     ? bon.facture.totalPieces
-    : totauxLignesFixes(bon.problemes).pieces + bon.problemes.reduce((s, pr) => s + pr.pieces.reduce((s2, l) => s2 + l.qte * l.prix, 0), 0);
+    : totauxLignesFixes(bon.problemes).pieces + bon.problemes.reduce((s, pr) => s + pr.pieces.reduce((s2, l) => s2 + montantLigne(l.qte, l.prix), 0), 0);
   const tauxHoraireClient = estFacturee ? bon.facture.tauxHoraireUtilise : (bon.tauxHoraireOverride ?? Number(dict.taux_horaire_client || 195));
   // Plus la main-d'œuvre à prix fixe (compte 4000, lib/piecesSoumission.js)
   const lignesFixes = totauxLignesFixes(bon.problemes);
@@ -187,7 +188,7 @@ export default async function ImprimerBon(props) {
         {tachesImprimees.map((pr, idx) => {
           const estMainOeuvre = (pr.categorieRevenu || "MAIN_OEUVRE") === "MAIN_OEUVRE";
           const heuresTache = heuresFacturablesTache(pr);
-          const montantManuel = !estMainOeuvre ? (pr.facturePrixUnitaire || 0) * (pr.factureQte ?? 1) : 0;
+          const montantManuel = !estMainOeuvre ? montantLigne(pr.factureQte ?? 1, pr.facturePrixUnitaire || 0) : 0;
           return (
           <div key={pr.id} style={{ marginBottom: 14, pageBreakInside: "avoid" }}>
             <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 3 }}>{idx + 1}. {pr.description}</div>
@@ -276,7 +277,7 @@ function LignePiece({ l }) {
   const description = l.retourDeId
     ? `↩ Retour : ${nom} (facture ${l.retourFacture})${l.defectueuse ? " — défectueuse" : ""}`
     : l.bo ? `${nom} (B/O — en commande)` : l.kit ? `${nom} — comprend : ${libelleContenuKit(l.kit)}` : nom;
-  return <LigneTravail description={description} qte={l.qte} prix={l.prix} total={l.qte * l.prix} />;
+  return <LigneTravail description={description} qte={l.qte} prix={l.prix} total={montantLigne(l.qte, l.prix)} />;
 }
 
 function LigneTravail({ description, hrs, qte, prix, total }) {
@@ -284,7 +285,7 @@ function LigneTravail({ description, hrs, qte, prix, total }) {
     <div style={{ display: "grid", gridTemplateColumns: COLONNES_TRAVAUX, fontSize: 12, padding: "2px 0" }}>
       <span style={{ color: "#444" }}>{description}</span>
       <span style={{ textAlign: "right" }}>{hrs || ""}</span>
-      <span style={{ textAlign: "right" }}>{qte ?? ""}</span>
+      <span style={{ textAlign: "right" }}>{typeof qte === "number" ? formaterQte(qte, { decimalesMax: 2 }) : (qte ?? "")}</span>
       <span style={{ textAlign: "right" }}>{argent(prix)}</span>
       <span style={{ textAlign: "right", fontWeight: 600 }}>{argent(total)}</span>
     </div>

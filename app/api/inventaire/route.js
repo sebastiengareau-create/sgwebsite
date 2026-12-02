@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { alignerInventaireAuGL } from "@/lib/comptabilite";
 import { CLIENT } from "@/lib/client";
+import { arrondirQte } from "@/lib/quantites";
 
 export async function POST(request) {
   const session = await obtenirSession();
@@ -10,7 +11,7 @@ export async function POST(request) {
     return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
   }
 
-  const { nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax, emplacement, fournisseurId, prix, coutant, categorie, photo } = await request.json();
+  const { nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax, emplacement, fournisseurId, prix, coutant, categorie, photo, fraction } = await request.json();
   if (!nom || !numero || prix === undefined) {
     return NextResponse.json({ erreur: "Champs manquants." }, { status: 400 });
   }
@@ -39,7 +40,9 @@ export async function POST(request) {
   // Autres numéros (UGS), comme à la modification de la fiche
   const autres = String(autresNumeros || "").split(/[,;\n]+/).map((n) => n.trim())
     .filter((n, i, t) => n && t.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
-  const qteInitiale = Number(qte) || 0;
+  // Stock de départ : au dixième pour une pièce vendue en fraction, sinon entier
+  const qteSaisie = Number(String(qte ?? "").replace(",", ".")) || 0;
+  const qteInitiale = fraction ? arrondirQte(qteSaisie) : Math.trunc(qteSaisie);
   // Photo de référence prise dans le formulaire (réglage photoPiece,
   // lib/photoPiece.js) : créée avec la pièce
   const avecPhoto = CLIENT.photoPiece && /^data:image\/[a-z+]+;base64,/.test(photo || "");
@@ -57,6 +60,7 @@ export async function POST(request) {
       prix: Number(prix),
       coutant: Number(coutant) || 0,
       categorie: categorie || "PIECE",
+      fraction: Boolean(fraction),
       ...(qteInitiale !== 0 && {
         mouvements: {
           create: { type: "AJUSTEMENT", qte: qteInitiale, solde: qteInitiale, note: "Stock de départ", creePar: session.nom },

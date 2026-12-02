@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { arrondirQte, formaterQte } from "@/lib/quantites";
 
 // Fusionne un doublon (cette pièce) dans une autre fiche (cibleId) : la même
 // pièce entrée deux fois, souvent sous les numéros de deux fournisseurs.
@@ -24,7 +25,7 @@ export async function POST(request, props) {
   if (!source || !cible) return NextResponse.json({ erreur: "Pièce introuvable." }, { status: 404 });
   if (source.estKit || cible.estKit) return NextResponse.json({ erreur: "Un kit ne se fusionne pas avec une autre fiche." }, { status: 409 });
 
-  const qte = cible.qte + source.qte;
+  const qte = arrondirQte(cible.qte + source.qte);
   const coutant = qte > 0 ? (cible.qte * cible.coutant + source.qte * source.coutant) / qte : cible.coutant;
 
   await prisma.$transaction(async (tx) => {
@@ -58,7 +59,7 @@ export async function POST(request, props) {
     for (const c of await tx.composantKit.findMany({ where: { pieceId: source.id } })) {
       const dejaLa = await tx.composantKit.findFirst({ where: { kitId: c.kitId, pieceId: cible.id } });
       if (dejaLa) {
-        await tx.composantKit.update({ where: { id: dejaLa.id }, data: { qte: dejaLa.qte + c.qte } });
+        await tx.composantKit.update({ where: { id: dejaLa.id }, data: { qte: arrondirQte(dejaLa.qte + c.qte) } });
         await tx.composantKit.delete({ where: { id: c.id } });
       } else {
         await tx.composantKit.update({ where: { id: c.id }, data: { pieceId: cible.id } });
@@ -88,8 +89,10 @@ export async function POST(request, props) {
           .filter((n, i, t) => n.toLowerCase() !== cible.numero.toLowerCase() && t.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i),
         ...(!cible.fournisseurId && source.fournisseurId && { fournisseurId: source.fournisseurId }),
         ...(!cible.emplacement && source.emplacement && { emplacement: source.emplacement }),
+        // Doublon vendu en fraction (lib/quantites.js) : la fiche gardée aussi
+        ...(source.fraction && { fraction: true }),
         historique: {
-          create: { champ: "Fusion", ancienneValeur: `${source.numero} — ${source.nom}`, nouvelleValeur: `fusionnée ici (+${source.qte} en stock)`, modifiePar: session.nom },
+          create: { champ: "Fusion", ancienneValeur: `${source.numero} — ${source.nom}`, nouvelleValeur: `fusionnée ici (+${formaterQte(source.qte)} en stock)`, modifiePar: session.nom },
         },
         ...(source.qte !== 0 && {
           mouvements: {

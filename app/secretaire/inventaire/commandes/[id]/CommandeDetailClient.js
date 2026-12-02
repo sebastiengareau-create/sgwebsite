@@ -18,6 +18,7 @@ import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, sty
 import HeroRue from "../../../../components/HeroRue";
 import LivraisonCommande from "./LivraisonCommande";
 import { ETATS_COMMANDE, COULEUR_RELANCE, etapesCommande, phraseCommande, aRelancer, texteDepuis } from "@/lib/commandesVisuel";
+import { formaterQte } from "@/lib/quantites";
 
 const dateFr = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 const aujourdhui = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -537,7 +538,7 @@ function AjoutPiece({ pieces, onAjouter, catalogue = null }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6, maxHeight: 320, overflowY: "auto" }}>
           {suggestions.slice(0, MAX_SUGGESTIONS).map((p) => (
             <button key={p.id} onClick={() => choisir(p)} style={{ textAlign: "left", padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 13, cursor: "pointer" }}>
-              {p.nom} <span style={{ color: "var(--text-muted)", fontFamily: "monospace" }}>— {p.numero} · stock {p.qte}</span>
+              {p.nom} <span style={{ color: "var(--text-muted)", fontFamily: "monospace" }}>— {p.numero} · stock {formaterQte(p.qte)}</span>
             </button>
           ))}
           {suggestions.length > MAX_SUGGESTIONS && (

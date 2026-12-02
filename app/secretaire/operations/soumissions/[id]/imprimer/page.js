@@ -10,6 +10,7 @@ import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { LibelleTaxe } from "@/app/components/PiedFacture";
 import ConditionsGenerales from "@/app/components/ConditionsGenerales";
 import { argent } from "@/lib/format";
+import { formaterQte, montantLigne } from "@/lib/quantites";
 
 const STATUTS = { EN_ATTENTE: "En attente", ACCEPTEE: "Acceptée", FACTUREE: "Facturée", BROUILLON: "En attente", ENVOYEE: "En attente", REFUSEE: "Refusée" };
 
@@ -36,7 +37,7 @@ export default async function ImprimerSoumission(props) {
   const totalTemps = soumission.taches.reduce((s, t) => s + t.tempsEstime, 0);
   const totalMainOeuvre = totalTemps * tauxHoraireClient;
   const totalPieces = soumission.taches.reduce(
-    (s, t) => s + t.pieces.reduce((s2, p) => s2 + p.prixEstime * p.qte, 0),
+    (s, t) => s + t.pieces.reduce((s2, p) => s2 + montantLigne(p.qte, p.prixEstime), 0),
     0
   );
   const totalEstime = totalMainOeuvre + totalPieces;
@@ -182,9 +183,9 @@ function TablePieces({ pieces }) {
         {pieces.map((p) => (
           <tr key={p.id}>
             <td style={{ padding: "2px 0", color: "#444" }}>{p.nom}</td>
-            <td style={{ padding: "2px 0", textAlign: "center", width: 50 }}>{p.qte} ×</td>
+            <td style={{ padding: "2px 0", textAlign: "center", width: 50 }}>{formaterQte(p.qte)} ×</td>
             <td style={{ padding: "2px 0", textAlign: "right", width: 70 }}>{argent(p.prixEstime)}</td>
-            <td style={{ padding: "2px 0", textAlign: "right", width: 80, fontWeight: 600 }}>{argent((p.qte * p.prixEstime))}</td>
+            <td style={{ padding: "2px 0", textAlign: "right", width: 80, fontWeight: 600 }}>{argent(montantLigne(p.qte, p.prixEstime))}</td>
           </tr>
         ))}
       </tbody>

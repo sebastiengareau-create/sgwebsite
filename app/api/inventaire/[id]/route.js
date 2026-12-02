@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { alignerInventaireAuGL } from "@/lib/comptabilite";
+import { arrondirQte, formaterQte } from "@/lib/quantites";
 
 export async function PATCH(request, props) {
   const params = await props.params;
@@ -20,7 +21,8 @@ export async function PATCH(request, props) {
     const liste = Array.isArray(body.autresNumeros) ? body.autresNumeros : String(body.autresNumeros || "").split(/[,;\n]+/);
     data.autresNumeros = liste.map((n) => String(n).trim()).filter((n, i, t) => n && t.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
   }
-  if (body.qte !== undefined) data.qte = Number(body.qte);
+  if (body.qte !== undefined) data.qte = Number(String(body.qte).replace(",", "."));
+  if (body.fraction !== undefined) data.fraction = Boolean(body.fraction);
   if (body.qteMin !== undefined) data.qteMin = Number(body.qteMin);
   if (body.qteMax !== undefined) data.qteMax = body.qteMax === "" || body.qteMax === null ? null : Number(body.qteMax);
   if (body.emplacement !== undefined) data.emplacement = body.emplacement || null;
@@ -35,15 +37,33 @@ export async function PATCH(request, props) {
   const CHAMPS_SUIVIS = {
     nom: "Description", numero: "Numéro", codeBarre: "Code-barres fabricant", prix: "Prix de vente", coutant: "Coût moyen",
     qteMin: "Seuil minimum", qteMax: "Seuil maximum", emplacement: "Emplacement",
-    fournisseurId: "Fournisseur habituel", categorie: "Catégorie", actif: "Statut",
+    fournisseurId: "Fournisseur habituel", categorie: "Catégorie", actif: "Statut", fraction: "Vente",
   };
   const libelleStatut = (v) => (v ? "Active" : "Désactivée");
+  const libelleFraction = (v) => (v ? "En fraction (au dixième)" : "À l'unité");
 
   try {
     const avant = await prisma.piece.findUnique({ where: { id: params.id } });
     if (!avant) return NextResponse.json({ erreur: "Pièce introuvable." }, { status: 404 });
-    // Un kit n'a pas de stock à lui (lib/kits.js)
-    if (avant.estKit) delete data.qte;
+    // Un kit n'a pas de stock à lui (lib/kits.js) et se vend à l'unité
+    if (avant.estKit) {
+      delete data.qte;
+      delete data.fraction;
+    }
+    // Stock : au dixième pour une pièce vendue en fraction, sinon entier
+    // (lib/quantites.js)
+    const fraction = data.fraction ?? avant.fraction;
+    if (data.qte !== undefined) {
+      if (!Number.isFinite(data.qte)) return NextResponse.json({ erreur: "Stock invalide." }, { status: 400 });
+      const arrondie = arrondirQte(data.qte);
+      if (fraction ? Math.abs(arrondie - data.qte) > 1e-9 : !Number.isInteger(data.qte)) {
+        return NextResponse.json({ erreur: fraction ? "Stock invalide (au dixième près)." : "Stock invalide : cette pièce se vend à l'unité (nombre entier). Coche « Se vend en fraction » pour un stock comme 11,5." }, { status: 400 });
+      }
+      data.qte = arrondie;
+    }
+    if (!fraction && !Number.isInteger(arrondirQte(data.qte ?? avant.qte))) {
+      return NextResponse.json({ erreur: `Le stock est de ${formaterQte(data.qte ?? avant.qte)} — corrige-le à un nombre entier pour vendre cette pièce à l'unité.` }, { status: 409 });
+    }
 
     // Le fournisseur est une clé étrangère — on affiche son nom dans
     // l'historique plutôt que son id, qui ne dirait rien à personne.
@@ -63,10 +83,12 @@ export async function PATCH(request, props) {
         ancienneValeur: champ === "fournisseurId"
           ? (avant[champ] != null ? nomsFournisseurs[avant[champ]] || avant[champ] : null)
           : champ === "actif" ? libelleStatut(avant.actif)
+          : champ === "fraction" ? libelleFraction(avant.fraction)
           : (avant[champ] != null ? String(avant[champ]) : null),
         nouvelleValeur: champ === "fournisseurId"
           ? (data[champ] != null ? nomsFournisseurs[data[champ]] || data[champ] : null)
           : champ === "actif" ? libelleStatut(data.actif)
+          : champ === "fraction" ? libelleFraction(data.fraction)
           : (data[champ] != null ? String(data[champ]) : null),
         modifiePar: session.nom,
       }));
@@ -80,7 +102,7 @@ export async function PATCH(request, props) {
       });
     }
 
-    const differenceQte = data.qte !== undefined ? data.qte - avant.qte : 0;
+    const differenceQte = data.qte !== undefined ? arrondirQte(data.qte - avant.qte) : 0;
 
     const piece = await prisma.$transaction(async (tx) => {
       const misAJour = await tx.piece.update({

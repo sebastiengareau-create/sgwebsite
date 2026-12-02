@@ -20,6 +20,7 @@ import ChampsPiece from "./ChampsPiece";
 import { ChampPhotoNouvellePiece } from "./PhotoPiece";
 import { Icone, TEINTES, BoutonPlein, BoutonContour, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
 import { argent } from "@/lib/format";
+import { formaterQte } from "@/lib/quantites";
 
 const CLE_TRI = "inventaire_tri";
 // Choix « Pièces désactivées » du menu Trier par : seulement celles-là, par
@@ -342,7 +343,7 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
               </div>
               <div style={{ textAlign: "right", flexShrink: 0 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: bas ? "var(--danger)" : "var(--text)", fontVariantNumeric: "tabular-nums" }}>
-                  {p.qte}
+                  {formaterQte(p.qte)}
                 </div>
                 <div style={{ fontSize: 11.5, color: bas ? "var(--danger)" : "var(--text-muted)", fontWeight: bas ? 700 : 400 }}>{bas ? "stock bas" : "en stock"}</div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>{argent(p.prix)}</div>
@@ -571,7 +572,7 @@ function GestionCategories({ categories, comptesRevenu, onModifie }) {
 function FormulaireCreation({ categories, fournisseurs, onCree, onAnnuler, codeBarreInitial = "" }) {
   const [valeurs, setValeurs] = useState({
     nom: "", numero: "", autresNumeros: "", codeBarre: codeBarreInitial, qte: "0", qteMin: "0", qteMax: "",
-    coutant: "", prix: "", emplacement: "", fournisseurId: "", categorie: categories[0]?.code || "PIECE",
+    coutant: "", prix: "", emplacement: "", fournisseurId: "", categorie: categories[0]?.code || "PIECE", fraction: false,
   });
   // Prix de vente saisi à la main : la proposition calculée du coûtant ne
   // l'écrase plus (vider le champ la rétablit)

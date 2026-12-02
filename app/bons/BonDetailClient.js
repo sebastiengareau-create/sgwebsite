@@ -42,6 +42,7 @@ import { compresserImage } from "@/lib/images";
 import { correspondRecherche } from "@/lib/recherche";
 import BoutonEnvoiCourriel from "@/app/components/BoutonEnvoiCourriel";
 import { argent } from "@/lib/format";
+import { formaterQte, qteOuMinimum, attributsChampQte, arrondirQte, montantLigne } from "@/lib/quantites";
 import { Icone, TEINTES, Pastille, TitreGroupe } from "../components/StyleSection";
 import { SceneBon, EtapesBon, ChiffresBon } from "./ScenesBon";
 
@@ -386,7 +387,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   // Pièces hors inventaire (lignes fixes au compte 4010) : avec les pièces
   const lignesFixes = totauxLignesFixes(bon.problemes);
   const totalPieces = lignesFixes.pieces + bon.problemes.reduce(
-    (s, pr) => s + pr.pieces.reduce((s2, l) => s2 + l.qte * l.prix, 0),
+    (s, pr) => s + pr.pieces.reduce((s2, l) => s2 + montantLigne(l.qte, l.prix), 0),
     0
   );
   const totalHeuresTerminees = bon.problemes.reduce((s, pr) => s + heuresFacturablesTache(pr), 0);
@@ -1380,8 +1381,8 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
           <div style={{ fontSize: 10, textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 4 }}>💵 Facturation de cette tâche</div>
           {probleme.factureDescription && <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>{probleme.factureDescription}</div>}
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-            <span style={{ color: "var(--text-muted)" }}>{probleme.factureQte ?? 1} × {argent((probleme.facturePrixUnitaire || 0))}</span>
-            <span style={{ fontWeight: 700 }}>{argent(((probleme.facturePrixUnitaire || 0) * (probleme.factureQte ?? 1)))}</span>
+            <span style={{ color: "var(--text-muted)" }}>{formaterQte(probleme.factureQte ?? 1, { decimalesMax: 2 })} × {argent((probleme.facturePrixUnitaire || 0))}</span>
+            <span style={{ fontWeight: 700 }}>{argent(montantLigne(probleme.factureQte ?? 1, probleme.facturePrixUnitaire || 0))}</span>
           </div>
         </div>
       )}
@@ -1550,7 +1551,7 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
 const MAX_SUGGESTIONS_PIECES = 50;
 
 function libelleStock(p) {
-  if (!p.estKit) return `${p.qte} en stock`;
+  if (!p.estKit) return `${formaterQte(p.qte)} en stock${p.fraction ? " · au dixième" : ""}`;
   return p.qte >= 999 ? "kit" : `kit · ${p.qte} possible${p.qte > 1 ? "s" : ""}`;
 }
 
@@ -1594,6 +1595,9 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     ? piecesDisponibles.filter((p) => pieceCorrespond(p, qPiece))
     : piecesDisponibles;
   const pieceSelectionnee = piecesDisponibles.find((p) => p.id === pieceChoisie);
+  // Pièce vendue en fraction (lib/quantites.js) : quantité au dixième (0,5 tube)
+  const enFraction = !!pieceSelectionnee?.fraction && !pieceSelectionnee?.estKit;
+  const qteSaisie = qteOuMinimum(qtePiece, enFraction);
 
   useEffect(() => {
     function surClicExterieur(e) {
@@ -1641,6 +1645,8 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
 
   function choisirPiece(p) {
     setPieceChoisie(p.id);
+    // Une pièce à l'unité n'accepte pas 0,5 : on revient à un nombre entier
+    if (!p.fraction || p.estKit) setQtePiece((q) => String(qteOuMinimum(q, false)));
     setCommandeBo(null);
     setRecherchePiece("");
     setAfficherSuggestionsPiece(false);
@@ -1664,16 +1670,22 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     choisirPiece(piece);
     setConfirmationPiece(`${piece.nom} trouvée — ajuste la quantité, puis +`);
   }
-  const totalLigne = pieces.reduce((s, l) => s + l.qte * l.prix, 0);
+  const totalLigne = pieces.reduce((s, l) => s + montantLigne(l.qte, l.prix), 0);
 
   async function sauvegarderEditionPiece(pieceUtiliseeId) {
+    setErreurPiece("");
     setEnCours(true);
-    await fetch(`/api/bons/${bonId}/pieces/${pieceUtiliseeId}`, {
+    const res = await fetch(`/api/bons/${bonId}/pieces/${pieceUtiliseeId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prix: editPrix, qte: editQte }),
+      body: JSON.stringify({ prix: editPrix, qte: String(editQte).replace(",", ".") }),
     });
     setEnCours(false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setErreurPiece(data.erreur || "Erreur lors de la modification.");
+      return;
+    }
     setPieceEnEdition(null);
     onRafraichir();
   }
@@ -1683,10 +1695,11 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     setConfirmationPiece("");
     if (!pieceChoisie) return;
     // Pas assez en stock : proposer de commander le reste et le mettre en B/O
-    if (!CLIENT.stockNegatifBons && peutCommander && pieceSelectionnee && !pieceSelectionnee.estKit && Math.max(1, parseInt(qtePiece) || 1) > pieceSelectionnee.qte) {
+    if (!CLIENT.stockNegatifBons && peutCommander && pieceSelectionnee && !pieceSelectionnee.estKit && qteSaisie > arrondirQte(pieceSelectionnee.qte)) {
       const habituel = [pieceSelectionnee.fournisseurId, ...(pieceSelectionnee.fournisseurs || []).map((f) => f.fournisseurId)]
         .find((id) => id && fournisseurs.some((f) => f.id === id));
-      const manque = Math.max(1, parseInt(qtePiece) || 1) - Math.max(0, pieceSelectionnee.qte);
+      // Le fournisseur vend des unités entières : 0,3 qui manque → 1 à commander
+      const manque = Math.ceil(arrondirQte(qteSaisie - Math.max(0, pieceSelectionnee.qte)) - 1e-9);
       // Déjà en commande ailleurs ? La B/O peut attendre cette commande-là
       // plutôt que d'en commander une de plus
       const pieceId = pieceSelectionnee.id;
@@ -1700,7 +1713,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     const res = await fetch(`/api/bons/${bonId}/pieces`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ problemeId: problemeId, pieceId: pieceChoisie, qte: Math.max(1, parseInt(qtePiece) || 1) }),
+      body: JSON.stringify({ problemeId: problemeId, pieceId: pieceChoisie, qte: qteSaisie }),
     });
     setEnCours(false);
     if (!res.ok) {
@@ -1723,7 +1736,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     const res = await fetch(`/api/bons/${bonId}/pieces/commander`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ problemeId, pieceId: pieceChoisie, qte: Math.max(1, parseInt(qtePiece) || 1), commandeId: commande.id }),
+      body: JSON.stringify({ problemeId, pieceId: pieceChoisie, qte: qteSaisie, commandeId: commande.id }),
     });
     setEnCours(false);
     const data = await res.json().catch(() => ({}));
@@ -1735,7 +1748,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     setPieceChoisie("");
     setRecherchePiece("");
     setQtePiece("1");
-    setConfirmationPiece(`${data.enStock > 0 ? `${data.enStock} sortie(s) du stock, ` : ""}${data.aCommander} en B/O — attend(ent) la commande ${data.numero}, rien de plus commandé ✓`);
+    setConfirmationPiece(`${data.enStock > 0 ? `${formaterQte(data.enStock)} sortie(s) du stock, ` : ""}${formaterQte(data.aCommander)} en B/O — attend(ent) la commande ${data.numero}, rien de plus commandé ✓`);
     onRafraichir();
     setTimeout(() => setConfirmationPiece(""), 4000);
   }
@@ -1750,7 +1763,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     const res = await fetch(`/api/bons/${bonId}/pieces/commander`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ problemeId: problemeId, pieceId: pieceChoisie, qte: Math.max(1, parseInt(qtePiece) || 1), qteCommande: parseInt(commandeBo.qteCommande) || undefined, fournisseurId: commandeBo.fournisseurId }),
+      body: JSON.stringify({ problemeId: problemeId, pieceId: pieceChoisie, qte: qteSaisie, qteCommande: parseInt(commandeBo.qteCommande) || undefined, fournisseurId: commandeBo.fournisseurId }),
     });
     setEnCours(false);
     const data = await res.json().catch(() => ({}));
@@ -1762,7 +1775,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
     setPieceChoisie("");
     setRecherchePiece("");
     setQtePiece("1");
-    setConfirmationPiece(`${data.enStock > 0 ? `${data.enStock} sortie(s) du stock, ` : ""}${data.aCommander} en B/O — ${data.qteCommande} ajoutée(s) à la commande ${data.numero} ✓`);
+    setConfirmationPiece(`${data.enStock > 0 ? `${formaterQte(data.enStock)} sortie(s) du stock, ` : ""}${formaterQte(data.aCommander)} en B/O — ${data.qteCommande} ajoutée(s) à la commande ${data.numero} ✓`);
     onRafraichir();
     setTimeout(() => setConfirmationPiece(""), 4000);
   }
@@ -1792,7 +1805,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
 
   async function retourner(r) {
     const choix = choixRetour[r.id] || {};
-    const qte = Math.min(r.qteRetournable, Math.max(1, parseInt(choix.qte) || 1));
+    const qte = Math.min(r.qteRetournable, qteOuMinimum(choix.qte, !!r.fraction));
     setErreurPiece("");
     setEnCours(true);
     // Pièce hors inventaire : elle va sur une fiche d'inventaire (nouvelle ou existante)
@@ -1828,7 +1841,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <span style={{ fontSize: 12 }}>{l.piece.nom}</span>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <input type="number" min={1} value={editQte} onChange={(e) => setEditQte(e.target.value)} placeholder="Qté" style={{ ...champPetit, width: 60 }} />
+                    <input type="number" {...attributsChampQte(l.piece?.fraction && !l.kit)} value={editQte} onChange={(e) => setEditQte(e.target.value)} placeholder="Qté" style={{ ...champPetit, width: 60 }} />
                     <input type="number" min={0} step="0.01" value={editPrix} onChange={(e) => setEditPrix(e.target.value)} placeholder="Prix" style={{ ...champPetit, flex: 1 }} />
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
@@ -1846,7 +1859,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                       {l.piece.numero && <span style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "monospace" }}> · #{l.piece.numero}</span>}
                     </div>
                     <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      {l.qte} × {argent(l.prix)}
+                      {formaterQte(l.qte)} × {argent(l.prix)}
                       {/* Profil coutantPiecesBon : coûtant unitaire de la ligne (figé à la sortie du stock ; pièce en B/O ou
                           ligne ancienne : celui de la pièce) — à l'écran seulement, jamais sur la facture */}
                       {CLIENT.coutantPiecesBon && (l.coutant ?? l.piece?.coutant) != null && ` · coûtant ${argent(l.coutant ?? l.piece.coutant)}`}
@@ -1856,7 +1869,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                     {l.kit && <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Kit, par unité : {libelleContenuKit(l.kit)}</div>}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>{argent((l.qte * l.prix))}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600 }}>{argent((montantLigne(l.qte, l.prix)))}</span>
                     {!verrouille && (
                       <>
                         {!l.retourDeId && <button onClick={() => { setPieceEnEdition(l.id); setEditPrix(String(l.prix)); setEditQte(String(l.qte)); }} style={boutonTexte}>✏️</button>}
@@ -1918,7 +1931,7 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                       onClick={() => choisirPiece(p)}
                       style={{ display: "block", width: "100%", textAlign: "left", padding: pe ? "13px 14px" : "7px 10px", background: p.id === pieceChoisie ? "var(--surface-2, rgba(127,127,127,0.12))" : "none", border: "none", borderBottom: "1px solid var(--border)", color: "var(--text)", fontSize: pe ? 15 : 12, cursor: "pointer" }}
                     >
-                      {p.nom} — <span style={p.qte <= 0 ? { color: "#D9822B" } : undefined}>{p.qte <= 0 ? (CLIENT.stockNegatifBons ? `${p.estKit ? "kit · " : ""}${p.qte} en stock` : "0 en stock · à commander") : libelleStock(p)}</span>
+                      {p.nom} — <span style={p.qte <= 0 ? { color: "#D9822B" } : undefined}>{p.qte <= 0 ? (CLIENT.stockNegatifBons ? `${p.estKit ? "kit · " : ""}${formaterQte(p.qte)} en stock` : "0 en stock · à commander") : libelleStock(p)}</span>
                       {p.numero && <span style={{ fontSize: pe ? 13 : 11, color: "var(--text-muted)" }}> · #{p.numero}</span>}
                     </button>
                   ))}
@@ -1959,10 +1972,11 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
             })()}
           </div>
           <input
-            type="number" min={1} value={qtePiece}
+            type="number" {...attributsChampQte(enFraction)} value={qtePiece}
             onChange={(e) => { setQtePiece(e.target.value); setCommandeBo(null); }}
-            onBlur={() => setQtePiece(String(Math.max(1, parseInt(qtePiece) || 1)))}
-            className="ajout-piece-qte" inputMode="numeric" aria-label="Quantité"
+            onBlur={() => setQtePiece(String(qteSaisie))}
+            className="ajout-piece-qte" aria-label={enFraction ? "Quantité (au dixième, ex. 0,5)" : "Quantité"}
+            title={enFraction ? "Se vend en fraction : 0,5 pour la moitié" : undefined}
             style={{ ...champStyle, flex: "none", width: 48, textAlign: "center", fontSize: 12, padding: "7px 4px" }}
           />
           <button onClick={ajouterPiece} disabled={!pieceChoisie || enCours} className="ajout-piece-plus" style={{ ...boutonAjout, padding: "0 12px", opacity: pieceChoisie ? 1 : 0.5 }}>+<span className="ajout-piece-libelle"> Ajouter</span></button>
@@ -1999,11 +2013,11 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                         <strong style={{ whiteSpace: "nowrap" }}>{argent(r.prix)}</strong>
                       </div>
                       <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                        Facture {r.factureNumero} du {new Date(r.dateFacture).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })} · {r.qteRetournable} retournable{r.qteRetournable > 1 ? "s" : ""}{r.qteRetournable < r.qteVendue ? ` sur ${r.qteVendue}` : ""}
+                        Facture {r.factureNumero} du {new Date(r.dateFacture).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })} · {formaterQte(r.qteRetournable)} retournable{r.qteRetournable >= 2 ? "s" : ""}{r.qteRetournable < r.qteVendue ? ` sur ${formaterQte(r.qteVendue)}` : ""}
                       </div>
                       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 5, flexWrap: "wrap" }}>
                         <input
-                          type="number" min={1} max={r.qteRetournable} value={choix.qte}
+                          type="number" {...attributsChampQte(r.fraction)} max={r.qteRetournable} value={choix.qte}
                           onChange={(e) => changer({ qte: e.target.value })}
                           style={{ ...champStyle, width: 48, textAlign: "center", fontSize: 12, padding: "5px 4px" }}
                         />
@@ -2050,19 +2064,20 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
         )
       )}
       {!verrouille && commandeBo && pieceSelectionnee && (() => {
-        const qteVoulue = Math.max(1, parseInt(qtePiece) || 1);
-        const enStock = Math.max(0, Math.min(pieceSelectionnee.qte, qteVoulue));
-        const manque = qteVoulue - enStock;
+        const qteVoulue = qteSaisie;
+        const enStock = arrondirQte(Math.max(0, Math.min(pieceSelectionnee.qte, qteVoulue)));
+        const manqueBon = arrondirQte(qteVoulue - enStock); // au dixième pour une pièce vendue en fraction
+        const manque = Math.ceil(manqueBon - 1e-9); // unités entières chez le fournisseur
         const qteCommande = parseInt(commandeBo.qteCommande) || 0;
         const tropPeu = qteCommande < manque;
         const enCommande = commandeBo.enCommande || [];
-        const suffisante = enCommande.find((c) => c.libre >= manque);
+        const suffisante = enCommande.find((c) => c.libre >= manqueBon);
         return (
           <div style={{ marginTop: 8, padding: "10px 12px", border: "1px solid #D9822B", borderRadius: 8, fontSize: 12 }}>
             <div style={{ marginBottom: 8 }}>
-              <strong>{pieceSelectionnee.nom}</strong> : {pieceSelectionnee.qte <= 0 ? "aucune en stock" : `seulement ${pieceSelectionnee.qte} en stock`}.
-              {" "}Il en manque <strong>{manque}</strong> : passer une commande et l'ajouter au bon en <strong>B/O</strong> jusqu'à réception ?
-              {enStock > 0 && <> {enStock === 1 ? "Celle en stock sort" : `Les ${enStock} en stock sortent`} tout de suite.</>}
+              <strong>{pieceSelectionnee.nom}</strong> : {pieceSelectionnee.qte <= 0 ? "aucune en stock" : `seulement ${formaterQte(pieceSelectionnee.qte)} en stock`}.
+              {" "}Il en manque <strong>{formaterQte(manqueBon)}</strong> : passer une commande et l'ajouter au bon en <strong>B/O</strong> jusqu'à réception ?
+              {enStock > 0 && <> {enStock === 1 ? "Celle en stock sort" : `${enStock < 1 ? "Le" : "Les"} ${formaterQte(enStock)} en stock ${enStock < 1 ? "sort" : "sortent"}`} tout de suite.</>}
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>
                 Elle compte dans le total du bon ; le bon se facture une fois la commande reçue.
               </div>
@@ -2082,10 +2097,10 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
                       <Link href={`/secretaire/inventaire/commandes/${c.id}`} style={{ color: "var(--accent)" }}>{c.numero}</Link>
                       {" "}· {c.fournisseur} · {STATUTS_COMMANDE[c.statut]?.label || c.statut}
                       <span style={{ color: "var(--text-muted)" }}>
-                        {" "}— {c.reste} à recevoir{c.reserve > 0 ? `, ${c.reserve} déjà pour d'autres bons` : ""} : <strong>{c.libre}</strong> libre{c.libre > 1 ? "s" : ""}
+                        {" "}— {c.reste} à recevoir{c.reserve > 0 ? `, ${formaterQte(c.reserve)} déjà pour d'autres bons` : ""} : <strong>{formaterQte(c.libre)}</strong> libre{c.libre >= 2 ? "s" : ""}
                       </span>
                     </span>
-                    {c.libre >= manque && (
+                    {c.libre >= manqueBon && (
                       <button onClick={() => reserverSurCommande(c)} disabled={enCours} className="bouton-3d" style={{ padding: "6px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>
                         📦 B/O sur {c.numero}
                       </button>
@@ -2116,9 +2131,9 @@ function PiecesBon({ titre, style, bonId, problemeId, pieces, inventaire, fourni
               </div>
               <div style={{ fontSize: 11, marginBottom: 8, color: tropPeu ? "var(--danger)" : "var(--text-muted)" }}>
                 {tropPeu
-                  ? `Au moins ${manque} — c'est ce qui manque pour ce bon.`
-                  : qteCommande > manque
-                    ? `${manque} pour ce bon (B/O), ${qteCommande - manque} de plus entre(nt) en stock à la réception.`
+                  ? `Au moins ${manque} — c'est ce qui manque pour ce bon${manque !== manqueBon ? ` (${formaterQte(manqueBon)}, en unités entières)` : ""}.`
+                  : qteCommande > manqueBon
+                    ? `${formaterQte(manqueBon)} pour ce bon (B/O), ${formaterQte(qteCommande - manqueBon)} de plus entre(nt) en stock à la réception.`
                     : "Tout pour ce bon (B/O)."}
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

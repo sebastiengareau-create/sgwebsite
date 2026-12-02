@@ -893,6 +893,22 @@ on décide quand et à qui une modification s'applique.
   minimum dont déjà en commande), puces et bouton « Voir les N sous le
   minimum ». Liste filtrée par rayon ou stock bas (puces à retirer),
   catégorie de chaque pièce dans sa couleur, pièce basse bordée de rouge.
+- **Pièces vendues en fraction** (`Piece.fraction`, `lib/quantites.js`,
+  vérifié par `npm run test:garage`) : case « Se vend en fraction » sur la
+  fiche d'une pièce — sa quantité se met au dixième (½ tube de graisse :
+  0,5 ; 4,5 L d'huile) sur un bon, une soumission, dans un kit, un retour ou
+  un ajustement de stock, et le stock suit (11,5) ; les autres pièces restent
+  en nombres entiers. Les commandes au fournisseur restent en unités
+  entières : une B/O de 0,3 en commande au moins 1, et les suggestions de
+  réapprovisionnement arrondissent au-dessus. Quantités affichées à la
+  française (« 0,5 ») à l'écran, sur la facture et la soumission en PDF.
+  Chaque calcul de stock repasse par `arrondirQte` (pas de 11,799999).
+  Chaque ligne (pièce, pièce hors inventaire, service) est arrondie au cent
+  (`montantLigne` : 2,5 × 16,99 $ = 42,48 $) et la facture, ses taxes et son
+  écriture comptable additionnent ces montants — les lignes et le total
+  concordent toujours. Un
+  stock à virgule importé d'un fichier coche la case tout seul. Atelier de
+  démonstration : l'huile au litre et la graisse au tube (½ tube sur un bon).
 - **Commandes de pièces** (`/secretaire/inventaire/commandes`) : en tête, le
   **quai de réception** de notre local sous le ciel du moment
   (`QuaiReception.js`, `lib/commandesVisuel.js`, vérifié par

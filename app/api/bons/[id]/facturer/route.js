@@ -10,6 +10,7 @@ import { montantMaterielAtelier } from "@/lib/materielAtelier";
 import { montantEscompte } from "@/lib/escompte";
 import { heuresFacturablesTache } from "@/lib/kits";
 import { texterVehiculePret } from "@/lib/textosAuto";
+import { montantLigne } from "@/lib/quantites";
 
 export async function POST(request, props) {
   const params = await props.params;
@@ -70,7 +71,7 @@ export async function POST(request, props) {
   // Pièces hors inventaire (lignes fixes au compte 4010) : avec les pièces
   const lignesFixes = totauxLignesFixes(bon.problemes);
   const totalPieces = lignesFixes.pieces + bon.problemes.reduce(
-    (s, pr) => s + pr.pieces.reduce((s2, l) => s2 + l.qte * l.prix, 0),
+    (s, pr) => s + pr.pieces.reduce((s2, l) => s2 + montantLigne(l.qte, l.prix), 0),
     0
   );
   // Main-d'œuvre : heures poinçonnées × taux du bon, plus la main-d'œuvre à

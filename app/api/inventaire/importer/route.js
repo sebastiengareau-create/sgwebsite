@@ -5,6 +5,7 @@ import { alignerInventaireAuGL } from "@/lib/comptabilite";
 import { lireFeuille, analyserFeuille } from "@/lib/importFichier";
 import { separerUgs } from "@/lib/codesBarres";
 import { prochainNumero } from "@/lib/numerotation";
+import { arrondirQte } from "@/lib/quantites";
 
 // En-têtes reconnus (sans accents, casse ni ponctuation) : intitulé exact,
 // sinon tous les mots d'un alias présents dans l'en-tête (« Prix de vente
@@ -126,7 +127,11 @@ export async function POST(request) {
 
     const prixFichier = versNombre(donnees.prix);
     const coutantFichier = versNombre(donnees.coutant);
-    const qteFichier = versNombre(donnees.qte);
+    // Stock au dixième : un stock comme 11,5 fait une pièce vendue en
+    // fraction (lib/quantites.js)
+    const qteBrute = versNombre(donnees.qte);
+    const qteFichier = qteBrute == null ? qteBrute : arrondirQte(qteBrute);
+    const stockEnFraction = qteFichier != null && !Number.isInteger(qteFichier);
 
     const existante = piecesExistantes.get(numero.toLowerCase());
     // Numéro d'un kit : on n'y touche pas (pas de stock, contenu à part)
@@ -157,6 +162,7 @@ export async function POST(request) {
           ...(coutantAjoute !== null && { coutant: coutantAjoute }),
           ...(stockAjoute !== null && {
             qte: stockAjoute,
+            ...(stockEnFraction && { fraction: true }),
             mouvements: {
               create: { type: "AJUSTEMENT", qte: stockAjoute, solde: stockAjoute, note: "Stock de départ (import)", creePar: session.nom },
             },
@@ -200,8 +206,9 @@ export async function POST(request) {
         codeBarre: codeBarreLibre,
         autresNumeros: autresNumerosPiece,
         qte: qteInitiale,
-        qteMin: versNombre(donnees.qteMin) || 0,
-        qteMax: versNombre(donnees.qteMax),
+        fraction: stockEnFraction,
+        qteMin: Math.round(versNombre(donnees.qteMin) || 0),
+        qteMax: versNombre(donnees.qteMax) == null ? null : Math.round(versNombre(donnees.qteMax)),
         emplacement: donnees.emplacement || null,
         fournisseurId: fournisseurTrouve?.id || null,
         prix: prix ?? 0,

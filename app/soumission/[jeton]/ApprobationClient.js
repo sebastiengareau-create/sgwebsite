@@ -6,6 +6,7 @@ import { argent, nombre } from "@/lib/format";
 import { totauxTaches } from "@/lib/approbationCalculs";
 import CaseSignature from "@/app/components/CaseSignature";
 import DepotEnLigne from "@/app/components/DepotEnLigne";
+import { formaterQte, montantLigne } from "@/lib/quantites";
 
 const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" });
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
@@ -104,7 +105,7 @@ export default function ApprobationClient({ jeton, etat: etatInitial, soumission
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {soumission.taches.map((t) => {
           const retenue = etat === "REFUSEE" ? true : coches.has(t.id);
-          const montant = (t.tempsEstime || 0) * taux.tauxHoraire + t.pieces.reduce((s, p) => s + p.prixEstime * p.qte, 0);
+          const montant = (t.tempsEstime || 0) * taux.tauxHoraire + t.pieces.reduce((s, p) => s + montantLigne(p.qte, p.prixEstime), 0);
           return (
             <label
               key={t.id}
@@ -126,7 +127,7 @@ export default function ApprobationClient({ jeton, etat: etatInitial, soumission
                     <Ligne libelle={`Main-d'œuvre — ${heures(t.tempsEstime)} × ${argent(taux.tauxHoraire)}`} montant={t.tempsEstime * taux.tauxHoraire} />
                   )}
                   {t.pieces.map((p) => (
-                    <Ligne key={p.id} libelle={`${p.nom}${p.qte !== 1 ? ` × ${p.qte}` : ""}`} montant={p.prixEstime * p.qte} />
+                    <Ligne key={p.id} libelle={`${p.nom}${p.qte !== 1 ? ` × ${formaterQte(p.qte)}` : ""}`} montant={montantLigne(p.qte, p.prixEstime)} />
                   ))}
                   {!retenue && !aRepondre && <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>Non retenu</div>}
                 </div>

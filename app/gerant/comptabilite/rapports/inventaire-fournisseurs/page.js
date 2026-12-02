@@ -6,6 +6,7 @@ import { construireRapportParFournisseur } from "@/lib/rapportInventaire";
 import ChoixFournisseurRapport from "./ChoixFournisseurRapport";
 import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { argent } from "@/lib/format";
+import { formaterQte } from "@/lib/quantites";
 
 const fmt = (n) => `${argent(n)}`;
 const th = (align = "left") => ({ textAlign: align, padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" });
@@ -74,7 +75,7 @@ export default async function RapportInventaireFournisseurs(props) {
                     <td style={{ ...td(), fontFamily: "monospace" }}>{l.numero}</td>
                     <td style={{ ...td(), fontFamily: "monospace", fontWeight: 700 }}>{l.numeroFournisseur || (g.fournisseur ? "—" : "")}</td>
                     <td style={td()}>{l.nom}{l.habituel && <span title="Fournisseur habituel" style={{ color: "#c58a1d" }}> ★</span>}</td>
-                    <td style={{ ...td("right"), color: l.qte <= l.qteMin ? "#a83232" : "#17150f", fontWeight: l.qte <= l.qteMin ? 700 : 400 }}>{l.qte}</td>
+                    <td style={{ ...td("right"), color: l.qte <= l.qteMin ? "#a83232" : "#17150f", fontWeight: l.qte <= l.qteMin ? 700 : 400 }}>{formaterQte(l.qte)}</td>
                     <td style={{ ...td("right"), color: "#888" }}>{l.qteMin}</td>
                     <td style={td("right")}>{l.dernierPrix != null ? fmt(l.dernierPrix) : "—"}</td>
                     <td style={td("right")}>{fmt(l.coutant)}</td>
@@ -88,7 +89,7 @@ export default async function RapportInventaireFournisseurs(props) {
               <tfoot>
                 <tr>
                   <td colSpan={3} style={{ ...td(), fontWeight: 700 }}>Sous-total</td>
-                  <td style={{ ...td("right"), fontWeight: 700 }}>{g.totalQte}</td>
+                  <td style={{ ...td("right"), fontWeight: 700 }}>{formaterQte(g.totalQte)}</td>
                   <td colSpan={3} />
                   <td style={{ ...td("right"), fontWeight: 700 }}>{fmt(g.totalValeur)}</td>
                 </tr>
@@ -99,7 +100,7 @@ export default async function RapportInventaireFournisseurs(props) {
         {rapport.groupes.length === 0 && <p style={{ color: "#999", fontStyle: "italic" }}>Aucune pièce en inventaire.</p>}
 
         <div style={{ borderTop: "2px solid #17150f", paddingTop: 8, display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
-          <span>Total {fournisseurId ? "" : "de l'inventaire "}({rapport.totalPieces} pièce{rapport.totalPieces !== 1 ? "s" : ""}, {rapport.totalQte} unités)</span>
+          <span>Total {fournisseurId ? "" : "de l'inventaire "}({rapport.totalPieces} pièce{rapport.totalPieces !== 1 ? "s" : ""}, {formaterQte(rapport.totalQte)} unités)</span>
           <span>{fmt(rapport.totalValeur)}</span>
         </div>
         <p style={{ fontSize: 10.5, color: "#888", marginTop: 10 }}>

@@ -4,6 +4,7 @@ import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { bonEstVerrouille, MESSAGE_BON_VERROUILLE, remettreLigneEnStock } from "@/lib/bons";
 import { ajusterKitSurBon, coutMoyenApresRetour } from "@/lib/kits";
 import { CLIENT } from "@/lib/client";
+import { lireQte, arrondirQte, stockSuffit, formaterQte } from "@/lib/quantites";
 
 export async function PATCH(request, props) {
   const params = await props.params;
@@ -19,7 +20,7 @@ export async function PATCH(request, props) {
 
   const ligne = await prisma.pieceUtilisee.findUnique({
     where: { id: params.pieceUtiliseeId },
-    include: { probleme: { include: { bon: { include: { client: true } } } } },
+    include: { probleme: { include: { bon: { include: { client: true } } } }, piece: { select: { fraction: true, estKit: true } } },
   });
   if (!ligne || ligne.probleme.bonId !== params.id) {
     return NextResponse.json({ erreur: "Ligne introuvable." }, { status: 404 });
@@ -41,11 +42,14 @@ export async function PATCH(request, props) {
   // Si la quantité change, ajuster l'inventaire en conséquence (la
   // différence est remise en stock ou déduite selon le sens du changement)
   if (qte !== undefined) {
-    const nouvelleQte = Number(qte);
-    if (isNaN(nouvelleQte) || nouvelleQte < 1) return NextResponse.json({ erreur: "Quantité invalide." }, { status: 400 });
-    const dejaRetourne = -(await prisma.pieceUtilisee.aggregate({ where: { retourDeId: ligne.id }, _sum: { qte: true } }))._sum.qte || 0;
+    // Au dixième pour une pièce vendue en fraction (lib/quantites.js)
+    const nouvelleQte = lireQte(qte, !!ligne.piece?.fraction && !ligne.kit);
+    if (nouvelleQte === null) {
+      return NextResponse.json({ erreur: ligne.piece?.fraction && !ligne.kit ? "Quantité invalide (au dixième près, au moins 0,1)." : "Quantité invalide (nombre entier, au moins 1)." }, { status: 400 });
+    }
+    const dejaRetourne = arrondirQte(-(await prisma.pieceUtilisee.aggregate({ where: { retourDeId: ligne.id }, _sum: { qte: true } }))._sum.qte || 0);
     if (nouvelleQte < dejaRetourne) {
-      return NextResponse.json({ erreur: `${dejaRetourne} de ces pièces ont déjà été retournées sur un autre bon.` }, { status: 409 });
+      return NextResponse.json({ erreur: `${formaterQte(dejaRetourne)} de ces pièces ont déjà été retournées sur un autre bon.` }, { status: 409 });
     }
     // Kit : chacune de ses pièces sort du stock ou y revient
     if (ligne.kit) {
@@ -65,14 +69,14 @@ export async function PATCH(request, props) {
       return NextResponse.json(await prisma.pieceUtilisee.findUnique({ where: { id: ligne.id } }));
     }
     // Pièce B/O : pas encore sortie du stock — seule la quantité change
-    const difference = ligne.bo ? 0 : nouvelleQte - ligne.qte; // positif = en prendre plus au stock
+    const difference = ligne.bo ? 0 : arrondirQte(nouvelleQte - ligne.qte); // positif = en prendre plus au stock
 
     try {
       await prisma.$transaction(async (tx) => {
         if (difference !== 0) {
           const piece = await tx.piece.findUnique({ where: { id: ligne.pieceId } });
-          if (difference > 0 && piece.qte < difference && !CLIENT.stockNegatifBons) throw new Error("STOCK_INSUFFISANT");
-          const nouvelleQtePiece = piece.qte - difference;
+          if (difference > 0 && !stockSuffit(piece.qte, difference) && !CLIENT.stockNegatifBons) throw new Error("STOCK_INSUFFISANT");
+          const nouvelleQtePiece = arrondirQte(piece.qte - difference);
           const coutLigne = ligne.coutant ?? piece.coutant;
           // Plus de pièces prises : elles sortent au coût moyen actuel, la ligne
           // garde un coût moyen pondéré. Pièces rendues : retour au coût figé.

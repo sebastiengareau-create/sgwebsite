@@ -28,6 +28,7 @@ import {
   resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur,
 } from "@/lib/comptesAPayerVisuel";
 import { Icone, TEINTES, BoutonPlein, GroupeLiens, Pastille, TitrePanneau, stylePanneau, FOND_MARQUE } from "../../../components/StyleSection";
+import { formaterQte } from "@/lib/quantites";
 
 export const lienDepense = (id) => `/gerant/comptabilite/comptes-a-payer/${id}`;
 
@@ -803,7 +804,7 @@ function LigneDepenseInput({ ligne, index, categories, onChange, onRetirer, peut
             style={{ ...champStyle, marginBottom: 0, flex: 1.2, fontSize: 11.5, color: "var(--text-muted)" }}
           >
             <option value="">— pas de réception d'inventaire —</option>
-            {pieces.map((p) => <option key={p.id} value={p.id}>{p.nom} ({p.numero}) — {p.qte} en stock</option>)}
+            {pieces.map((p) => <option key={p.id} value={p.id}>{p.nom} ({p.numero}) — {formaterQte(p.qte)} en stock</option>)}
             <option value="__nouvelle__">+ Créer une nouvelle pièce…</option>
           </select>
           {ligne.pieceId && (
