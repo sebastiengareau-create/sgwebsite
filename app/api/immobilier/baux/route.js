@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { routesCollection } from "@/lib/immobilierRoutes";
 import { locatairesDuBail } from "@/lib/immobilier";
+import { declencherImmo } from "@/lib/immobilierRegles";
 
 // Nouveau bail : logement, dates, loyer… plus locataireIds (locataires déjà
 // inscrits) et/ou nouveauLocataire { nom, telephone, courriel } créé du même
@@ -14,4 +15,6 @@ export const { POST } = routesCollection("bailImmo", "bail", {
     if (r.ids.length === 0) return { erreur: "Inscris au moins un locataire." };
     data.locataires = { connect: r.ids.map((id) => ({ id })) };
   },
+  // Automatisations « un nouveau bail est créé » (lib/immobilierRegles.js)
+  apres: (bail) => declencherImmo("BAIL_CREE", { bailId: bail.id }),
 });

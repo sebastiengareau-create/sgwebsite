@@ -6,13 +6,14 @@ import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES, BoutonContour } from "../../components/StyleSection";
 import { JOURS_RETARD_TAL } from "@/lib/immobilierCalculs";
 import { NavImmo, Panneau, Interrupteur, useApi, Erreur, champStyle, lien, RetourArriere } from "../ui";
+import MesAutomatisations from "./MesAutomatisations";
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
 const liste = { fontSize: 13, margin: "0 0 0 18px", padding: 0, lineHeight: 1.65, color: "var(--text)" };
 const note = { fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" };
 
-export default function AutomatisationsClient({ reglages, dernier, courriel, notifications }) {
+export default function AutomatisationsClient({ regles, journal, attente, reglages, dernier, courriel, notifications }) {
   const { appeler, enCours, erreur } = useApi();
   const [jours, setJours] = useState(String(reglages.joursRappel));
   const [resultat, setResultat] = useState(dernier);
@@ -27,8 +28,9 @@ export default function AutomatisationsClient({ reglages, dernier, courriel, not
   return (
     <div className="conteneur-page">
       <RetourArriere href="/immobilier" />
-      <BandeauImmo icone="⚙️" titre="Automatisations" sousTitre="Ce que l'appli fait toute seule pour ton parc, une fois par jour." />
+      <BandeauImmo icone="⚙️" titre="Automatisations" sousTitre="Ce que l'appli fait toute seule pour ton parc : tes automatisations « Quand … alors … », et la vérification du jour." />
       <NavImmo actif="/immobilier/automatisations" />
+      <MesAutomatisations regles={regles} journal={journal} attente={attente} courriel={courriel} />
       <Erreur texte={erreur} />
 
       <Panneau

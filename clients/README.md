@@ -384,7 +384,21 @@ on décide quand et à qui une modification s'applique.
   avis au propriétaire dans la cloche (avis de modification à envoyer, avis
   sans réponse ou refusé, bail à renouveler ou échu, retard de plus de trois
   semaines, assurance qui expire — type `IMMO_A_SURVEILLER`, actif par
-  défaut), `lib/immobilier.js` ;
+  défaut), et **mes automatisations** « Quand … alors … » composées par le
+  propriétaire (`lib/immobilierRegles.js`, définitions communes avec
+  l'écran dans `lib/immobilierReglesDefs.js`, `MesAutomatisations.js`,
+  `/api/immobilier/automatisations/regles`, réglages `immo_regles*`) —
+  quand un bail signé est déposé ou que ses signatures en ligne sont
+  complètes, qu'un bail est créé ou qu'un paiement est inscrit
+  (`declencherImmo`, appelé au dépôt du document — sauf un bail déposé
+  pour signature en ligne —, à la fin des signatures, à la création du bail
+  et au paiement) : préparer la lettre de bienvenue (et l'envoyer par
+  courriel, au choix ; rien si elle est déjà au dossier), ouvrir l'espace
+  locataire et en envoyer le lien, envoyer le reçu de loyer, m'aviser dans
+  la cloche ; tout de suite ou N jours avant le début du bail (file
+  d'attente faite à la vérification du jour) ; une seule fois par bail ou
+  par paiement, journal de ce qu'elles ont fait, suggestions d'un clic,
+  pause et retrait, `lib/immobilier.js` ;
   **lien avec la comptabilité** (`/immobilier/comptabilite`,
   `lib/immobilierCompta.js`, moteur commun avec la Copropriété :
   `lib/lienCompta.js`) : **option du forfait**, activée seulement par
