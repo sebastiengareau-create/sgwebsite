@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { portailActif, nouveauJeton, lienPortailClient, envoyerLienPortailClient } from "@/lib/portailClient";
 
 // Portail du client, depuis sa fiche (accès Clients) :
@@ -19,7 +20,7 @@ export async function POST(request, props) {
   if (action === "activer") {
     const jeton = nouveauJeton();
     await prisma.client.update({ where: { id }, data: { jetonPortail: jeton, portailCreeLe: new Date(), portailVuLe: null } });
-    return NextResponse.json({ lien: lienPortailClient(jeton) });
+    return NextResponse.json({ lien: lienPortailClient(jeton, await adresseDeLaRequete()) });
   }
   if (action === "desactiver") {
     await prisma.client.update({ where: { id }, data: { jetonPortail: null, portailCreeLe: null, portailVuLe: null } });
@@ -27,7 +28,7 @@ export async function POST(request, props) {
   }
   if (action === "envoyer") {
     try {
-      await envoyerLienPortailClient(client);
+      await envoyerLienPortailClient(client, await adresseDeLaRequete());
     } catch (e) {
       return NextResponse.json({ erreur: e.message }, { status: 409 });
     }

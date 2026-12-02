@@ -9,6 +9,7 @@ import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../components/NavigationFiches";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 import { portailActif, lienPortailClient } from "@/lib/portailClient";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { courrielConfigure } from "@/lib/courrielDocuments";
 import { momentQuebec } from "@/lib/immobilierVisuel";
@@ -59,7 +60,7 @@ export default async function DetailClientPage(props) {
   // Portail client (lib/portailClient.js) : le lien du client, s'il en a un
   const portail = (await portailActif())
     ? {
-      lien: client.jetonPortail ? lienPortailClient(client.jetonPortail) : null, creeLe: client.portailCreeLe, vuLe: client.portailVuLe,
+      lien: client.jetonPortail ? lienPortailClient(client.jetonPortail, await adresseDeLaRequete()) : null, creeLe: client.portailCreeLe, vuLe: client.portailVuLe,
       courrielPret: courrielConfigure(), nomEntreprise: (await obtenirInfosEntreprise()).nomEntreprise,
     }
     : null;

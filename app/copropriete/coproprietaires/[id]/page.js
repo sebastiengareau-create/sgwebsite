@@ -2,6 +2,7 @@ import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { lienPortail } from "@/lib/copropriete";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import EnTete from "../../../components/EnTete";
 import { exigerAccesCopro, simple } from "../../acces";
 import CoproprietaireClient from "./CoproprietaireClient";
@@ -25,7 +26,7 @@ export default async function FicheCoproprietaire(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <CoproprietaireClient coproprietaire={simple(reste)} memos={simple(memos)} lien={jetonPortail ? lienPortail(jetonPortail) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
+      <CoproprietaireClient coproprietaire={simple(reste)} memos={simple(memos)} lien={jetonPortail ? lienPortail(jetonPortail, await adresseDeLaRequete()) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

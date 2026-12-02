@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { sessionCopro, refus, erreur, nouveauJeton, lienPortail, envoyerLienPortail } from "@/lib/copropriete";
 
 // Accès du copropriétaire à son portail :
@@ -17,7 +18,7 @@ export async function POST(request, props) {
   if (action === "activer") {
     const jeton = nouveauJeton();
     await prisma.coproprietaireCopro.update({ where: { id }, data: { jetonPortail: jeton } });
-    return NextResponse.json({ ok: true, lien: lienPortail(jeton) });
+    return NextResponse.json({ ok: true, lien: lienPortail(jeton, await adresseDeLaRequete()) });
   }
   if (action === "desactiver") {
     await prisma.coproprietaireCopro.update({ where: { id }, data: { jetonPortail: null } });
@@ -27,7 +28,7 @@ export async function POST(request, props) {
     if (!c.jetonPortail) return erreur("Active d'abord son accès au portail.");
     if (!c.courriel) return erreur("Ce copropriétaire n'a pas de courriel.");
     try {
-      await envoyerLienPortail(c);
+      await envoyerLienPortail(c, await adresseDeLaRequete());
     } catch (e) {
       return erreur(e.message || "Envoi impossible.", 502);
     }
