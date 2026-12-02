@@ -8,5 +8,5 @@ export async function GET(request, props) {
   const { jeton } = await props.params;
   const d = await signatureParJeton(jeton);
   if (!d || d.statut === "ANNULE") return NextResponse.json({ erreur: "Ce lien n'est plus valide." }, { status: 404 });
-  return reponseFichier(versionDocument(d.document, request), request);
+  return reponseFichier(await versionDocument(d.document, request), request);
 }

@@ -8,7 +8,7 @@ export async function GET(request, props) {
   const { id } = await props.params;
   const doc = await prisma.documentImmo.findUnique({ where: { id } });
   if (!doc) return erreur("Document introuvable.", 404);
-  return reponseFichier(versionDocument(doc, request), request);
+  return reponseFichier(await versionDocument(doc, request, { apercu: true }), request);
 }
 
 // Un document envoyé à la signature reste au dossier (preuve de la signature)

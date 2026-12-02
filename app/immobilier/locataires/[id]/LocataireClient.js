@@ -8,7 +8,7 @@ import FilMemos from "@/app/components/FilMemos";
 import { STATUTS_BAIL, argent, dateLisible, etatFinBail, additionnerComptes } from "@/lib/immobilierCalculs";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, valeursDe, champsLocataire, FormulaireDocument, ListeDocuments, ListeReparations,
-  Solde, nomLogement, lien as styleLien, useApi, Erreur, LigneMouvement,
+  Solde, nomLogement, lien as styleLien, useApi, Erreur, LigneMouvement, LiensSignes,
 } from "../../ui";
 
 // Titre d'un bloc de la fiche (mêmes blocs que le formulaire)
@@ -68,14 +68,14 @@ export default function LocataireClient({ locataire, comptes, memos, lien, courr
         {locataire.baux.length === 0 ? <Vide>Aucun bail. Le bail se crée depuis la fiche du logement.</Vide> : locataire.baux.map((b) => {
           const autres = b.locataires.filter((l) => l.id !== locataire.id);
           return (
-            <Link key={b.id} href={`/immobilier/baux/${b.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-              <LigneMouvement
-                titre={<strong>{b.logement.immeuble.nom} · {nomLogement(b.logement)}</strong>}
-                detail={`${dateLisible(b.dateDebut)} → ${b.dateFin ? dateLisible(b.dateFin) : "durée indéterminée"} · ${argent(b.loyer)} par mois${autres.length > 0 ? ` · avec ${autres.map((l) => l.nom).join(", ")}` : ""}`}
-                montant={b.statut === "ACTIF" ? <PastilleEtat etat={etatFinBail(b)} /> : <PastilleCode liste={STATUTS_BAIL} code={b.statut} />}
-                sousMontant={Math.abs(comptes[b.id]?.solde || 0) > 0.005 ? <Solde compte={comptes[b.id]} /> : null}
-              />
-            </Link>
+            <LigneMouvement
+              key={b.id}
+              titre={<Link href={`/immobilier/baux/${b.id}`} style={{ ...styleLien, fontWeight: 700 }}>{b.logement.immeuble.nom} · {nomLogement(b.logement)}</Link>}
+              detail={`${dateLisible(b.dateDebut)} → ${b.dateFin ? dateLisible(b.dateFin) : "durée indéterminée"} · ${argent(b.loyer)} par mois${autres.length > 0 ? ` · avec ${autres.map((l) => l.nom).join(", ")}` : ""}`}
+              montant={b.statut === "ACTIF" ? <PastilleEtat etat={etatFinBail(b)} /> : <PastilleCode liste={STATUTS_BAIL} code={b.statut} />}
+              sousMontant={Math.abs(comptes[b.id]?.solde || 0) > 0.005 ? <Solde compte={comptes[b.id]} /> : null}
+              actions={<DocumentBail b={b} />}
+            />
           );
         })}
       </Section>
@@ -89,6 +89,27 @@ export default function LocataireClient({ locataire, comptes, memos, lien, courr
         <ListeDocuments documents={locataire.documents} envoi={courrielConfigure && Boolean(locataire.courriel)} vide="Enquête de crédit, références, pièces d'identité…" />
       </Section>
     </div>
+  );
+}
+
+// Le bail à ouvrir depuis la fiche du locataire : le document signé quand
+// toutes les signatures sont reçues, sinon l'original (et les signatures
+// reçues jusqu'ici) ; la fiche du bail à côté
+function DocumentBail({ b }) {
+  const d = b.document;
+  return (
+    <span style={{ fontSize: 12.5, display: "flex", flexWrap: "wrap", gap: "2px 0", alignItems: "baseline" }}>
+      {d ? (
+        <>
+          <a href={`/api/immobilier/documents/${d.id}${d.signeLe ? "?version=signee" : ""}`} target="_blank" rel="noreferrer" style={{ ...styleLien, fontWeight: 700 }}>
+            📄 Ouvrir le bail{d.signeLe ? " signé" : ""}
+          </a>
+          {d.reconduit && <span style={{ color: "var(--text-muted)" }}>&nbsp;(bail d'origine, reconduit)</span>}
+          {!d.signeLe && <LiensSignes d={d} />}
+        </>
+      ) : <span style={{ color: "var(--text-muted)" }}>Aucun bail au dossier</span>}
+      <span>&nbsp;·&nbsp;<Link href={`/immobilier/baux/${b.id}`} style={styleLien}>Fiche du bail</Link></span>
+    </span>
   );
 }
 

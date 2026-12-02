@@ -237,7 +237,7 @@ function Bail({ bail, jeton, ancien }) {
 
 function LienDocument({ d, jeton, premiere }) {
   return (
-    <a href={`/api/portail-locataire/${jeton}/documents/${d.id}${d.signeLe && d.genre ? "?version=signee" : ""}`} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: premiere ? "none" : "1px solid var(--border)", textDecoration: "none", color: "var(--text)" }}>
+    <a href={`/api/portail-locataire/${jeton}/documents/${d.id}${d.signeLe ? "?version=signee" : ""}`} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: premiere ? "none" : "1px solid var(--border)", textDecoration: "none", color: "var(--text)" }}>
       <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 10, background: TEINTES.bleu.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
         <Icone nom="document" taille={18} couleur={TEINTES.bleu.couleur} />
       </span>

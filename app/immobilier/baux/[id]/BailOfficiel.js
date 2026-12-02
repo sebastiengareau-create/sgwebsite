@@ -83,7 +83,8 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
         droite={<BoutonTexte onClick={() => setDepot((v) => !v)}>{depot ? "Annuler" : "Refaire"}</BoutonTexte>}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13.5 }}>
-          <a href={`/api/immobilier/documents/${doc.id}${doc.signeLe && genere ? "?version=signee" : ""}`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🏛️ {doc.titre}{doc.signeLe && genere ? " (version signée)" : ""}</a>
+          <a href={`/api/immobilier/documents/${doc.id}${doc.signeLe ? "?version=signee" : ""}`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🏛️ {doc.titre}{doc.signeLe ? " (avec les signatures)" : ""}</a>
+          {!doc.signeLe && signees > 0 && <a href={`/api/immobilier/documents/${doc.id}?version=signatures`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12.5, fontWeight: 700 }}>👁 signatures reçues ({signees} sur {demandes.length})</a>}
           <span style={{ color: "var(--text-muted)", fontSize: 12.5 }}>
             {genere ? "rempli par l'appli" : "déposé"} le {dateLisible(doc.creeLe)}{doc.visibleLocataire ? " · visible dans l'espace du locataire" : " · pas montré au locataire"}
           </span>

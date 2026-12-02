@@ -560,7 +560,7 @@ export function ListeDocuments({ documents, vide = "Aucun document.", envoi = fa
               {cat?.icone} {d.titre}
             </a>
             <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{d.date && ` · ${dateLisible(d.date)}`} · {taille(d.taille)}</span>
-            {d.signeLe && <> · <a href={`/api/immobilier/documents/${d.id}?version=signee`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12, fontWeight: 700 }}>{d.genre ? "✅ version signée" : "✅ certificat de signature"}</a></>}
+            <LiensSignes d={d} />
           </span>
           <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
             {exp && exp.code !== "OK" && <PastilleEtat etat={exp} />}
@@ -580,6 +580,28 @@ export function ListeDocuments({ documents, vide = "Aucun document.", envoi = fa
 }
 
 // ---------- Signature électronique (lib/signatureImmo.js) ----------
+
+// Le document avec ses signatures (lib/signatureImmo.js, versionDocument) :
+// une fois toutes reçues, la version signée — généré : signatures dans leurs
+// cases ; déposé : le document suivi de son certificat (et le certificat
+// seul) ; pendant la signature, celles reçues jusqu'ici
+export function LiensSignes({ d, style }) {
+  const petit = { ...lien, fontSize: 12, fontWeight: 700, ...style };
+  const url = (v) => `/api/immobilier/documents/${d.id}?version=${v}`;
+  if (d.signeLe) {
+    const pdfDepose = !d.genre && d.typeMime === "application/pdf";
+    return (
+      <>
+        {" · "}<a href={url("signee")} target="_blank" rel="noreferrer" style={petit}>{d.genre || pdfDepose ? "✅ document signé" : "✅ certificat de signature"}</a>
+        {pdfDepose && <>{" · "}<a href={url("certificat")} target="_blank" rel="noreferrer" style={{ ...petit, fontWeight: 600 }}>certificat seul</a></>}
+      </>
+    );
+  }
+  const actives = (d.signatures || []).filter((x) => x.statut !== "ANNULE");
+  const recues = actives.filter((x) => x.statut === "SIGNE").length;
+  if (recues === 0) return null;
+  return <>{" · "}<a href={url("signatures")} target="_blank" rel="noreferrer" style={petit} title="Le document avec les signatures reçues jusqu'ici">👁 signatures reçues ({recues} sur {actives.length})</a></>;
+}
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
