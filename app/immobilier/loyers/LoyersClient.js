@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ChampArgent, { lireMontant } from "@/app/components/ChampArgent";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
@@ -22,26 +23,31 @@ export default function LoyersClient({ courriel, periode, courante, baux, charge
       <BandeauImmo icone="💵" titre="Loyers" sousTitre="Loyers du mois, paiements reçus et retards." />
       <NavImmo actif="/immobilier/loyers" />
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-      {onglet === "MOIS" && <Mois periode={periode} courante={courante} baux={baux} charges={charges} soldes={soldes} comptes={comptes} />}
+      {onglet === "MOIS" && <Mois periode={periode} courante={courante} baux={baux} charges={charges} soldes={soldes} comptes={comptes} paiements={paiements} />}
       {onglet === "RETARDS" && <Retards dus={dus} comptes={comptes} courriel={courriel} />}
       {onglet === "PAIEMENTS" && <Paiements paiements={paiements} />}
     </div>
   );
 }
 
-function Mois({ periode, courante, baux, charges, soldes, comptes }) {
+function Mois({ periode, courante, baux, charges, soldes, comptes, paiements }) {
   const router = useRouter();
   const { appeler, enCours, erreur } = useApi();
   const [message, setMessage] = useState("");
   const chargeDe = Object.fromEntries(charges.map((c) => [c.bailId, c]));
+  // Paiements reçus pendant le mois affiché, par bail (un loyer payé en partie)
+  const recuDe = {};
+  for (const p of paiements) if (String(p.date).slice(0, 7) === periode) recuDe[p.bail.id] = arrondi2((recuDe[p.bail.id] || 0) + p.montant);
   const lignes = baux
-    .map((b) => ({ ...b, du: loyerDuMois(b, periode), charge: chargeDe[b.id], solde: soldes[b.id] || 0, compte: comptes[b.id] }))
+    .map((b) => ({ ...b, du: loyerDuMois(b, periode), charge: chargeDe[b.id], solde: soldes[b.id] || 0, compte: comptes[b.id], recu: recuDe[b.id] || 0 }))
     .filter((b) => b.charge || (b.statut === "ACTIF" && b.du > 0))
     .sort((a, b) => a.logement.immeuble.nom.localeCompare(b.logement.immeuble.nom) || a.logement.numero.localeCompare(b.logement.numero, "fr", { numeric: true }));
   const aGenerer = lignes.filter((l) => !l.charge && l.statut === "ACTIF");
   const totalDu = lignes.reduce((s, l) => s + (l.charge?.montant ?? l.du), 0);
   const enRetard = lignes.filter((l) => l.compte?.enRetard > 0.005);
   const aRecevoir = lignes.filter((l) => l.solde > 0.005 && !(l.compte?.enRetard > 0.005));
+  const totalRecu = lignes.reduce((s, l) => s + l.recu, 0);
+  const partiels = lignes.filter((l) => l.recu > 0.005 && l.solde > 0.005).length;
 
   async function generer() {
     const data = await appeler("/api/immobilier/charges", "POST", { generer: periode });
@@ -64,12 +70,13 @@ function Mois({ periode, courante, baux, charges, soldes, comptes }) {
       <Erreur texte={erreur} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 14 }}>
         <Statistique valeur={argent(totalDu)} label={`Loyers de ${periodeLisible(periode)}`} teinte="var(--bleu)" />
+        <Statistique valeur={argent(totalRecu)} label={`Reçu en ${periodeLisible(periode)}`} note={partiels ? `${partiels} paiement${partiels > 1 ? "s" : ""} partiel${partiels > 1 ? "s" : ""}` : undefined} teinte="var(--success)" />
         <Statistique valeur={lignes.length - enRetard.length - aRecevoir.length} label="Comptes à jour" teinte="var(--success)" />
         <Statistique valeur={aRecevoir.length} label="À recevoir" note="loyer pas encore échu" teinte="var(--avertissement)" />
         <Statistique valeur={enRetard.length} label="Comptes en retard" teinte={enRetard.length ? "var(--danger)" : "var(--success)"} />
       </div>
       <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
-        Inscrire les loyers ajoute au compte de chaque bail en cours le loyer du mois (au prorata si le bail commence ou finit en cours de mois), payable au jour prévu au bail : il est « à recevoir » jusque-là, puis en retard dès le lendemain. « Payé » inscrit un paiement aujourd'hui pour le solde dû ; un autre montant s'inscrit depuis la fiche du bail. Les loyers peuvent aussi s'inscrire tout seuls le 1er du mois : <Link href="/immobilier/automatisations" style={lien}>Automatisations</Link>.
+        Inscrire les loyers ajoute au compte de chaque bail en cours le loyer du mois (au prorata si le bail commence ou finit en cours de mois), payable au jour prévu au bail : il est « à recevoir » jusque-là, puis en retard dès le lendemain. « Payé » inscrit un paiement aujourd'hui pour le solde du compte ; « Partiel » inscrit un autre montant à la date voulue, et le reste demeure au compte du bail (en retard une fois l'échéance passée). Le reçu indique le solde du compte après le paiement. Les loyers peuvent aussi s'inscrire tout seuls le 1er du mois : <Link href="/immobilier/automatisations" style={lien}>Automatisations</Link>.
       </p>
       <div className="carte">
         {lignes.length === 0 ? <Vide>Aucun bail ne couvre ce mois.</Vide> : (
@@ -83,20 +90,7 @@ function Mois({ periode, courante, baux, charges, soldes, comptes }) {
             {parImmeuble(lignes).map(([immeuble, liste]) => (
               <section key={immeuble} aria-label={immeuble}>
                 <div style={{ fontSize: 11.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: 700, padding: "12px 2px 2px" }}>{immeuble}</div>
-                {liste.map((l) => (
-                  <div key={l.id} className="ligne-loyer">
-                    <span className="qui">
-                      <Link href={`/immobilier/baux/${l.id}`} style={{ ...lien, fontWeight: 700 }}>{nomsLocataires(l)}</Link>
-                      <Link href={`/immobilier/logements/${l.logement.id}`} style={{ display: "block", fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>{nomLogement(l.logement)}</Link>
-                    </span>
-                    <span className="loyer">
-                      <span style={{ fontWeight: 700 }}>{argent(l.charge?.montant ?? l.du)}</span>
-                      {!l.charge && <span style={{ display: "block", fontSize: 11, color: "var(--avertissement)", fontWeight: 700 }}>pas inscrit</span>}
-                    </span>
-                    <span className="solde"><Solde solde={l.solde} compte={l.compte} /></span>
-                    <span className="action">{l.solde > 0.005 && <Encaisser bail={l} montant={l.solde} />}</span>
-                  </div>
-                ))}
+                {liste.map((l) => <LigneLoyer key={l.id} l={l} />)}
               </section>
             ))}
           </>
@@ -117,13 +111,46 @@ function parImmeuble(lignes) {
   return [...groupes];
 }
 
-// Paiement du solde en un clic
-function Encaisser({ bail, montant }) {
+const arrondi2 = (x) => Math.round(x * 100) / 100;
+
+// Une ligne des loyers du mois : loyer, ce qui en est reçu, solde du compte
+// et l'encaissement (tout le solde, ou un paiement partiel)
+function LigneLoyer({ l }) {
+  const [partiel, setPartiel] = useState(false);
+  const [fait, setFait] = useState(null);
+  const montantLoyer = l.charge?.montant ?? l.du;
+  return (
+    <div className="ligne-loyer">
+      <span className="qui">
+        <Link href={`/immobilier/baux/${l.id}`} style={{ ...lien, fontWeight: 700 }}>{nomsLocataires(l)}</Link>
+        <Link href={`/immobilier/logements/${l.logement.id}`} style={{ display: "block", fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>{nomLogement(l.logement)}</Link>
+      </span>
+      <span className="loyer">
+        <span style={{ fontWeight: 700 }}>{argent(montantLoyer)}</span>
+        {!l.charge && <span style={{ display: "block", fontSize: 11, color: "var(--avertissement)", fontWeight: 700 }}>pas inscrit</span>}
+        {l.recu > 0.005 && <span style={{ display: "block", fontSize: 11.5, color: "var(--success)", fontWeight: 700 }} title="Paiements reçus ce mois-là">reçu {argent(l.recu)}</span>}
+      </span>
+      <span className="solde"><Solde solde={l.solde} compte={l.compte} /></span>
+      <span className="action">{l.solde > 0.005 && !partiel && <Encaisser bail={l} montant={l.solde} onPartiel={() => { setFait(null); setPartiel(true); }} onFait={setFait} />}</span>
+      {(partiel || fait) && (
+        <div className="partiel">
+          {partiel
+            ? <PaiementPartiel bail={l} solde={l.solde} loyer={montantLoyer} onAnnuler={() => setPartiel(false)} onFait={(r) => { setPartiel(false); setFait(r); }} />
+            : <PaiementInscrit {...fait} onFermer={() => setFait(null)} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Paiement du solde en un clic, ou « Partiel » pour un autre montant
+function Encaisser({ bail, montant, onPartiel, onFait }) {
   const { appeler, enCours, erreur } = useApi();
   const [mode, setMode] = useState("VIREMENT");
   async function payer() {
     if (!window.confirm(`Inscrire un paiement de ${argent(montant)} reçu aujourd'hui de ${nomsLocataires(bail)} (${libelle(MODES_PAIEMENT, mode).toLowerCase()}) ?`)) return;
-    await appeler("/api/immobilier/paiements", "POST", { bailId: bail.id, date: aujourdhui(), montant: String(montant), mode });
+    const r = await appeler("/api/immobilier/paiements", "POST", { bailId: bail.id, date: aujourdhui(), montant: String(montant), mode });
+    if (r && onFait) onFait({ id: r.id, montant, reste: 0 });
   }
   return (
     <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -131,8 +158,69 @@ function Encaisser({ bail, montant }) {
         {MODES_PAIEMENT.map((m) => <option key={m.code} value={m.code}>{m.label.split(" ")[0]}</option>)}
       </select>
       <button type="button" onClick={payer} disabled={enCours} aria-label={`Payé : ${argent(montant)} de ${nomsLocataires(bail)}`} className="bouton-3d" style={{ padding: "7px 11px", borderRadius: 9, fontSize: 13, fontWeight: 700 }}>{enCours ? "…" : "💵 Payé"}</button>
+      <button type="button" onClick={onPartiel} disabled={enCours} aria-label={`Paiement partiel de ${nomsLocataires(bail)}`} title="Inscrire un autre montant : le reste demeure au compte" style={{ padding: "7px 10px", borderRadius: 9, fontSize: 12.5, fontWeight: 700, background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit" }}>Partiel</button>
       {erreur && <span style={{ color: "var(--danger)", fontSize: 12, flexBasis: "100%", textAlign: "right" }}>{erreur}</span>}
     </span>
+  );
+}
+
+// Ce que le compte devient après le paiement (fait : déjà inscrit)
+function phraseReste(reste, fait = false) {
+  if (reste > 0.005) return <>{fait ? "il reste" : "il restera"} <strong style={{ color: "var(--danger)" }}>{argent(reste)}</strong> au compte</>;
+  if (reste < -0.005) return <>{fait ? "le compte a" : "le compte aura"} un crédit de <strong style={{ color: "var(--success)" }}>{argent(-reste)}</strong> (payé d'avance)</>;
+  return <>{fait ? "le compte est" : "le compte sera"} <strong style={{ color: "var(--success)" }}>à jour</strong></>;
+}
+
+// Paiement partiel : montant, date, mode et référence, avec le solde du
+// compte avant et après. Le reste demeure au compte du bail.
+function PaiementPartiel({ bail, solde, loyer, onAnnuler, onFait }) {
+  const { appeler, enCours, erreur, setErreur } = useApi();
+  const [v, setV] = useState({ montant: "", date: aujourdhui(), mode: "VIREMENT", reference: "", note: "" });
+  const maj = (nom) => (e) => setV((o) => ({ ...o, [nom]: e.target.value }));
+  const montant = lireMontant(v.montant);
+  const valide = Number.isFinite(montant) && montant > 0;
+  const reste = valide ? arrondi2(solde - montant) : null;
+  async function inscrire(e) {
+    e.preventDefault();
+    if (!valide) { setErreur("Indique le montant reçu."); return; }
+    const r = await appeler("/api/immobilier/paiements", "POST", { bailId: bail.id, date: v.date, montant: montant.toFixed(2), mode: v.mode, reference: v.reference, note: v.note });
+    if (r) onFait({ id: r.id, montant, reste });
+  }
+  const petit = { ...champStyle, marginBottom: 0 };
+  const etiquette = { display: "block", fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)", marginBottom: 3 };
+  return (
+    <form onSubmit={inscrire} aria-label={`Paiement partiel — ${nomsLocataires(bail)}`} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12, background: "var(--surface)" }}>
+      <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Paiement partiel — {nomsLocataires(bail)}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
+        <label><span style={etiquette}>Montant reçu</span><ChampArgent value={v.montant} onChange={maj("montant")} placeholder={argent(Math.min(solde, loyer || solde))} negatif={false} style={petit} autoFocus /></label>
+        <label><span style={etiquette}>Date</span><input type="date" value={v.date} onChange={maj("date")} style={petit} /></label>
+        <label><span style={etiquette}>Mode</span>
+          <select value={v.mode} onChange={maj("mode")} style={petit}>{MODES_PAIEMENT.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</select>
+        </label>
+        <label><span style={etiquette}>Référence</span><input value={v.reference} onChange={maj("reference")} placeholder="n° de chèque, de virement…" style={petit} /></label>
+      </div>
+      <label style={{ display: "block", marginTop: 8 }}><span style={etiquette}>Note</span><input value={v.note} onChange={maj("note")} placeholder="Entente de paiement, reste promis le…" style={petit} /></label>
+      <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 8px" }}>
+        Solde du compte : <strong style={{ color: "var(--text)" }}>{argent(solde)}</strong>
+        {valide && <> · après ce paiement, {phraseReste(reste)}.</>}
+      </p>
+      <Erreur texte={erreur} />
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <button type="button" onClick={onAnnuler} disabled={enCours} style={{ padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700, background: "none", border: "1px solid var(--border)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit" }}>Annuler</button>
+        <button type="submit" disabled={enCours || !valide} className="bouton-3d" style={{ padding: "8px 14px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>{enCours ? "…" : valide ? `💵 Inscrire ${argent(montant)}` : "💵 Inscrire le paiement"}</button>
+      </div>
+    </form>
+  );
+}
+
+// Paiement inscrit : montant, ce qui reste au compte et le reçu
+function PaiementInscrit({ id, montant, reste, onFermer }) {
+  return (
+    <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, padding: "8px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--success) 10%, transparent)" }}>
+      <span style={{ flex: 1, minWidth: 0 }}>✓ Paiement de <strong>{argent(montant)}</strong> inscrit — {phraseReste(reste, true)}.</span>
+      {id && <a href={`/api/immobilier/paiements/${id}/recu`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🧾 Reçu</a>}
+      <button type="button" onClick={onFermer} aria-label="Fermer" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>✕</button>
+    </div>
   );
 }
 
@@ -154,23 +242,45 @@ function Retards({ dus, comptes, courriel }) {
       )}
       {lignes.length === 0 ? <Vide>Aucun retard. 🎉</Vide> : (
         <Tableau entetes={["Locataires et logement", "En retard"]} alignDroite={[1]}>
-          {lignes.map((l) => (
-            <tr key={l.id}>
-              <td style={cellule}>
-                <Link href={`/immobilier/baux/${l.id}`} style={{ ...lien, fontWeight: 700 }}>{nomsLocataires(l)}</Link>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{nomLogement(l.logement)} · {l.logement.immeuble.nom}{l.statut !== "ACTIF" && " · bail terminé"}</div>
-                {l.locataires.map((x) => x.telephone).filter(Boolean).map((t) => <div key={t} style={{ fontSize: 12.5, whiteSpace: "nowrap" }}><a href={`tel:${t}`} style={lien}>{t}</a></div>)}
-              </td>
-              <td style={celluleDroite}>
-                <div style={{ color: "var(--danger)", fontWeight: 700 }}>{argent(l.compte.enRetard)}</div>
-                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>depuis le {dateLisible(l.compte.depuis)}</div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: l.compte.tal ? "var(--danger)" : "var(--avertissement)" }}>{l.compte.joursRetard} j{l.compte.tal ? " · plus de 3 sem." : ""}</div>
-              </td>
-            </tr>
-          ))}
+          {lignes.map((l) => <LigneRetard key={l.id} l={l} />)}
         </Tableau>
       )}
     </Section>
+  );
+}
+
+// Un compte en retard : à qui téléphoner, combien, depuis quand, et
+// l'encaissement (tout le solde, ou un paiement partiel)
+function LigneRetard({ l }) {
+  const [partiel, setPartiel] = useState(false);
+  const [fait, setFait] = useState(null);
+  const solde = l.compte.solde;
+  return (
+    <>
+      <tr>
+        <td style={cellule}>
+          <Link href={`/immobilier/baux/${l.id}`} style={{ ...lien, fontWeight: 700 }}>{nomsLocataires(l)}</Link>
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{nomLogement(l.logement)} · {l.logement.immeuble.nom}{l.statut !== "ACTIF" && " · bail terminé"}</div>
+          {l.locataires.map((x) => x.telephone).filter(Boolean).map((t) => <div key={t} style={{ fontSize: 12.5, whiteSpace: "nowrap" }}><a href={`tel:${t}`} style={lien}>{t}</a></div>)}
+        </td>
+        <td style={celluleDroite}>
+          <div style={{ color: "var(--danger)", fontWeight: 700 }}>{argent(l.compte.enRetard)}</div>
+          <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>depuis le {dateLisible(l.compte.depuis)}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: l.compte.tal ? "var(--danger)" : "var(--avertissement)" }}>{l.compte.joursRetard} j{l.compte.tal ? " · plus de 3 sem." : ""}</div>
+          {solde - l.compte.enRetard > 0.005 && <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>solde du compte {argent(solde)}</div>}
+          {solde > 0.005 && !partiel && <div style={{ marginTop: 6 }}><Encaisser bail={l} montant={solde} onPartiel={() => { setFait(null); setPartiel(true); }} onFait={setFait} /></div>}
+        </td>
+      </tr>
+      {(partiel || fait) && (
+        <tr>
+          <td colSpan={2} style={{ ...cellule, paddingTop: 0 }}>
+            {partiel
+              ? <PaiementPartiel bail={l} solde={solde} loyer={l.loyer} onAnnuler={() => setPartiel(false)} onFait={(r) => { setPartiel(false); setFait(r); }} />
+              : <PaiementInscrit {...fait} onFermer={() => setFait(null)} />}
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
