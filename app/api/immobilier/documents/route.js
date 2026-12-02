@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sessionImmo, refus, erreur, normaliserModele, preparerFichier } from "@/lib/immobilier";
+import { declencherImmo } from "@/lib/immobilierRegles";
 
 // Ajoute un document (multipart/form-data) : fichier + titre, categorie,
 // date, expireLe, description, immeubleId, logementId, bailId, locataireId
@@ -24,6 +25,11 @@ export async function POST(request) {
   }
   try {
     const doc = await prisma.documentImmo.create({ data: { ...r.data, ...fichier, creePar: session.nom }, select: { id: true } });
+    // Bail signé déposé (pas un bail à faire signer en ligne : ce sera à ses
+    // signatures complètes, lib/signatureImmo.js) → automatisations
+    if (r.data.bailId && ["BAIL_TAL", "BAIL"].includes(r.data.categorie) && champs.aSigner !== "oui") {
+      await declencherImmo("BAIL_SIGNE", { bailId: r.data.bailId });
+    }
     return NextResponse.json({ ok: true, id: doc.id });
   } catch (e) {
     if (e?.code === "P2003") return erreur("Immeuble, logement, bail ou locataire introuvable.", 404);

@@ -16,7 +16,7 @@ import {
   ChampsFormulaire, boutonPrincipal, FormulaireBail, FormulaireDocument, ListeDocuments, champsPaiement, champsCharge, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos }) {
+export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos, bienvenue, contactEntreprise }) {
   // Envoi par courriel possible : configuré, et au moins un locataire a un courriel
   const envoi = courriel && bail.locataires.some((l) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.courriel || ""));
   const compte = etatCompte(bail);
@@ -41,7 +41,7 @@ export default function BailClient({ bail, locataires, suivant, precedent, courr
       {bail.statut === "ACTIF" && <Renouvellement bail={bail} etat={etat} />}
       <Compte bail={bail} envoi={envoi} />
       <EtatsLieux bail={bail} />
-      <GenerateurDocuments bail={bail} envoi={envoi} />
+      <GenerateurDocuments bail={bail} envoi={envoi} bienvenue={bienvenue} contactEntreprise={contactEntreprise} />
       <Documents bail={bail} envoi={envoi} />
       <Envois bail={bail} courriel={courriel} envoi={envoi} />
       {bail.statut === "ACTIF" && <Fin bail={bail} />}
@@ -312,6 +312,7 @@ const TYPES_GENERES = [
   // Le formulaire obligatoire rempli (lib/pdfBailFormulaire.js) ; l'ancien
   // bail « aide-mémoire » (BAIL_LOGEMENT) n'est plus proposé
   { code: "BAIL_FORMULAIRE", label: "Bail de logement — formulaire officiel rempli (à faire signer)", signature: true, logement: true },
+  { code: "BIENVENUE", label: "Lettre de bienvenue au locataire", actif: true },
   { code: "AVIS_MODIFICATION", label: "Avis de modification du bail (hausse de loyer)", actif: true, signature: true },
   { code: "AVIS_ACCES", label: "Avis d'accès au logement (24 h)" },
   { code: "RAPPEL_RETARD", label: "Rappel de loyer en retard", retard: true },
@@ -328,6 +329,12 @@ const MOTIFS = [
   { code: "VISITE_ACHETEUR", label: "Visite d'un acheteur éventuel" },
 ];
 
+// Stationnement inscrit au bail (section B), proposé dans la lettre de bienvenue
+function stationnementBail(b) {
+  const p = (n, e, genre) => (n ? `${n} place${n > 1 ? "s" : ""} ${genre}${n > 1 ? "s" : ""}${e ? ` (${e})` : ""}` : null);
+  return [p(b.stationnementExterieur, b.stationnementExterieurEmplacement, "extérieure"), p(b.stationnementInterieur, b.stationnementInterieurEmplacement, "intérieure")].filter(Boolean).join(" et ");
+}
+
 // Délai d'avis de reprise : 6 mois avant la fin (bail de plus de 6 mois ou
 // indéterminé), 1 mois sinon
 function limiteReprise(bail) {
@@ -337,7 +344,7 @@ function limiteReprise(bail) {
   return { date: new Date(new Date(lendemain).setUTCMonth(lendemain.getUTCMonth() - (duree > 6 ? 6 : 1))), mois: duree > 6 ? 6 : 1 };
 }
 
-function GenerateurDocuments({ bail, envoi }) {
+function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = "" }) {
   const [envoyer, setEnvoyer] = useState(false);
   const [faireSigner, setFaireSigner] = useState(true);
   const [type, setType] = useState("");
@@ -355,6 +362,11 @@ function GenerateurDocuments({ bail, envoi }) {
     setV({
       dateAvis: auj,
       ...(code === "AVIS_MODIFICATION" ? { nouveauLoyer: String(bail.nouveauLoyer ?? bail.loyer).replace(".", ","), duree: String(dureeMois(bail) || 12), autresModifications: "" } : {}),
+      ...(code === "BIENVENUE" ? {
+        remiseCles: `Le ${new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(bail.dateDebut)).replace(/^1 /, "1er ")} — heure et lieu à convenir`,
+        personneRessource: "", stationnement: "", mot: "",
+        urgence: bienvenue.urgence || "", dechets: bienvenue.dechets || "", espaces: bienvenue.espaces || "",
+      } : {}),
       ...(code === "AVIS_ACCES" ? { dateAcces: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), heure: "entre 10 h et 12 h", motif: "VERIFICATION", details: "" } : {}),
       ...(code === "RAPPEL_RETARD" || code === "MISE_EN_DEMEURE" ? { delaiJours: "10" } : {}),
       ...(code === "ETAT_LIEUX" ? { moment: bail.statut === "ACTIF" && new Date(bail.dateDebut) > new Date(Date.now() - 60 * 86400000) ? "ENTREE" : "SORTIE", dateVisite: auj } : {}),
@@ -385,6 +397,16 @@ function GenerateurDocuments({ bail, envoi }) {
       { nom: "dateAvis", label: "Date de l'avis", type: "date" },
     ],
     FICHE_BAIL: [{ nom: "dateAvis", label: "Date", type: "date" }],
+    BIENVENUE: [
+      { nom: "dateAvis", label: "Date de la lettre", type: "date" },
+      { nom: "remiseCles", label: "Remise des clés", placeholder: "Le 1er juillet, à 9 h, au logement" },
+      { nom: "personneRessource", label: "Personne-ressource", placeholder: contactEntreprise || "Nom et coordonnées" },
+      { nom: "urgence", label: "Urgence et entretien", placeholder: "Téléphone à composer, en tout temps pour un dégât d'eau…", pleineLargeur: true },
+      { nom: "stationnement", label: "Stationnement", placeholder: stationnementBail(bail) || "Place attribuée, déneigement…", pleineLargeur: true },
+      { nom: "dechets", label: "Déchets et recyclage", placeholder: "Bacs derrière l'immeuble — ordures le lundi, recyclage le jeudi", pleineLargeur: true },
+      { nom: "espaces", label: "Accès et espaces communs", placeholder: "Buanderie au sous-sol, casier n° 4, interphone…", pleineLargeur: true },
+      { nom: "mot", label: "Mot personnel (facultatif)", type: "long", lignes: 2, pleineLargeur: true },
+    ],
     BAIL_LOGEMENT: [{ nom: "dateAvis", label: "Date du bail", type: "date" }, { nom: "lieu", label: "Signé à (ville)", placeholder: "Saint-Jean-sur-Richelieu" }],
     BAIL_FORMULAIRE: [{ nom: "dateAvis", label: "Date du bail", type: "date" }],
   }[type] || [];
@@ -412,6 +434,11 @@ function GenerateurDocuments({ bail, envoi }) {
         <>
           {fenetre && <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>À envoyer entre le <strong>{dateLisible(fenetre.debut)}</strong> et le <strong>{dateLisible(fenetre.fin)}</strong>. Le bail sera noté « avis envoyé » à la date de l'avis.</p>}
           {lim && <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>À envoyer au moins {lim.mois} mois avant la fin du bail, au plus tard le <strong>{dateLisible(lim.date)}</strong>. La reprise ne peut prendre effet qu'à la fin du bail.</p>}
+          {type === "BIENVENUE" && (
+            <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>
+              Une page, à l'en-tête de l'entreprise : le logement, le loyer et son paiement, les services compris et le stationnement viennent du bail ; la personne-ressource, de l'entreprise (laisse vide pour la reprendre). L'urgence, les déchets et les espaces communs sont retenus pour les prochaines lettres de cet immeuble. Une case vide n'est pas imprimée.
+            </p>
+          )}
           {type === "MISE_EN_DEMEURE" && <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>Envoie-la par courrier recommandé et garde la preuve de réception : elle servira au TAL.</p>}
           {type === "BAIL_FORMULAIRE" && (
             <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>

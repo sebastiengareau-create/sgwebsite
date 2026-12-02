@@ -302,6 +302,15 @@ on décide quand et à qui une modification s'applique.
   (sections A à H du formulaire du TAL, mentions saisies dans la fiche du
   bail — pas le formulaire obligatoire), avis,
   rappels, état des lieux et reçus générés en PDF (`lib/pdfImmobilier.js`),
+  **lettre de bienvenue** au nouveau locataire (« Générer un document » du
+  bail, `BIENVENUE`, `lettreBienvenue` : une page à l'en-tête de
+  l'entreprise — logement, loyer et mode de paiement, services compris et
+  stationnement tirés du bail, personne-ressource de l'entreprise, remise des
+  clés, urgence, déchets, espaces communs, rappels de bon voisinage, espace
+  locataire en ligne s'il a son lien ; resserrée au besoin pour tenir sur
+  une page ; urgence, déchets et espaces communs retenus par immeuble,
+  réglage `immo_bienvenue`, `bienvenueImmeuble` ; visible au portail, à
+  envoyer par courriel comme les avis),
   **bail officiel** dans la fiche du bail : le formulaire obligatoire
   (formulaire de la Régie du logement, valide pour les baux conclus jusqu'au
   31 décembre 2026, gabarit vierge `lib/modeles/bail-logement.pdf`) rempli
@@ -375,7 +384,21 @@ on décide quand et à qui une modification s'applique.
   avis au propriétaire dans la cloche (avis de modification à envoyer, avis
   sans réponse ou refusé, bail à renouveler ou échu, retard de plus de trois
   semaines, assurance qui expire — type `IMMO_A_SURVEILLER`, actif par
-  défaut), `lib/immobilier.js` ;
+  défaut), et **mes automatisations** « Quand … alors … » composées par le
+  propriétaire (`lib/immobilierRegles.js`, définitions communes avec
+  l'écran dans `lib/immobilierReglesDefs.js`, `MesAutomatisations.js`,
+  `/api/immobilier/automatisations/regles`, réglages `immo_regles*`) —
+  quand un bail signé est déposé ou que ses signatures en ligne sont
+  complètes, qu'un bail est créé ou qu'un paiement est inscrit
+  (`declencherImmo`, appelé au dépôt du document — sauf un bail déposé
+  pour signature en ligne —, à la fin des signatures, à la création du bail
+  et au paiement) : préparer la lettre de bienvenue (et l'envoyer par
+  courriel, au choix ; rien si elle est déjà au dossier), ouvrir l'espace
+  locataire et en envoyer le lien, envoyer le reçu de loyer, m'aviser dans
+  la cloche ; tout de suite ou N jours avant le début du bail (file
+  d'attente faite à la vérification du jour) ; une seule fois par bail ou
+  par paiement, journal de ce qu'elles ont fait, suggestions d'un clic,
+  pause et retrait, `lib/immobilier.js` ;
   **lien avec la comptabilité** (`/immobilier/comptabilite`,
   `lib/immobilierCompta.js`, moteur commun avec la Copropriété :
   `lib/lienCompta.js`) : **option du forfait**, activée seulement par

@@ -310,6 +310,7 @@ export function Depot({ bail, onFini }) {
       bailId: bail.id,
       logementId: bail.logement.id,
       visibleLocataire: visible ? "oui" : "",
+      aSigner: signe ? "" : "oui", // signé en ligne ensuite : les automatisations attendent les signatures
     };
     for (const [k, v] of Object.entries(champs)) fd.append(k, v);
     fd.append("fichier", fichier);
