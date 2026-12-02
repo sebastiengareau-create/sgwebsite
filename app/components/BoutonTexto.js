@@ -15,7 +15,8 @@ import { useTextos } from "./ContexteTextos";
 // (ex. le lien d'une soumission, créé au besoin).
 // type, clientId, bonId, rendezVousId : rangent le texto au journal et dans
 // la conversation du client (envoi direct seulement).
-export default function BoutonTexto({ telephone, message, libelle = "💬 Texto", title, style, className, type = "LIEN", clientId, bonId, rendezVousId, onEnvoye }) {
+// onOuvert : appelé quand Messages s'ouvre avec le texto (sans envoi direct)
+export default function BoutonTexto({ telephone, message, libelle = "💬 Texto", title, style, className, type = "LIEN", clientId, bonId, rendezVousId, onEnvoye, onOuvert }) {
   const { direct } = useTextos();
   const [etat, setEtat] = useState(null); // null | "prepa" | { texte, erreur }
   const [brouillon, setBrouillon] = useState(null); // envoi direct : texte à envoyer
@@ -41,6 +42,7 @@ export default function BoutonTexto({ telephone, message, libelle = "💬 Texto"
     const copie = await navigator.clipboard?.writeText(texte).then(() => true).catch(() => false);
     window.location.href = lienTexto(telephone, texte, navigator.userAgent);
     setEtat({ texte: copie ? "Messages s'ouvre avec le texto prêt. Rien ne s'ouvre ? Le message est copié : colle-le dans un texto." : "Messages s'ouvre avec le texto prêt." });
+    onOuvert?.();
   }
 
   async function cliquer() {

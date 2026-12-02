@@ -155,7 +155,7 @@ export default async function EspaceGerant(props) {
     if (bonId) enChrono[bonId] = [...new Set([...(enChrono[bonId] || []), e.employe?.nom].filter(Boolean))];
   }
   const atelier = {
-    bons: bonsOuverts.map((b) => ({ id: b.id, numero: b.numero, statut: b.statut, avisPretLe: b.avisPretLe, vehicule: b.vehicule, client: b.client })),
+    bons: bonsOuverts.map((b) => ({ id: b.id, numero: b.numero, statut: b.statut, pretLe: b.pretLe, vehicule: b.vehicule, client: b.client })),
     enChrono,
     nomEntreprise: (await obtenirInfosEntreprise()).nomEntreprise,
     // Véhicules à vendre de l'entreprise (profil vehiculesAVendre), dans la cour de vente

@@ -172,6 +172,10 @@ model BonTravail {
   mouvementsPneus     MouvementPneus[] // pneus entreposés ou posés pendant ce bon (lib/pneus.js)
   // Dernier avis « véhicule prêt » envoyé au client (voir lib/avisClient.js)
   avisPretLe          DateTime?
+  // Travaux terminés, véhicule prêt (étape « Prêt » du bon, avant la
+  // facturation) : posé par « Marquer prêt » ou l'avis au client, retiré
+  // quand un chrono repart sur le bon (POST /api/bons/[id]/pret)
+  pretLe              DateTime?
   avisPretA           String? // courriel à qui l'avis a été envoyé
   // Note interne (profil noteInterneBon) : texte libre consulté à l'écran
   // seulement, jamais imprimé ni sur la facture
