@@ -302,6 +302,15 @@ on décide quand et à qui une modification s'applique.
   (sections A à H du formulaire du TAL, mentions saisies dans la fiche du
   bail — pas le formulaire obligatoire), avis,
   rappels, état des lieux et reçus générés en PDF (`lib/pdfImmobilier.js`),
+  **lettre de bienvenue** au nouveau locataire (« Générer un document » du
+  bail, `BIENVENUE`, `lettreBienvenue` : une page à l'en-tête de
+  l'entreprise — logement, loyer et mode de paiement, services compris et
+  stationnement tirés du bail, personne-ressource de l'entreprise, remise des
+  clés, urgence, déchets, espaces communs, rappels de bon voisinage, espace
+  locataire en ligne s'il a son lien ; resserrée au besoin pour tenir sur
+  une page ; urgence, déchets et espaces communs retenus par immeuble,
+  réglage `immo_bienvenue`, `bienvenueImmeuble` ; visible au portail, à
+  envoyer par courriel comme les avis),
   **bail officiel** dans la fiche du bail : le formulaire obligatoire
   (formulaire de la Régie du logement, valide pour les baux conclus jusqu'au
   31 décembre 2026, gabarit vierge `lib/modeles/bail-logement.pdf`) rempli

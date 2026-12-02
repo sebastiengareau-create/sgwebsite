@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { obtenirInfosEntreprise } from "@/lib/config";
-import { bailOfficielDe } from "@/lib/immobilier";
+import { bailOfficielDe, bienvenueImmeuble } from "@/lib/immobilier";
 import { locateurDuBail } from "./locateur";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import BailClient from "./BailClient";
@@ -36,17 +36,18 @@ export default async function FicheBail(props) {
   const memos = await donneesFil("IMMO", { type: "BAIL", id }, session, { suggeres: bail.locataires.map((l) => ({ type: "LOCATAIRE", cibleId: l.id })) });
   // Bail qui suit ou précède celui-ci dans le même logement ; bail officiel
   // du TAL (lib/bailTal.js) et infos du locateur pour la fiche à recopier
-  const [suivant, precedent, officiel, entreprise] = await Promise.all([
+  const [suivant, precedent, officiel, entreprise, bienvenue] = await Promise.all([
     prisma.bailImmo.findFirst({ where: { logementId: bail.logementId, dateDebut: { gt: bail.dateDebut } }, orderBy: { dateDebut: "asc" }, select: { id: true, dateDebut: true, loyer: true } }),
     prisma.bailImmo.findFirst({ where: { logementId: bail.logementId, dateDebut: { lt: bail.dateDebut } }, orderBy: { dateDebut: "desc" }, select: { id: true, dateDebut: true, loyer: true } }),
     bailOfficielDe(bail),
     obtenirInfosEntreprise(),
+    bienvenueImmeuble(bail.logement.immeuble.id), // lettre de bienvenue : ce qui vaut pour l'immeuble
   ]);
   const locateur = await locateurDuBail(entreprise);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <BailClient {...simple({ bail, locataires, suivant, precedent, officiel, locateur, memos })} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <BailClient {...simple({ bail, locataires, suivant, precedent, officiel, locateur, memos, bienvenue })} contactEntreprise={[entreprise.personneResponsable || entreprise.nomEntreprise, entreprise.telephone, entreprise.courriel].filter(Boolean).join(" · ")} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }
