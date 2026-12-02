@@ -237,13 +237,14 @@ a { color: inherit; }
   .nav-copro > a { padding-left: 6px !important; padding-right: 6px !important; }
 }
 
-/* Ligne d'un bail dans Immobilier → Loyers du mois : sur un téléphone, deux
-   rangées (qui · loyer, puis compte · bouton « Payé »), sans défilement de
-   côté ; dès la tablette, une seule rangée en colonnes, sous un en-tête */
+/* Ligne d'un bail dans Immobilier → Loyers du mois : sur un téléphone, des
+   rangées (qui · loyer, le compte, puis « Payé » et « Partiel »), sans
+   défilement de côté ; dès la tablette, une seule rangée en colonnes, sous
+   un en-tête. Le paiement partiel s'ouvre dessous, sur toute la largeur. */
 .ligne-loyer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "qui loyer" "solde action";
+  grid-template-areas: "qui loyer" "solde solde" "action action";
   align-items: center;
   gap: 6px 12px;
   padding: 10px 2px;
@@ -254,10 +255,12 @@ a { color: inherit; }
 .ligne-loyer > .loyer { grid-area: loyer; text-align: right; white-space: nowrap; }
 .ligne-loyer > .solde { grid-area: solde; min-width: 0; font-size: 13px; }
 .ligne-loyer > .action { grid-area: action; text-align: right; }
+.ligne-loyer > .action:empty { display: none; }
+.ligne-loyer > .partiel { grid-column: 1 / -1; min-width: 0; }
 .ligne-loyer-entete { display: none; }
 @media (min-width: 700px) {
   .ligne-loyer {
-    grid-template-columns: minmax(0, 1fr) 110px 170px 190px;
+    grid-template-columns: minmax(0, 1fr) 110px 170px 280px;
     grid-template-areas: "qui loyer solde action";
   }
   .ligne-loyer > .solde { text-align: right; }
