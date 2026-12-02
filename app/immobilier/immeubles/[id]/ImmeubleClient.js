@@ -3,6 +3,7 @@
 import { LigneRappel } from "@/app/components/RueIllustree";
 import { avecRappels } from "@/lib/memosCalculs";
 import FilMemos from "@/app/components/FilMemos";
+import PastilleMemos from "@/app/components/PastilleMemos";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -23,7 +24,7 @@ import {
   champsLogement, champsDepense, FormulaireReparation, FormulaireDocument, ListeDocuments, ListeReparations, PastilleEtat, Solde, lien, LigneMouvement,
 } from "../../ui";
 
-export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {} }) {
+export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {}, memosLogements = {} }) {
   const type = trouver(TYPES_IMMEUBLE, immeuble.type);
   const { lignes } = rendement({ immeubles: [immeuble], ...donnees });
   const r = lignes[0];
@@ -44,7 +45,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
         {immeuble.valeurEstimee > 0 && <Statistique valeur={argent(immeuble.valeurEstimee - (immeuble.soldeHypotheque || 0))} label="Avoir net (valeur − hypothèque)" teinte="var(--accent)" />}
       </div>
       <Fiche immeuble={immeuble} />
-      <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} rappelsFen={rappelsFen} />
+      <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} rappelsFen={rappelsFen} memosLogements={memosLogements} />
       {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
       <Depenses immeuble={immeuble} />
@@ -92,14 +93,15 @@ const ETATS_PLAN = {
   SURVEILLER: { label: "Bail à surveiller", couleur: "var(--bleu)" },
   OK: { label: "En règle", couleur: "var(--success)" },
 };
-function CaseLogement({ logement: l, bail: b, compte, solde, etat, rappel }) {
+function CaseLogement({ logement: l, bail: b, compte, solde, etat, rappel, memos }) {
   const e = ETATS_PLAN[etat];
   const fin = b && etatFinBail(b);
   const type = trouver(TYPES_LOGEMENT, l.type);
   const muet = { fontSize: 12, color: "var(--text-muted)" };
   return (
     <div className="case-logement" style={{ position: "relative", border: "1px solid var(--border)", borderLeft: `4px solid ${e.couleur}`, borderRadius: 10, padding: "9px 10px 10px", background: "var(--surface-alt)", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+      <PastilleMemos m={memos} href={`/immobilier/logements/${l.id}`} />
+      <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, paddingRight: memos?.nombre ? 34 : 0 }}>
         <Link href={`/immobilier/logements/${l.id}`} className="lien-etire" style={{ fontWeight: 800, fontSize: 14.5, color: "var(--text)", textDecoration: "none", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {l.type !== "LOGEMENT" && `${type?.icone || ""} `}{l.numero}
         </Link>
@@ -123,7 +125,7 @@ function CaseLogement({ logement: l, bail: b, compte, solde, etat, rappel }) {
   );
 }
 
-function Logements({ immeuble, soldes, comptes, rappelsFen = {} }) {
+function Logements({ immeuble, soldes, comptes, rappelsFen = {}, memosLogements = {} }) {
   const [ajout, setAjout] = useState(false);
   const etats = Object.fromEntries(immeuble.logements.map((l) => {
     const b = bailActuel(l);
@@ -140,7 +142,7 @@ function Logements({ immeuble, soldes, comptes, rappelsFen = {} }) {
       {ajout && <Formulaire champs={champsLogement()} extra={{ immeubleId: immeuble.id }} url="/api/immobilier/logements" bouton="Ajouter le logement" onFini={() => setAjout(false)} />}
       {immeuble.logements.length === 0 ? <Vide>Aucun logement : ajoute les logements et locaux de l'immeuble.</Vide> : (
         <>
-          {presents.length > 1 && (
+          {(presents.length > 1 || Object.keys(memosLogements).length > 0) && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
               {presents.map((k) => (
                 <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -148,6 +150,7 @@ function Logements({ immeuble, soldes, comptes, rappelsFen = {} }) {
                   {ETATS_PLAN[k].label} ({Object.values(etats).filter((x) => x === k).length})
                 </span>
               ))}
+              {Object.keys(memosLogements).length > 0 && <span>📌 Mémos au dossier ({Object.keys(memosLogements).length})</span>}
             </div>
           )}
           {groupes.map((g) => (
@@ -156,7 +159,7 @@ function Logements({ immeuble, soldes, comptes, rappelsFen = {} }) {
               <div className="plan-immeuble">
                 {g.logements.map((l) => {
                   const b = bailActuel(l);
-                  return <CaseLogement key={l.id} logement={l} bail={b} compte={b && comptes[b.id]} solde={b && soldes[b.id]} etat={etats[l.id]} rappel={rappelsFen[l.id]} />;
+                  return <CaseLogement key={l.id} logement={l} bail={b} compte={b && comptes[b.id]} solde={b && soldes[b.id]} etat={etats[l.id]} rappel={rappelsFen[l.id]} memos={memosLogements[l.id]} />;
                 })}
               </div>
             </div>

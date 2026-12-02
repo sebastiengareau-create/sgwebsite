@@ -1,4 +1,4 @@
-import { donneesFil, rappelsFenetres } from "@/lib/memos";
+import { donneesFil, rappelsFenetres, memosParFiche } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
@@ -33,12 +33,12 @@ export default async function FicheImmeuble(props) {
     vueRueDisponible(),
   ]);
   if (!immeuble) notFound();
-  const [memos, rappelsFen] = await Promise.all([donneesFil("IMMO", { type: "IMMEUBLE", id }, session), rappelsFenetres("IMMO", session)]);
+  const [memos, rappelsFen, memosLogements] = await Promise.all([donneesFil("IMMO", { type: "IMMEUBLE", id }, session), rappelsFenetres("IMMO", session), memosParFiche("IMMO", session, immeuble.logements.map((l) => l.id))]);
   immeuble.logements.sort((a, b) => a.numero.localeCompare(b.numero, "fr", { numeric: true }));
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, visuel: momentQuebec(), memos, rappelsFen })} />
+      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, visuel: momentQuebec(), memos, rappelsFen, memosLogements })} />
     </div>
   );
 }
