@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { comptesDesBaux, lienPortailLocataire } from "@/lib/immobilier";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { donneesFil } from "@/lib/memos";
 import LocataireClient from "./LocataireClient";
@@ -28,7 +29,7 @@ export default async function FicheLocataire(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LocataireClient {...simple({ locataire, comptes, memos })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
+      <LocataireClient {...simple({ locataire, comptes, memos })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail, await adresseDeLaRequete()) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

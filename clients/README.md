@@ -32,7 +32,13 @@ service par déclinaison, tous sur la branche `client/template` (appliquer à
 - **Ajouter un service** : Railway → projet du modèle de base → *New* →
   *GitHub Repo* (même dépôt), branche `client/template`, variables
   `NEXT_PUBLIC_CLIENT`, `DATABASE_URL` (sa base à lui), `SESSION_SECRET`,
-  et une adresse (domaine).
+  et une adresse (domaine). `APP_URL`, si on la met, doit être l'adresse
+  de **ce** service (jamais copiée d'un autre) : elle sert aux liens des
+  courriels automatiques ; sans elle, le domaine public que Railway donne au
+  service (`RAILWAY_PUBLIC_DOMAIN`). Les liens des portails (locataire,
+  copropriétaire, client) affichés, copiés ou envoyés depuis l'appli
+  suivent l'adresse par laquelle on l'utilise (`adresseDeLaRequete`,
+  `lib/adressePublique.js`).
 - **Modules de départ** : réglage `reglagesDemarrage` du profil, inscrit dans
   la base au démarrage seulement s'il n'y est pas encore
   (`lib/reglagesDemarrage.js`) — ce que l'Administrateur change ensuite
