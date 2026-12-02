@@ -461,7 +461,12 @@ on décide quand et à qui une modification s'applique.
   fenêtre d'un logement ou d'une unité avec un rappel de mémo ouvert (rouge
   en retard, ambre aujourd'hui, bleu à venir — `rappelsFenetres`,
   `avecRappels`), aussi dans la légende et le plan par étages (« 🔔 Rappel
-  aujourd'hui »). Mémos de démonstration (et un avis à tous) chargés et
+  aujourd'hui »). **📌 sur les cases du plan par étages** (fiche de
+  l'immeuble et du bâtiment) : le logement ou l'unité a des mémos — leur
+  nombre, le dernier en info-bulle, un clic ouvre le fil de sa fiche
+  (`memosParFiche`, `lib/memos.js`, `app/components/PastilleMemos.js` ; sans
+  les « Avis à tous » ni les confidentiels pour qui ne les voit pas), et
+  « 📌 Mémos au dossier (N) » dans la légende. Mémos de démonstration (et un avis à tous) chargés et
   retirés avec le parc et la copropriété de démonstration.
   **Adresses de l'Immobilier et de la Copropriété** (immeubles, locataires,
   locateur, bâtiments, adresse postale des copropriétaires) : au format des
