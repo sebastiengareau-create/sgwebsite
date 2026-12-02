@@ -187,6 +187,11 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   (`lib/numeroPieceFacture.js`). Vaut aussi pour les pièces d'une soumission
   facturée choisies dans l'inventaire ; une pièce entrée en texte libre
   (sans fiche) garde son nom seul.
+- `depotsTravauxEnCours: true` — Vue d'ensemble : au bas de la carte
+  **« Travaux en cours »**, en plus petit, le total des **dépôts reçus** sur
+  ces bons en attente et en cours (dépôts du bon ou de la soumission qui l'a
+  créé, pas encore appliqués à une facture) et le nombre de bons qui en ont
+  un : « 💰 Dépôts reçus : 1 500,00 $ · 2 bons » (`app/gerant/page.js`).
 - `images` — logo et icônes dans `public/clients/vr-premium/`.
 
 - `secteurMarque: "premium"` — la marque du logiciel en **déclinaison

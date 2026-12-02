@@ -170,6 +170,18 @@ export default async function EspaceGerant(props) {
   // seulement (rien n'est comptabilisé avant la facture)
   const tauxHoraireClient = Number(tauxHoraireParam?.valeur || 195);
   const travauxEnCours = bonsOuverts.reduce((s, b) => s + totalAvantTaxesBon(b, tauxHoraireClient), 0);
+  // Dépôts reçus sur ces bons (réglage depotsTravauxEnCours) : un bon pas
+  // encore facturé n'a pas de dépôt appliqué, on écarte quand même ceux qui
+  // le seraient
+  const depotsEnCours = CLIENT.depotsTravauxEnCours && bonsOuverts.length > 0
+    ? await prisma.depotClient.groupBy({
+      by: ["bonId"],
+      where: { bonId: { in: bonsOuverts.map((b) => b.id) }, paiementFactureId: null },
+      _sum: { montant: true },
+    })
+    : [];
+  const totalDepotsEnCours = depotsEnCours.reduce((s, d) => s + (d._sum.montant || 0), 0);
+  const bonsAvecDepot = depotsEnCours.filter((d) => (d._sum.montant || 0) > 0).length;
   const totalPoinconsActifs = poinconsActifs.length + poinconsInternesActifs.length;
 
   function variation(actuel, precedent) {
@@ -261,7 +273,8 @@ export default async function EspaceGerant(props) {
         <div className="grille-deux" style={{ marginBottom: 20 }}>
           <Carte href="/secretaire?statut=EN_ATTENTE" label="Bons en attente" valeur={enAttente} niveau={enAttente > 0 ? "avertissement" : "neutre"} note={enAttente > 0 ? "À commencer" : "Aucun bon en attente"} />
           <Carte href="/secretaire?statut=EN_COURS" label="Bons en cours" valeur={enCours} niveau={enCours > 0 ? "bleu" : "neutre"} note={enCours > 0 ? "Au travail en ce moment" : "Aucun bon en cours"} />
-          <Carte href="/secretaire" label="Travaux en cours" valeur={argent(travauxEnCours)} niveau="neutre" note="Bons en attente et en cours, avant taxes, sans les bons internes · à titre informatif" />
+          <Carte href="/secretaire" label="Travaux en cours" valeur={argent(travauxEnCours)} niveau="neutre" note="Bons en attente et en cours, avant taxes, sans les bons internes · à titre informatif"
+            bas={CLIENT.depotsTravauxEnCours ? (totalDepotsEnCours > 0 ? `💰 Dépôts reçus : ${argent(totalDepotsEnCours)} · ${bonsAvecDepot} bon${bonsAvecDepot > 1 ? "s" : ""}` : "💰 Aucun dépôt reçu sur ces bons") : null} />
           <Carte href="/secretaire/inventaire" label="Pièces sous le seuil" valeur={stockBas.length} niveau={stockBas.length > 0 ? "danger" : "bon"} note={stockBas.length > 0 ? "À recommander" : "Stock suffisant"} />
         </div>
 
@@ -295,10 +308,10 @@ export default async function EspaceGerant(props) {
 }
 
 // Carte chiffre cliquable, teintée selon le niveau (voir NIVEAUX)
-function Carte({ href, label, valeur, niveau, note }) {
+function Carte({ href, label, valeur, niveau, note, bas }) {
   const { couleur } = NIVEAUX[niveau];
   const neutre = niveau === "neutre";
-  return <CarteChiffre href={href} titre={label} montant={String(valeur)} teinte={neutre ? "var(--border)" : couleur} couleur={neutre ? "var(--text)" : couleur} note={note} />;
+  return <CarteChiffre href={href} titre={label} montant={String(valeur)} teinte={neutre ? "var(--border)" : couleur} couleur={neutre ? "var(--text)" : couleur} note={note} bas={bas} />;
 }
 
 // Une ligne par poinçon ouvert, colorée selon sa durée (voir niveauHorodateur)
