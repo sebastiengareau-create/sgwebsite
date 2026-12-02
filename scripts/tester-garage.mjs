@@ -31,6 +31,10 @@ const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux
 const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
 const { totauxLignesFixes, lireLigneService, estLigneService, estLigneMainOeuvreFixe, ligneComptoirVide } = await import("../lib/piecesSoumission.js");
 const { totalAvantTaxesBon } = await import("../lib/totalBon.js");
+const { arrondirQte, lireQte, qteOuMinimum, formaterQte, stockSuffit, montantLigne } = await import("../lib/quantites.js");
+const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await import("../lib/kits.js");
+const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
+const { suggestionReappro } = await import("../lib/reapprovisionnement.js");
 const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -786,6 +790,85 @@ test("facture comptoir : services et main-d'œuvre à prix fixe", () => {
   assert.equal(ligneComptoirVide(problemes[0], true), false); // ses pièces sont imprimées sous elle
   assert.equal(ligneComptoirVide({ ...problemes[0], notes: "Garantie 90 jours" }, false), false);
   assert.equal(ligneComptoirVide(problemes[1], false), false);
+});
+
+// ---------- Pièces vendues en fraction (lib/quantites.js) ----------
+
+test("quantités au dixième pour une pièce vendue en fraction, entières sinon", () => {
+  // Sans virgule flottante qui traîne
+  assert.equal(arrondirQte(12 - 0.1 - 0.1), 11.8);
+  assert.equal(arrondirQte(0.1 + 0.2), 0.3);
+  assert.equal(arrondirQte(5), 5);
+  // Pièce à l'unité : nombres entiers de 1 à 999
+  assert.equal(lireQte("2"), 2);
+  assert.equal(lireQte(3), 3);
+  assert.equal(lireQte("0.5"), null);
+  assert.equal(lireQte("0"), null);
+  assert.equal(lireQte("1000"), null);
+  assert.equal(lireQte("abc"), null);
+  // Pièce vendue en fraction : au dixième, au moins 0,1, virgule acceptée
+  assert.equal(lireQte("0,5", true), 0.5);
+  assert.equal(lireQte("4.5", true), 4.5);
+  assert.equal(lireQte(2, true), 2);
+  assert.equal(lireQte("0.1", true), 0.1);
+  assert.equal(lireQte("0.05", true), null); // pas au dixième
+  assert.equal(lireQte("0.25", true), null);
+  assert.equal(lireQte("0", true), null);
+  // Saisie invalide : le minimum de la pièce
+  assert.equal(qteOuMinimum("", false), 1);
+  assert.equal(qteOuMinimum("", true), 0.1);
+  assert.equal(qteOuMinimum("0,5", true), 0.5);
+  assert.equal(qteOuMinimum("0,5", false), 1);
+  // Affichage à la française
+  assert.equal(formaterQte(0.5), "0,5");
+  assert.equal(formaterQte(11.5), "11,5");
+  assert.equal(formaterQte(3), "3");
+  assert.equal(formaterQte(11.799999999), "11,8");
+  assert.equal(formaterQte(1200), "1\u00a0200");
+  assert.equal(formaterQte(1.25, { decimalesMax: 2 }), "1,25");
+  assert.equal(formaterQte(-0.5, { pdf: true }), "-0,5");
+  // Stock suffisant, à l'abri des imprécisions
+  assert.equal(stockSuffit(0.30000000000000004, 0.3), true);
+  assert.equal(stockSuffit(0.29999999999999993, 0.3), true);
+  assert.equal(stockSuffit(0.2, 0.3), false);
+});
+
+test("montant d'une ligne arrondi au cent : lignes et total concordent", () => {
+  assert.equal(montantLigne(2.5, 16.99), 42.48); // 42,475
+  assert.equal(montantLigne(0.7, 16.99), 11.89); // 11,893
+  assert.equal(montantLigne(3, 12.99), 38.97);
+  assert.equal(montantLigne(0.5, 13.99), 7); // 6,995
+  assert.equal(montantLigne(-2.5, 16.99), -42.48); // retour
+  assert.equal(montantLigne(1, 0), 0);
+  // La facture additionne les lignes arrondies
+  const bon = { problemes: [{ categorieRevenu: "MAIN_OEUVRE", entreesTemps: [], pieces: [{ qte: 2.5, prix: 16.99 }, { qte: 0.7, prix: 16.99 }] }] };
+  assert.equal(Math.round(totalAvantTaxesBon(bon, 100) * 100) / 100, 54.37);
+  assert.equal(totalAvantTaxesBon(bon, 100), 42.48 + 11.89);
+  // Ligne fixe (pièce hors inventaire, service) aussi
+  const fixe = { problemes: [{ categorieRevenu: "4010", factureQte: 4.5, facturePrixUnitaire: 10.99, pieces: [], entreesTemps: [] }] };
+  assert.equal(totauxLignesFixes(fixe.problemes).pieces, 49.46); // 49,455
+});
+
+test("kits avec une pièce vendue en fraction (4,5 L d'huile)", () => {
+  const huile = { id: "h", nom: "Huile 5W-30 (litre)", fraction: true };
+  const filtre = { id: "f", nom: "Filtre à huile", fraction: false };
+  const { lignes } = validerComposantsKit([{ pieceId: "h", qte: "4,5" }, { pieceId: "f", qte: "1" }], [huile, filtre]);
+  assert.deepEqual(lignes.map((l) => l.qte), [4.5, 1]);
+  assert.match(validerComposantsKit([{ pieceId: "f", qte: "0.5" }], [filtre]).erreur, /nombre entier/);
+  assert.match(validerComposantsKit([{ pieceId: "h", qte: "0.05" }], [huile]).erreur, /au dixième/);
+  // 20 L en stock : 4 kits de 4,5 L ; 4,5 L : 1 kit (pas 0,99999)
+  assert.equal(kitsDisponibles([{ pieceId: "h", qte: 4.5, piece: { qte: 20 } }, { pieceId: "f", qte: 1, piece: { qte: 10 } }]), 4);
+  assert.equal(kitsDisponibles([{ pieceId: "h", qte: 0.3, piece: { qte: 0.30000000000000004 } }]), 1);
+  assert.equal(kitsDisponibles([{ pieceId: "h", qte: 0.3, piece: { qte: 0.6 } }]), 2);
+  assert.equal(libelleContenuKit({ composants: [{ nom: "Huile", qte: 4.5 }], heures: 0 }), "Huile ×4,5");
+});
+
+test("commandes au fournisseur en unités entières même avec un stock au dixième", () => {
+  assert.equal(quantiteSuggeree({ qte: 1.5, qteMin: 2, qteMax: 6 }), 5); // 4,5 → 5 tubes
+  assert.equal(quantiteSuggeree({ qte: 0.5, qteMin: 1, qteMax: null }), 2); // 1,5 → 2
+  assert.equal(quantiteSuggeree({ qte: 2.5, qteMin: 2, qteMax: 6 }), 0);
+  const s = suggestionReappro({ qte: 1.5, qteMin: 2, qteMax: null }, { vendu: 30, jours: 90 });
+  assert.ok(Number.isInteger(s.qte));
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

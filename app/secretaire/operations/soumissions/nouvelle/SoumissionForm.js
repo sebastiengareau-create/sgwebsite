@@ -19,6 +19,7 @@ import TableauRentabilite from "@/app/components/TableauRentabilite";
 import BandeauSection from "@/app/components/BandeauSection";
 import IndiceBareme from "@/app/components/IndiceBareme";
 import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
+import { arrondirQte, formaterQte, montantLigne } from "@/lib/quantites";
 
 // Profil piecesEnHautDuBon : comme sur le bon, une seule section « Pièces »
 // en haut, avant les tâches. Les pièces restent enregistrées sur une tâche
@@ -41,9 +42,11 @@ function pieceDeLInventaire(piece) {
 function ajouterDeLInventaire(liste, piece) {
   const existante = liste.find((p) => p.pieceId === piece.id);
   if (!existante) return [...liste, pieceDeLInventaire(piece)];
-  return liste.map((p) => (p === existante ? { ...p, qte: String((parseInt(p.qte) || 0) + 1) } : p));
+  return liste.map((p) => (p === existante ? { ...p, qte: String(arrondirQte((Number(String(p.qte).replace(",", ".")) || 0) + 1)) } : p));
 }
 const ligneDuFormulaire = (p) => ({ id: p.id, nom: p.nom, prixEstime: String(p.prixEstime), qte: String(p.qte), pieceId: p.pieceId || null });
+// Quantité saisie (« 0,5 » ou « 0.5 ») → nombre
+const qteNombre = (v) => Number(String(v ?? "").replace(",", ".")) || 0;
 
 export default function SoumissionForm({ clientsExistants, inventaire = [], tauxHoraireClient, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", soumissionExistante, vientDEtreCreee, rentabilite = false, coutHoraireMecanicien = 0 }) {
   const router = useRouter();
@@ -182,7 +185,7 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
     ? vehicule?.marque || ""
     : (clientSelectionne?.vehicules || []).find((v) => v.id === choixVehicule)?.marque || "";
   const totalMainOeuvre = totalTemps * tauxHoraireClient;
-  const montantPieces = (liste) => liste.reduce((s, p) => s + (Number(p.prixEstime) || 0) * (Number(p.qte) || 0), 0);
+  const montantPieces = (liste) => liste.reduce((s, p) => s + montantLigne(qteNombre(p.qte), Number(p.prixEstime) || 0), 0);
   const totalPieces = PIECES_EN_HAUT ? montantPieces(piecesHaut) : taches.reduce((s, t) => s + montantPieces(t.pieces), 0);
   const totalEstime = totalMainOeuvre + totalPieces;
   // Taxes comme sur une facture
@@ -195,8 +198,8 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
   // heures estimées × coûtant horaire des mécaniciens
   const piecesSoumission = PIECES_EN_HAUT ? piecesHaut : taches.flatMap((t) => t.pieces);
   const coutantPiece = (p) => (p.pieceId ? inventaire.find((x) => x.id === p.pieceId)?.coutant : null);
-  const coutPieces = piecesSoumission.reduce((s, p) => s + (Number(p.qte) || 0) * (coutantPiece(p) || 0), 0);
-  const piecesSansCoutant = piecesSoumission.filter((p) => coutantPiece(p) == null && (Number(p.prixEstime) || 0) * (Number(p.qte) || 0) > 0).length;
+  const coutPieces = piecesSoumission.reduce((s, p) => s + qteNombre(p.qte) * (coutantPiece(p) || 0), 0);
+  const piecesSansCoutant = piecesSoumission.filter((p) => coutantPiece(p) == null && (Number(p.prixEstime) || 0) * qteNombre(p.qte) > 0).length;
 
   async function creer(e) {
     e.preventDefault();
@@ -497,7 +500,7 @@ function BoutonIconeSuppr({ titre, onClick }) {
 
 // « 3 en stock », ou pour un kit : combien le stock permet d'en faire
 function libelleStock(p) {
-  if (!p.estKit) return `${p.qte} en stock`;
+  if (!p.estKit) return `${formaterQte(p.qte)} en stock${p.fraction ? " · au dixième" : ""}`;
   return p.qte >= 999 ? "kit" : `kit · ${p.qte} possible${p.qte > 1 ? "s" : ""}`;
 }
 
@@ -505,8 +508,11 @@ function LignePiece({ piece: p, inventaire, onChange, onSupprimer }) {
   // Pièce de l'inventaire : son nom vient de la fiche ; le stock affiché
   // n'est qu'indicatif — rien n'est réservé ni déduit avant le transfert
   const fiche = p.pieceId ? inventaire.find((x) => x.id === p.pieceId) : null;
-  const qte = parseInt(p.qte) || 0;
-  const manque = fiche && !CLIENT.stockNegatifBons && qte > fiche.qte;
+  const qte = qteNombre(p.qte);
+  const manque = fiche && !CLIENT.stockNegatifBons && arrondirQte(qte) > arrondirQte(fiche.qte);
+  // Pièce de l'inventaire à l'unité : nombre entier ; vendue en fraction ou
+  // en texte libre : au dixième (lib/quantites.js)
+  const enFraction = !p.pieceId || (!!fiche?.fraction && !fiche?.estKit);
   return (
     <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -518,7 +524,7 @@ function LignePiece({ piece: p, inventaire, onChange, onSupprimer }) {
           <input placeholder="Pièce" value={p.nom} onChange={(e) => onChange("nom", e.target.value)} style={{ ...champInput, marginBottom: 0, flex: "1 1 200px", width: "auto", fontSize: 13, background: "var(--surface)" }} />
         )}
         <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
-        <input type="number" min={0} placeholder="Qté" value={p.qte} onChange={(e) => onChange("qte", e.target.value)} style={{ ...champInput, marginBottom: 0, width: 56, fontSize: 13, textAlign: "center", background: "var(--surface)" }} />
+        <input type="number" min={0} step={enFraction ? 0.1 : 1} inputMode={enFraction ? "decimal" : "numeric"} placeholder="Qté" value={p.qte} onChange={(e) => onChange("qte", e.target.value)} style={{ ...champInput, marginBottom: 0, width: 56, fontSize: 13, textAlign: "center", background: "var(--surface)" }} />
         <input type="number" min={0} step="0.01" placeholder="Prix $" value={p.prixEstime} onChange={(e) => onChange("prixEstime", e.target.value)} style={{ ...champInput, marginBottom: 0, width: 80, fontSize: 13, textAlign: "right", background: "var(--surface)" }} />
         <BoutonIconeSuppr titre="Retirer la pièce" onClick={onSupprimer} />
         </div>

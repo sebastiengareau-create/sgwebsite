@@ -714,7 +714,7 @@ model Piece {
   numero        String                @unique
   codeBarre     String?               @unique // code UPC/EAN imprimé par le fabricant — scanner la boîte d'origine trouve la pièce
   autresNumeros String[]              @default([]) // autres numéros (UGS, anciens numéros…) qui pointent vers cette pièce en recherche et au scan
-  qte           Int                   @default(0)
+  qte           Float                 @default(0) // au dixième près pour une pièce vendue en fraction (fraction), sinon entier — lib/quantites.js
   qteMin        Int                   @default(0)
   qteMax        Int? // seuil de réapprovisionnement suggéré — informatif seulement
   emplacement   String? // ex. "A-03-02", texte libre
@@ -739,6 +739,11 @@ model Piece {
   // propre (qte reste à 0). L'ajouter à un bon sort ses pièces du stock ; sa
   // main-d'œuvre est comprise dans son prix. Voir lib/kits.js.
   estKit        Boolean               @default(false)
+  // Se vend en fraction : quantités au dixième (½ tube de graisse, 4,5 L
+  // d'huile) sur les bons, soumissions, kits, retours et ajustements — le
+  // stock suit (11,5). Les commandes aux fournisseurs restent en entiers.
+  // Faux : nombres entiers seulement. Voir lib/quantites.js.
+  fraction      Boolean               @default(false)
   composantsKit ComposantKit[]        @relation("ComposantsDuKit")
   dansKits      ComposantKit[]        @relation("PieceDansKit") // kits qui contiennent cette pièce
   photo         PhotoPiece? // photo de référence de la pièce, sur sa fiche (lib/photoPiece.js)
@@ -916,7 +921,7 @@ model PieceUtilisee {
   probleme   Probleme @relation(fields: [problemeId], references: [id], onDelete: Cascade)
   pieceId    String
   piece      Piece    @relation(fields: [pieceId], references: [id])
-  qte        Int
+  qte        Float // au dixième pour une pièce vendue en fraction (lib/quantites.js)
   prix       Float // prix figé au moment de l'ajout (historique de facturation)
   coutant    Float? // coût unitaire figé à la sortie du stock — base du coût des pièces vendues (vide = lignes antérieures, coût actuel de la pièce)
   // B/O : pièce commandée chez le fournisseur, pas encore reçue. Elle compte
@@ -955,8 +960,8 @@ model MouvementInventaire {
   pieceId         String
   piece           Piece    @relation(fields: [pieceId], references: [id], onDelete: Cascade)
   type            String // "RECEPTION" | "VENTE" | "AJUSTEMENT" | "RETOUR" (pièce rapportée par un client, lib/retours.js)
-  qte             Int // delta : positif pour une entrée, négatif pour une sortie
-  solde           Int // solde du stock immédiatement après ce mouvement
+  qte             Float // delta : positif pour une entrée, négatif pour une sortie (au dixième pour une pièce vendue en fraction)
+  solde           Float // solde du stock immédiatement après ce mouvement
   note            String? // ex. "Bon #1032 — Jean Tremblay" ou "Facture — Pièces XYZ"
   pieceUtiliseeId String? // référence informative vers la ligne de vente (bon), si applicable
   ligneDepenseId  String? // référence informative vers la ligne de facture fournisseur, si applicable
@@ -1040,7 +1045,7 @@ model PieceEstimee {
   id                String          @id @default(cuid())
   nom               String
   prixEstime        Float
-  qte               Int             @default(1)
+  qte               Float           @default(1) // au dixième pour une pièce vendue en fraction (lib/quantites.js)
   // Pièce de l'inventaire proposée sur la soumission : le stock n'est pas
   // touché ; elle en sort seulement quand la soumission devient un bon
   // (acceptée) ou une facture (facturée). Vide : pièce estimée en texte libre.

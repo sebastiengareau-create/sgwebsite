@@ -8,7 +8,9 @@ import { extraireIdEtiquette } from "@/lib/codesBarres";
 // Champs d'une fiche de pièce, les mêmes pour « Nouvelle pièce »
 // (InventaireClient) et « Modifier la pièce » (PieceDetailClient).
 // valeurs : { nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax,
-// coutant, prix, emplacement, fournisseurId, categorie } ; onChange(champ,
+// coutant, prix, emplacement, fournisseurId, categorie, fraction } ;
+// fraction : la pièce se vend au dixième (½ tube de graisse, 4,5 L d'huile —
+// lib/quantites.js), une case à cocher ; onChange(champ,
 // valeur) ; onErreur(message) pour une étiquette de l'appli scannée.
 export default function ChampsPiece({ valeurs: v, onChange, onErreur, categories, fournisseurs, libelleCoutant = "Coût moyen ($)", libellePrix = "Prix de vente ($)", requis = false }) {
   const [scannerOuvert, setScannerOuvert] = useState(false);
@@ -47,7 +49,7 @@ export default function ChampsPiece({ valeurs: v, onChange, onErreur, categories
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
         <div>
           <label className="etiquette">Stock</label>
-          <input type="number" min={0} {...champ("qte")} className="champ" />
+          <input type="number" min={0} step={v.fraction ? 0.1 : 1} inputMode={v.fraction ? "decimal" : "numeric"} {...champ("qte")} className="champ" />
         </div>
         <div>
           <label className="etiquette">Seuil min.</label>
@@ -58,6 +60,15 @@ export default function ChampsPiece({ valeurs: v, onChange, onErreur, categories
           <input type="number" min={0} {...champ("qteMax")} placeholder="optionnel" className="champ" />
         </div>
       </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, margin: "0 0 10px", cursor: "pointer" }}>
+        <input type="checkbox" checked={!!v.fraction} onChange={(e) => onChange("fraction", e.target.checked)} style={{ marginTop: 2 }} />
+        <span>
+          <b>Se vend en fraction</b> (au dixième)
+          <span style={{ display: "block", fontSize: 11.5, color: "var(--text-muted)" }}>
+            Ex. ½ tube de graisse (0,5) ou 4,5 L d'huile sur un bon, une soumission ou un kit. Le stock suit ; les commandes au fournisseur restent en unités entières.
+          </span>
+        </span>
+      </label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <div>
           <label className="etiquette">{libelleCoutant}</label>

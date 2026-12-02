@@ -6,6 +6,7 @@ import { FILTRE_PIECES_RAPPORT, INCLUDE_PIECES_RAPPORT, TRIS_PIECES, cleTri, tri
 import BoutonsExportInventaire from "./BoutonsExportInventaire";
 import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { argent, nombre } from "@/lib/format";
+import { formaterQte } from "@/lib/quantites";
 
 export default async function RapportInventaire(props) {
   const tri = cleTri((await props.searchParams)?.tri);
@@ -67,7 +68,7 @@ export default async function RapportInventaire(props) {
                     {libellePieceRapport(p)}
                     {libelleNumerosFournisseurs(p) && <div style={{ fontSize: 10, color: "#888", marginTop: 1 }}>{libelleNumerosFournisseurs(p)}</div>}
                   </td>
-                  <td style={{ padding: "6px 4px", textAlign: "right" }}>{p.qte}</td>
+                  <td style={{ padding: "6px 4px", textAlign: "right" }}>{formaterQte(p.qte)}</td>
                   <td style={{ padding: "6px 4px", textAlign: "right" }}>{argent(p.coutant)}</td>
                   <td style={{ padding: "6px 4px", textAlign: "right" }}>{argent(p.prix)}</td>
                   <td style={{ padding: "6px 4px", textAlign: "right", color: marge < 0 ? "#a83232" : "#17150f" }}>{argent(marge)} ({nombre(margePct, 1)} %)</td>
@@ -81,7 +82,7 @@ export default async function RapportInventaire(props) {
           <tfoot>
             <tr style={{ borderTop: "2px solid #17150f" }}>
               <td style={{ padding: "8px 4px", fontWeight: 700 }} colSpan={2}>Total</td>
-              <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: 700 }}>{totalQte}</td>
+              <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: 700 }}>{formaterQte(totalQte)}</td>
               <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: 700 }}>{argent(totalValeurCoutant)}</td>
               <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: 700 }}>{argent(totalValeurVendant)}</td>
               <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: 700 }}>{argent(totalMarge)} ({nombre(totalMargePct, 1)} %)</td>

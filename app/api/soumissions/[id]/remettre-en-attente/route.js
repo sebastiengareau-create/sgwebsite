@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { remettreLigneEnStock } from "@/lib/bons";
 import { estLignePieceSoumission } from "@/lib/piecesSoumission";
+import { montantLigne } from "@/lib/quantites";
 
 // Remet une soumission acceptée (ou facturée puis annulée) en attente. Le bon
 // créé à partir d'elle est supprimé s'il n'a pas encore de temps poinçonné ;
@@ -48,7 +49,7 @@ export async function POST(request, props) {
       for (const pr of bon.problemes.filter(estLignePieceSoumission)) {
         if (pr.pieces.length === 0) continue;
         const qte = pr.pieces.reduce((s, l) => s + l.qte, 0);
-        const total = pr.pieces.reduce((s, l) => s + l.qte * l.prix, 0);
+        const total = pr.pieces.reduce((s, l) => s + montantLigne(l.qte, l.prix), 0);
         for (const ligne of pr.pieces) {
           await remettreLigneEnStock(tx, ligne, { note: `Soumission #${soumission.numero} remise en attente — Bon #${bon.numero}`, creePar: session.nom });
           await tx.pieceUtilisee.delete({ where: { id: ligne.id } });

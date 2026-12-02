@@ -90,7 +90,7 @@ export default async function DetailBonPage(props) {
     prisma.piece.findMany({
       where: { actif: true },
       select: {
-        id: true, nom: true, numero: true, autresNumeros: true, codeBarre: true, qte: true, prix: true, estKit: true, actif: true, fournisseurId: true,
+        id: true, nom: true, numero: true, autresNumeros: true, codeBarre: true, qte: true, prix: true, estKit: true, fraction: true, actif: true, fournisseurId: true,
         fournisseurs: { select: { numeroFournisseur: true, fournisseurId: true } },
         composantsKit: { select: { pieceId: true, qte: true, piece: { select: { qte: true } } } },
       },

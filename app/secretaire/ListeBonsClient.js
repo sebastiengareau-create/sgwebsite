@@ -53,7 +53,7 @@ function contenuBon(b) {
   return {
     taches,
     premiere: taches[0] || b.problemes[0],
-    nbPieces: qtes.reduce((s, q) => s + Math.max(0, q || 0), 0),
+    nbPieces: Math.round(qtes.reduce((s, q) => s + Math.max(0, q || 0), 0) * 10) / 10, // 0,5 tube : au dixième (lib/quantites.js)
   };
 }
 function separerFactures(bons) {
@@ -260,7 +260,7 @@ function CarteBon({ b }) {
           )}
           <BanderoleBo bon={b} compact style={{ marginTop: 6 }} />
           <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
-            {taches.length} tâche{taches.length !== 1 ? "s" : ""} · {nbPieces} pièce{nbPieces !== 1 ? "s" : ""} · Créé le {dateCourteQuebec(b.creeLe)}
+            {taches.length} tâche{taches.length !== 1 ? "s" : ""} · {String(nbPieces).replace(".", ",")} pièce{nbPieces >= 2 ? "s" : ""} · Créé le {dateCourteQuebec(b.creeLe)}
           </div>
         </div>
       </div>

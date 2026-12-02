@@ -4,12 +4,14 @@ import { useState } from "react";
 import { pieceCorrespond } from "@/lib/codesBarres";
 import { coutantKit, kitsDisponibles } from "@/lib/kits";
 import { argent, nombre } from "@/lib/format";
+import { attributsChampQte, formaterQte } from "@/lib/quantites";
 import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "../../components/StyleSection";
 
 // Création ou modification d'un kit (lib/kits.js) : nom, prix de vente, et
 // son contenu — des pièces de l'inventaire et de la main-d'œuvre. Le coûtant
 // et la marge se calculent à mesure.
-// pieces : fiches d'inventaire choisissables { id, nom, numero, qte, coutant }.
+// pieces : fiches d'inventaire choisissables { id, nom, numero, qte, coutant,
+// fraction } — une pièce vendue en fraction se met au dixième (4,5 L d'huile).
 // kit : le kit à modifier (avec composantsKit), absent pour un nouveau.
 export default function FormulaireKit({ kit, pieces, categories, coutHoraireDefaut, onEnregistre, onAnnuler }) {
   const [nom, setNom] = useState(kit?.nom || "");
@@ -30,7 +32,7 @@ export default function FormulaireKit({ kit, pieces, categories, coutHoraireDefa
 
   // Tel que le calcul le verra une fois enregistré
   const composantsCalcul = composants.map((c) => ({
-    pieceId: c.pieceId || null, qte: Number(c.qte) || 0, coutHoraire: Number(c.coutHoraire) || 0, piece: pieceParId.get(c.pieceId),
+    pieceId: c.pieceId || null, qte: Number(String(c.qte).replace(",", ".")) || 0, coutHoraire: Number(c.coutHoraire) || 0, piece: pieceParId.get(c.pieceId),
   }));
   const cout = coutantKit(composantsCalcul);
   const possibles = kitsDisponibles(composantsCalcul);
@@ -109,11 +111,11 @@ export default function FormulaireKit({ kit, pieces, categories, coutHoraireDefa
                   <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 700 }}>
                     {piece?.nom || "Pièce introuvable"}
                     <div style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>
-                      {piece ? `${piece.numero} · ${piece.qte} en stock · coût ${argent((piece.coutant || 0))}` : ""}
+                      {piece ? `${piece.numero} · ${formaterQte(piece.qte)} en stock${piece.fraction ? " · au dixième" : ""} · coût ${argent((piece.coutant || 0))}` : ""}
                     </div>
                   </div>
                   <label style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Qté</label>
-                  <input type="number" min={1} step={1} value={c.qte} onChange={(e) => changer(c.cle, "qte", e.target.value)} className="champ" style={{ width: 56, textAlign: "center" }} />
+                  <input type="number" {...attributsChampQte(piece?.fraction)} value={c.qte} onChange={(e) => changer(c.cle, "qte", e.target.value)} className="champ" style={{ width: 64, textAlign: "center" }} />
                 </>
               ) : (
                 <>
@@ -143,7 +145,7 @@ export default function FormulaireKit({ kit, pieces, categories, coutHoraireDefa
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
           {suggestions.map((p) => (
             <button key={p.id} type="button" onClick={() => ajouterPiece(p)} style={{ textAlign: "left", padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 13, cursor: "pointer" }}>
-              {p.nom} <span style={{ color: "var(--text-muted)", fontFamily: "monospace" }}>— {p.numero}</span> <span style={{ color: "var(--text-muted)" }}>· {p.qte} en stock</span>
+              {p.nom} <span style={{ color: "var(--text-muted)", fontFamily: "monospace" }}>— {p.numero}</span> <span style={{ color: "var(--text-muted)" }}>· {formaterQte(p.qte)} en stock</span>
             </button>
           ))}
         </div>

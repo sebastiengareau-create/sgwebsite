@@ -7,6 +7,7 @@ import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, Lig
 import { coutantKit, kitsDisponibles } from "@/lib/kits";
 import FormulaireKit from "../FormulaireKit";
 import { argent, nombre } from "@/lib/format";
+import { formaterQte, arrondirQte } from "@/lib/quantites";
 
 // Fiche d'un kit (lib/kits.js) : son contenu, son coûtant et sa marge, ce
 // que le stock permet d'en faire, et ses ventes sur les bons.
@@ -120,16 +121,16 @@ export default function KitDetailClient({ kit, pieces, categories, coutHoraireDe
             {kit.composantsKit.map((c, i) => {
               const ligne = { display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)", color: "var(--text)", textDecoration: "none" };
               if (c.pieceId) {
-                const enManque = c.piece.qte < c.qte;
+                const enManque = arrondirQte(c.piece.qte) < arrondirQte(c.qte);
                 return (
                   <Link key={c.id} href={`/secretaire/inventaire/${c.pieceId}`} style={ligne}>
                     <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 10, background: enManque ? "var(--danger-fond)" : TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
                       <Icone nom="boite" taille={18} couleur={enManque ? "var(--danger)" : TEINTES.ambre.couleur} />
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700 }}>{c.piece.nom} <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>×{c.qte}</span></div>
+                      <div style={{ fontSize: 14, fontWeight: 700 }}>{c.piece.nom} <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>×{formaterQte(c.qte)}</span></div>
                       <div style={{ fontSize: 12, color: enManque ? "var(--danger)" : "var(--text-muted)" }}>
-                        {c.piece.numero} · {c.piece.qte} en stock{!c.piece.actif ? " · désactivée" : ""}
+                        {c.piece.numero} · {formaterQte(c.piece.qte)} en stock{!c.piece.actif ? " · désactivée" : ""}
                       </div>
                     </div>
                     <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(c.qte * c.piece.coutant)}</span>
@@ -191,7 +192,7 @@ export default function KitDetailClient({ kit, pieces, categories, coutHoraireDe
                 <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.probleme.bon.client.nom}</div>
               </div>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" }}>
-                {u.qte} × {argent(u.prix)} <Icone nom="chevron" taille={16} couleur="var(--text-muted)" />
+                {formaterQte(u.qte)} × {argent(u.prix)} <Icone nom="chevron" taille={16} couleur="var(--text-muted)" />
               </span>
             </Link>
           ))

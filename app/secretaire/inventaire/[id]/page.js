@@ -38,7 +38,7 @@ export default async function DetailPiece(props) {
   // Pour la fusion d'un doublon : les autres fiches, en version légère.
   const autresPieces = await prisma.piece.findMany({
     where: { id: { not: piece.id } },
-    select: { id: true, nom: true, numero: true, qte: true, coutant: true, actif: true, estKit: true, autresNumeros: true, codeBarre: true },
+    select: { id: true, nom: true, numero: true, qte: true, coutant: true, actif: true, estKit: true, fraction: true, autresNumeros: true, codeBarre: true },
     orderBy: { nom: "asc" },
   });
 

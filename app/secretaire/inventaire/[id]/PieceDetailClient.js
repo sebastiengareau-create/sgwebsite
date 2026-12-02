@@ -8,6 +8,7 @@ import ImpressionEtiquettes from "../../../components/ImpressionEtiquettes";
 import ChampsPiece from "../ChampsPiece";
 import { pieceCorrespond } from "@/lib/codesBarres";
 import { argent, nombre } from "@/lib/format";
+import { formaterQte } from "@/lib/quantites";
 import { CLIENT } from "@/lib/client";
 import { urlPhotoPiece } from "@/lib/photoPiece";
 import { PanneauPhotoPiece, VisionneusePhotoPiece } from "../PhotoPiece";
@@ -53,9 +54,10 @@ export default function PieceDetailClient({ piece, categories, fournisseurs, aut
   const [prix, setPrix] = useState(piece.prix);
   const [coutant, setCoutant] = useState(piece.coutant || 0);
   const [categorie, setCategorie] = useState(piece.categorie || "PIECE");
+  const [fraction, setFraction] = useState(!!piece.fraction);
   const SETTERS = {
     nom: setNom, numero: setNumero, autresNumeros: setAutresNumeros, codeBarre: setCodeBarre, qte: setQte, qteMin: setQteMin,
-    qteMax: setQteMax, coutant: setCoutant, prix: setPrix, emplacement: setEmplacement, fournisseurId: setFournisseurId, categorie: setCategorie,
+    qteMax: setQteMax, coutant: setCoutant, prix: setPrix, emplacement: setEmplacement, fournisseurId: setFournisseurId, categorie: setCategorie, fraction: setFraction,
   };
 
   const marge = piece.prix - (piece.coutant || 0);
@@ -70,7 +72,7 @@ export default function PieceDetailClient({ piece, categories, fournisseurs, aut
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        nom, numero, qte, qteMin, prix, coutant, categorie, codeBarre, autresNumeros,
+        nom, numero, qte, qteMin, prix, coutant, categorie, codeBarre, autresNumeros, fraction,
         qteMax: qteMax === "" ? null : qteMax,
         emplacement: emplacement.trim() || null,
         fournisseurId: fournisseurId || null,
@@ -164,7 +166,7 @@ export default function PieceDetailClient({ piece, categories, fournisseurs, aut
         <div style={stylePanneau}>
           <TitrePanneau icone="crayon" titre="Modifier la pièce" />
           <ChampsPiece
-            valeurs={{ nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax, coutant, prix, emplacement, fournisseurId, categorie }}
+            valeurs={{ nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax, coutant, prix, emplacement, fournisseurId, categorie, fraction }}
             onChange={(champ, valeur) => SETTERS[champ](valeur)}
             onErreur={setErreur} categories={categories} fournisseurs={fournisseurs}
           />
@@ -179,9 +181,9 @@ export default function PieceDetailClient({ piece, categories, fournisseurs, aut
         <>
           <div className="grille-trois" style={{ marginBottom: 20 }}>
             <CarteChiffre
-              titre="En stock" montant={nombre(piece.qte, 0)}
+              titre="En stock" montant={formaterQte(piece.qte)}
               couleur={stockBas && piece.actif ? "var(--danger)" : "var(--text)"} teinte={stockBas && piece.actif ? "var(--danger)" : "var(--bleu)"}
-              note={`Minimum ${piece.qteMin}${piece.qteMax != null ? ` · maximum ${piece.qteMax}` : ""}`}
+              note={`Minimum ${piece.qteMin}${piece.qteMax != null ? ` · maximum ${piece.qteMax}` : ""}${piece.fraction ? " · se vend au dixième" : ""}`}
             />
             <CarteChiffre titre="Prix de vente" montant={argent(piece.prix)} teinte="var(--accent)" note={`Coût moyen ${argent(piece.coutant || 0)}`} />
             <CarteChiffre
@@ -252,7 +254,8 @@ function OngletResume({ piece, marge, margePct }) {
     <>
       <div style={stylePanneau}>
         <TitrePanneau icone="boite" teinte={TEINTES.bleu} titre="Stock" />
-        <LigneDetail label="Stock actuel" valeur={nombre(piece.qte, 0)} premiere />
+        <LigneDetail label="Stock actuel" valeur={formaterQte(piece.qte)} premiere />
+        <LigneDetail label="Vente" valeur={piece.fraction ? "En fraction (au dixième)" : "À l'unité"} />
         <LigneDetail label="Seuil minimum" valeur={nombre(piece.qteMin, 0)} />
         {piece.qteMax != null && <LigneDetail label="Seuil maximum" valeur={nombre(piece.qteMax, 0)} />}
         {piece.emplacement && <LigneDetail label="Emplacement" valeur={piece.emplacement} />}
@@ -289,7 +292,7 @@ function OngletResume({ piece, marge, margePct }) {
           {piece.dansKits.map((c, i) => (
             <Link key={c.kit.id} href={`/secretaire/inventaire/${c.kit.id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)", color: "var(--text)", textDecoration: "none" }}>
               <span style={{ fontSize: 14, fontWeight: 700 }}>{c.kit.nom}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-muted)" }}>×{c.qte} par kit <Icone nom="chevron" taille={16} /></span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-muted)" }}>×{formaterQte(c.qte)} par kit <Icone nom="chevron" taille={16} /></span>
             </Link>
           ))}
         </div>
@@ -327,9 +330,9 @@ function OngletMouvements({ mouvements }) {
             </div>
             <div style={{ textAlign: "right", flexShrink: 0 }}>
               <div style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: m.qte >= 0 ? "var(--success)" : "var(--danger)" }}>
-                {m.qte >= 0 ? "+" : "−"}{Math.abs(m.qte)}
+                {m.qte >= 0 ? "+" : "−"}{formaterQte(Math.abs(m.qte))}
               </div>
-              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Solde : {m.solde}</div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Solde : {formaterQte(m.solde)}</div>
             </div>
           </div>
         );
@@ -381,7 +384,7 @@ function OngletVentes({ utilisee }) {
             <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.probleme.bon.client.nom}</div>
           </div>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" }}>
-            {u.qte} × {argent(u.prix)} <Icone nom="chevron" taille={16} couleur="var(--text-muted)" />
+            {formaterQte(u.qte)} × {argent(u.prix)} <Icone nom="chevron" taille={16} couleur="var(--text-muted)" />
           </span>
         </Link>
       ))}
@@ -561,7 +564,7 @@ function FusionPiece({ piece, autresPieces, onFermer }) {
   const suggestions = q ? autresPieces.filter((p) => pieceCorrespond(p, q)).slice(0, 8) : [];
 
   async function fusionner(cible) {
-    if (!window.confirm(`Fusionner « ${piece.nom} » (${piece.numero}) dans « ${cible.nom} » (${cible.numero}) ?\n\nLe stock (${piece.qte}) s'ajoute à celui de « ${cible.nom} », tout l'historique et les numéros fournisseurs suivent, puis la fiche ${piece.numero} est supprimée. C'est irréversible.`)) return;
+    if (!window.confirm(`Fusionner « ${piece.nom} » (${piece.numero}) dans « ${cible.nom} » (${cible.numero}) ?\n\nLe stock (${formaterQte(piece.qte)}) s'ajoute à celui de « ${cible.nom} », tout l'historique et les numéros fournisseurs suivent, puis la fiche ${piece.numero} est supprimée. C'est irréversible.`)) return;
     setErreur("");
     setEnCours(true);
     const res = await fetch(`/api/inventaire/${piece.id}/fusionner`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cibleId: cible.id }) });
@@ -593,7 +596,7 @@ function FusionPiece({ piece, autresPieces, onFermer }) {
           <button key={p.id} onClick={() => fusionner(p)} disabled={enCours} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, textAlign: "left", padding: "10px 4px", border: "none", borderTop: i === 0 ? "none" : "1px solid var(--border)", background: "none", color: "var(--text)", font: "inherit", cursor: "pointer" }}>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{p.nom}</span>
-              <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", fontFamily: "monospace" }}>{p.numero} · stock {p.qte}{!p.actif ? " · désactivée" : ""}</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", fontFamily: "monospace" }}>{p.numero} · stock {formaterQte(p.qte)}{!p.actif ? " · désactivée" : ""}</span>
             </span>
             <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
           </button>
