@@ -92,6 +92,7 @@ export default function PiecesHorsInventaire({ bonId, lignes, modifiable, onRafr
             <span style={{ minWidth: 0 }}>
               {pr.retourDeProblemeId && <span title="Pièce rapportée par le client" style={{ fontSize: 10, fontWeight: 700, color: "var(--success)", border: "1px solid var(--success)", borderRadius: 4, padding: "0 4px", marginRight: 6 }}>↩ RETOUR</span>}
               {pr.retourDeProblemeId ? pr.description : l.nom}
+              {!pr.retourDeProblemeId && l.numero && <span style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "monospace" }}> · #{l.numero}</span>}
               {pr.retourDeProblemeId && (
                 <span style={{ display: "block", fontSize: 10.5, color: "var(--text-muted)" }}>
                   Facture {pr.retourFacture} · {pr.defectueuse ? "défectueuse, pas mise en inventaire" : `mise en inventaire${pr.retourPiece ? ` : ${pr.retourPiece.numero} — ${pr.retourPiece.nom}` : ""}`}
