@@ -39,6 +39,8 @@ export async function POST(request, props) {
     const debut = new Date();
     await assurerQuartPourTache(employeId, debut);
     await prisma.entreeTemps.create({ data: { employeId, problemeId, debut } });
+    // Un chrono qui repart sur un bon « Prêt » le remet en cours
+    await prisma.bonTravail.updateMany({ where: { id: probleme.bonId, pretLe: { not: null } }, data: { pretLe: null } });
 
     await passerBonEnCoursSiEnAttente(probleme.bonId);
 

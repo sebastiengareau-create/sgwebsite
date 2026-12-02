@@ -4,7 +4,7 @@
 // journée : le bâtiment et son enseigne au nom de l'entreprise, une porte
 // par bon en cours — le véhicule monté sur le pont avec le mécanicien quand
 // un chrono est en marche —, et dans la cour les véhicules en attente ou
-// prêts (client avisé), avec leur pastille (lib/garageVisuel.js). Toucher un
+// prêts (travaux terminés), avec leur pastille (lib/garageVisuel.js). Toucher un
 // véhicule ouvre son bon. Autos (berline, VUS, camionnette) ou, pour un
 // garage de VR (profil typeVehicules « vr »), motorisés et roulottes. Les
 // véhicules à vendre de l'entreprise (profil vehiculesAVendre) dans une cour

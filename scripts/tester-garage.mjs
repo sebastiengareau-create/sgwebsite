@@ -1,6 +1,6 @@
 // Vérifie l'atelier illustré de la Vue d'ensemble (lib/garageVisuel.js) :
 // chaque bon pas encore facturé y paraît une fois — en cours aux portes
-// (chrono en marche d'abord), en attente ou prêt (client avisé) dans la cour ;
+// (chrono en marche d'abord), en attente ou prêt (travaux terminés) dans la cour ;
 // pour un atelier de VR, les VR à vendre dans la cour de vente.
 //
 //   node scripts/tester-garage.mjs
@@ -49,7 +49,7 @@ test("Atelier : chaque bon à sa place", () => {
   const bons = [
     { id: "a", numero: "1001", statut: "EN_ATTENTE", vehicule: { id: "v1", marque: "Honda", modele: "Civic", annee: 2019 }, client: { nom: "Jean" } },
     { id: "b", numero: "1002", statut: "EN_COURS" },
-    { id: "c", numero: "1003", statut: "EN_COURS", avisPretLe: "2026-11-27" },
+    { id: "c", numero: "1003", statut: "EN_COURS", pretLe: "2026-11-27" },
     { id: "d", numero: "1004", statut: "EN_COURS" },
   ];
   const { portes, cour } = vehiculesAtelier(bons, { d: ["Maude"] });
@@ -64,7 +64,7 @@ test("Atelier d'une vingtaine de bons : portes, deux rangées, échantillon", ()
   const bons = [
     ...Array.from({ length: 3 }, (_, i) => ({ id: `t${i}`, numero: `${i}`, statut: "EN_COURS" })),
     ...Array.from({ length: 12 }, (_, i) => ({ id: `c${i}`, numero: `${i}`, statut: "EN_COURS" })),
-    ...Array.from({ length: 2 }, (_, i) => ({ id: `p${i}`, numero: `${i}`, statut: "EN_COURS", avisPretLe: "2026-11-27" })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `p${i}`, numero: `${i}`, statut: "EN_COURS", pretLe: "2026-11-27" })),
     ...Array.from({ length: 3 }, (_, i) => ({ id: `a${i}`, numero: `${i}`, statut: "EN_ATTENTE" })),
   ];
   const atelier = vehiculesAtelier(bons, { t0: ["A"], t1: ["B"], t2: ["C"] });
@@ -109,7 +109,7 @@ test("fiche client : ses véhicules, ceux à l'atelier d'abord avec l'état de l
     { id: "b1", numero: "2026-010", statut: "EN_COURS", vehiculeId: "v2", facture: null },
     { id: "b2", numero: "2026-011", statut: "EN_ATTENTE", vehiculeId: "v4", facture: null },
     { id: "b3", numero: "2026-001", statut: "TERMINE", vehiculeId: "v1", facture: { statut: "PAYEE" } },
-    { id: "b4", numero: "2026-012", statut: "EN_COURS", vehiculeId: "v3", avisPretLe: new Date(), facture: null },
+    { id: "b4", numero: "2026-012", statut: "EN_COURS", vehiculeId: "v3", pretLe: new Date(), facture: null },
   ];
   const liste = vehiculesDuClient(vehicules, bons, { b1: ["Marc"] });
   assert.deepEqual(liste.map((v) => [v.id, v.etat]), [["v2", "TRAVAIL"], ["v3", "PRET"], ["v4", "ATTENTE"], ["v1", null]]);
@@ -261,7 +261,7 @@ test("comptoir : une fiche par bon ouvert, chrono d'abord, planifiés par date",
     { id: "t", numero: "2026-114", statut: "EN_COURS", client: { nom: "Denis Ouellet" } },
     { id: "f", numero: "2026-100", statut: "TERMINE", client: { nom: "Zoé" } },
     { id: "p1", numero: "2026-119", statut: "EN_ATTENTE", datePrevue: "2026-12-01T14:00:00Z", clientNomAffiche: "Garage Côté", client: { nom: "Paul Côté" } },
-    { id: "r", numero: "2026-116", statut: "EN_COURS", avisPretLe: "2026-11-29T15:00:00Z", client: { nom: "Marie Gagnon" } },
+    { id: "r", numero: "2026-116", statut: "EN_COURS", pretLe: "2026-11-29T15:00:00Z", client: { nom: "Marie Gagnon" } },
     { id: "c", numero: "2026-117", statut: "EN_COURS", client: { nom: "Éric Bouchard" } },
   ];
   const fiches = fichesDuRail(bons, new Set(["t"]), fin);

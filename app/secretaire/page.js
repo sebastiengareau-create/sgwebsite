@@ -33,7 +33,7 @@ export default async function EspaceSecretaire(props) {
     moisAnciensBons(),
     prisma.bonTravail.findMany({
       where: { statut: { in: ["EN_ATTENTE", "EN_COURS"] }, comptoir: false },
-      select: { id: true, numero: true, statut: true, avisPretLe: true, datePrevue: true, clientNomAffiche: true, client: { select: { nom: true } } },
+      select: { id: true, numero: true, statut: true, pretLe: true, datePrevue: true, clientNomAffiche: true, client: { select: { nom: true } } },
       orderBy: { creeLe: "asc" },
     }),
     prisma.entreeTemps.findMany({ where: { fin: null }, select: { probleme: { select: { bonId: true } } } }),

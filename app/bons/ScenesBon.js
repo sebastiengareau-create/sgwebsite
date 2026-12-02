@@ -12,12 +12,13 @@ import { CielIllustre, VOILES, cielDe, melanger, NEIGE } from "../components/Rue
 import { Icone } from "../components/StyleSection";
 import { argent } from "@/lib/format";
 
-// Étape du bon : ATTENTE, COURS (ou TRAVAIL si un chrono tourne), PRET (client avisé), FACTURE
+// Étape du bon : ATTENTE, COURS (ou TRAVAIL si un chrono tourne), PRET
+// (« Marquer prêt » ou avis au client, avant la facturation), FACTURE
 export function etapeBon(bon, chronoActif) {
   if (bon.facture) return "FACTURE";
   if (bon.statut === "EN_ATTENTE") return "ATTENTE";
   if (chronoActif) return "TRAVAIL";
-  if (bon.avisPretLe) return "PRET";
+  if (bon.pretLe) return "PRET";
   return "COURS";
 }
 
@@ -38,7 +39,7 @@ export function SceneBon({ bon, visuel, vr, chronoActif, nomsAuTravail = [] }) {
     ATTENTE: "En attente : le véhicule est à l'atelier ou attendu",
     COURS: "Bon en cours",
     TRAVAIL: `Sur le pont${nomsAuTravail.length ? ` : ${nomsAuTravail.join(", ")} au travail` : ""}`,
-    PRET: "Prêt, client avisé",
+    PRET: bon.avisPretLe ? "Prêt, client avisé" : "Prêt, client pas encore avisé",
     FACTURE: "Facturé",
   }[etape];
   const vehicule = [bon.vehicule?.annee, bon.vehicule?.marque, bon.vehicule?.modele].filter(Boolean).join(" ");
@@ -112,7 +113,7 @@ export function EtapesBon({ bon, chronoActif }) {
             <span className="etape-bon-texte">
               {e.label}
               {e.code === "COURS" && etat === "actuelle" && chronoActif && <small>chrono en marche</small>}
-              {e.code === "PRET" && bon.avisPretLe && <small>client avisé</small>}
+              {e.code === "PRET" && (etat === "actuelle" || etat === "faite") && <small>{bon.avisPretLe ? "client avisé" : "client pas avisé"}</small>}
             </span>
           </li>
         );

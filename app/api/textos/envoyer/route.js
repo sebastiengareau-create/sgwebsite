@@ -34,6 +34,8 @@ export async function POST(request) {
     // « Véhicule prêt » envoyé à la main : noté sur le bon, comme l'avis par courriel
     if (type === "VEHICULE_PRET" && texto.bonId) {
       await prisma.bonTravail.update({ where: { id: texto.bonId }, data: { avisPretLe: new Date(), avisPretA: `texto au ${numeroLisible(numeroE164(telephone))}` } }).catch(() => {});
+      // Bon pas encore facturé : il passe aussi à l'étape « Prêt »
+      await prisma.bonTravail.updateMany({ where: { id: texto.bonId, pretLe: null, facture: { is: null } }, data: { pretLe: new Date() } }).catch(() => {});
     }
     return NextResponse.json({ texto: { id: texto.id, telephone: texto.telephone, corps: texto.corps, statut: texto.statut, creeLe: texto.creeLe } });
   } catch (e) {

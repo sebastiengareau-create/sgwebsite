@@ -556,6 +556,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
         </div>
         {!comptoir && <DatePrevueBon bon={bon} modifiable={peutModifier && !factureExiste} />}
         {!comptoir && <EtapesBon bon={bon} chronoActif={chronoActif} />}
+        {!comptoir && peutModifier && !factureExiste && <MarquerPret bon={bon} nomEntreprise={nomEntreprise} chronoActif={chronoActif} />}
 
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 14, paddingTop: 14, borderTop: comptoir ? "none" : "1px solid var(--border)" }}>
           <span style={tuileIcone(TEINTES.ambre)}><Icone nom="utilisateurs" taille={20} couleur={TEINTES.ambre.couleur} /></span>
@@ -2538,6 +2539,94 @@ function DatePrevueBon({ bon, modifiable }) {
           Modifier
         </button>
       )}
+    </div>
+  );
+}
+
+// Étape « Prêt » d'un bon pas encore facturé (POST /api/bons/[id]/pret) :
+// « ✅ Marquer prêt » en avisant le client par courriel ou par texto, ou
+// sans l'aviser (client sur place) ; une fois prêt, l'aviser plus tard ou
+// remettre le bon en cours. Un chrono qui repart le remet en cours aussi.
+function MarquerPret({ bon, nomEntreprise, chronoActif }) {
+  const router = useRouter();
+  const [ouvert, setOuvert] = useState(false);
+  const [courriel, setCourriel] = useState(bon.client.courriel || "");
+  const [enCours, setEnCours] = useState(null);
+  const [message, setMessage] = useState(null); // { texte, erreur }
+
+  async function appeler(corps, quoi) {
+    setEnCours(quoi);
+    setMessage(null);
+    const res = await fetch(`/api/bons/${bon.id}/pret`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    const data = await res.json().catch(() => ({}));
+    setEnCours(null);
+    if (!res.ok) return setMessage({ texte: data.erreur || "Erreur.", erreur: true });
+    setOuvert(false);
+    if (data.destinataire) setMessage({ texte: `Client avisé à ${data.destinataire} ✓` });
+    router.refresh();
+  }
+  const marquer = (avecCourriel) => appeler({ action: "marquer", ...(avecCourriel ? { courriel: courriel.trim() } : {}) }, avecCourriel ? "courriel" : "marquer");
+
+  const bouton = { padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700 };
+  const discret = { ...bouton, background: "none", border: "1px solid var(--border)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit" };
+  const choix = (
+    <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <input
+          type="email" placeholder="courriel@client.com" value={courriel} onChange={(e) => setCourriel(e.target.value)}
+          aria-label="Courriel du client"
+          style={{ flex: "1 1 200px", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13 }}
+        />
+        <button type="button" onClick={() => marquer(true)} disabled={!courriel.trim() || !!enCours} className="bouton-3d-sombre" style={bouton}>
+          {enCours === "courriel" ? "Envoi…" : "📧 Aviser par courriel"}
+        </button>
+      </div>
+      <BoutonTexto
+        telephone={bon.client.telephone}
+        message={MESSAGES_TEXTO.vehiculePret({ nom: bon.clientNomAffiche || bon.client.nom, vehicule: bon.vehicule ? libelleVehicule(bon.vehicule) : "", nomEntreprise })}
+        libelle="💬 Aviser par texto" className="bouton-3d-sombre" style={{ ...bouton, width: "100%" }}
+        type="VEHICULE_PRET" bonId={bon.id} clientId={bon.clientId}
+        onEnvoye={() => appeler({ action: "marquer" }, "texto")}
+        onOuvert={() => appeler({ action: "marquer", avisTexto: true }, "texto")}
+      />
+    </div>
+  );
+
+  return (
+    <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, border: `1px solid ${bon.pretLe ? "color-mix(in srgb, var(--success) 45%, var(--border))" : "var(--border)"}`, background: bon.pretLe ? "color-mix(in srgb, var(--success) 8%, transparent)" : "none" }}>
+      {bon.pretLe ? (
+        <>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <strong style={{ color: "var(--success)" }}>✅ Prêt</strong>
+            <span style={{ color: "var(--text-muted)" }}>
+              depuis le {dateCourteQuebec(bon.pretLe)} à {heureQuebec(bon.pretLe)} ·{" "}
+              {bon.avisPretLe ? `client avisé le ${dateCourteQuebec(bon.avisPretLe)} à ${heureQuebec(bon.avisPretLe)}${bon.avisPretA ? ` (${bon.avisPretA})` : ""}` : "client pas encore avisé"}
+            </span>
+            <span style={{ flex: 1 }} />
+            <button type="button" onClick={() => setOuvert((o) => !o)} disabled={!!enCours} style={discret}>{ouvert ? "Fermer" : bon.avisPretLe ? "Aviser de nouveau" : "Aviser le client"}</button>
+            <button type="button" onClick={() => appeler({ action: "annuler" }, "annuler")} disabled={!!enCours} title="Les travaux ne sont pas finis : le bon redevient « En cours »" style={discret}>{enCours === "annuler" ? "…" : "↩ Remettre en cours"}</button>
+          </div>
+          {ouvert && choix}
+        </>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <span style={{ color: "var(--text-muted)", flex: "1 1 220px" }}>
+              {chronoActif ? "Un chrono tourne sur ce bon : arrête-le quand les travaux sont finis." : "Travaux terminés ? Marque le véhicule prêt, avec ou sans avis au client."}
+            </span>
+            <button type="button" onClick={() => setOuvert((o) => !o)} disabled={!!enCours} className="bouton-3d" style={bouton}>{ouvert ? "Fermer" : "✅ Marquer prêt"}</button>
+          </div>
+          {ouvert && (
+            <>
+              {choix}
+              <button type="button" onClick={() => marquer(false)} disabled={!!enCours} style={{ ...discret, width: "100%", marginTop: 8 }}>
+                {enCours === "marquer" ? "…" : "Marquer prêt sans aviser (client sur place, avisé autrement)"}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {message && <p style={{ fontSize: 12, margin: "8px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
     </div>
   );
 }

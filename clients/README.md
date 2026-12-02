@@ -660,8 +660,16 @@ on décide quand et à qui une modification s'applique.
   véhicule du bon dessiné comme dans l'atelier (même dessin, même couleur)
   sous le ciel du moment — à sa porte, monté sur le pont avec le mécanicien
   quand un chrono est en marche (« Sur le pont : … au travail »), sinon dans
-  la cour avec sa pastille ; les étapes du bon (En attente, En cours, Prêt —
-  client avisé —, Facturé ; pastille qui bat quand un chrono tourne) et ses
+  la cour avec sa pastille ; les étapes du bon (En attente, En cours, Prêt,
+  Facturé ; pastille qui bat quand un chrono tourne) — **Prêt** avant la
+  facturation (`BonTravail.pretLe`, `MarquerPret`, `/api/bons/<id>/pret`) :
+  « ✅ Marquer prêt » sous les étapes d'un bon pas encore facturé, en
+  avisant le client par courriel ou par texto (« véhicule prêt », qui marque
+  aussi le bon prêt), ou sans l'aviser ; une fois prêt, depuis quand et
+  l'avis au client, « Aviser » et « Remettre en cours » ; un chrono qui
+  repart sur le bon le remet en cours ; prêt aussi sur le rail du comptoir,
+  dans la cour de l'atelier illustré et chez le client ; l'avis après la
+  facturation reste dans la section Facture — et ses
   chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
   solde). Le comptoir garde sa fiche sobre. **Ordre des tâches** : flèches
   ▲ ▼ sur chaque tâche tant que le bon n'est pas facturé — le numéro est la

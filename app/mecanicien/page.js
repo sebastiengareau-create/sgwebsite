@@ -110,7 +110,7 @@ export default async function EspaceMecanicien() {
   for (const t of poinconsActifs) (enChrono[t.bon.id] ||= []).includes(t.employe.nom) || enChrono[t.bon.id].push(t.employe.nom);
   const atelier = {
     bons: bonsActifs.map((b) => ({
-      id: b.id, numero: b.numero, statut: b.statut, avisPretLe: b.avisPretLe,
+      id: b.id, numero: b.numero, statut: b.statut, pretLe: b.pretLe,
       vehicule: b.vehicule && { id: b.vehicule.id, marque: b.vehicule.marque, modele: b.vehicule.modele, annee: b.vehicule.annee },
       client: { nom: b.client.nom },
     })),
