@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { obtenirSession, COOKIE_NAME } from "@/lib/auth";
-import { accueilDuRole } from "@/lib/client";
+import { accueilDuRole, CLIENT } from "@/lib/client";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { VARIANTE_SECTEUR } from "../components/BandeauSection";
 import LoginForm from "./LoginForm";
@@ -14,7 +14,7 @@ const dateDuJour = () => new Intl.DateTimeFormat("fr-CA", { weekday: "long", day
 export default async function LoginPage() {
   const { nomEntreprise } = await obtenirInfosEntreprise();
   // Le ciel, la saison et la salutation du moment au Québec, pour la scène
-  const visuel = { ...momentQuebec(), date: dateDuJour(), variante: VARIANTE_SECTEUR };
+  const visuel = { ...momentQuebec(), date: dateDuJour(), variante: CLIENT.marqueGenerique ? "kontrolshop" : VARIANTE_SECTEUR };
 
   // Quelqu'un encore connecté peut arriver ici sans s'être déconnecté :
   // l'appli installée sur un téléphone Android, fermée par le système

@@ -22,6 +22,13 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
   le logo métal sans mot de secteur, aussi dans `public/marque/kontrolshop-metal.png`)
   sur la page de connexion, le menu et les factures et ententes en PDF ;
   icônes de l'emblème K, comme le modèle de base.
+- `marqueGenerique: true` — la marque kontrolshop sans secteur : logo métal
+  sans « GARAGE » dans Paramètres → À propos (« Logiciel : kontrolshop »), et
+  sur la page de connexion le **centre de kontrol** (`SceneKontrolshop.js`) :
+  l'immeuble kontrolshop coiffé du cadran aux couleurs des secteurs, relié
+  par des flux lumineux à chaque domaine qu'il gère — ferme, garage, VR,
+  immobilier, copropriété, boutique —, phrase « Tous tes domaines, sous
+  kontrol. »
 - `accueilGerant: "/abonnements"` — on arrive sur le tableau de bord des
   abonnements.
 - `sectionsRetirees: SECTIONS_GARAGE` — pas de bons, calendrier, clients du
