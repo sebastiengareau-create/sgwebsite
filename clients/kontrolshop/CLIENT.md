@@ -18,6 +18,10 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
 
 ## Ce que son profil change
 
+- `images` — logo **kontrolshop générique** (`public/clients/kontrolshop/logo.png`,
+  le logo métal sans mot de secteur, aussi dans `public/marque/kontrolshop-metal.png`)
+  sur la page de connexion, le menu et les factures et ententes en PDF ;
+  icônes de l'emblème K, comme le modèle de base.
 - `accueilGerant: "/abonnements"` — on arrive sur le tableau de bord des
   abonnements.
 - `sectionsRetirees: SECTIONS_GARAGE` — pas de bons, calendrier, clients du
