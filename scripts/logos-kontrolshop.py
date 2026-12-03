@@ -30,7 +30,7 @@ SECTEURS = {
     "ferme": ("FERME", "#457a3c"),
     "copropriete": ("COPROPRIÉTÉ", "#2f6db5"),
     "boutique": ("BOUTIQUE", "#c2416b"),
-    "premium": ("PREMIUM", "#b8902f"),
+    "premium": ("VR", "#b8902f"),
 }
 SOMBRE = {"ferme": "#5e9e52", "copropriete": "#4a88d0", "boutique": "#d4567f", "premium": "#cfa646"}
 THEMES = {
@@ -129,7 +129,7 @@ def declinaisons(t, rangees=None):
         for l, a in r:
             b, wb = badge(t, a, l, bx, base, T); corps += b; bx += wb + ecart
         y += T + 26
-    return svg(W, y - 26 + M, corps, "kontrolshop — Garage, Ferme, Copropriété, Boutique, Premium")
+    return svg(W, y - 26 + M, corps, "kontrolshop — Garage, Ferme, Copropriété, Boutique, VR")
 
 for th, t in THEMES.items():
     open(os.path.join(sortie, f"kontrolshop-declinaisons-{th}.svg"), "w").write(declinaisons(t))
