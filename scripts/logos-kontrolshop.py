@@ -32,6 +32,8 @@ SECTEURS = {
     "boutique": ("BOUTIQUE", "#c2416b"),
     "premium": ("VR", "#b8902f"),
 }
+# Version anglaise (fichiers « …-en.svg ») : le badge seul change.
+ANGLAIS = {"garage": "GARAGE", "ferme": "FARM", "copropriete": "CONDO", "boutique": "BOUTIQUE", "premium": "RV"}
 SOMBRE = {"ferme": "#5e9e52", "copropriete": "#4a88d0", "boutique": "#d4567f", "premium": "#cfa646"}
 THEMES = {
     "clair": {"encre": "#212833", "shop": "#5a6470", "arc": "#a0a7b2"},
@@ -101,20 +103,23 @@ def horizontal(t, accent, libelle):
 
 sortie = sys.argv[1]; os.makedirs(sortie, exist_ok=True)
 for id_, (libelle, accent) in SECTEURS.items():
-    for th, t in THEMES.items():
-        for forme, fn in (("", empile), ("-horizontal", horizontal)):
-            nom_fichier = f"{id_}{forme}-{th}.svg"
-            a = SOMBRE.get(id_, accent) if th == "sombre" else accent
-            open(os.path.join(sortie, nom_fichier), "w").write(fn(t, a, libelle))
+    for langue, lib in (("", libelle), ("-en", ANGLAIS.get(id_))):
+        if langue and not lib:
+            continue
+        for th, t in THEMES.items():
+            for forme, fn in (("", empile), ("-horizontal", horizontal)):
+                nom_fichier = f"{id_}{forme}-{th}{langue}.svg"
+                a = SOMBRE.get(id_, accent) if th == "sombre" else accent
+                open(os.path.join(sortie, nom_fichier), "w").write(fn(t, a, lib))
 print("ok", len(os.listdir(sortie)))
 
-def declinaisons(t, rangees=None):
+def declinaisons(t, rangees=None, anglais=False):
     """Logo principal (K à gauche du nom) et, dessous, la liste des secteurs."""
     F = 130; T = 30; M = 12; ecart = 44
     hk = 230; wk = hk * 240 / 292
     wn = largeur_nom(F)
     haut = wk + 30 + wn
-    items = [(l, a) for l, a in SECTEURS.values() if l]
+    items = [(ANGLAIS[k] if anglais else l, a) for k, (l, a) in SECTEURS.items() if l]
     rangees = rangees or [items[:3], items[3:]]
     largeurs = [sum(largeur_badge(l, T) for l, _ in r) + ecart * (len(r) - 1) for r in rangees]
     W = max(haut, *largeurs) + 2 * M
@@ -129,7 +134,9 @@ def declinaisons(t, rangees=None):
         for l, a in r:
             b, wb = badge(t, a, l, bx, base, T); corps += b; bx += wb + ecart
         y += T + 26
-    return svg(W, y - 26 + M, corps, "kontrolshop — Garage, Ferme, Copropriété, Boutique, VR")
+    titre = "Garage, Farm, Condo, Boutique, RV" if anglais else "Garage, Ferme, Copropriété, Boutique, VR"
+    return svg(W, y - 26 + M, corps, "kontrolshop — " + titre)
 
 for th, t in THEMES.items():
     open(os.path.join(sortie, f"kontrolshop-declinaisons-{th}.svg"), "w").write(declinaisons(t))
+    open(os.path.join(sortie, f"kontrolshop-declinaisons-{th}-en.svg"), "w").write(declinaisons(t, anglais=True))

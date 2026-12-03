@@ -2,6 +2,7 @@
 # SHOP) vers la teinte du secteur, efface GARAGE et pose le mot rendu par mot.cjs.
 # Usage : python3 scripts/logo-metal/recolor.py public/marque/kontrolshop-metal-garage.png mot.png sortie.png <teinte> <étendue> <saturation> <luminosité>
 # Réglages utilisés : ferme 120 0.6 0.8 0.68 · copropriété 212 0.6 0.95 0.95 · immobilier 272 0.5 0.72 0.92 · premium 40 0.3 0.75 0.86 — mot « VR » (teinte -1 : pas de recoloration)
+# Mot : taille et espacement par défaut de mot.cjs, sauf COPROPRIÉTÉ (64 0.38). Version anglaise (…-en.png) : FARM, CONDO, REAL ESTATE, RV.
 import sys, numpy as np
 from PIL import Image
 def rgb2hsv(a):
