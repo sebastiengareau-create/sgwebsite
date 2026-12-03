@@ -17,6 +17,7 @@ const TOUTES_LES_SECTIONS = [
   { cle: "elevage", label: "🐂 Élevage — troupeau, découpe, vente de viande" },
   { cle: "copropriete", label: "🏢 Copropriété — unités, charges, entretien, documents" },
   { cle: "immobilier", label: "🏘️ Immobilier — immeubles, locataires, baux, loyers, réparations" },
+  { cle: "abonnements", label: "🔁 Abonnements — forfaits des clients, factures, paiements, ententes" },
   { cle: "comptabilite", label: "💰 Comptabilité" },
   { cle: "paie", label: "🧾 Paie" },
   { cle: "employes", label: "👥 Employés" },

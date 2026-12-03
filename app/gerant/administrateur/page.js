@@ -23,7 +23,7 @@ export default async function Administrateur() {
     if (!utilisateur?.estSuperAdmin) redirect("/gerant");
   }
 
-  const parametres = await prisma.parametre.findMany({ where: { cle: { in: ["module_calendrier", "module_comptabilite", "module_paie", "module_jobs_deplacement", "module_notifications", "module_documents", "module_elevage", "module_copropriete", "module_immobilier", "module_immobilier_comptabilite", "module_copropriete_comptabilite", "module_elevage_comptabilite", "module_productivite", "module_quarts", "module_inspection", "module_pneus", "module_paiement_en_ligne", "module_textos", "module_portail_client", "module_double_verification", "compte_verrouille", "theme_developpeur", "taille_texte_developpeur"] } } });
+  const parametres = await prisma.parametre.findMany({ where: { cle: { in: ["module_calendrier", "module_comptabilite", "module_paie", "module_jobs_deplacement", "module_notifications", "module_documents", "module_elevage", "module_copropriete", "module_immobilier", "module_immobilier_comptabilite", "module_copropriete_comptabilite", "module_elevage_comptabilite", "module_abonnements", "module_abonnements_comptabilite", "module_productivite", "module_quarts", "module_inspection", "module_pneus", "module_paiement_en_ligne", "module_textos", "module_portail_client", "module_double_verification", "compte_verrouille", "theme_developpeur", "taille_texte_developpeur"] } } });
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
   // Troupeau de démonstration : offert seulement si le module Élevage est actif
   const troupeauDemo = dict.module_elevage === "actif" ? await etatTroupeauDemo() : null;
@@ -68,6 +68,11 @@ export default async function Administrateur() {
           { id: "immobilier", label: "Immobilier", description: "Propriétaire d'un ou de plusieurs immeubles locatifs : logements, locataires et baux (avis de modification selon les délais du TAL, renouvellement), loyers et retards, dépenses et rendement par immeuble, réparations, documents. Autonome, sauf l'option ci-dessous", actif: dict.module_immobilier === "actif",
             options: [
               { id: "immobilier_comptabilite", label: "Relié à la comptabilité", description: "Option du forfait : loyers, paiements, dépenses et réparations aux livres, aux fournisseurs et aux comptes à payer. Le client choisit ensuite la date de départ et le compte de banque dans Immobilier → Comptabilité. Exige le module Comptabilité", actif: dict.module_immobilier_comptabilite === "actif" },
+            ],
+          },
+          { id: "abonnements", label: "Abonnements", description: "Facturation récurrente d'un forfait adapté à chaque client (lignes du forfait, mensuel ou annuel, prorata de la première période) : factures émises et envoyées toutes seules, paiements par virement ou comptant, rappels de retard, lettre d'entente signée en ligne. TPS et TVQ au choix (petit fournisseur)", actif: dict.module_abonnements === "actif",
+            options: [
+              { id: "abonnements_comptabilite", label: "Relié à la comptabilité", description: "Option du forfait : factures aux comptes clients et aux revenus d'abonnements (TPS et TVQ à payer si elles sont perçues), paiements au compte de banque. Le client choisit ensuite la date de départ et le compte de banque dans Abonnements → Comptabilité. Exige le module Comptabilité", actif: dict.module_abonnements_comptabilite === "actif" },
             ],
           },
         ]}

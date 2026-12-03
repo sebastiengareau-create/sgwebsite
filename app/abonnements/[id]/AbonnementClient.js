@@ -1,0 +1,335 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import BandeauSection from "../../components/BandeauSection";
+import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeDepuis, periodeBornee, lignesPeriode, dateLongue } from "@/lib/abonnementsCalculs";
+import {
+  NavAbo, Section, Champ, champStyle, Erreur, Succes, EditeurLignes, lignesEditeur, lireLignes, BoutonTexte, boutonPrincipal, bouton, boutonContour,
+  PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link,
+} from "../ui";
+
+const STATUTS_ENTENTE = {
+  BROUILLON: ["En préparation", "var(--text-muted)"],
+  ENVOYEE: ["En attente de signature", "#2b6cb0"],
+  SIGNEE: ["Signée", "var(--success)"],
+  REFUSEE: ["Refusée", "var(--danger)"],
+  ANNULEE: ["Annulée", "var(--text-muted)"],
+};
+const dateHeure = (d) => (d ? new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d)) : "");
+
+export default function AbonnementClient({ abonnement: a, aujourdhui, taxes, courriel }) {
+  const router = useRouter();
+  const [modifier, setModifier] = useState(false);
+  const { appeler, enCours, erreur, setErreur } = useApi();
+  const [message, setMessage] = useState("");
+  const [envoyer, setEnvoyer] = useState(courriel && Boolean(a.contactCourriel || a.client.courriel));
+
+  const freq = trouver(FREQUENCES, a.frequence);
+  const prochaine = jourISO(a.prochaineFacturation);
+  const termine = a.dateFin && prochaine > jourISO(a.dateFin);
+  const periode = !termine ? periodeBornee(periodeDepuis(prochaine, a), a) : null;
+  const montantProchaine = periode ? lignesPeriode(a.lignes, periode).reduce((s, l) => s + l.montant, 0) : 0;
+  const solde = a.factures.reduce((s, f) => s + soldeFacture(f), 0);
+  const enRetard = a.factures.some((f) => etatFacture(f, aujourdhui) === "EN_RETARD");
+
+  async function facturer() {
+    setMessage("");
+    const debutLisible = periode ? libellePeriode(periode.debut, periode.fin) : "";
+    if (prochaine > aujourdhui && !window.confirm(`Facturer d'avance la période du ${debutLisible} ?`)) return;
+    const data = await appeler(`/api/abonnements/${a.id}/facturer`, "POST", { envoyer });
+    if (data) {
+      setMessage(`Facture ${data.numero} émise${envoyer && !data.avertissement ? " et envoyée" : ""}.`);
+      router.push(`/abonnements/factures/${data.id}`);
+    }
+  }
+
+  async function changerStatut(statut, question) {
+    if (question && !window.confirm(question)) return;
+    const data = await appeler(`/api/abonnements/${a.id}`, "PATCH", { statut });
+    if (data) setMessage(statut === "ACTIF" ? "Abonnement réactivé." : statut === "SUSPENDU" ? "Abonnement suspendu : plus aucune facture tant qu'il l'est." : "Abonnement terminé.");
+  }
+
+  async function supprimer() {
+    if (!window.confirm("Supprimer cet abonnement ? Il n'a aucune facture.")) return;
+    const data = await appeler(`/api/abonnements/${a.id}`, "DELETE");
+    if (data) router.push("/abonnements");
+  }
+
+  return (
+    <div className="conteneur-page">
+      <BandeauSection icone="🔁" titre={a.client.nom} sousTitre={a.titre} />
+      <NavAbo actif="/abonnements" />
+
+      <div className="carte" style={{ marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.01em" }}>{argent(montantPeriode(a.lignes))} <span style={{ fontSize: 14, color: "var(--text-muted)", fontWeight: 600 }}>par {freq?.court}{taxes ? ", avant taxes" : ""}</span></div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
+              <PastilleStatut statut={a.statut} />
+              {a.frequence === "ANNUEL" && <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>soit {argent(revenuMensuel(a))} par mois</span>}
+            </div>
+          </div>
+          <div style={{ textAlign: "right", fontSize: 13 }}>
+            <div style={{ color: "var(--text-muted)" }}>Solde du client sur cet abonnement</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: solde <= 0.005 ? "var(--success)" : enRetard ? "var(--danger)" : "#b7791f" }}>{argent(solde)}</div>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 12 }}>
+          <Details paires={[
+            ["Client", <Link key="c" href={`/abonnements/clients/${a.client.id}`} style={lien}>{a.client.nom}</Link>],
+            ["Personne-ressource", a.contactNom],
+            ["Factures envoyées à", a.contactCourriel || a.client.courriel || "— aucun courriel —"],
+            ["Facturation", a.frequence === "MENSUEL" ? `le ${a.jourFacturation === 1 ? "1er" : a.jourFacturation} de chaque mois` : `chaque année, le ${dateLongue(jourISO(a.dateDebut)).replace(/ \d{4}$/, "")}`],
+            ["Début du service", dateLongue(jourISO(a.dateDebut))],
+            ["Fin du service", a.dateFin ? dateLongue(jourISO(a.dateFin)) : null],
+            ["Délai de paiement", `${a.delaiPaiement} jours`],
+            ["Prochaine facture", a.statut !== "ACTIF" ? "— aucune (abonnement " + (a.statut === "SUSPENDU" ? "suspendu" : "terminé") + ") —" : termine ? "— service terminé —" : `${dateLongue(prochaine)} : ${argent(montantProchaine)} pour le ${libellePeriode(periode.debut, periode.fin)}${periode.facteur < 0.99999 ? " (au prorata)" : ""}`],
+          ]} />
+        </div>
+
+        <Erreur texte={erreur} />
+        <Succes texte={message} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12, alignItems: "center" }}>
+          {a.statut === "ACTIF" && !termine && (
+            <>
+              <button type="button" onClick={facturer} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : prochaine > aujourdhui ? "Facturer d'avance" : "Facturer maintenant"}</button>
+              {courriel && (
+                <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5, cursor: "pointer" }}>
+                  <input type="checkbox" checked={envoyer} onChange={(e) => setEnvoyer(e.target.checked)} /> et l&apos;envoyer par courriel
+                </label>
+              )}
+            </>
+          )}
+          <Link href={`/abonnements/factures/nouvelle?client=${a.client.id}&abonnement=${a.id}`} style={boutonContour}>+ Facture ponctuelle</Link>
+          <button type="button" onClick={() => setModifier((x) => !x)} style={boutonContour}>✏️ Modifier</button>
+        </div>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10 }}>
+          {a.statut === "ACTIF" && <BoutonTexte onClick={() => changerStatut("SUSPENDU", "Suspendre l'abonnement ? Aucune facture ne sera émise tant qu'il est suspendu.")} couleur="#b7791f">Suspendre</BoutonTexte>}
+          {a.statut !== "ACTIF" && <BoutonTexte onClick={() => changerStatut("ACTIF")}>Réactiver</BoutonTexte>}
+          {a.statut !== "TERMINE" && <BoutonTexte onClick={() => changerStatut("TERMINE", "Terminer l'abonnement ? Plus aucune facture ne sera émise. Les factures déjà émises restent dues.")} couleur="var(--danger)">Terminer</BoutonTexte>}
+          {a.factures.length === 0 && <BoutonTexte onClick={supprimer} couleur="var(--danger)">Supprimer</BoutonTexte>}
+        </div>
+      </div>
+
+      {modifier && <Modification a={a} onFini={() => { setModifier(false); setMessage("Abonnement enregistré."); }} />}
+
+      <Section titre="Forfait" droite={!modifier && <BoutonTexte onClick={() => setModifier(true)}>Modifier</BoutonTexte>}>
+        {a.lignes.map((l) => (
+          <div key={l.id} className="ligne-info" style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13.5 }}>
+            <span style={{ color: "var(--text)" }}>{l.description}{Number(l.quantite) !== 1 ? ` (${String(l.quantite).replace(".", ",")} × ${argent(l.prixUnitaire)})` : ""}</span>
+            <strong>{argent(l.quantite * l.prixUnitaire)}</strong>
+          </div>
+        ))}
+        {a.note && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>Note sur les factures : {a.note}</p>}
+        {a.notesInternes && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "6px 0 0", whiteSpace: "pre-wrap" }}>🔒 {a.notesInternes}</p>}
+      </Section>
+
+      <Entente a={a} courriel={courriel} />
+
+      <Section titre="Factures" sousTitre={`${a.factures.length} facture${a.factures.length > 1 ? "s" : ""}`}>
+        {a.factures.length === 0 ? <Vide>Aucune facture encore.</Vide> : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {a.factures.map((f) => (
+              <CarteListe
+                key={f.id} href={`/abonnements/factures/${f.id}`} couleur={couleurEtat(f)}
+                titre={`${f.numero}${f.periodeDebut ? ` — ${libellePeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin))}` : " — facture ponctuelle"}`}
+                sousTitre={`Émise le ${dateCourte(jourISO(f.dateEmission))}${f.statut !== "ANNULEE" ? ` · échéance ${dateCourte(jourISO(f.dateEcheance))}` : ""}${f.envoyeeLe ? " · envoyée" : ""}`}
+                droite={<><div style={{ fontWeight: 800 }}>{argent(f.total)}</div><PastilleEtat facture={f} /></>}
+              />
+            ))}
+          </div>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+function Modification({ a, onFini }) {
+  const router = useRouter();
+  const [v, setV] = useState({
+    titre: a.titre, contactNom: a.contactNom || "", contactCourriel: a.contactCourriel || "", frequence: a.frequence, jourFacturation: String(a.jourFacturation),
+    dateDebut: jourISO(a.dateDebut), dateFin: a.dateFin ? jourISO(a.dateFin) : "", proratiser: a.proratiser, delaiPaiement: String(a.delaiPaiement),
+    prochaineFacturation: jourISO(a.prochaineFacturation), note: a.note || "", notesInternes: a.notesInternes || "",
+  });
+  const [lignes, setLignes] = useState(lignesEditeur(a.lignes));
+  const { appeler, enCours, erreur } = useApi();
+  const maj = (n, x) => setV((y) => ({ ...y, [n]: x }));
+  const dejaFacture = a.factures.length > 0;
+
+  async function enregistrer() {
+    const corps = { ...v, jourFacturation: Number(v.jourFacturation), delaiPaiement: Number(v.delaiPaiement), lignes };
+    if (!dejaFacture) delete corps.prochaineFacturation;
+    const data = await appeler(`/api/abonnements/${a.id}`, "PATCH", corps);
+    if (data) {
+      onFini();
+      router.refresh();
+    }
+  }
+
+  const apercu = lireLignes(lignes).reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
+  return (
+    <div style={{ background: "var(--surface)", border: "1px solid var(--accent)", borderRadius: 16, padding: 16, marginBottom: 14 }}>
+      <h2 style={{ fontSize: 16, margin: "0 0 10px" }}>Modifier l&apos;abonnement</h2>
+      <Champ label="Titre"><input value={v.titre} onChange={(e) => maj("titre", e.target.value)} style={champStyle} /></Champ>
+      <EditeurLignes lignes={lignes} onChange={setLignes} suffixe={v.frequence === "ANNUEL" ? "par année" : "par mois"} />
+      <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 10px" }}>Un changement du forfait s&apos;applique à la prochaine facture ; les factures déjà émises ne changent pas.{apercu !== montantPeriode(a.lignes) && ` Nouveau total : ${argent(apercu)}.`}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
+        <Champ label="Personne-ressource"><input value={v.contactNom} onChange={(e) => maj("contactNom", e.target.value)} style={champStyle} /></Champ>
+        <Champ label="Courriel de facturation"><input type="email" value={v.contactCourriel} onChange={(e) => maj("contactCourriel", e.target.value)} style={champStyle} /></Champ>
+        <Champ label="Fréquence">
+          <select value={v.frequence} onChange={(e) => maj("frequence", e.target.value)} style={champStyle}>
+            {FREQUENCES.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}
+          </select>
+        </Champ>
+        {v.frequence === "MENSUEL" && (
+          <Champ label="Jour de facturation">
+            <select value={v.jourFacturation} onChange={(e) => maj("jourFacturation", e.target.value)} style={champStyle}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((j) => <option key={j} value={j}>{j === 1 ? "Le 1er" : `Le ${j}`}</option>)}
+            </select>
+          </Champ>
+        )}
+        <Champ label="Début du service"><input type="date" value={v.dateDebut} onChange={(e) => maj("dateDebut", e.target.value)} style={champStyle} /></Champ>
+        <Champ label="Fin du service (facultatif)"><input type="date" value={v.dateFin} onChange={(e) => maj("dateFin", e.target.value)} style={champStyle} /></Champ>
+        <Champ label="Délai de paiement (jours)"><input inputMode="numeric" value={v.delaiPaiement} onChange={(e) => maj("delaiPaiement", e.target.value)} style={champStyle} /></Champ>
+        {dejaFacture && <Champ label="Prochaine période à facturer, à partir du"><input type="date" value={v.prochaineFacturation} onChange={(e) => maj("prochaineFacturation", e.target.value)} style={champStyle} /></Champ>}
+      </div>
+      {v.frequence === "MENSUEL" && (
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginBottom: 8, cursor: "pointer" }}>
+          <input type="checkbox" checked={v.proratiser} onChange={(e) => maj("proratiser", e.target.checked)} /> Période partielle au prorata des jours
+        </label>
+      )}
+      <Champ label="Note imprimée sur chaque facture"><textarea value={v.note} onChange={(e) => maj("note", e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
+      <Champ label="Notes internes"><textarea value={v.notesInternes} onChange={(e) => maj("notesInternes", e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
+      <Erreur texte={erreur} />
+      <button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "…" : "Enregistrer"}</button>
+    </div>
+  );
+}
+
+// Lettre d'entente : préparer (texte modifiable), envoyer pour signature,
+// suivre ; la copie signée reste au dossier
+function Entente({ a, courriel }) {
+  const { appeler, enCours, erreur } = useApi();
+  const [texte, setTexte] = useState(null); // texte en modification
+  const [envoi, setEnvoi] = useState(null); // { nom, courriel, message }
+  const [message, setMessage] = useState("");
+  const [lienCopie, setLienCopie] = useState("");
+  const actuelle = a.ententes.find((e) => ["BROUILLON", "ENVOYEE", "SIGNEE"].includes(e.statut)) || null;
+  const anciennes = a.ententes.filter((e) => e !== actuelle);
+
+  async function preparer(contenu) {
+    const data = await appeler(`/api/abonnements/${a.id}/entente`, "POST", contenu ? { contenu } : {});
+    if (data) {
+      setTexte(null);
+      setMessage(contenu ? "Texte de l'entente enregistré." : "Entente préparée à partir de la fiche : relisez-la, puis envoyez-la pour signature.");
+    }
+  }
+  async function envoyer() {
+    const data = await appeler(`/api/abonnements/ententes/${actuelle.id}`, "POST", { action: "envoyer", ...envoi });
+    if (data) {
+      setEnvoi(null);
+      setLienCopie(data.lien);
+      setMessage(data.envoye ? `Lien de signature envoyé à ${data.a}.` : "Lien de signature créé : copiez-le pour l'envoyer au client.");
+    }
+  }
+  async function annuler() {
+    if (!window.confirm("Annuler la demande de signature ? Le lien ne fonctionnera plus.")) return;
+    if (await appeler(`/api/abonnements/ententes/${actuelle.id}`, "POST", { action: "annuler" })) setMessage("Demande annulée.");
+  }
+  async function copier(l) {
+    try {
+      await navigator.clipboard.writeText(l);
+      setMessage("Lien copié.");
+    } catch {
+      window.prompt("Copiez le lien :", l);
+    }
+  }
+
+  const [libelleStatut, couleurStatut] = actuelle ? STATUTS_ENTENTE[actuelle.statut] : [];
+  return (
+    <Section titre="Lettre d'entente" sousTitre="Signée en ligne par le client, au doigt ou à la souris. Texte type à adapter dans Réglages.">
+      <Erreur texte={erreur} />
+      <Succes texte={message} />
+      {!actuelle && (
+        <>
+          <Vide>Aucune entente en cours pour cet abonnement.</Vide>
+          <button type="button" onClick={() => preparer()} disabled={enCours} className="bouton-3d" style={{ ...bouton, marginTop: 8 }}>{enCours ? "…" : "✍️ Préparer l'entente"}</button>
+        </>
+      )}
+      {actuelle && (
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+            <strong style={{ fontSize: 14 }}>{actuelle.titre}</strong>
+            <span style={{ fontSize: 12.5, fontWeight: 800, color: couleurStatut }}>{libelleStatut}</span>
+          </div>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4, lineHeight: 1.6 }}>
+            Préparée le {dateHeure(actuelle.creeLe)}
+            {actuelle.demandeLe && <> · envoyée le {dateHeure(actuelle.demandeLe)} à {actuelle.signataireNom}{actuelle.courriel ? ` (${actuelle.courriel})` : ""}</>}
+            {actuelle.vuLe && actuelle.statut === "ENVOYEE" && <> · ouverte le {dateHeure(actuelle.vuLe)}</>}
+            {actuelle.reponduLe && actuelle.statut === "SIGNEE" && <> · signée par {actuelle.nomInscrit} le {dateHeure(actuelle.reponduLe)}</>}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <a href={`/api/abonnements/ententes/${actuelle.id}/pdf`} target="_blank" rel="noreferrer" style={boutonContour}>📄 {actuelle.statut === "SIGNEE" ? "Copie signée" : "Voir le PDF"}</a>
+            {actuelle.statut === "BROUILLON" && (
+              <>
+                <button type="button" onClick={() => setEnvoi({ nom: actuelle.signataireNom || "", courriel: actuelle.courriel || "", message: "" })} className="bouton-3d" style={bouton}>Envoyer pour signature</button>
+                <button type="button" onClick={() => setTexte(actuelle.contenu)} style={boutonContour}>✏️ Modifier le texte</button>
+                <button type="button" onClick={() => preparer()} disabled={enCours} style={boutonContour}>↻ Refaire d&apos;après la fiche</button>
+              </>
+            )}
+            {actuelle.statut === "ENVOYEE" && (
+              <>
+                {actuelle.lien && <button type="button" onClick={() => copier(actuelle.lien)} style={boutonContour}>🔗 Copier le lien</button>}
+                {courriel && actuelle.courriel && <button type="button" onClick={() => setEnvoi({ nom: actuelle.signataireNom || "", courriel: actuelle.courriel || "", message: "" })} style={boutonContour}>📧 Renvoyer</button>}
+                <button type="button" onClick={annuler} disabled={enCours} style={{ ...boutonContour, color: "var(--danger)" }}>Annuler la demande</button>
+              </>
+            )}
+            {actuelle.statut === "SIGNEE" && <a href={`/api/abonnements/ententes/${actuelle.id}/pdf?version=originale`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12.5, alignSelf: "center" }}>version présentée</a>}
+            {actuelle.statut === "SIGNEE" && <button type="button" onClick={() => preparer()} disabled={enCours} style={boutonContour}>Nouvelle entente (forfait changé)</button>}
+          </div>
+          {lienCopie && <p style={{ fontSize: 12.5, wordBreak: "break-all", margin: "8px 0 0" }}>Lien : <a href={lienCopie} target="_blank" rel="noreferrer" style={lien}>{lienCopie}</a></p>}
+          {actuelle.statut === "SIGNEE" && actuelle.empreinteSignee && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "8px 0 0", wordBreak: "break-all" }}>Empreinte SHA-256 de la copie signée : {actuelle.empreinteSignee}</p>}
+        </div>
+      )}
+
+      {texte !== null && (
+        <div style={{ marginTop: 12 }}>
+          <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={18} style={{ ...champStyle, fontFamily: "inherit", resize: "vertical", lineHeight: 1.5 }} />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" onClick={() => preparer(texte)} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Enregistrer le texte"}</button>
+            <button type="button" onClick={() => setTexte(null)} style={boutonContour}>Annuler</button>
+          </div>
+        </div>
+      )}
+
+      {envoi && (
+        <div style={{ marginTop: 12, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8 }}>
+            <Champ label="Qui signe pour le client"><input value={envoi.nom} onChange={(e) => setEnvoi({ ...envoi, nom: e.target.value })} style={champStyle} /></Champ>
+            <Champ label={courriel ? "Courriel (le lien y est envoyé)" : "Courriel"}><input type="email" value={envoi.courriel} onChange={(e) => setEnvoi({ ...envoi, courriel: e.target.value })} style={champStyle} /></Champ>
+          </div>
+          <Champ label="Message (facultatif)"><textarea value={envoi.message} onChange={(e) => setEnvoi({ ...envoi, message: e.target.value })} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
+          {!courriel && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 8px" }}>L&apos;envoi de courriel n&apos;est pas configuré : le lien sera créé, à copier et à envoyer vous-même.</p>}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" onClick={envoyer} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : courriel && envoi.courriel ? "Envoyer le lien" : "Créer le lien"}</button>
+            <button type="button" onClick={() => setEnvoi(null)} style={boutonContour}>Annuler</button>
+          </div>
+        </div>
+      )}
+
+      {anciennes.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary style={{ fontSize: 12.5, color: "var(--text-muted)", cursor: "pointer" }}>Ententes précédentes ({anciennes.length})</summary>
+          {anciennes.map((e) => (
+            <div key={e.id} className="ligne-info" style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5 }}>
+              <span>{dateCourte(jourISO(e.creeLe))} — {STATUTS_ENTENTE[e.statut][0]}{e.note ? ` : ${e.note}` : ""}</span>
+              <a href={`/api/abonnements/ententes/${e.id}/pdf`} target="_blank" rel="noreferrer" style={lien}>PDF</a>
+            </div>
+          ))}
+        </details>
+      )}
+    </Section>
+  );
+}

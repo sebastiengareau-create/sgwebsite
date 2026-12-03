@@ -18,7 +18,8 @@
     "test:garage": "node --no-warnings scripts/tester-garage.mjs",
     "test:comptabilite": "node --no-warnings scripts/tester-comptabilite.mjs",
     "test:memos": "node --no-warnings scripts/tester-memos.mjs",
-    "test:documents": "node --no-warnings scripts/tester-documents.mjs"
+    "test:documents": "node --no-warnings scripts/tester-documents.mjs",
+    "test:abonnements": "node --no-warnings scripts/tester-abonnements.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

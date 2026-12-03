@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       clients:
-        description: "Clients à mettre à jour (ex. vr-premium, ou vr-premium template, ou tous)"
+        description: "Clients à mettre à jour (ex. vr-premium, ou vr-premium kontrolshop, ou tous)"
         required: true
         default: "vr-premium"
       version:
@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           # Liste des clients — à tenir à jour avec clients/README.md
-          TOUS="template vr-premium"
+          TOUS="template vr-premium kontrolshop"
 
           cible=$(git rev-parse --verify "${VERSION:-origin/main}^{commit}") || { echo "::error::Version introuvable : $VERSION"; exit 1; }
           if ! git merge-base --is-ancestor "$cible" origin/main; then

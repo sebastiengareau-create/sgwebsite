@@ -1,0 +1,54 @@
+# Client : kontrolshop (notre propre gestion)
+
+L'installation de **kontrolshop lui-même** : on y facture nos clients — les
+entreprises qui utilisent le logiciel — pour leur abonnement mensuel. Profil
+`kontrolshop` dans `lib/client.js` ; sur Railway, `NEXT_PUBLIC_CLIENT=kontrolshop`,
+et son projet déploie la branche `client/kontrolshop` (voir « Appliquer une
+modification à un client » dans `clients/README.md`).
+
+## Pourquoi un profil à part
+
+Le besoin est celui d'un fournisseur de logiciel par abonnement : un forfait
+mensuel **propre à chaque client**, avec des lignes en plus (options,
+utilisateurs supplémentaires), payé par **virement ou comptant**, une
+**facture automatique** chaque mois, une **lettre d'entente** signée et la
+**comptabilité**. L'Immobilier s'en approchait (loyers mensuels), mais ses
+baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
+(commun à tous, inactif par défaut) a été créé pour ça.
+
+## Ce que son profil change
+
+- `accueilGerant: "/abonnements"` — on arrive sur le tableau de bord des
+  abonnements.
+- `sectionsRetirees: SECTIONS_GARAGE` — pas de bons, calendrier, clients du
+  garage, inventaire, pneus, horodateur ni vue d'ensemble.
+- `reglagesDemarrage` (inscrits au premier démarrage seulement) :
+  - `module_abonnements` actif, avec l'option `module_abonnements_comptabilite`
+    (Relié à la comptabilité) ;
+  - `abo_automatisations` : **facturation automatique active**, mais **envoi
+    par courriel et rappels arrêtés** — à activer dans Abonnements → Réglages
+    une fois la première facture vérifiée ;
+  - modules du garage inactifs ; rôles de départ : gérant (Abonnements,
+    Fournisseurs, Comptabilité, Paie, Employés, Documents, Paramètres),
+    secrétaire (Abonnements, Documents).
+
+## Taxes
+
+On commence **sans TPS ni TVQ** (petit fournisseur : sous 30 000 $ de ventes
+taxables sur quatre trimestres consécutifs). Le jour où on s'inscrit : cocher
+« Facturer la TPS et la TVQ » dans Abonnements → Réglages et inscrire les
+numéros dans Paramètres. Les factures déjà émises ne changent pas.
+
+## Mise en route
+
+1. Projet Railway à part, avec sa base : `NEXT_PUBLIC_CLIENT=kontrolshop`,
+   `DATABASE_URL`, `SESSION_SECRET`, `RESEND_API_KEY` (envoi des factures et
+   des ententes), branche `client/kontrolshop` — créée par « Appliquer aux
+   clients » avec `kontrolshop`.
+2. Administrateur → Informations de l'entreprise (nom, adresse, responsable :
+   ils paraissent sur les factures et l'entente).
+3. Abonnements → Réglages : comment nous payer (virement Interac…), texte de
+   l'entente au besoin.
+4. Comptabilité : date de départ du lien dans Abonnements → Comptabilité.
+5. Un abonnement par client (« client déjà en service » pour ceux déjà
+   facturés ailleurs), puis l'entente à faire signer.

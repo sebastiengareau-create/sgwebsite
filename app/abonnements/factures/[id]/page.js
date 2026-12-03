@@ -1,0 +1,29 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import EnTete from "../../../components/EnTete";
+import { INCLURE_FACTURE, courrielFacturation } from "@/lib/abonnements";
+import { aujourdhuiQuebec, ajouterJours, jourISO } from "@/lib/abonnementsCalculs";
+import { exigerAccesAbo, simple } from "../../acces";
+import FactureClient from "./FactureClient";
+
+// Fiche d'une facture : lignes, envoi, paiements reçus, annulation
+export default async function FicheFacture(props) {
+  const session = await exigerAccesAbo();
+  const { id } = await props.params;
+  const facture = await prisma.factureAbonnement.findUnique({
+    where: { id },
+    include: { ...INCLURE_FACTURE, abonnement: { select: { id: true, titre: true, contactNom: true, contactCourriel: true, frequence: true, prochaineFacturation: true } } },
+  });
+  if (!facture) notFound();
+  const comptes = await prisma.compteTresorerie.findMany({ where: { actif: true }, select: { id: true, nom: true, categorie: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+  // La période peut être refacturée si c'est la dernière facturée de l'abonnement
+  const derniere = Boolean(
+    facture.abonnement && facture.periodeFin && jourISO(facture.abonnement.prochaineFacturation) === ajouterJours(jourISO(facture.periodeFin), 1),
+  );
+  return (
+    <div>
+      <EnTete nom={session.nom} role={session.role} />
+      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), courriel: Boolean(process.env.RESEND_API_KEY) })} />
+    </div>
+  );
+}

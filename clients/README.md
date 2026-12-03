@@ -9,6 +9,7 @@ la variable Railway `NEXT_PUBLIC_CLIENT`.
 |---|---|---|---|
 | Modèle de base (démo, nouvelles ventes) | *(vide)* ou `template` | `client/template` | — |
 | VR Premium | `vr-premium` | `client/vr-premium` | [vr-premium/CLIENT.md](vr-premium/CLIENT.md) |
+| kontrolshop (notre propre gestion) | `kontrolshop` | `client/kontrolshop` | [kontrolshop/CLIENT.md](kontrolshop/CLIENT.md) |
 | Démo Premium | `demo-premium` | `client/template` | — |
 | Démo Ferme | `demo-ferme` | `client/template` | — |
 | Démo Copropriété | `demo-copropriete` | `client/template` | — |
@@ -582,6 +583,44 @@ on décide quand et à qui une modification s'applique.
   **Double vérification à la connexion** (inactive par défaut : gérants et
   niveau 4 reçoivent un code par courriel après leur mot de passe,
   `lib/protectionConnexion.js` — exige l'envoi de courriel configuré).
+- **Abonnements** (module, inactif par défaut, `/abonnements`, accès
+  « Abonnements » ; calculs dans `lib/abonnementsCalculs.js`, vérifiés par
+  `npm run test:abonnements` ; serveur `lib/abonnements.js`) : facturation
+  récurrente d'un forfait propre à chaque client — **abonnement** (client
+  de la fiche Client commune, personne-ressource et courriel de
+  facturation, titre, **lignes** description × quantité × prix — forfait
+  de base, options, utilisateurs supplémentaires —, mensuel au jour choisi
+  du 1er au 28 ou annuel, début, délai de paiement, première période au
+  prorata des jours au besoin, « client déjà en service » pour ne pas
+  refacturer le passé ; actif, suspendu ou terminé) ; **factures**
+  FA-001 (`FactureAbonnement`, à part des factures du garage) de chaque
+  période ou ponctuelles (installation, formation…), émises une seule fois
+  par période (garde sur `prochaineFacturation`), annulables sans paiement
+  — la période se refacture si c'était la dernière ; **paiements** en
+  virement, Interac, comptant, chèque… avec référence, paiement partiel et
+  reçu en PDF ; PDF de la facture (`lib/pdfAbonnements.js`) avec les
+  modes de paiement des Réglages. **Taxes** au choix (réglage
+  `abo_reglages.taxes`, sans taxes par défaut — petit fournisseur sous
+  30 000 $ : mention « Aucune taxe facturée » ; avec, TPS et TVQ aux taux et
+  numéros des Paramètres). **Lettre d'entente** (`lib/ententeAbonnement.js`,
+  texte type à 9 articles modifiable dans Réglages, rempli avec la fiche de
+  l'abonnement, retouchable avant l'envoi) en PDF, **signée en ligne** par
+  le client (`/entente/<jeton>`, lien personnel, signature au doigt,
+  consentement, IP, empreinte SHA-256, certificat, copie signée par
+  courriel ; une seule réponse). **Automatisations**
+  (`lib/abonnementsAuto.js`, réglage `abo_automatisations`, une
+  vérification par jour de 8 h à 18 h, « Vérifier maintenant ») : facture
+  de chaque période émise toute seule, envoyée par courriel (seulement
+  celles des 7 derniers jours : un rattrapage est signalé, pas envoyé),
+  rappel unique N jours après l'échéance, avis dans la cloche (type
+  `ABONNEMENTS`). Tableau de bord : revenu mensuel récurrent, à recevoir,
+  en retard, encaissé du mois, liste « À faire ». **Lien avec la
+  comptabilité** (`/abonnements/comptabilite`, `lib/abonnementsCompta.js`,
+  moteur commun `lib/lienCompta.js`) : option du forfait
+  (`module_abonnements_comptabilite`, réglage `abo_comptabilite`) —
+  factures au débit de « Comptes clients » (1100), au crédit de « Revenus
+  d'abonnements » (4700) et de la TPS et TVQ à payer (2000, 2010, reprises
+  au rapport de taxes) ; paiements au compte de banque choisi.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un

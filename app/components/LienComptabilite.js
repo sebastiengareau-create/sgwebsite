@@ -88,7 +88,7 @@ export default function LienComptabilite({ api, entete, titre, module, points, n
             <>
               <p style={{ fontSize: 13, margin: "12px 0 4px", fontWeight: 700 }}>Comptes du plan comptable</p>
               <ul style={liste}>{comptes.map((c) => <li key={c.numero}>{c.numero} — {c.nom}</li>)}</ul>
-              <p style={note}>Avec un poste « {postes} » par genre de dépense, dans les comptes à payer. Renomme-les au besoin dans Comptabilité → Plan comptable.</p>
+              <p style={note}>{postes ? `Avec un poste « ${postes} » par genre de dépense, dans les comptes à payer. ` : ""}Renomme-les au besoin dans Comptabilité → Plan comptable.</p>
             </>
           )}
         </Panneau>
@@ -97,9 +97,10 @@ export default function LienComptabilite({ api, entete, titre, module, points, n
       {actif && (
         <Panneau icone="graphique" teinte={TEINTES.vert} titre="Aux livres">
           {etat.ecritures.map((e) => <div key={e.libelle} className="ligne-info"><span>{e.libelle}</span><span>{e.nombre}</span></div>)}
-          <div className="ligne-info"><span>Factures à payer</span><span>{etat.aPayer.nombre} · {argent(etat.aPayer.montant)}</span></div>
-          <div className="ligne-info"><span>Factures payées</span><span>{etat.payees.nombre} · {argent(etat.payees.montant)}</span></div>
-          <p style={note}><Link href="/gerant/comptabilite/comptes-a-payer" style={lien}>Comptes à payer</Link> · <Link href="/gerant/comptabilite" style={lien}>Comptabilité</Link></p>
+          {/* Factures de fournisseurs : seulement pour un module qui en crée (postes) */}
+          {postes && <div className="ligne-info"><span>Factures à payer</span><span>{etat.aPayer.nombre} · {argent(etat.aPayer.montant)}</span></div>}
+          {postes && <div className="ligne-info"><span>Factures payées</span><span>{etat.payees.nombre} · {argent(etat.payees.montant)}</span></div>}
+          <p style={note}>{postes && <><Link href="/gerant/comptabilite/comptes-a-payer" style={lien}>Comptes à payer</Link> · </>}<Link href="/gerant/comptabilite" style={lien}>Comptabilité</Link></p>
         </Panneau>
       )}
 

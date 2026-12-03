@@ -30,6 +30,7 @@ const SECTIONS_EMPRUNTABLES = [
   { cle: "clients", href: "/textos", label: "Textos", icone: "bulle", groupe: "Opérations", moduleParam: "module_textos", moduleActifSeulementSi: "actif" },
   { cle: "pneus", href: "/pneus", label: "Entreposage de pneus", icone: "pneu", groupe: "Opérations", moduleParam: "module_pneus", moduleActifSeulementSi: "actif" },
   { cle: "copropriete", href: "/copropriete", label: "Copropriété", icone: "immeuble", groupe: "Opérations", moduleParam: "module_copropriete", moduleActifSeulementSi: "actif" },
+  { cle: "abonnements", href: "/abonnements", label: "Abonnements", icone: "echange", groupe: "Opérations", moduleParam: "module_abonnements", moduleActifSeulementSi: "actif" },
   { cle: "immobilier", href: "/immobilier", label: "Immobilier", icone: "maison", groupe: "Opérations", moduleParam: "module_immobilier", moduleActifSeulementSi: "actif" },
   { cle: "inventaire", href: "/secretaire/inventaire", label: "Inventaire", icone: "boite", groupe: "Achats et stock" },
   { cle: "fournisseurs", href: "/gerant/fournisseurs", label: "Fournisseurs", icone: "immeuble", groupe: "Achats et stock" },

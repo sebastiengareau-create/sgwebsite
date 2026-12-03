@@ -112,6 +112,8 @@ model Client {
   jeuxPneus         JeuPneus[] // pneus entreposés à l'atelier (module Entreposage de pneus, lib/pneus.js)
   facturesVente     FactureVente[]
   credits           CreditClient[] // crédit client : trop-payés, remboursements… (lib/creditClient.js)
+  abonnements       Abonnement[] // module Abonnements (lib/abonnements.js)
+  facturesAbonnement FactureAbonnement[]
   creeLe            DateTime       @default(now())
 }
 
@@ -2989,4 +2991,154 @@ model TentativeConnexion {
   creeLe DateTime @default(now())
 
   @@index([cle, creeLe])
+}
+
+// ---------- ABONNEMENTS (module_abonnements, lib/abonnements.js) ----------
+// Facturation récurrente d'un forfait adapté à chaque client (logiciel en
+// abonnement, entretien mensuel, location…) : lignes du forfait, facture
+// émise toute seule à chaque période, paiements (virement, comptant…),
+// lettre d'entente signée en ligne. Factures à part de celles du garage
+// (toujours rattachées à un bon de travail).
+
+model Abonnement {
+  id                   String              @id @default(cuid())
+  clientId             String
+  client               Client              @relation(fields: [clientId], references: [id])
+  titre                String // « Forfait kontrolshop — gestion de garage »
+  contactNom           String? // personne-ressource chez le client (signe l'entente)
+  contactCourriel      String? // factures envoyées à cette adresse, sinon au courriel du client
+  statut               String              @default("ACTIF") // "ACTIF" | "SUSPENDU" | "TERMINE"
+  frequence            String              @default("MENSUEL") // "MENSUEL" | "ANNUEL"
+  jourFacturation      Int                 @default(1) // 1 à 28 (mensuel)
+  dateDebut            DateTime // début du service (midi UTC)
+  dateFin              DateTime? // dernière journée facturée, au besoin
+  prochaineFacturation DateTime // début de la prochaine période à facturer
+  proratiser           Boolean             @default(true) // première période partielle au prorata des jours
+  delaiPaiement        Int                 @default(15) // jours entre l'émission et l'échéance
+  note                 String? // imprimée sur chaque facture
+  notesInternes        String?
+  lignes               LigneAbonnement[]
+  factures             FactureAbonnement[]
+  ententes             EntenteAbonnement[]
+  creePar              String?
+  creeLe               DateTime            @default(now())
+  modifieLe            DateTime            @updatedAt
+
+  @@index([clientId])
+  @@index([statut, prochaineFacturation])
+}
+
+// Ligne du forfait : montant par période, avant taxes
+model LigneAbonnement {
+  id           String     @id @default(cuid())
+  abonnementId String
+  abonnement   Abonnement @relation(fields: [abonnementId], references: [id], onDelete: Cascade)
+  ordre        Int        @default(0)
+  description  String
+  quantite     Float      @default(1)
+  prixUnitaire Float
+
+  @@index([abonnementId])
+}
+
+// Facture d'un abonnement (une période) ou facture ponctuelle d'un client
+// (abonnementId vide : frais d'installation, formation…). Montants figés à
+// l'émission ; taxes seulement si l'entreprise les perçoit (réglage du module).
+model FactureAbonnement {
+  id              String                   @id @default(cuid())
+  numero          String                   @unique // "FA-001"
+  abonnementId    String?
+  abonnement      Abonnement?              @relation(fields: [abonnementId], references: [id], onDelete: SetNull)
+  clientId        String
+  client          Client                   @relation(fields: [clientId], references: [id])
+  periodeDebut    DateTime?
+  periodeFin      DateTime?
+  dateEmission    DateTime
+  dateEcheance    DateTime
+  statut          String                   @default("IMPAYEE") // "IMPAYEE" | "PAYEE" | "ANNULEE"
+  sousTotal       Float
+  tpsTaux         Float                    @default(0)
+  tvqTaux         Float                    @default(0)
+  tpsMontant      Float                    @default(0)
+  tvqMontant      Float                    @default(0)
+  total           Float
+  montantPaye     Float                    @default(0)
+  note            String?
+  envoyeeLe       DateTime?
+  envoyeeA        String?
+  rappelEnvoyeLe  DateTime? // rappel de retard envoyé (automatisations)
+  annuleeLe       DateTime?
+  motifAnnulation String?
+  lignes          LigneFactureAbonnement[]
+  paiements       PaiementAbonnement[]
+  creePar         String?
+  creeLe          DateTime                 @default(now())
+
+  @@index([clientId])
+  @@index([abonnementId])
+  @@index([statut, dateEcheance])
+  @@index([dateEmission])
+}
+
+model LigneFactureAbonnement {
+  id           String            @id @default(cuid())
+  factureId    String
+  facture      FactureAbonnement @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  ordre        Int               @default(0)
+  description  String
+  quantite     Float             @default(1)
+  prixUnitaire Float
+  montant      Float
+
+  @@index([factureId])
+}
+
+// Paiement reçu sur une facture d'abonnement (virement, comptant…) ; une
+// facture peut se payer en plusieurs fois
+model PaiementAbonnement {
+  id                 String            @id @default(cuid())
+  factureId          String
+  facture            FactureAbonnement @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  date               DateTime
+  montant            Float
+  mode               String // "VIREMENT" | "INTERAC" | "COMPTANT" | "CHEQUE" | "CARTE" | "AUTRE"
+  reference          String?
+  note               String?
+  compteTresorerieId String? // compte où l'argent a été déposé (lien avec la comptabilité)
+  creePar            String?
+  creeLe             DateTime          @default(now())
+
+  @@index([factureId])
+  @@index([date])
+}
+
+// Lettre d'entente d'un abonnement, signée en ligne par le client
+// (/entente/<jeton>) : le PDF présenté est conservé avec son empreinte
+// SHA-256 ; une fois signée, la version signée et son certificat.
+model EntenteAbonnement {
+  id              String     @id @default(cuid())
+  abonnementId    String
+  abonnement      Abonnement @relation(fields: [abonnementId], references: [id], onDelete: Cascade)
+  titre           String
+  contenu         String // texte de la lettre au moment de la génération
+  pdf             Bytes
+  empreinte       String // SHA-256 du PDF présenté
+  statut          String     @default("BROUILLON") // "BROUILLON" | "ENVOYEE" | "SIGNEE" | "REFUSEE" | "ANNULEE"
+  jeton           String?    @unique
+  signataireNom   String? // personne attendue
+  courriel        String?
+  demandeLe       DateTime?
+  vuLe            DateTime?
+  reponduLe       DateTime?
+  nomInscrit      String? // nom inscrit en signant
+  signature       String? // image (data URL PNG)
+  ip              String?
+  navigateur      String?
+  note            String? // message laissé par le client (refus)
+  pdfSigne        Bytes?
+  empreinteSignee String?
+  creePar         String?
+  creeLe          DateTime   @default(now())
+
+  @@index([abonnementId])
 }
