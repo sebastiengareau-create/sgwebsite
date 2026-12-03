@@ -5,13 +5,18 @@ code — la branche `main` — et une **installation séparée par client** : sa
 propre base de données, son propre hébergement, ses propres comptes. Les
 données d'un client ne se mélangent jamais avec celles d'un autre.
 
+Chaque installation déploie **sa propre branche `client/<id>`**, jamais
+`main` directement : elle suit `main` avec du retard, et on décide quand et
+à qui une modification s'applique (voir « Appliquer une modification à un
+client » dans `clients/README.md`).
+
 ## Un code, un profil par client
 
 ```
 main (le modèle, neutre)
- ├── installation « template »    NEXT_PUBLIC_CLIENT vide — démo / nouvelles ventes
- ├── installation VR Premium      NEXT_PUBLIC_CLIENT=vr-premium
- └── installation Garage XYZ      NEXT_PUBLIC_CLIENT=garage-xyz
+ ├── client/template     → installation « template »   NEXT_PUBLIC_CLIENT vide — démo / nouvelles ventes
+ ├── client/vr-premium   → installation VR Premium     NEXT_PUBLIC_CLIENT=vr-premium
+ └── client/garage-xyz   → installation Garage XYZ     NEXT_PUBLIC_CLIENT=garage-xyz
 ```
 
 Ce qui distingue un client n'est jamais une copie du code : c'est son
@@ -36,6 +41,15 @@ Si le client se contente du modèle de base, rien à faire : il n'aura pas de
    liste-les dans `images` du profil.
 3. Crée sa fiche **`clients/garage-xyz/CLIENT.md`** et ajoute-le au tableau
    de `clients/README.md`.
+4. Ajoute son id à `TOUS` dans
+   **`.github/workflows/appliquer-aux-clients.yml`**, puis, une fois tout
+   ça dans `main`, crée sa branche : GitHub → Actions → « Appliquer aux
+   clients » → Run workflow avec `garage-xyz` (ou demande à Claude
+   « applique à Garage XYZ »). Le workflow crée `client/garage-xyz` au
+   niveau de `main` si elle n'existe pas.
+
+Même un client sans profil (modèle de base) a sa branche `client/<id>` et
+son entrée dans `TOUS`, pour recevoir les modifications à son rythme.
 
 Le nom, l'adresse et le téléphone de l'entreprise ne sont pas dans le code :
 ils se remplissent dans l'appli (Administrateur → Informations de
@@ -128,10 +142,13 @@ employés une fois l'app en ligne — plus propre pour une vraie livraison.
 ### 4. Déployer
 Les déploiements se font depuis GitHub, sans `railway up`.
 1. Dans le service web Railway : Settings → Source → **Connect Repo** →
-   `sgwebsite`, puis mets « Branch connected to production » sur **`main`**.
-   Laisse **Root Directory** vide (le dépôt commence directement au dossier
-   du projet).
-2. Chaque `git push` sur `main` redéploie ensuite tous les clients.
+   `sgwebsite`, puis mets « Branch connected to production » sur **la
+   branche du client**, `client/garage-xyz` (créée à l'étape 1) — jamais
+   `main`. Laisse **Root Directory** vide (le dépôt commence directement au
+   dossier du projet).
+2. Le service se redéploie chaque fois que sa branche avance, c'est-à-dire
+   quand on applique une version de `main` à ce client (workflow « Appliquer
+   aux clients »). Un `git push` sur `main` seul ne change rien chez lui.
 
 (Le compte Railway doit être relié au compte GitHub propriétaire du dépôt —
 Account Settings — sinon la liste des dépôts reste vide.)
@@ -141,9 +158,12 @@ fois.
 
 ## Faire évoluer une fonctionnalité pour TOUS les clients
 
-Une amélioration poussée sur `main` arrive chez tous les clients à la fois,
-sans fusion. En contrepartie, teste-la avant de pousser (sur l'installation
-« template », avec `NEXT_PUBLIC_CLIENT` réglé sur chaque profil concerné).
+Une amélioration se code une seule fois, sur `main`, pour tous. Elle
+n'arrive chez un client qu'au moment où on l'**applique** à sa branche
+(GitHub → Actions → « Appliquer aux clients », avec un client, plusieurs ou
+`tous`) : on peut l'essayer d'abord sur `template` (les démos), puis
+l'étendre aux autres. Teste-la avant de l'appliquer, avec
+`NEXT_PUBLIC_CLIENT` réglé sur chaque profil concerné.
 
 Un besoin propre à un seul client devient un **réglage de son profil** dans
 `lib/client.js` : la valeur par défaut garde le comportement du modèle, et
@@ -159,7 +179,10 @@ appliquée automatiquement au démarrage de l'app (`prisma migrate deploy`).
    Relis-le, et ajoute au besoin le remplissage des données existantes.
 3. `npx prisma generate`, puis commit, push et déploiement : la migration
    s'applique toute seule au démarrage, sur chaque client lors de son
-   prochain déploiement (c.-à-d. au prochain push sur `main`).
+   prochain déploiement (c.-à-d. quand on applique cette version de `main`
+   à sa branche `client/<id>`). Les clients n'avancent pas tous en même
+   temps : une migration doit rester compatible avec le code des clients
+   encore en retard (ajouter plutôt que renommer ou supprimer).
 
 Déploie une migration avant d'en créer une autre : le script compare à la
 base réelle, qui doit déjà avoir les migrations précédentes.
