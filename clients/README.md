@@ -40,6 +40,23 @@ service par déclinaison, tous sur la branche `client/template` (appliquer à
   copropriétaire, client) affichés, copiés ou envoyés depuis l'appli
   suivent l'adresse par laquelle on l'utilise (`adresseDeLaRequete`,
   `lib/adressePublique.js`).
+- **Courriels d'une démo** : variables `RESEND_API_KEY` (clé du compte
+  Resend où kontrolshop.com est vérifié — la même que kontrolshop, ou une
+  clé à part, accès d'envoi seulement pour ce domaine, à retirer d'un coup)
+  et `RESEND_FROM_EMAIL`, une adresse en `@kontrolshop.com` (ex.
+  `demo-ferme@kontrolshop.com` ; le domaine vérifié couvre toutes ses
+  adresses, sans boîte à créer). Sans elle, l'envoi part de
+  `onboarding@resend.dev`, qui n'écrit qu'au titulaire du compte Resend. Le
+  nom affiché est celui de l'entreprise de la démo ; la réponse aux
+  documents (factures, soumissions…) va au courriel de ses informations de
+  l'entreprise. Un vrai client garde plutôt son propre domaine, vérifié
+  chez Resend.
+- **Adresse web en kontrolshop.com** (facultatif) : *Settings* → *Public
+  Networking* → *Custom Domain* (ex. `demo-ferme.kontrolshop.com`),
+  l'enregistrement DNS que Railway indique ajouté chez l'hébergeur DNS de
+  kontrolshop.com — sans toucher à ceux de Resend (`send`,
+  `resend._domainkey`…) —, puis `APP_URL` réglée sur cette adresse une fois
+  le domaine vérifié. L'adresse Railway reste valide en parallèle.
 - **Modules de départ** : réglage `reglagesDemarrage` du profil, inscrit dans
   la base au démarrage seulement s'il n'y est pas encore
   (`lib/reglagesDemarrage.js`) — ce que l'Administrateur change ensuite
