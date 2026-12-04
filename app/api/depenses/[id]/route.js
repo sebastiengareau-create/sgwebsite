@@ -21,6 +21,7 @@ const ORIGINES_MODULES = {
   ELEVAGE_ACHAT: ["l'Élevage", "la fiche de la bête, dans Élevage → Troupeau"],
   ELEVAGE_FRAIS: ["l'Élevage", "les frais de la bête, dans Élevage → Troupeau"],
   ELEVAGE_ABATTAGE: ["l'Élevage", "l'abattage, sur la fiche de la bête"],
+  ABO_DEPENSE: ["la section Abonnements", "Abonnements → Dépenses"],
 };
 function refusImmobilier(depense) {
   const o = ORIGINES_MODULES[depense?.origine];

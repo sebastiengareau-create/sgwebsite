@@ -56,6 +56,16 @@ export async function DELETE(request, props) {
     return NextResponse.json({ erreur: "Ce client a un historique de crédit — il ne peut pas être supprimé." }, { status: 409 });
   }
 
+  // Abonnements : ses factures, ses abonnements et sa part des dépenses restent à l'historique
+  const [abos, facturesAbo, partsDepenses] = await Promise.all([
+    prisma.abonnement.count({ where: { clientId: params.id } }),
+    prisma.factureAbonnement.count({ where: { clientId: params.id } }),
+    prisma.partDepenseAbonnement.count({ where: { clientId: params.id } }),
+  ]);
+  if (abos || facturesAbo || partsDepenses) {
+    return NextResponse.json({ erreur: "Ce client a des abonnements, des factures d'abonnement ou des dépenses à son nom — il ne peut pas être supprimé." }, { status: 409 });
+  }
+
   await prisma.client.delete({ where: { id: params.id } });
   return NextResponse.json({ ok: true });
 }

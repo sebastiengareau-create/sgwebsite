@@ -19,6 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const {
   periodeDepuis, periodeBornee, periodeDue, lignesPeriode, totaux, etatFacture, joursRetard, soldeFacture, revenuMensuel, resume, libellePeriode, nomPeriode,
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
+  repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 
@@ -177,6 +178,76 @@ test("lettre d'entente : sans responsable ni contact, modalités au point final"
   assert.match(t, /Garage Untel, représenté par son représentant autorisé/);
   assert.match(t, /paiement@exemple\.com, ou comptant\.\n/);
   assert.doesNotMatch(t, /\.\./);
+});
+
+test("dépenses : répartition égale au cent près", () => {
+  assert.deepEqual(repartirEgal(100, 3), [33.34, 33.33, 33.33]);
+  assert.deepEqual(repartirEgal(10, 4), [2.5, 2.5, 2.5, 2.5]);
+  assert.equal(repartirEgal(0.05, 2).reduce((s, x) => s + x, 0).toFixed(2), "0.05");
+  assert.deepEqual(repartirEgal(10, 0), []);
+});
+
+test("dépenses : parts vérifiées, reste aux frais généraux", () => {
+  const r = verifierParts(45.99, [{ clientId: "a", montant: "20" }, { clientId: "b", montant: "15,50" }, { clientId: "", montant: "" }]);
+  assert.deepEqual(r.parts, [{ clientId: "a", montant: 20 }, { clientId: "b", montant: 15.5 }]);
+  assert.equal(r.nonAttribue, 10.49);
+  assert.match(verifierParts(10, [{ clientId: "a", montant: "11" }]).erreur, /dépassent/);
+  assert.match(verifierParts(10, [{ clientId: "a", montant: "5" }, { clientId: "a", montant: "5" }]).erreur, /qu'une part/);
+  assert.match(verifierParts(10, [{ clientId: "", montant: "5" }]).erreur, /client/);
+  assert.match(verifierParts(0, []).erreur, /plus grand que zéro/);
+  assert.equal(verifierParts(10, []).nonAttribue, 10);
+});
+
+test("dépenses : une part sans montant prend sa part égale du reste", () => {
+  assert.deepEqual(verifierParts(200, [{ clientId: "a", montant: "" }]).parts, [{ clientId: "a", montant: 200 }]);
+  const r = verifierParts(100, [{ clientId: "a", montant: "40" }, { clientId: "b", montant: "" }, { clientId: "c", montant: "" }, { clientId: "", montant: "" }]);
+  assert.deepEqual(r.parts, [{ clientId: "a", montant: 40 }, { clientId: "b", montant: 30 }, { clientId: "c", montant: 30 }]);
+  assert.equal(r.nonAttribue, 0);
+  assert.deepEqual(completerParts(10, [{ clientId: "a", montant: "12" }, { clientId: "b", montant: "" }]), [{ clientId: "a", montant: "12" }, { clientId: "b", montant: 0 }]);
+});
+
+test("rentabilité par client sur une période", () => {
+  const factures = [
+    { clientId: "a", statut: "PAYEE", dateEmission: "2026-11-01T12:00:00Z", sousTotal: 300 },
+    { clientId: "a", statut: "IMPAYEE", dateEmission: "2026-12-01T12:00:00Z", sousTotal: 300 },
+    { clientId: "a", statut: "ANNULEE", dateEmission: "2026-12-02T12:00:00Z", sousTotal: 999 },
+    { clientId: "b", statut: "PAYEE", dateEmission: "2026-12-01T12:00:00Z", sousTotal: 100 },
+  ];
+  const depenses = [
+    { date: "2026-12-05T12:00:00Z", montant: 60, categorie: "HEBERGEMENT", parts: [{ clientId: "a", montant: 30 }, { clientId: "b", montant: 20 }] },
+    { date: "2026-12-10T12:00:00Z", montant: 150, categorie: "SOUS_TRAITANCE", parts: [{ clientId: "b", montant: 150 }] },
+    { date: "2026-12-11T12:00:00Z", montant: 28.74, tpsPayee: 1.25, tvqPayee: 2.49, categorie: "SERVICES", parts: [{ clientId: "c", montant: 25 }] },
+    { date: "2026-11-30T12:00:00Z", montant: 40, categorie: "HEBERGEMENT", parts: [{ clientId: "a", montant: 40 }] },
+  ];
+  const r = rentabilite({ factures, depenses, du: "2026-12-01", au: "2026-12-31" });
+  const a = r.clients.find((c) => c.clientId === "a");
+  const b = r.clients.find((c) => c.clientId === "b");
+  const c = r.clients.find((x) => x.clientId === "c");
+  assert.deepEqual([a.revenus, a.depenses, a.marge, a.factures], [300, 30, 270, 1]);
+  assert.equal(a.taux, 0.9);
+  assert.deepEqual([b.revenus, b.depenses, b.marge], [100, 170, -70]);
+  assert.equal(c.taux, null);
+  assert.deepEqual(r.clients.map((x) => x.clientId), ["a", "c", "b"]);
+  assert.equal(r.nonAttribue, 10);
+  assert.equal(r.totalDepenses, 235);
+  assert.deepEqual(r.totaux, { revenus: 400, depenses: 225, marge: 175, taux: 175 / 400 });
+  assert.equal(r.parCategorie.HEBERGEMENT, 60);
+  assert.equal(a.parCategorie.HEBERGEMENT, 30);
+  // Sans bornes : tout l'historique
+  const tout = rentabilite({ factures, depenses });
+  assert.equal(tout.clients.find((x) => x.clientId === "a").revenus, 600);
+});
+
+test("rentabilité : classement et périodes", () => {
+  assert.equal(etatRentabilite(0.25).code, "RENTABLE");
+  assert.equal(etatRentabilite(0.05).code, "JUSTE");
+  assert.equal(etatRentabilite(-0.1).code, "PERTE");
+  assert.equal(etatRentabilite(null).code, "SANS_REVENU");
+  const p = Object.fromEntries(periodesRentabilite("2027-01-15").map((x) => [x.code, x]));
+  assert.deepEqual([p.mois.du, p.mois.au], ["2027-01-01", "2027-01-31"]);
+  assert.deepEqual([p["mois-passe"].du, p["mois-passe"].au], ["2026-12-01", "2026-12-31"]);
+  assert.deepEqual([p["12-mois"].du, p["12-mois"].au], ["2026-01-16", "2027-01-15"]);
+  assert.deepEqual([p["annee-passee"].du, p.tout.du], ["2026-01-01", null]);
 });
 
 console.log(`\n${reussis} tests réussis`);

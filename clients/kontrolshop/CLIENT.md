@@ -63,3 +63,7 @@ numéros dans Paramètres. Les factures déjà émises ne changent pas.
 4. Comptabilité : date de départ du lien dans Abonnements → Comptabilité.
 5. Un abonnement par client (« client déjà en service » pour ceux déjà
    facturés ailleurs), puis l'entente à faire signer.
+6. Abonnements → Dépenses : chaque facture de fournisseur (Railway, domaine,
+   services en ligne…) avec la part de chaque client — elle va aux comptes à
+   payer et au grand livre ; Abonnements → Rentabilité montre ce que chaque
+   client rapporte, l'état des résultats le portrait global.

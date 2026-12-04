@@ -78,65 +78,66 @@ model User {
   positionsGps         PositionGps[]
   abonnementsPush      AbonnementPush[] // téléphones où il reçoit les notifications
   notifications        Notification[] // avis reçus (cloche 🔔), voir lib/notifications.js
-  notificationsCoupees String[]       @default([]) // types d'avis qu'il a choisi de ne plus recevoir (voir lib/typesNotifications.js)
+  notificationsCoupees String[]             @default([]) // types d'avis qu'il a choisi de ne plus recevoir (voir lib/typesNotifications.js)
   relevesEmploi        ReleveEmploi[] // relevés d'emploi produits à son départ (lib/releveEmploi.js)
 }
 
 // ---------- CLIENTS ----------
 
 model Client {
-  id                String         @id @default(cuid())
-  numero            String?        @unique // numéro séquentiel auto-généré, ex. "CLI-0001"
-  nom               String
-  telephone         String?
-  courriel          String?
-  adresse           String?
-  ville             String?
-  province          String? // code à deux lettres (ex. « QC ») — voir lib/adresse.js
-  codePostal        String?
-  garantieProlongee String? // numéro de contrat de garantie prolongée, si applicable
+  id                     String                  @id @default(cuid())
+  numero                 String?                 @unique // numéro séquentiel auto-généré, ex. "CLI-0001"
+  nom                    String
+  telephone              String?
+  courriel               String?
+  adresse                String?
+  ville                  String?
+  province               String? // code à deux lettres (ex. « QC ») — voir lib/adresse.js
+  codePostal             String?
+  garantieProlongee      String? // numéro de contrat de garantie prolongée, si applicable
   // Désabonné des courriels de promotion (lien au bas de chaque courriel de
   // la section Documents) — exclu des envois groupés. Exigé par la loi
   // canadienne anti-pourriel (LCAP).
-  promotionsRefuseesLe DateTime?
+  promotionsRefuseesLe   DateTime?
   // Portail client (/portail-client/<jeton>, lib/portailClient.js) : lien
   // secret propre au client ; null = aucun accès. Un nouveau lien rend
   // l'ancien inutilisable.
-  jetonPortail      String?        @unique
-  portailCreeLe     DateTime?
-  portailVuLe       DateTime? // dernière visite du client sur son portail
-  vehicules         Vehicule[]
-  bons              BonTravail[]
-  soumissions       Soumission[]
-  rendezVous        RendezVous[]
-  jeuxPneus         JeuPneus[] // pneus entreposés à l'atelier (module Entreposage de pneus, lib/pneus.js)
-  facturesVente     FactureVente[]
-  credits           CreditClient[] // crédit client : trop-payés, remboursements… (lib/creditClient.js)
-  abonnements       Abonnement[] // module Abonnements (lib/abonnements.js)
-  facturesAbonnement FactureAbonnement[]
-  creeLe            DateTime       @default(now())
+  jetonPortail           String?                 @unique
+  portailCreeLe          DateTime?
+  portailVuLe            DateTime? // dernière visite du client sur son portail
+  vehicules              Vehicule[]
+  bons                   BonTravail[]
+  soumissions            Soumission[]
+  rendezVous             RendezVous[]
+  jeuxPneus              JeuPneus[] // pneus entreposés à l'atelier (module Entreposage de pneus, lib/pneus.js)
+  facturesVente          FactureVente[]
+  credits                CreditClient[] // crédit client : trop-payés, remboursements… (lib/creditClient.js)
+  abonnements            Abonnement[] // module Abonnements (lib/abonnements.js)
+  facturesAbonnement     FactureAbonnement[]
+  partsDepenseAbonnement PartDepenseAbonnement[] // sa part des dépenses engagées pour lui (Abonnements → Dépenses)
+  creeLe                 DateTime                @default(now())
 }
 
 // Dossier véhicule d'un client — un client peut en avoir plusieurs. Année,
 // marque, modèle et version sont choisis dans les listes du catalogue
 // (lib/catalogueVehicules.js) ou entrés à la main (« Autre… »).
 model Vehicule {
-  id            String         @id @default(cuid())
-  clientId      String
-  client        Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  annee         Int?
-  marque        String?
-  modele        String?
-  version       String? // niveau de finition (ex. « EX-L », « XLT ») ou autre précision
-  niv           String? // numéro d'identification du véhicule — exactement 17 caractères
-  plaque        String?
-  kilometrage   Int? // dernier kilométrage connu (au dernier bon ou à la dernière mise à jour)
+  id                String         @id @default(cuid())
+  clientId          String
+  client            Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  annee             Int?
+  marque            String?
+  modele            String?
+  version           String? // niveau de finition (ex. « EX-L », « XLT ») ou autre précision
+  niv               String? // numéro d'identification du véhicule — exactement 17 caractères
+  plaque            String?
+  kilometrage       Int? // dernier kilométrage connu (au dernier bon ou à la dernière mise à jour)
   rappelEntretienLe DateTime? // dernier rappel d'entretien envoyé au client pour ce véhicule (lib/rappelsEntretien.js)
-  bons          BonTravail[]
-  soumissions   Soumission[]
-  vehiculeVente VehiculeVente? // si c'est un véhicule à vendre de l'entreprise
-  jeuxPneus     JeuPneus[] // ses jeux de pneus (été, hiver…) gardés à l'atelier
-  creeLe        DateTime       @default(now())
+  bons              BonTravail[]
+  soumissions       Soumission[]
+  vehiculeVente     VehiculeVente? // si c'est un véhicule à vendre de l'entreprise
+  jeuxPneus         JeuPneus[] // ses jeux de pneus (été, hiver…) gardés à l'atelier
+  creeLe            DateTime       @default(now())
 
   @@index([clientId])
   @@index([niv])
@@ -146,26 +147,26 @@ model Vehicule {
 // ---------- BONS DE TRAVAIL ----------
 
 model BonTravail {
-  id                  String         @id @default(cuid())
-  numero              String         @unique
-  statut              String         @default("EN_ATTENTE") // "EN_ATTENTE" | "EN_COURS" | "TERMINE"
+  id                  String            @id @default(cuid())
+  numero              String            @unique
+  statut              String            @default("EN_ATTENTE") // "EN_ATTENTE" | "EN_COURS" | "TERMINE"
   clientId            String
-  client              Client         @relation(fields: [clientId], references: [id])
+  client              Client            @relation(fields: [clientId], references: [id])
   vehiculeId          String? // véhicule du dossier client sur lequel porte le bon, si précisé
-  vehicule            Vehicule?      @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  vehicule            Vehicule?         @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
   kilometrage         Int? // kilométrage du véhicule à l'arrivée — figé sur le bon et la facture, même si celui du véhicule change ensuite
   problemes           Probleme[]
   facture             Facture?
   rendezVous          RendezVous?
-  escompteMontant     Float          @default(0) // ancienne remise en dollars — remplacée par escomptePourcent (voir lib/escompte.js)
-  escomptePourcent    Float          @default(0) // remise manuelle en % du sous-total, appliquée avant taxes
+  escompteMontant     Float             @default(0) // ancienne remise en dollars — remplacée par escomptePourcent (voir lib/escompte.js)
+  escomptePourcent    Float             @default(0) // remise manuelle en % du sous-total, appliquée avant taxes
   escompteRaison      String?
   tauxHoraireOverride Float? // remplace le taux horaire par défaut des Paramètres pour ce bon précis, si fixé
   datePrevue          DateTime? // journée (et heure) où le travail est planifié — celle du rendez-vous si créé depuis le calendrier ; null = date de création
   // Bon interne sur un véhicule à vendre de l'entreprise : facturé sans
   // taxes, et payé en ajoutant son montant au coûtant du véhicule
   vehiculeVenteId     String?
-  vehiculeVente       VehiculeVente? @relation(fields: [vehiculeVenteId], references: [id])
+  vehiculeVente       VehiculeVente?    @relation(fields: [vehiculeVenteId], references: [id])
   depots              DepotClient[] // dépôts encaissés avant la facture (lib/depots.js)
   piecesACommander    PieceACommander[] // pièces trouvées chez un fournisseur, notées à commander
   envois              EnvoiBon[] // envois du bon à des employés précis (Jobs en déplacement)
@@ -189,8 +190,8 @@ model BonTravail {
   // Facture comptoir : vente de pièces ou de services sans véhicule ni
   // main-d'œuvre (pas de poinçon, absent de la vue des mécaniciens). Même
   // fiche et même facture qu'un bon. Voir lib/comptoir.js.
-  comptoir            Boolean        @default(false)
-  creeLe              DateTime       @default(now())
+  comptoir            Boolean           @default(false)
+  creeLe              DateTime          @default(now())
 
   @@index([vehiculeVenteId])
   @@index([statut])
@@ -203,28 +204,28 @@ model BonTravail {
 // résultat collé) et notée à commander pour ce bon. Simple liste de suivi :
 // ne touche ni à l'inventaire ni à la facture.
 model PieceACommander {
-  id          String     @id @default(cuid())
-  bonId       String
-  bon         BonTravail @relation(fields: [bonId], references: [id], onDelete: Cascade)
-  description String
-  numero      String? // numéro de pièce chez le fournisseur
-  fournisseur String? // nom du fournisseur (texte libre, souvent un site de Paramètres → Sites de pièces)
-  prix        Float? // prix unitaire vu chez le fournisseur
-  qte         Int        @default(1)
-  lien        String? // page de la pièce chez le fournisseur
-  commandee   Boolean    @default(false)
+  id              String               @id @default(cuid())
+  bonId           String
+  bon             BonTravail           @relation(fields: [bonId], references: [id], onDelete: Cascade)
+  description     String
+  numero          String? // numéro de pièce chez le fournisseur
+  fournisseur     String? // nom du fournisseur (texte libre, souvent un site de Paramètres → Sites de pièces)
+  prix            Float? // prix unitaire vu chez le fournisseur
+  qte             Int                  @default(1)
+  lien            String? // page de la pièce chez le fournisseur
+  commandee       Boolean              @default(false)
   // « 🛒 Commander » : fiche d'inventaire (trouvée ou créée) et commande
   // fournisseur où la pièce a été ajoutée — la réception et le paiement
   // suivent le circuit des commandes (réception → dépense à payer)
-  pieceId     String?
-  piece       Piece?               @relation(fields: [pieceId], references: [id], onDelete: SetNull)
-  commandeId  String?
-  commande    CommandeFournisseur? @relation(fields: [commandeId], references: [id], onDelete: SetNull)
+  pieceId         String?
+  piece           Piece?               @relation(fields: [pieceId], references: [id], onDelete: SetNull)
+  commandeId      String?
+  commande        CommandeFournisseur? @relation(fields: [commandeId], references: [id], onDelete: SetNull)
   // Ligne ajoutée au bon (B/O) à la commande, sortie du stock à la réception
-  pieceUtiliseeId String?        @unique
-  pieceUtilisee   PieceUtilisee? @relation(fields: [pieceUtiliseeId], references: [id], onDelete: SetNull)
-  creePar     String?
-  creeLe      DateTime   @default(now())
+  pieceUtiliseeId String?              @unique
+  pieceUtilisee   PieceUtilisee?       @relation(fields: [pieceUtiliseeId], references: [id], onDelete: SetNull)
+  creePar         String?
+  creeLe          DateTime             @default(now())
 
   @@index([bonId])
   @@index([pieceId])
@@ -290,38 +291,38 @@ model FactureVente {
 // bon après coup, la facture déjà émise ne change pas rétroactivement.
 
 model Facture {
-  id                 String            @id @default(cuid())
-  bonId              String            @unique
-  bon                BonTravail        @relation(fields: [bonId], references: [id])
-  numero             String            @unique
-  statut             String            @default("IMPAYEE") // "IMPAYEE" | "PAYEE" | "ANNULEE"
-  totalPieces        Float
-  totalMainOeuvre    Float
-  totalAutresRevenus Float             @default(0) // remorquage, alignement, entreposage, autre — lignes de facturation manuelle
-  totalMaterielAtelier Float           @default(0) // heures facturées × taux du profil (lib/materielAtelier.js), 0 si non activé
-  escompteApplique   Float             @default(0)
-  totalFacture       Float
-  tauxHoraireUtilise Float
-  heuresFacturees    Float
-  tpsMontant         Float             @default(0)
-  tvqMontant         Float             @default(0)
-  totalAvecTaxes     Float             @default(0)
-  dateEmission       DateTime          @default(now())
-  datePaiement       DateTime?
-  modePaiement       String? // "COMPTANT" | "CARTE_DEBIT" | "CARTE_CREDIT" | "VIREMENT" | "INTERAC" | "CHEQUE" | "AUTRE" — rempli seulement une fois payée
-  compteTresorerieId String? // compte où l'encaissement a été déposé, rempli seulement une fois payée
-  compteTresorerie   CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id])
-  referenceVersement String? // numéro de chèque ou de transaction, optionnel — même champ que Depense
+  id                   String            @id @default(cuid())
+  bonId                String            @unique
+  bon                  BonTravail        @relation(fields: [bonId], references: [id])
+  numero               String            @unique
+  statut               String            @default("IMPAYEE") // "IMPAYEE" | "PAYEE" | "ANNULEE"
+  totalPieces          Float
+  totalMainOeuvre      Float
+  totalAutresRevenus   Float             @default(0) // remorquage, alignement, entreposage, autre — lignes de facturation manuelle
+  totalMaterielAtelier Float             @default(0) // heures facturées × taux du profil (lib/materielAtelier.js), 0 si non activé
+  escompteApplique     Float             @default(0)
+  totalFacture         Float
+  tauxHoraireUtilise   Float
+  heuresFacturees      Float
+  tpsMontant           Float             @default(0)
+  tvqMontant           Float             @default(0)
+  totalAvecTaxes       Float             @default(0)
+  dateEmission         DateTime          @default(now())
+  datePaiement         DateTime?
+  modePaiement         String? // "COMPTANT" | "CARTE_DEBIT" | "CARTE_CREDIT" | "VIREMENT" | "INTERAC" | "CHEQUE" | "AUTRE" — rempli seulement une fois payée
+  compteTresorerieId   String? // compte où l'encaissement a été déposé, rempli seulement une fois payée
+  compteTresorerie     CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id])
+  referenceVersement   String? // numéro de chèque ou de transaction, optionnel — même champ que Depense
   // Somme des paiements reçus (PaiementFacture) — solde dû = totalAvecTaxes − montantPaye.
   // La facture reste "IMPAYEE" tant qu'il reste un solde, et passe à "PAYEE" quand il tombe à 0.
   // Les champs modePaiement / compteTresorerieId / referenceVersement ci-dessus résument
   // alors les paiements (modePaiement "MULTIPLE" s'ils ont été faits de plusieurs façons).
-  montantPaye        Float             @default(0)
-  paiements          PaiementFacture[]
+  montantPaye          Float             @default(0)
+  paiements            PaiementFacture[]
   // Lien secret de la page publique de paiement en ligne (/payer/<jeton>,
   // lib/paiementEnLigne.js), créé au premier besoin
-  jetonPaiement      String?           @unique
-  creditsTropPaye    CreditClient[] // excédents de paiement gardés en crédit client (lib/creditClient.js)
+  jetonPaiement        String?           @unique
+  creditsTropPaye      CreditClient[] // excédents de paiement gardés en crédit client (lib/creditClient.js)
 
   @@index([statut])
   @@index([dateEmission])
@@ -333,9 +334,9 @@ model Facture {
 // virement, le solde par chèque plus tard…). Chaque paiement a sa propre
 // écriture comptable FACTURE_PAYEE (débit trésorerie / crédit comptes clients).
 model PaiementFacture {
-  id                 String           @id @default(cuid())
+  id                 String            @id @default(cuid())
   factureId          String
-  facture            Facture          @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  facture            Facture           @relation(fields: [factureId], references: [id], onDelete: Cascade)
   montant            Float
   modePaiement       String? // mêmes valeurs que Facture.modePaiement (lib/modesPaiement.js) ; "CREDIT_CLIENT" = crédit client appliqué
   // Compte où l'argent est entré — vide pour un crédit client appliqué
@@ -343,10 +344,10 @@ model PaiementFacture {
   compteTresorerieId String?
   compteTresorerie   CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id], onDelete: Restrict)
   reference          String? // numéro de chèque ou de transaction, optionnel
-  datePaiement       DateTime         @default(now())
+  datePaiement       DateTime          @default(now())
   ecritureId         String? // écriture FACTURE_PAYEE de ce paiement — vide si la comptabilité est désactivée ou la période verrouillée
   creePar            String?
-  creeLe             DateTime         @default(now())
+  creeLe             DateTime          @default(now())
   depot              DepotClient? // rempli quand ce paiement est un dépôt appliqué à la facture
   creditClient       CreditClient? // rempli quand ce paiement est du crédit client appliqué
 
@@ -423,16 +424,16 @@ model CreditClient {
 }
 
 model Probleme {
-  id                  String          @id @default(cuid())
+  id                  String            @id @default(cuid())
   description         String
   notes               String? // explication des travaux faits — imprimée sous la tâche sur la facture si remplie
-  categorieRevenu     String          @default("MAIN_OEUVRE") // "MAIN_OEUVRE" | "ALIGNEMENT" | "REMORQUAGE" | "ENTREPOSAGE" | "AUTRE"
+  categorieRevenu     String            @default("MAIN_OEUVRE") // "MAIN_OEUVRE" | "ALIGNEMENT" | "REMORQUAGE" | "ENTREPOSAGE" | "AUTRE"
   // Facturation manuelle — utilisée seulement quand categorieRevenu != MAIN_OEUVRE
   // (ces postes ne se facturent pas au client sur les heures poinçonnées ;
   // le poinçon reste actif pour la paie, mais le montant facturé vient d'ici)
   factureDescription  String?
   facturePrixUnitaire Float?
-  factureQte          Float?          @default(1)
+  factureQte          Float?            @default(1)
   // Coût de main-d'œuvre fixé à la création (soumission facturée, profil
   // soumissionCoutMainOeuvre : heures estimées × coûtant horaire), compté
   // dans la rentabilité de la facture en plus des heures poinçonnées. Vide :
@@ -449,17 +450,17 @@ model Probleme {
   // elle est défectueuse (coûtant 0, rien en stock). retourFacture : numéro
   // de la facture d'origine, figé pour l'affichage.
   retourDeProblemeId  String?
-  retourDe            Probleme?       @relation("RetoursHorsInventaire", fields: [retourDeProblemeId], references: [id], onDelete: NoAction)
-  retours             Probleme[]      @relation("RetoursHorsInventaire")
+  retourDe            Probleme?         @relation("RetoursHorsInventaire", fields: [retourDeProblemeId], references: [id], onDelete: NoAction)
+  retours             Probleme[]        @relation("RetoursHorsInventaire")
   retourFacture       String?
-  defectueuse         Boolean         @default(false)
+  defectueuse         Boolean           @default(false)
   retourPieceId       String?
-  retourPiece         Piece?          @relation("RetoursHorsInventaire", fields: [retourPieceId], references: [id], onDelete: NoAction)
+  retourPiece         Piece?            @relation("RetoursHorsInventaire", fields: [retourPieceId], references: [id], onDelete: NoAction)
   // Place de la tâche sur le bon (lib/ordreTaches.js), refaite à la main
   // depuis la fiche du bon ; vide : ordre de création, après les autres
   ordre               Int?
   bonId               String
-  bon                 BonTravail      @relation(fields: [bonId], references: [id], onDelete: Cascade)
+  bon                 BonTravail        @relation(fields: [bonId], references: [id], onDelete: Cascade)
   photos              Photo[]
   pieces              PieceUtilisee[]
   entreesTemps        EntreeTemps[]
@@ -720,44 +721,44 @@ model RefusTextos {
 // ---------- INVENTAIRE (miroir synchronisé avec QuickBooks) ----------
 
 model Piece {
-  id            String                @id @default(cuid())
-  nom           String
-  numero        String                @unique
-  codeBarre     String?               @unique // code UPC/EAN imprimé par le fabricant — scanner la boîte d'origine trouve la pièce
-  autresNumeros String[]              @default([]) // autres numéros (UGS, anciens numéros…) qui pointent vers cette pièce en recherche et au scan
-  qte           Float                 @default(0) // au dixième près pour une pièce vendue en fraction (fraction), sinon entier — lib/quantites.js
-  qteMin        Int                   @default(0)
-  qteMax        Int? // seuil de réapprovisionnement suggéré — informatif seulement
-  emplacement   String? // ex. "A-03-02", texte libre
-  prix          Float // prix de vente (facturé au client)
-  coutant       Float                 @default(0) // coût moyen pondéré, payé au fournisseur — pour le coût des marchandises vendues
-  categorie     String                @default("PIECE") // pour répartir les revenus, voir CategorieInventaire
-  fournisseurId String? // fournisseur habituel, optionnel
-  fournisseur   Fournisseur?          @relation(fields: [fournisseurId], references: [id])
-  qbId          String? // référence article QuickBooks
-  syncLe        DateTime              @default(now())
-  actif         Boolean               @default(true) // "désactiver" = plus utilisée : retirée des choix, historique conservé
-  utilisee      PieceUtilisee[]
-  lignesDepense LigneDepense[] // réceptions de stock liées à des factures fournisseur
-  mouvements    MouvementInventaire[]
-  historique    HistoriquePiece[]
-  fournisseurs  PieceFournisseur[] // numéro et prix de la même pièce chez chaque fournisseur
-  lignesCommande LigneCommandeFournisseur[]
-  piecesACommander PieceACommander[] // lignes « à commander » de bons commandées sous cette fiche
-  piecesEstimees PieceEstimee[] // lignes de soumissions qui proposent cette pièce (rien n'est réservé)
-  retoursHorsInventaire Probleme[] @relation("RetoursHorsInventaire") // pièces hors inventaire rapportées et mises sur cette fiche (lib/retours.js)
+  id                    String                     @id @default(cuid())
+  nom                   String
+  numero                String                     @unique
+  codeBarre             String?                    @unique // code UPC/EAN imprimé par le fabricant — scanner la boîte d'origine trouve la pièce
+  autresNumeros         String[]                   @default([]) // autres numéros (UGS, anciens numéros…) qui pointent vers cette pièce en recherche et au scan
+  qte                   Float                      @default(0) // au dixième près pour une pièce vendue en fraction (fraction), sinon entier — lib/quantites.js
+  qteMin                Int                        @default(0)
+  qteMax                Int? // seuil de réapprovisionnement suggéré — informatif seulement
+  emplacement           String? // ex. "A-03-02", texte libre
+  prix                  Float // prix de vente (facturé au client)
+  coutant               Float                      @default(0) // coût moyen pondéré, payé au fournisseur — pour le coût des marchandises vendues
+  categorie             String                     @default("PIECE") // pour répartir les revenus, voir CategorieInventaire
+  fournisseurId         String? // fournisseur habituel, optionnel
+  fournisseur           Fournisseur?               @relation(fields: [fournisseurId], references: [id])
+  qbId                  String? // référence article QuickBooks
+  syncLe                DateTime                   @default(now())
+  actif                 Boolean                    @default(true) // "désactiver" = plus utilisée : retirée des choix, historique conservé
+  utilisee              PieceUtilisee[]
+  lignesDepense         LigneDepense[] // réceptions de stock liées à des factures fournisseur
+  mouvements            MouvementInventaire[]
+  historique            HistoriquePiece[]
+  fournisseurs          PieceFournisseur[] // numéro et prix de la même pièce chez chaque fournisseur
+  lignesCommande        LigneCommandeFournisseur[]
+  piecesACommander      PieceACommander[] // lignes « à commander » de bons commandées sous cette fiche
+  piecesEstimees        PieceEstimee[] // lignes de soumissions qui proposent cette pièce (rien n'est réservé)
+  retoursHorsInventaire Probleme[]                 @relation("RetoursHorsInventaire") // pièces hors inventaire rapportées et mises sur cette fiche (lib/retours.js)
   // Kit (ex. « Changement d'huile ») : article facturé à son prix, sans stock
   // propre (qte reste à 0). L'ajouter à un bon sort ses pièces du stock ; sa
   // main-d'œuvre est comprise dans son prix. Voir lib/kits.js.
-  estKit        Boolean               @default(false)
+  estKit                Boolean                    @default(false)
   // Se vend en fraction : quantités au dixième (½ tube de graisse, 4,5 L
   // d'huile) sur les bons, soumissions, kits, retours et ajustements — le
   // stock suit (11,5). Les commandes aux fournisseurs restent en entiers.
   // Faux : nombres entiers seulement. Voir lib/quantites.js.
-  fraction      Boolean               @default(false)
-  composantsKit ComposantKit[]        @relation("ComposantsDuKit")
-  dansKits      ComposantKit[]        @relation("PieceDansKit") // kits qui contiennent cette pièce
-  photo         PhotoPiece? // photo de référence de la pièce, sur sa fiche (lib/photoPiece.js)
+  fraction              Boolean                    @default(false)
+  composantsKit         ComposantKit[]             @relation("ComposantsDuKit")
+  dansKits              ComposantKit[]             @relation("PieceDansKit") // kits qui contiennent cette pièce
+  photo                 PhotoPiece? // photo de référence de la pièce, sur sa fiche (lib/photoPiece.js)
 
   @@index([fournisseurId])
 }
@@ -856,19 +857,19 @@ model PieceFournisseur {
 // partielle) crée une dépense fournisseur à payer et entre le stock au coût
 // réel de la facture (coût moyen pondéré).
 model CommandeFournisseur {
-  id            String                     @id @default(cuid())
-  numero        String                     @unique // "CMD-001"
-  fournisseurId String
-  fournisseur   Fournisseur                @relation(fields: [fournisseurId], references: [id])
-  statut        String                     @default("BROUILLON") // "BROUILLON" | "ENVOYEE" | "RECUE_PARTIELLE" | "RECUE" | "ANNULEE"
-  note          String?
-  dateEnvoi     DateTime?
-  lignes        LigneCommandeFournisseur[]
-  depenses      Depense[] // une par réception
+  id               String                     @id @default(cuid())
+  numero           String                     @unique // "CMD-001"
+  fournisseurId    String
+  fournisseur      Fournisseur                @relation(fields: [fournisseurId], references: [id])
+  statut           String                     @default("BROUILLON") // "BROUILLON" | "ENVOYEE" | "RECUE_PARTIELLE" | "RECUE" | "ANNULEE"
+  note             String?
+  dateEnvoi        DateTime?
+  lignes           LigneCommandeFournisseur[]
+  depenses         Depense[] // une par réception
   piecesACommander PieceACommander[] // pièces à commander de bons mises dans cette commande
-  sessionsPanier SessionPanier[]
-  creePar       String?
-  creeLe        DateTime                   @default(now())
+  sessionsPanier   SessionPanier[]
+  creePar          String?
+  creeLe           DateTime                   @default(now())
 
   @@index([fournisseurId])
 }
@@ -927,35 +928,35 @@ model LigneCommandeFournisseur {
 }
 
 model PieceUtilisee {
-  id         String   @id @default(cuid())
-  problemeId String
-  probleme   Probleme @relation(fields: [problemeId], references: [id], onDelete: Cascade)
-  pieceId    String
-  piece      Piece    @relation(fields: [pieceId], references: [id])
-  qte        Float // au dixième pour une pièce vendue en fraction (lib/quantites.js)
-  prix       Float // prix figé au moment de l'ajout (historique de facturation)
-  coutant    Float? // coût unitaire figé à la sortie du stock — base du coût des pièces vendues (vide = lignes antérieures, coût actuel de la pièce)
+  id            String           @id @default(cuid())
+  problemeId    String
+  probleme      Probleme         @relation(fields: [problemeId], references: [id], onDelete: Cascade)
+  pieceId       String
+  piece         Piece            @relation(fields: [pieceId], references: [id])
+  qte           Float // au dixième pour une pièce vendue en fraction (lib/quantites.js)
+  prix          Float // prix figé au moment de l'ajout (historique de facturation)
+  coutant       Float? // coût unitaire figé à la sortie du stock — base du coût des pièces vendues (vide = lignes antérieures, coût actuel de la pièce)
   // B/O : pièce commandée chez le fournisseur, pas encore reçue. Elle compte
   // déjà dans le total du bon, mais n'est pas sortie du stock (coûtant vide) ;
   // elle en sort à la réception de la commande, et le bon ne se facture pas
   // avant. Voir PieceACommander.
-  bo         Boolean  @default(false)
-  aCommander PieceACommander?
+  bo            Boolean          @default(false)
+  aCommander    PieceACommander?
   // Ligne d'un kit (piece.estKit) : son contenu figé à l'ajout, pour remettre
   // en stock exactement ce qui en est sorti. { composants: [{ pieceId, nom,
   // qte (par kit), coutant (unitaire figé) }], heures (par kit) }. coutant de
   // la ligne = coût des pièces d'un kit (la main-d'œuvre n'est pas du stock).
-  kit        Json?
+  kit           Json?
   // Retour de pièce (lib/retours.js) : ligne en quantité négative qui reprend
   // une ligne vendue sur une facture précédente du même client (retourDeId),
   // à son prix payé et à son coûtant. retourFacture : numéro de cette facture,
   // figé pour l'affichage. defectueuse : la pièce ne revient pas en stock
   // (garantie, retour au fournisseur) et son coût n'est pas renversé.
   retourDeId    String?
-  retourDe      PieceUtilisee?  @relation("RetoursPiece", fields: [retourDeId], references: [id], onDelete: NoAction)
-  retours       PieceUtilisee[] @relation("RetoursPiece")
+  retourDe      PieceUtilisee?   @relation("RetoursPiece", fields: [retourDeId], references: [id], onDelete: NoAction)
+  retours       PieceUtilisee[]  @relation("RetoursPiece")
   retourFacture String?
-  defectueuse   Boolean         @default(false)
+  defectueuse   Boolean          @default(false)
 
   @@index([problemeId])
   @@index([pieceId])
@@ -1003,37 +1004,37 @@ model HistoriquePiece {
 // ---------- SOUMISSIONS (estimés avant travaux) ----------
 
 model Soumission {
-  id              String            @id @default(cuid())
-  numero          String            @unique
-  clientId        String?
-  client          Client?           @relation(fields: [clientId], references: [id])
-  clientNom       String
-  clientTelephone String?
+  id               String            @id @default(cuid())
+  numero           String            @unique
+  clientId         String?
+  client           Client?           @relation(fields: [clientId], references: [id])
+  clientNom        String
+  clientTelephone  String?
   // Adresse d'un nouveau client (sans dossier) — versée à son dossier si la
   // soumission devient un bon. Client lié : l'adresse vient de son dossier.
   clientAdresse    String?
   clientVille      String?
   clientProvince   String? // code à deux lettres (ex. « QC »)
   clientCodePostal String?
-  vehiculeInfo    String? // libellé affiché : "2019 Honda Civic" (texte libre sur les anciennes soumissions)
-  vehiculeId      String? // véhicule choisi dans le dossier du client
-  vehicule        Vehicule?         @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
-  vehiculeDetails Json? // { annee, marque, modele, version, niv, plaque, kilometrage } d'un nouveau véhicule — versé au dossier du client quand la soumission devient un bon
-  statut          String            @default("EN_ATTENTE") // "EN_ATTENTE" | "ACCEPTEE" | "FACTUREE" (profil soumissionFacturerDirect)
-  bonId           String?           @unique // rempli une fois transformée en vrai bon de commande
-  taches          TacheSoumission[]
-  depots          DepotClient[] // dépôts encaissés sur la soumission (lib/depots.js)
-  creeLe          DateTime          @default(now())
+  vehiculeInfo     String? // libellé affiché : "2019 Honda Civic" (texte libre sur les anciennes soumissions)
+  vehiculeId       String? // véhicule choisi dans le dossier du client
+  vehicule         Vehicule?         @relation(fields: [vehiculeId], references: [id], onDelete: SetNull)
+  vehiculeDetails  Json? // { annee, marque, modele, version, niv, plaque, kilometrage } d'un nouveau véhicule — versé au dossier du client quand la soumission devient un bon
+  statut           String            @default("EN_ATTENTE") // "EN_ATTENTE" | "ACCEPTEE" | "FACTUREE" (profil soumissionFacturerDirect)
+  bonId            String?           @unique // rempli une fois transformée en vrai bon de commande
+  taches           TacheSoumission[]
+  depots           DepotClient[] // dépôts encaissés sur la soumission (lib/depots.js)
+  creeLe           DateTime          @default(now())
   // Approbation en ligne par le client (lib/approbationSoumission.js) : lien
   // secret de la page publique, puis sa réponse. La réponse ne change pas le
   // statut : c'est l'atelier qui transforme ensuite la soumission en bon.
-  jetonClient     String?           @unique
-  envoyeeLe       DateTime? // dernier envoi du lien par courriel
-  reponseClient   String? // "APPROUVEE" | "REFUSEE" — vide tant que le client n'a pas répondu
-  reponseLe       DateTime?
-  signataireNom   String? // nom entré par le client en signant
-  signatureClient String? // image PNG de la signature (data URL)
-  noteClient      String? // message laissé par le client avec sa réponse
+  jetonClient      String?           @unique
+  envoyeeLe        DateTime? // dernier envoi du lien par courriel
+  reponseClient    String? // "APPROUVEE" | "REFUSEE" — vide tant que le client n'a pas répondu
+  reponseLe        DateTime?
+  signataireNom    String? // nom entré par le client en signant
+  signatureClient  String? // image PNG de la signature (data URL)
+  noteClient       String? // message laissé par le client avec sa réponse
 
   @@index([statut])
   @@index([clientId])
@@ -1072,9 +1073,9 @@ model PieceEstimee {
 // ---------- RENDEZ-VOUS ----------
 
 model RendezVous {
-  id               String      @id @default(cuid())
+  id               String              @id @default(cuid())
   clientId         String?
-  client           Client?     @relation(fields: [clientId], references: [id])
+  client           Client?             @relation(fields: [clientId], references: [id])
   clientNom        String
   clientTelephone  String?
   clientCourriel   String? // coordonnées reçues du site de réservation — copiées dans la fiche client à la conversion en bon
@@ -1085,18 +1086,18 @@ model RendezVous {
   vehiculeDetails  Json? // { annee, marque, modele, version, niv, plaque } envoyés par le site de réservation — deviennent un véhicule du dossier client à la conversion en bon
   note             String? // ex: rendez-vous d'affaire sans lien avec un service au véhicule
   date             DateTime // date et heure du rendez-vous
-  dureeMinutes     Int         @default(60)
+  dureeMinutes     Int                 @default(60)
   motif            String
-  taches           String[]    @default([]) // tâches à effectuer demandées sur le site de réservation — une ligne du bon chacune à la conversion
-  pieceJointe      Boolean     @default(false) // le client a joint un fichier sur le site de réservation
-  piecesJointes    String[]    @default([]) // noms des fichiers joints, si le site les envoie
+  taches           String[]            @default([]) // tâches à effectuer demandées sur le site de réservation — une ligne du bon chacune à la conversion
+  pieceJointe      Boolean             @default(false) // le client a joint un fichier sur le site de réservation
+  piecesJointes    String[]            @default([]) // noms des fichiers joints, si le site les envoie
   fichiers         FichierRendezVous[] // les fichiers eux-mêmes, quand le site les transmet
-  statut           String      @default("CONFIRME") // "CONFIRME" | "ANNULE" | "COMPLETE"
-  bonId            String?     @unique // rempli si transformé en bon de travail
-  bon              BonTravail? @relation(fields: [bonId], references: [id])
-  referenceExterne String?     @unique // référence du site de réservation en ligne, si applicable
-  source           String      @default("LOCAL") // "LOCAL" (entré au calendrier) | "WEB" (site de réservation) | "BON" (créé avec un bon de travail)
-  creeLe           DateTime    @default(now())
+  statut           String              @default("CONFIRME") // "CONFIRME" | "ANNULE" | "COMPLETE"
+  bonId            String?             @unique // rempli si transformé en bon de travail
+  bon              BonTravail?         @relation(fields: [bonId], references: [id])
+  referenceExterne String?             @unique // référence du site de réservation en ligne, si applicable
+  source           String              @default("LOCAL") // "LOCAL" (entré au calendrier) | "WEB" (site de réservation) | "BON" (créé avec un bon de travail)
+  creeLe           DateTime            @default(now())
 
   @@index([date])
   @@index([clientId])
@@ -1169,23 +1170,23 @@ model Compte {
 // écritures ; ce modèle sert seulement à regrouper/afficher les comptes réels
 // (caisse, banque, cartes) et leur solde relevé manuellement.
 model CompteTresorerie {
-  id             String                  @id @default(cuid())
-  nom            String // ex : "Caisse principale" — distinct du nom du Compte GL
-  categorie      String // "CAISSE" | "BANQUE" | "CARTE_CREDIT"
-  compteId       String                  @unique
-  compte         Compte                  @relation(fields: [compteId], references: [id])
-  soldeReleve    Float                   @default(0) // dernier solde connu selon la banque/relevé, entré manuellement
-  soldeReleveLe  DateTime?
-  ordre          Int                     @default(0)
-  actif          Boolean                 @default(true)
-  creeLe         DateTime                @default(now())
-  factures       Facture[]
-  paiementsFactures PaiementFacture[]
-  depotsClients  DepotClient[]
-  creditsClients CreditClient[]
-  facturesVente  FactureVente[]
-  depenses       Depense[]
-  rapprochements RapprochementBancaire[]
+  id                    String                  @id @default(cuid())
+  nom                   String // ex : "Caisse principale" — distinct du nom du Compte GL
+  categorie             String // "CAISSE" | "BANQUE" | "CARTE_CREDIT"
+  compteId              String                  @unique
+  compte                Compte                  @relation(fields: [compteId], references: [id])
+  soldeReleve           Float                   @default(0) // dernier solde connu selon la banque/relevé, entré manuellement
+  soldeReleveLe         DateTime?
+  ordre                 Int                     @default(0)
+  actif                 Boolean                 @default(true)
+  creeLe                DateTime                @default(now())
+  factures              Facture[]
+  paiementsFactures     PaiementFacture[]
+  depotsClients         DepotClient[]
+  creditsClients        CreditClient[]
+  facturesVente         FactureVente[]
+  depenses              Depense[]
+  rapprochements        RapprochementBancaire[]
   transactionsBancaires TransactionBancaire[]
   importsBancaires      ImportBancaire[]
 }
@@ -1209,19 +1210,19 @@ model EcritureComptable {
 }
 
 model LigneEcriture {
-  id          String            @id @default(cuid())
-  ecritureId  String
-  ecriture    EcritureComptable @relation(fields: [ecritureId], references: [id], onDelete: Cascade)
-  compteId    String
-  compte      Compte            @relation(fields: [compteId], references: [id])
-  debit       Float             @default(0)
-  credit      Float             @default(0)
-  description String?
-  rapproche   Boolean           @default(false) // coché lors d'une conciliation bancaire
-  rapprochementId String? // conciliation enregistrée qui a verrouillé cette ligne — vide tant qu'elle est encore modifiable
-  rapprochement   RapprochementBancaire? @relation(fields: [rapprochementId], references: [id])
+  id                    String                 @id @default(cuid())
+  ecritureId            String
+  ecriture              EcritureComptable      @relation(fields: [ecritureId], references: [id], onDelete: Cascade)
+  compteId              String
+  compte                Compte                 @relation(fields: [compteId], references: [id])
+  debit                 Float                  @default(0)
+  credit                Float                  @default(0)
+  description           String?
+  rapproche             Boolean                @default(false) // coché lors d'une conciliation bancaire
+  rapprochementId       String? // conciliation enregistrée qui a verrouillé cette ligne — vide tant qu'elle est encore modifiable
+  rapprochement         RapprochementBancaire? @relation(fields: [rapprochementId], references: [id])
   transactionBancaireId String? // transaction du relevé bancaire à laquelle la ligne est associée (voir TransactionBancaire)
-  transactionBancaire   TransactionBancaire? @relation(fields: [transactionBancaireId], references: [id], onDelete: SetNull)
+  transactionBancaire   TransactionBancaire?   @relation(fields: [transactionBancaireId], references: [id], onDelete: SetNull)
 
   @@index([rapprochementId])
   @@index([ecritureId])
@@ -1364,46 +1365,46 @@ model LotPaie {
 }
 
 model Paie {
-  id                 String    @id @default(cuid())
-  employeId          String
-  employe            User      @relation(fields: [employeId], references: [id])
-  lotId              String?
-  lot                LotPaie?  @relation(fields: [lotId], references: [id])
-  periodeDebut       DateTime
-  periodeFin         DateTime
-  heuresTravaillees  Float     @default(0) // heures régulières payées (sans les heures supplémentaires)
-  heuresHorodateur   Float? // total réellement poinçonné, informatif seulement — heuresTravaillees peut différer (horaire d'ouverture par défaut, ou ajusté manuellement)
-  heuresSupplementaires Float  @default(0) // heures au-delà de 40 dans une semaine, payées à taux et demi (lib/heuresPaie.js) — en plus de heuresTravaillees
-  indemniteFeries    Float     @default(0) // indemnité des jours fériés de la période, en dollars, comprise dans salaireBrut
-  boni               Float     @default(0) // prime/extra ajouté au brut, imposé par la méthode des gratifications
-  salaireBrut        Float
-  rrqEmploye         Float     @default(0) // cotisation de base + 1re supplémentaire
-  rrq2Employe        Float     @default(0) // 2e cotisation supplémentaire au RRQ (gains entre le MGA et le MSGA) — T4 case 17A, RL-1 case B.B
-  rqapEmploye        Float     @default(0)
-  aeEmploye          Float     @default(0)
-  impotFederal       Float     @default(0)
-  impotQuebec        Float     @default(0)
-  totalDeductions    Float     @default(0)
-  salaireNet         Float
-  rrqEmployeur       Float     @default(0)
-  rrq2Employeur      Float     @default(0) // même montant que rrq2Employe
-  rqapEmployeur      Float     @default(0)
-  retenuesDeductibles Float    @default(0) // cotisations à un REER ou à un régime de retraite retenues sur cette paie : réduisent le revenu imposable, comprises dans totalDeductions
-  retenuesApresImpot Float     @default(0) // autres retenues propres à l'employé (assurance collective…), comprises dans totalDeductions
-  retenuesDetail     Json? // détail des deux totaux ci-dessus, tel qu'appliqué : [{ libelle, type, montant }] — voir lib/retenuesPaie.js
-  aeEmployeur        Float     @default(0)
-  fssEmployeur       Float     @default(0) // cotisation de l'employeur au Fonds des services de santé
-  cntEmployeur       Float     @default(0) // cotisation de l'employeur relative aux normes du travail
-  cnesstEmployeur    Float     @default(0) // prime de l'employeur à la CNESST, au taux réglé (0 si non réglé)
-  vacancesAccumulees Float     @default(0) // % du brut accumulé en vacances cette paie-ci
-  typePaie           String    @default("REGULIERE") // "REGULIERE" | "VACANCES" — une paie de vacances puise dans le solde accumulé au lieu d'en créer
-  vacancesForfaitaire Boolean  @default(false) // paie de vacances versée EN PLUS du salaire (sans congé pris) : imposée comme un paiement forfaitaire (lib/paie.js) ; sinon elle remplace le salaire de la période
-  statut             String    @default("BROUILLON") // "BROUILLON" | "VERSEE" | "CORRIGEE"
-  corrigeeParId      String? // pointe vers la nouvelle paie qui remplace celle-ci
-  dateVersement      DateTime?
-  modePaiement       String? // "CHEQUE" | "VIREMENT" — comment l'employé a été payé
-  referencePaiement  String? // numéro du chèque ou du virement, selon modePaiement
-  creeLe             DateTime  @default(now())
+  id                    String    @id @default(cuid())
+  employeId             String
+  employe               User      @relation(fields: [employeId], references: [id])
+  lotId                 String?
+  lot                   LotPaie?  @relation(fields: [lotId], references: [id])
+  periodeDebut          DateTime
+  periodeFin            DateTime
+  heuresTravaillees     Float     @default(0) // heures régulières payées (sans les heures supplémentaires)
+  heuresHorodateur      Float? // total réellement poinçonné, informatif seulement — heuresTravaillees peut différer (horaire d'ouverture par défaut, ou ajusté manuellement)
+  heuresSupplementaires Float     @default(0) // heures au-delà de 40 dans une semaine, payées à taux et demi (lib/heuresPaie.js) — en plus de heuresTravaillees
+  indemniteFeries       Float     @default(0) // indemnité des jours fériés de la période, en dollars, comprise dans salaireBrut
+  boni                  Float     @default(0) // prime/extra ajouté au brut, imposé par la méthode des gratifications
+  salaireBrut           Float
+  rrqEmploye            Float     @default(0) // cotisation de base + 1re supplémentaire
+  rrq2Employe           Float     @default(0) // 2e cotisation supplémentaire au RRQ (gains entre le MGA et le MSGA) — T4 case 17A, RL-1 case B.B
+  rqapEmploye           Float     @default(0)
+  aeEmploye             Float     @default(0)
+  impotFederal          Float     @default(0)
+  impotQuebec           Float     @default(0)
+  totalDeductions       Float     @default(0)
+  salaireNet            Float
+  rrqEmployeur          Float     @default(0)
+  rrq2Employeur         Float     @default(0) // même montant que rrq2Employe
+  rqapEmployeur         Float     @default(0)
+  retenuesDeductibles   Float     @default(0) // cotisations à un REER ou à un régime de retraite retenues sur cette paie : réduisent le revenu imposable, comprises dans totalDeductions
+  retenuesApresImpot    Float     @default(0) // autres retenues propres à l'employé (assurance collective…), comprises dans totalDeductions
+  retenuesDetail        Json? // détail des deux totaux ci-dessus, tel qu'appliqué : [{ libelle, type, montant }] — voir lib/retenuesPaie.js
+  aeEmployeur           Float     @default(0)
+  fssEmployeur          Float     @default(0) // cotisation de l'employeur au Fonds des services de santé
+  cntEmployeur          Float     @default(0) // cotisation de l'employeur relative aux normes du travail
+  cnesstEmployeur       Float     @default(0) // prime de l'employeur à la CNESST, au taux réglé (0 si non réglé)
+  vacancesAccumulees    Float     @default(0) // % du brut accumulé en vacances cette paie-ci
+  typePaie              String    @default("REGULIERE") // "REGULIERE" | "VACANCES" — une paie de vacances puise dans le solde accumulé au lieu d'en créer
+  vacancesForfaitaire   Boolean   @default(false) // paie de vacances versée EN PLUS du salaire (sans congé pris) : imposée comme un paiement forfaitaire (lib/paie.js) ; sinon elle remplace le salaire de la période
+  statut                String    @default("BROUILLON") // "BROUILLON" | "VERSEE" | "CORRIGEE"
+  corrigeeParId         String? // pointe vers la nouvelle paie qui remplace celle-ci
+  dateVersement         DateTime?
+  modePaiement          String? // "CHEQUE" | "VIREMENT" — comment l'employé a été payé
+  referencePaiement     String? // numéro du chèque ou du virement, selon modePaiement
+  creeLe                DateTime  @default(now())
 
   @@index([employeId])
   @@index([lotId])
@@ -1573,69 +1574,70 @@ model RegleBancaire {
 // ---------- COMPTES À PAYER ----------
 
 model Fournisseur {
-  id           String    @id @default(cuid())
-  numero       String?   @unique // numéro séquentiel auto-généré, ex. "FOUR-0001"
-  nom          String
-  telephone    String?
-  courriel     String?
-  adresse      String?
-  ville        String?
-  province     String? // code à deux lettres (ex. « QC ») — voir lib/adresse.js
-  codePostal   String?
-  actif        Boolean   @default(true)
-  partstechId  Int?      @unique // ancien lien PartsTech, remplacé par LienFournisseurExterne (gardé pour les installations en retard)
-  liensExternes LienFournisseurExterne[] // ses correspondances chez les sources de pièces (lib/paniersFournisseurs.js)
-  depenses     Depense[]
-  piecesDefaut Piece[] // articles d'inventaire dont c'est le fournisseur habituel
-  pieces       PieceFournisseur[]
-  catalogue    ArticleCatalogue[] // sa liste de prix importée (lib/catalogueFournisseur.js)
-  importsCatalogue ImportCatalogue[]
-  commandes    CommandeFournisseur[]
-  reglesBancaires RegleBancaire[] // classements appris des transactions bancaires
-  travauxCopro    TravailCopro[] // bons de travail de la copropriété confiés à ce fournisseur
-  depensesImmo    DepenseImmo[] // dépenses d'un immeuble (Immobilier relié à la comptabilité)
-  reparationsImmo ReparationImmo[] // réparations confiées à cet entrepreneur (Immobilier)
-  entretiensCopro EntretienCopro[] // entretiens préventifs et inspections dont il est chargé
-  creeLe       DateTime  @default(now())
+  id                 String                   @id @default(cuid())
+  numero             String?                  @unique // numéro séquentiel auto-généré, ex. "FOUR-0001"
+  nom                String
+  telephone          String?
+  courriel           String?
+  adresse            String?
+  ville              String?
+  province           String? // code à deux lettres (ex. « QC ») — voir lib/adresse.js
+  codePostal         String?
+  actif              Boolean                  @default(true)
+  partstechId        Int?                     @unique // ancien lien PartsTech, remplacé par LienFournisseurExterne (gardé pour les installations en retard)
+  liensExternes      LienFournisseurExterne[] // ses correspondances chez les sources de pièces (lib/paniersFournisseurs.js)
+  depenses           Depense[]
+  piecesDefaut       Piece[] // articles d'inventaire dont c'est le fournisseur habituel
+  pieces             PieceFournisseur[]
+  catalogue          ArticleCatalogue[] // sa liste de prix importée (lib/catalogueFournisseur.js)
+  importsCatalogue   ImportCatalogue[]
+  commandes          CommandeFournisseur[]
+  reglesBancaires    RegleBancaire[] // classements appris des transactions bancaires
+  travauxCopro       TravailCopro[] // bons de travail de la copropriété confiés à ce fournisseur
+  depensesImmo       DepenseImmo[] // dépenses d'un immeuble (Immobilier relié à la comptabilité)
+  depensesAbonnement DepenseAbonnement[] // dépenses engagées pour des clients des abonnements
+  reparationsImmo    ReparationImmo[] // réparations confiées à cet entrepreneur (Immobilier)
+  entretiensCopro    EntretienCopro[] // entretiens préventifs et inspections dont il est chargé
+  creeLe             DateTime                 @default(now())
 }
 
 // Postes de dépenses — chacun relié à un compte du plan comptable,
 // extensible comme les catégories d'inventaire (ex : Loyer, Assurances…)
 model CategorieDepense {
-  id                  String         @id @default(cuid())
-  code                String         @unique
+  id                  String          @id @default(cuid())
+  code                String          @unique
   nom                 String
   compteDepenseNumero String
-  actif               Boolean        @default(true)
+  actif               Boolean         @default(true)
   lignesDepense       LigneDepense[]
   reglesBancaires     RegleBancaire[]
 }
 
 model Depense {
-  id                 String            @id @default(cuid())
-  fournisseurId      String
-  fournisseur        Fournisseur       @relation(fields: [fournisseurId], references: [id])
-  lignes             LigneDepense[] // fractionnement par poste — ex. un même fournisseur facture pneus + papeterie
-  description        String
-  montant            Float // montant total, taxes incluses (ce qui est vraiment dû au fournisseur) — dérivé de la somme des lignes + taxes
-  tpsPayee           Float             @default(0) // récupérable — réduit la TPS nette à remettre
-  tvqPayee           Float             @default(0) // récupérable — réduit la TVQ nette à remettre
-  dateFacture        DateTime
-  dateEcheance       DateTime?
-  statut             String            @default("IMPAYEE") // "IMPAYEE" | "PAYEE"
-  datePaiement       DateTime?
-  referenceVersement String? // numéro de chèque ou de transaction
-  modePaiement       String? // "COMPTANT" | "CARTE_DEBIT" | "CARTE_CREDIT" | "VIREMENT" | "INTERAC" | "CHEQUE" | "AUTRE" — rempli seulement une fois payée
-  compteTresorerieId String? // compte d'où le paiement est sorti, rempli seulement une fois payée
-  compteTresorerie   CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id])
+  id                    String               @id @default(cuid())
+  fournisseurId         String
+  fournisseur           Fournisseur          @relation(fields: [fournisseurId], references: [id])
+  lignes                LigneDepense[] // fractionnement par poste — ex. un même fournisseur facture pneus + papeterie
+  description           String
+  montant               Float // montant total, taxes incluses (ce qui est vraiment dû au fournisseur) — dérivé de la somme des lignes + taxes
+  tpsPayee              Float                @default(0) // récupérable — réduit la TPS nette à remettre
+  tvqPayee              Float                @default(0) // récupérable — réduit la TVQ nette à remettre
+  dateFacture           DateTime
+  dateEcheance          DateTime?
+  statut                String               @default("IMPAYEE") // "IMPAYEE" | "PAYEE"
+  datePaiement          DateTime?
+  referenceVersement    String? // numéro de chèque ou de transaction
+  modePaiement          String? // "COMPTANT" | "CARTE_DEBIT" | "CARTE_CREDIT" | "VIREMENT" | "INTERAC" | "CHEQUE" | "AUTRE" — rempli seulement une fois payée
+  compteTresorerieId    String? // compte d'où le paiement est sorti, rempli seulement une fois payée
+  compteTresorerie      CompteTresorerie?    @relation(fields: [compteTresorerieId], references: [id])
   commandeFournisseurId String? // réception d'une commande fournisseur, si la dépense en vient
   commandeFournisseur   CommandeFournisseur? @relation(fields: [commandeFournisseurId], references: [id], onDelete: SetNull)
   // Facture créée par l'Immobilier relié à la comptabilité (lib/immobilierCompta.js) :
   // "IMMO_DEPENSE" (DepenseImmo) ou "IMMO_REPARATION" (ReparationImmo) et son id.
   // Elle se modifie dans l'Immobilier ; ici, seulement le paiement.
-  origine            String?
-  origineId          String?
-  creeLe             DateTime          @default(now())
+  origine               String?
+  origineId             String?
+  creeLe                DateTime             @default(now())
 
   @@index([statut])
   @@index([fournisseurId])
@@ -1706,16 +1708,16 @@ model ModeleDocument {
 // Historique des courriels envoyés depuis la section Documents : une ligne
 // par envoi (une lettre seule, ou un envoi groupé à plusieurs clients)
 model EnvoiCourrielDocument {
-  id           String   @id @default(cuid())
-  creeLe       DateTime @default(now())
-  envoyePar    String // nom de la personne connectée
-  modeleNom    String
-  destinataire String // "EMPLOYE" | "CLIENT"
-  groupe       Boolean  @default(false)
-  sujet        String // pour un envoi groupé : avec ses {champs}
-  texte        String // la lettre envoyée ; pour un envoi groupé : le texte avec ses {champs}
-  nbEnvoyes    Int
-  nbEchecs     Int
+  id            String   @id @default(cuid())
+  creeLe        DateTime @default(now())
+  envoyePar     String // nom de la personne connectée
+  modeleNom     String
+  destinataire  String // "EMPLOYE" | "CLIENT"
+  groupe        Boolean  @default(false)
+  sujet         String // pour un envoi groupé : avec ses {champs}
+  texte         String // la lettre envoyée ; pour un envoi groupé : le texte avec ses {champs}
+  nbEnvoyes     Int
+  nbEchecs      Int
   // [{ nom, a, erreur? }] — erreur présente seulement pour un échec
   destinataires Json
 
@@ -1889,8 +1891,8 @@ model NotificationCedulee {
 // en ligne. Voir lib/elevage.js. Poids en kg, prix en $/kg avant taxes.
 
 model Bete {
-  id               String      @id @default(cuid())
-  numero           String      @unique // "BT-001"
+  id               String            @id @default(cuid())
+  numero           String            @unique // "BT-001"
   identifiant      String? // boucle d'oreille ATQ en service : 15 chiffres, unique au troupeau (lib/elevage.js)
   boucles          BoucleBete[] // boucles remplacées
   deplacements     DeplacementBete[]
@@ -1899,21 +1901,21 @@ model Bete {
   genetique        String? // "FULLBLOOD" | "PUREBRED" | "CROISE"
   pourcentageWagyu Float?
   dateNaissance    DateTime?
-  origine          String      @default("NEE_ICI") // "NEE_ICI" | "ACHETEE"
+  origine          String            @default("NEE_ICI") // "NEE_ICI" | "ACHETEE"
   dateAcquisition  DateTime?
   provenance       String? // éleveur d'origine, encan…
-  coutAcquisition  Float       @default(0) // prix payé si achetée, avant taxes
+  coutAcquisition  Float             @default(0) // prix payé si achetée, avant taxes
   mereId           String?
-  mere             Bete?       @relation("MereVeaux", fields: [mereId], references: [id], onDelete: SetNull)
-  veaux            Bete[]      @relation("MereVeaux")
+  mere             Bete?             @relation("MereVeaux", fields: [mereId], references: [id], onDelete: SetNull)
+  veaux            Bete[]            @relation("MereVeaux")
   pere             String? // taureau hors troupeau ou semence (IA), texte libre — sert quand pereId est vide
   pereId           String? // taureau du troupeau
-  pereBete         Bete?       @relation("PereVeaux", fields: [pereId], references: [id], onDelete: SetNull)
-  veauxPere        Bete[]      @relation("PereVeaux")
-  saillies         Saillie[]   @relation("SailliesFemelle")
-  sailliesTaureau  Saillie[]   @relation("SailliesTaureau")
-  saillieOrigine   Saillie?    @relation("SaillieVeau") // la saillie dont elle est née
-  statut           String      @default("ACTIVE") // "ACTIVE" | "ABATTUE" | "VENDUE" (sur pied) | "MORTE"
+  pereBete         Bete?             @relation("PereVeaux", fields: [pereId], references: [id], onDelete: SetNull)
+  veauxPere        Bete[]            @relation("PereVeaux")
+  saillies         Saillie[]         @relation("SailliesFemelle")
+  sailliesTaureau  Saillie[]         @relation("SailliesTaureau")
+  saillieOrigine   Saillie?          @relation("SaillieVeau") // la saillie dont elle est née
+  statut           String            @default("ACTIVE") // "ACTIVE" | "ABATTUE" | "VENDUE" (sur pied) | "MORTE"
   dateSortie       DateTime? // abattage, vente sur pied ou mort
   prixVente        Float? // vente sur pied, avant taxes
   notes            String?
@@ -1922,7 +1924,7 @@ model Bete {
   soins            SoinBete[]
   abattage         Abattage?
   creePar          String?
-  creeLe           DateTime    @default(now())
+  creeLe           DateTime          @default(now())
 
   @@index([mereId])
   @@index([pereId])
@@ -1931,16 +1933,16 @@ model Bete {
 // Boucle d'oreille remplacée (perdue, illisible…) : l'ancienne reste au
 // dossier de la bête, la nouvelle devient Bete.identifiant
 model BoucleBete {
-  id            String   @id @default(cuid())
-  beteId        String
-  bete          Bete     @relation(fields: [beteId], references: [id], onDelete: Cascade)
-  numero        String // l'ancienne boucle
-  remplaceePar  String // la boucle posée à sa place
-  retireeLe     DateTime
-  raison        String // "PERDUE" | "ILLISIBLE" | "ERREUR" | "AUTRE"
-  note          String?
-  creePar       String?
-  creeLe        DateTime @default(now())
+  id           String   @id @default(cuid())
+  beteId       String
+  bete         Bete     @relation(fields: [beteId], references: [id], onDelete: Cascade)
+  numero       String // l'ancienne boucle
+  remplaceePar String // la boucle posée à sa place
+  retireeLe    DateTime
+  raison       String // "PERDUE" | "ILLISIBLE" | "ERREUR" | "AUTRE"
+  note         String?
+  creePar      String?
+  creeLe       DateTime @default(now())
 
   @@index([beteId])
 }
@@ -2218,9 +2220,9 @@ model ProprieteCopro {
 // Occupants et locataires d'une unité (passés et actuels) : les personnes
 // qui habitent sous son toit, autres que le copropriétaire
 model OccupantCopro {
-  id        String     @id @default(cuid())
-  uniteId   String
-  unite     UniteCopro @relation(fields: [uniteId], references: [id], onDelete: Cascade)
+  id                  String     @id @default(cuid())
+  uniteId             String
+  unite               UniteCopro @relation(fields: [uniteId], references: [id], onDelete: Cascade)
   type                String     @default("LOCATAIRE") // "PROPRIETAIRE" (occupant) | "LOCATAIRE" | "OCCUPANT"
   nom                 String
   relation            String? // lien avec le propriétaire : conjoint, enfant, parent…
@@ -2260,17 +2262,17 @@ model EspaceCopro {
 
 // Budget annuel adopté : réparti entre les unités selon leur quote-part
 model BudgetCopro {
-  id                 String    @id @default(cuid())
+  id                 String         @id @default(cuid())
   batimentId         String? // budget d'un bâtiment, réparti selon les quotes-parts de ses unités (100 % par bâtiment) ; vide : budget de la copropriété entière (lib/coproprieteCalculs.js, budgetsDuGroupe)
   batiment           BatimentCopro? @relation(fields: [batimentId], references: [id], onDelete: Cascade)
   annee              Int // année où commence l'exercice — un budget par exercice et par bâtiment
-  moisDebut          Int       @default(1) // 1 = janvier
-  chargesCourantes   Float     @default(0) // dépenses d'opération
-  fondsPrevoyance    Float     @default(0) // contribution au fonds de prévoyance
-  fondsAutoAssurance Float     @default(0) // contribution au fonds d'autoassurance
+  moisDebut          Int            @default(1) // 1 = janvier
+  chargesCourantes   Float          @default(0) // dépenses d'opération
+  fondsPrevoyance    Float          @default(0) // contribution au fonds de prévoyance
+  fondsAutoAssurance Float          @default(0) // contribution au fonds d'autoassurance
   adopteLe           DateTime?
   notes              String?
-  creeLe             DateTime  @default(now())
+  creeLe             DateTime       @default(now())
 
   @@unique([batimentId, annee])
 }
@@ -2343,39 +2345,39 @@ model DemandeCopro {
 
 // Bon de travail : réparation ou entretien confié à un fournisseur
 model TravailCopro {
-  id            String              @id @default(cuid())
-  numero        String              @unique // « TR-001 »
-  titre         String
-  description   String?
-  categorie     String?
-  priorite      String              @default("NORMALE")
-  statut        String              @default("A_PLANIFIER") // "A_PLANIFIER" | "PLANIFIE" | "EN_COURS" | "TERMINE" | "ANNULE"
-  demandeId     String?
-  demande       DemandeCopro?       @relation(fields: [demandeId], references: [id], onDelete: SetNull)
-  entretienId   String? // entretien préventif / inspection qui l'a fait naître
-  entretien     EntretienCopro?     @relation(fields: [entretienId], references: [id], onDelete: SetNull)
-  batimentId    String?
-  batiment      BatimentCopro?      @relation(fields: [batimentId], references: [id], onDelete: SetNull)
-  uniteId       String?
-  unite         UniteCopro?         @relation(fields: [uniteId], references: [id], onDelete: SetNull)
-  emplacement   String?
-  fournisseurId String?
-  fournisseur   Fournisseur?        @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
-  datePrevue    DateTime?
-  dateFin       DateTime?
-  coutEstime    Float?
-  coutReel      Float?
-  numeroFacture String?
-  garantieFin   DateTime?
+  id              String              @id @default(cuid())
+  numero          String              @unique // « TR-001 »
+  titre           String
+  description     String?
+  categorie       String?
+  priorite        String              @default("NORMALE")
+  statut          String              @default("A_PLANIFIER") // "A_PLANIFIER" | "PLANIFIE" | "EN_COURS" | "TERMINE" | "ANNULE"
+  demandeId       String?
+  demande         DemandeCopro?       @relation(fields: [demandeId], references: [id], onDelete: SetNull)
+  entretienId     String? // entretien préventif / inspection qui l'a fait naître
+  entretien       EntretienCopro?     @relation(fields: [entretienId], references: [id], onDelete: SetNull)
+  batimentId      String?
+  batiment        BatimentCopro?      @relation(fields: [batimentId], references: [id], onDelete: SetNull)
+  uniteId         String?
+  unite           UniteCopro?         @relation(fields: [uniteId], references: [id], onDelete: SetNull)
+  emplacement     String?
+  fournisseurId   String?
+  fournisseur     Fournisseur?        @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  datePrevue      DateTime?
+  dateFin         DateTime?
+  coutEstime      Float?
+  coutReel        Float?
+  numeroFacture   String?
+  garantieFin     DateTime?
   // Travaux payés par le fonds de prévoyance (réparations majeures, remplacement
   // des parties communes) plutôt que par les charges courantes ; la facture va
   // alors à ce poste quand la Copropriété est reliée à la comptabilité
-  fondsPrevoyance Boolean           @default(false)
-  notes         String?
-  suivis        SuiviTravailCopro[]
-  fichiers      FichierCopro[]
-  creePar       String?
-  creeLe        DateTime            @default(now())
+  fondsPrevoyance Boolean             @default(false)
+  notes           String?
+  suivis          SuiviTravailCopro[]
+  fichiers        FichierCopro[]
+  creePar         String?
+  creeLe          DateTime            @default(now())
 
   @@index([statut])
   @@index([demandeId])
@@ -2522,52 +2524,52 @@ model PhotoBatiment {
 
 // Logement, local commercial, stationnement ou rangement loué
 model LogementImmo {
-  id          String           @id @default(cuid())
-  immeubleId  String
-  immeuble    ImmeubleImmo     @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
-  numero      String // « 1 », « 201 », « Local A »
-  type        String           @default("LOGEMENT") // "LOGEMENT" | "COMMERCIAL" | "STATIONNEMENT" | "RANGEMENT" | "AUTRE"
-  pieces      String? // « 4 ½ »
-  etage       String?
-  superficie  Float? // pi²
-  loyerVise   Float? // loyer demandé à la prochaine location
+  id               String           @id @default(cuid())
+  immeubleId       String
+  immeuble         ImmeubleImmo     @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
+  numero           String // « 1 », « 201 », « Local A »
+  type             String           @default("LOGEMENT") // "LOGEMENT" | "COMMERCIAL" | "STATIONNEMENT" | "RANGEMENT" | "AUTRE"
+  pieces           String? // « 4 ½ »
+  etage            String?
+  superficie       Float? // pi²
+  loyerVise        Float? // loyer demandé à la prochaine location
   // Relevé 31 : numéro du logement que Revenu Québec détermine (case A,
   // le même d'une année à l'autre) et adresse civique propre au logement
   // quand elle diffère de celle de l'immeuble (plex : « 314 rue Champlain »)
   numeroLogementRq String?
   adresseCivique   String?
-  notes       String?
-  baux        BailImmo[]
-  reparations ReparationImmo[]
-  documents   DocumentImmo[]
-  creeLe      DateTime         @default(now())
+  notes            String?
+  baux             BailImmo[]
+  reparations      ReparationImmo[]
+  documents        DocumentImmo[]
+  creeLe           DateTime         @default(now())
 
   @@unique([immeubleId, numero])
 }
 
 model LocataireImmo {
-  id             String           @id @default(cuid())
-  nom            String
-  courriel       String?
-  telephone      String?
-  telephone2     String?
-  contactUrgence String?
+  id                  String           @id @default(cuid())
+  nom                 String
+  courriel            String?
+  telephone           String?
+  telephone2          String?
+  contactUrgence      String?
   // Adresse actuelle (section A du bail) : n° et rue, app., municipalité, code postal
-  adresse        String?
-  appartement    String?
-  ville          String?
-  province       String?
-  codePostal     String?
+  adresse             String?
+  appartement         String?
+  ville               String?
+  province            String?
+  codePostal          String?
   // Portail du locataire (/portail-locataire/<jeton>) : lien secret, null = aucun accès
-  jetonPortail        String?   @unique
+  jetonPortail        String?          @unique
   dernierAccesPortail DateTime?
-  avisCourriel        Boolean   @default(true) // reçoit par courriel le suivi de ses demandes
-  notes          String?
-  baux           BailImmo[]
-  reparations    ReparationImmo[]
-  documents      DocumentImmo[]
-  signatures     SignatureImmo[]
-  creeLe         DateTime         @default(now())
+  avisCourriel        Boolean          @default(true) // reçoit par courriel le suivi de ses demandes
+  notes               String?
+  baux                BailImmo[]
+  reparations         ReparationImmo[]
+  documents           DocumentImmo[]
+  signatures          SignatureImmo[]
+  creeLe              DateTime         @default(now())
 }
 
 // Bail d'un logement : un ou plusieurs locataires (colocataires). En cours
@@ -2575,59 +2577,59 @@ model LocataireImmo {
 // un nouveau bail (le précédent passe à TERMINE) : l'historique des loyers
 // reste lisible.
 model BailImmo {
-  id            String          @id @default(cuid())
-  logementId    String
-  logement      LogementImmo    @relation(fields: [logementId], references: [id], onDelete: Cascade)
-  locataires    LocataireImmo[]
-  dateDebut     DateTime
-  dateFin       DateTime?
-  loyer         Float // loyer mensuel
-  jourPaiement  Int             @default(1)
-  services      String? // codes séparés par des virgules (SERVICES_BAIL)
-  statut        String          @default("ACTIF") // "ACTIF" | "TERMINE" | "RESILIE"
-  nouveauLoyer  Float? // loyer proposé au renouvellement
-  avisEnvoyeLe  DateTime? // avis de modification envoyé au locataire
-  reponseAvis   String? // "ACCEPTE" | "REFUSE" | "QUITTE" (réponse du locataire)
-  terminaisonLe DateTime? // date réelle de départ (fin anticipée, résiliation)
+  id                                String          @id @default(cuid())
+  logementId                        String
+  logement                          LogementImmo    @relation(fields: [logementId], references: [id], onDelete: Cascade)
+  locataires                        LocataireImmo[]
+  dateDebut                         DateTime
+  dateFin                           DateTime?
+  loyer                             Float // loyer mensuel
+  jourPaiement                      Int             @default(1)
+  services                          String? // codes séparés par des virgules (SERVICES_BAIL)
+  statut                            String          @default("ACTIF") // "ACTIF" | "TERMINE" | "RESILIE"
+  nouveauLoyer                      Float? // loyer proposé au renouvellement
+  avisEnvoyeLe                      DateTime? // avis de modification envoyé au locataire
+  reponseAvis                       String? // "ACCEPTE" | "REFUSE" | "QUITTE" (réponse du locataire)
+  terminaisonLe                     DateTime? // date réelle de départ (fin anticipée, résiliation)
   // Réponse à l'avis signée en ligne (portail ou lien de signature) : qui,
   // quand, sa signature (image PNG) et l'adresse IP — la preuve de la réponse
-  reponseAvisLe        DateTime?
-  reponseAvisPar       String?
-  reponseAvisSignature String?
-  reponseAvisIp        String?
+  reponseAvisLe                     DateTime?
+  reponseAvisPar                    String?
+  reponseAvisSignature              String?
+  reponseAvisIp                     String?
   // Mentions du bail (sections du formulaire du TAL), pour le bail complet
   // généré (lib/pdfImmobilier.js) — toutes facultatives
-  accessoires             String? // B : stationnement, casier, remise, usage du terrain…
+  accessoires                       String? // B : stationnement, casier, remise, usage du terrain…
   // B : stationnement extérieur et intérieur — nombre de places et emplacement(s)
   stationnementExterieur            Int?
   stationnementExterieurEmplacement String?
   stationnementInterieur            Int?
   stationnementInterieurEmplacement String?
-  usageMixte              Boolean   @default(false) // B : logement aussi utilisé pour un usage professionnel ou commercial
-  modePaiement            String? // D : MODES_PAIEMENT
-  lieuPaiement            String? // D : où payer, si autre que virement
-  chequesPostdates        Boolean   @default(false) // D : le locataire accepte de remettre des chèques postdatés
-  premierPaiementLe       DateTime? // D : date du premier paiement (loyer au prorata, s'il y a lieu)
-  chauffage               String? // E : CHAUFFAGES (mode de chauffage du logement)
-  animaux                 String? // E : ANIMAUX
-  fumeur                  String? // E : FUMEUR
-  assuranceResponsabilite Boolean   @default(false) // E : assurance responsabilité civile exigée du locataire
-  reglementRemisLe        DateTime? // E : règlement de l'immeuble remis au locataire avant la conclusion du bail
-  travauxPromis           String? // E : travaux et réparations que le locateur s'engage à faire (et quand)
-  conditions              String? // E : autres services, conditions et restrictions (texte remis au locataire)
-  immeubleNeuf            Boolean   @default(false) // F : immeuble prêt pour l'habitation depuis 5 ans ou moins
-  hausseMaximaleF         String? // F : hausse maximale annuelle de loyer pendant ces 5 ans
-  loyerAncien             Float? // G : loyer le plus bas payé au cours des 12 mois précédant le début du bail
-  loyerAncienNote         String? // G : précision (logement non loué dans les 12 mois, services différents…)
-  caution                 String? // caution (garant) : nom et coordonnées
-  notes         String?
-  charges       ChargeImmo[]
-  paiements     PaiementImmo[]
-  documents     DocumentImmo[]
-  releves31     Releve31Immo[]
-  envois        EnvoiImmo[]
-  etatsLieux    EtatLieuxImmo[]
-  creeLe        DateTime        @default(now())
+  usageMixte                        Boolean         @default(false) // B : logement aussi utilisé pour un usage professionnel ou commercial
+  modePaiement                      String? // D : MODES_PAIEMENT
+  lieuPaiement                      String? // D : où payer, si autre que virement
+  chequesPostdates                  Boolean         @default(false) // D : le locataire accepte de remettre des chèques postdatés
+  premierPaiementLe                 DateTime? // D : date du premier paiement (loyer au prorata, s'il y a lieu)
+  chauffage                         String? // E : CHAUFFAGES (mode de chauffage du logement)
+  animaux                           String? // E : ANIMAUX
+  fumeur                            String? // E : FUMEUR
+  assuranceResponsabilite           Boolean         @default(false) // E : assurance responsabilité civile exigée du locataire
+  reglementRemisLe                  DateTime? // E : règlement de l'immeuble remis au locataire avant la conclusion du bail
+  travauxPromis                     String? // E : travaux et réparations que le locateur s'engage à faire (et quand)
+  conditions                        String? // E : autres services, conditions et restrictions (texte remis au locataire)
+  immeubleNeuf                      Boolean         @default(false) // F : immeuble prêt pour l'habitation depuis 5 ans ou moins
+  hausseMaximaleF                   String? // F : hausse maximale annuelle de loyer pendant ces 5 ans
+  loyerAncien                       Float? // G : loyer le plus bas payé au cours des 12 mois précédant le début du bail
+  loyerAncienNote                   String? // G : précision (logement non loué dans les 12 mois, services différents…)
+  caution                           String? // caution (garant) : nom et coordonnées
+  notes                             String?
+  charges                           ChargeImmo[]
+  paiements                         PaiementImmo[]
+  documents                         DocumentImmo[]
+  releves31                         Releve31Immo[]
+  envois                            EnvoiImmo[]
+  etatsLieux                        EtatLieuxImmo[]
+  creeLe                            DateTime        @default(now())
 
   @@index([logementId])
   @@index([statut])
@@ -2669,20 +2671,20 @@ model PaiementImmo {
 // Dépense d'un immeuble (taxes, assurance, intérêts, énergie…) — les
 // réparations comptent à part, par leur coût réel
 model DepenseImmo {
-  id          String       @id @default(cuid())
-  immeubleId  String
-  immeuble    ImmeubleImmo @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
-  date        DateTime
-  categorie   String // voir CATEGORIES_DEPENSE
-  description String?
-  montant     Float
-  payeA       String? // à qui (texte libre ; nom du fournisseur quand il est choisi)
+  id            String       @id @default(cuid())
+  immeubleId    String
+  immeuble      ImmeubleImmo @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
+  date          DateTime
+  categorie     String // voir CATEGORIES_DEPENSE
+  description   String?
+  montant       Float
+  payeA         String? // à qui (texte libre ; nom du fournisseur quand il est choisi)
   // Fournisseur des comptes à payer, quand l'Immobilier est relié à la comptabilité
   fournisseurId String?
   fournisseur   Fournisseur? @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
-  reference   String?
-  creePar     String?
-  creeLe      DateTime     @default(now())
+  reference     String?
+  creePar       String?
+  creeLe        DateTime     @default(now())
 
   @@index([immeubleId, date])
 }
@@ -2704,8 +2706,8 @@ model ReparationImmo {
   locataireId           String? // locataire qui l'a signalée
   locataire             LocataireImmo? @relation(fields: [locataireId], references: [id], onDelete: SetNull)
   signalePar            String?
-  source       String         @default("INTERNE") // "INTERNE" | "PORTAIL" (demande du locataire)
-  reponse      String? // message au locataire, affiché dans son portail
+  source                String         @default("INTERNE") // "INTERNE" | "PORTAIL" (demande du locataire)
+  reponse               String? // message au locataire, affiché dans son portail
   entrepreneur          String? // texte libre (nom du fournisseur quand il est choisi)
   // Fournisseur des comptes à payer, quand l'Immobilier est relié à la comptabilité
   fournisseurId         String?
@@ -2736,38 +2738,38 @@ model ReparationImmo {
 
 // Bail signé, avis, état des lieux, police d'assurance, compte de taxes…
 model DocumentImmo {
-  id          String         @id @default(cuid())
-  titre       String
-  categorie   String
-  date        DateTime?
-  expireLe    DateTime? // assurance, contrat : rappel au tableau de bord
-  description String?
-  visibleLocataire Boolean     @default(false) // montré dans le portail des locataires concernés
-  immeubleId  String?
-  immeuble    ImmeubleImmo?  @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
-  logementId  String?
-  logement    LogementImmo?  @relation(fields: [logementId], references: [id], onDelete: SetNull)
-  bailId      String?
-  bail        BailImmo?      @relation(fields: [bailId], references: [id], onDelete: SetNull)
-  locataireId String?
-  locataire   LocataireImmo? @relation(fields: [locataireId], references: [id], onDelete: SetNull)
-  nom         String
-  typeMime    String
-  taille      Int
-  donnees     Bytes
-  creePar     String?
-  creeLe      DateTime       @default(now())
+  id               String          @id @default(cuid())
+  titre            String
+  categorie        String
+  date             DateTime?
+  expireLe         DateTime? // assurance, contrat : rappel au tableau de bord
+  description      String?
+  visibleLocataire Boolean         @default(false) // montré dans le portail des locataires concernés
+  immeubleId       String?
+  immeuble         ImmeubleImmo?   @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
+  logementId       String?
+  logement         LogementImmo?   @relation(fields: [logementId], references: [id], onDelete: SetNull)
+  bailId           String?
+  bail             BailImmo?       @relation(fields: [bailId], references: [id], onDelete: SetNull)
+  locataireId      String?
+  locataire        LocataireImmo?  @relation(fields: [locataireId], references: [id], onDelete: SetNull)
+  nom              String
+  typeMime         String
+  taille           Int
+  donnees          Bytes
+  creePar          String?
+  creeLe           DateTime        @default(now())
   // Document généré par l'appli : son type (TYPES_DOCUMENTS_GENERES) et un
   // instantané des données qui l'ont produit — pour le reproduire à
   // l'identique avec les signatures dans leurs cases (lib/signatureImmo.js)
-  genre          String?
-  instantane     Json?
+  genre            String?
+  instantane       Json?
   // Signature électronique : une fois toutes les signatures reçues, la
   // version signée (document + certificat de signature) et sa date
-  signatures     SignatureImmo[]
-  donneesSignees Bytes?
-  signeLe        DateTime?
-  empreinteSignee String? // SHA-256 de la version signée (donneesSignees), calculée à sa production
+  signatures       SignatureImmo[]
+  donneesSignees   Bytes?
+  signeLe          DateTime?
+  empreinteSignee  String? // SHA-256 de la version signée (donneesSignees), calculée à sa production
 
   @@index([categorie])
   @@index([immeubleId])
@@ -2801,32 +2803,32 @@ model Releve31Immo {
 // il lit le document, puis signe (ou refuse). L'empreinte SHA-256 du
 // document au moment de la demande prouve ce qui a été signé.
 model SignatureImmo {
-  id            String         @id @default(cuid())
-  documentId    String
-  document      DocumentImmo   @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  role          String         @default("LOCATAIRE") // "LOCATAIRE" | "LOCATEUR"
-  locataireId   String?
-  locataire     LocataireImmo? @relation(fields: [locataireId], references: [id], onDelete: SetNull)
-  nom           String // nom du signataire attendu
-  courriel      String?
-  jeton         String         @unique
-  ordre         Int            @default(0)
-  statut        String         @default("EN_ATTENTE") // "EN_ATTENTE" | "SIGNE" | "REFUSE" | "ANNULE"
-  empreinte     String // SHA-256 du document présenté
-  message       String? // mot du locateur joint à la demande
-  demandeLe     DateTime       @default(now())
-  envoyeLe      DateTime? // dernier envoi du lien par courriel
-  relances      Int            @default(0)
-  vuLe          DateTime? // première ouverture du lien
-  reponduLe     DateTime?
-  signataireNom String? // nom entré en signant
-  signature     String? // image PNG de la signature (data URL)
-  reponseAvis   String? // avis de modification : ACCEPTE | REFUSE | QUITTE
+  id              String         @id @default(cuid())
+  documentId      String
+  document        DocumentImmo   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  role            String         @default("LOCATAIRE") // "LOCATAIRE" | "LOCATEUR"
+  locataireId     String?
+  locataire       LocataireImmo? @relation(fields: [locataireId], references: [id], onDelete: SetNull)
+  nom             String // nom du signataire attendu
+  courriel        String?
+  jeton           String         @unique
+  ordre           Int            @default(0)
+  statut          String         @default("EN_ATTENTE") // "EN_ATTENTE" | "SIGNE" | "REFUSE" | "ANNULE"
+  empreinte       String // SHA-256 du document présenté
+  message         String? // mot du locateur joint à la demande
+  demandeLe       DateTime       @default(now())
+  envoyeLe        DateTime? // dernier envoi du lien par courriel
+  relances        Int            @default(0)
+  vuLe            DateTime? // première ouverture du lien
+  reponduLe       DateTime?
+  signataireNom   String? // nom entré en signant
+  signature       String? // image PNG de la signature (data URL)
+  reponseAvis     String? // avis de modification : ACCEPTE | REFUSE | QUITTE
   reglementRecuLe DateTime? // bail : le locataire atteste en signant avoir reçu le règlement de l'immeuble
-  note          String? // message laissé avec la réponse
-  ip            String?
-  navigateur    String?
-  creePar       String?
+  note            String? // message laissé avec la réponse
+  ip              String?
+  navigateur      String?
+  creePar         String?
 
   @@index([documentId])
   @@index([locataireId, statut])
@@ -3141,4 +3143,47 @@ model EntenteAbonnement {
   creeLe          DateTime   @default(now())
 
   @@index([abonnementId])
+}
+
+// Dépense engagée pour des clients des abonnements (hébergement, services en
+// ligne, nom de domaine, sous-traitance…) : une facture du fournisseur,
+// répartie entre un ou plusieurs clients (PartDepenseAbonnement) — ce qui
+// n'est pas réparti reste aux frais généraux. Avec le lien comptable
+// (lib/abonnementsCompta.js), elle va aux comptes à payer (Depense.origine
+// « ABO_DEPENSE ») ; elle se modifie ici, seul son paiement se fait là.
+model DepenseAbonnement {
+  id            String                  @id @default(cuid())
+  date          DateTime // date de la facture du fournisseur (midi UTC)
+  categorie     String // CATEGORIES_DEPENSE_ABO (lib/abonnementsCalculs.js)
+  description   String
+  montant       Float // total de la facture, taxes comprises
+  // TPS et TVQ récupérables (seulement si l'entreprise est inscrite aux
+  // taxes, réglage « taxes » du module) : le coût réparti entre les clients
+  // est le montant moins ces taxes ; sinon elles restent dans le coût
+  tpsPayee      Float                   @default(0)
+  tvqPayee      Float                   @default(0)
+  fournisseurId String?
+  fournisseur   Fournisseur?            @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  payeA         String? // nom du fournisseur (gardé si sa fiche disparaît)
+  reference     String? // numéro de la facture du fournisseur
+  note          String?
+  parts         PartDepenseAbonnement[]
+  creePar       String?
+  creeLe        DateTime                @default(now())
+
+  @@index([date])
+  @@index([fournisseurId])
+}
+
+// Part d'une dépense attribuée à un client
+model PartDepenseAbonnement {
+  id        String            @id @default(cuid())
+  depenseId String
+  depense   DepenseAbonnement @relation(fields: [depenseId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    Client            @relation(fields: [clientId], references: [id])
+  montant   Float
+
+  @@index([depenseId])
+  @@index([clientId])
 }

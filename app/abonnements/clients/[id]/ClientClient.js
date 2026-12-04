@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../../components/BandeauSection";
-import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode } from "@/lib/abonnementsCalculs";
+import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode, rentabilite, etatRentabilite, pourcent } from "@/lib/abonnementsCalculs";
+import { ListeDepenses, NouvelleDepense } from "../../depenses/composants";
 import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique } from "../../ui";
 
-export default function ClientClient({ client: c, aujourdhui }) {
+export default function ClientClient({ client: c, depenses, contexte, aujourdhui }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const actifs = c.abonnements.filter((a) => a.statut === "ACTIF");
@@ -16,6 +17,10 @@ export default function ClientClient({ client: c, aujourdhui }) {
   const retard = ouvertes.filter((f) => joursRetard(f, aujourdhui) > 0);
   const annee = aujourdhui.slice(0, 4);
   const factureAnnee = c.facturesAbonnement.filter((f) => f.statut !== "ANNULEE" && jourISO(f.dateEmission).startsWith(annee)).reduce((t, f) => t + f.total, 0);
+  // Rentabilité de l'année : ses factures moins sa part des dépenses
+  const r = rentabilite({ factures: c.facturesAbonnement.map((f) => ({ ...f, clientId: c.id })), depenses, du: `${annee}-01-01`, au: `${annee}-12-31` });
+  const sienne = r.clients.find((x) => x.clientId === c.id) || { revenus: 0, depenses: 0, marge: 0, taux: null };
+  const etat = etatRentabilite(sienne.taux);
   const adresse = [c.adresse, [c.ville, c.province].filter(Boolean).join(" "), c.codePostal].filter(Boolean).join(", ");
 
   return (
@@ -23,10 +28,16 @@ export default function ClientClient({ client: c, aujourdhui }) {
       <BandeauSection icone="👤" titre={c.nom} sousTitre={[c.numero, adresse].filter(Boolean).join(" · ") || "Client"} />
       <NavAbo actif="/abonnements/clients" />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 14 }}>
         <Statistique valeur={argent(mensuel)} label="Par mois" note={`${actifs.length} abonnement${actifs.length > 1 ? "s" : ""} actif${actifs.length > 1 ? "s" : ""}`} teinte="var(--success)" />
         <Statistique valeur={argent(solde)} label="À recevoir" note={retard.length ? `${retard.length} en retard` : `${ouvertes.length} facture${ouvertes.length > 1 ? "s" : ""} ouverte${ouvertes.length > 1 ? "s" : ""}`} teinte="#b7791f" couleur={retard.length ? "var(--danger)" : undefined} />
         <Statistique valeur={argent(factureAnnee)} label={`Facturé en ${annee}`} teinte="#2b6cb0" />
+        <Statistique valeur={argent(sienne.depenses)} label={`Dépenses en ${annee}`} note={`${depenses.length} dépense${depenses.length > 1 ? "s" : ""} à son nom`} teinte="#c05621" />
+        <Statistique
+          valeur={`${sienne.marge < 0 ? "−" : ""}${argent(Math.abs(sienne.marge))}`} label={`Marge en ${annee} · ${pourcent(sienne.taux)}`}
+          note={<>{etat.label} · <Link href="/abonnements/rentabilite?periode=annee" style={lien}>tous les clients</Link></>}
+          teinte={etat.couleur} couleur={sienne.marge < 0 ? "var(--danger)" : undefined}
+        />
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
@@ -76,6 +87,11 @@ export default function ClientClient({ client: c, aujourdhui }) {
           </div>
         )}
       </Section>
+      <Section titre="Dépenses" sousTitre="Ce que ce client coûte : hébergement, services en ligne, sous-traitance… (sa part d'une facture partagée)">
+        <NouvelleDepense {...contexte} clientId={c.id} libelle="+ Dépense pour ce client" />
+        <ListeDepenses depenses={depenses} {...contexte} pourClient={c.id} vide="Aucune dépense à son nom." />
+      </Section>
+
       <p style={{ fontSize: 12.5 }}><Link href="/abonnements/clients" style={lien}>← Tous les clients</Link></p>
     </div>
   );

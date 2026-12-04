@@ -35,6 +35,8 @@ export function NavAbo({ actif }) {
     { href: "/abonnements", label: "📊 Tableau de bord" },
     { href: "/abonnements/clients", label: "👥 Clients" },
     { href: "/abonnements/factures", label: "🧾 Factures" },
+    { href: "/abonnements/depenses", label: "💸 Dépenses" },
+    { href: "/abonnements/rentabilite", label: "📈 Rentabilité" },
     { href: "/abonnements/reglages", label: "⚙️ Réglages" },
     { href: "/abonnements/comptabilite", label: "📚 Comptabilité" },
   ];

@@ -620,7 +620,36 @@ on décide quand et à qui une modification s'applique.
   (`module_abonnements_comptabilite`, réglage `abo_comptabilite`) —
   factures au débit de « Comptes clients » (1100), au crédit de « Revenus
   d'abonnements » (4700) et de la TPS et TVQ à payer (2000, 2010, reprises
-  au rapport de taxes) ; paiements au compte de banque choisi.
+  au rapport de taxes) ; paiements au compte de banque choisi ; **dépenses**
+  aux comptes à payer (ci-dessous).
+  **Dépenses par client** (`/abonnements/depenses`, `DepenseAbonnement`,
+  `PartDepenseAbonnement`, `lireDepense` dans `lib/abonnements.js`) : chaque
+  facture d'un fournisseur (hébergement, services en ligne, nom de domaine,
+  logiciels, sous-traitance, matériel, déplacements, autres —
+  `CATEGORIES_DEPENSE_ABO`) avec son fournisseur — choisi, ou nommé et alors
+  créé dans Fournisseurs —, n° de facture, total taxes incluses, TPS et TVQ
+  payées (seulement si l'entreprise facture les taxes : elles sont alors
+  récupérables), et **sa part pour chaque client** — montant à inscrire, ou
+  laissé vide pour partager le reste en parts égales (`completerParts`,
+  `repartirEgal`), « Tous les clients actifs » d'un clic ; ce qui n'est
+  attribué à personne reste en **frais généraux**. Corriger, « Refaire le
+  mois suivant », supprimer ; section Dépenses aussi sur la fiche du client
+  (sa part). Avec le lien avec la comptabilité, chaque dépense devient une
+  facture du fournisseur aux comptes à payer (`Depense.origine`
+  `ABO_DEPENSE`, modifiée seulement dans les Abonnements, « déjà payée » à la
+  saisie au besoin), au poste « Abonnements — … » de sa catégorie (5400 à
+  5470, créés à la première synchronisation) avec la TPS et la TVQ payées
+  (`lienCompta.js` reprend `tps` et `tvq` d'une facture voulue) : la fiche du
+  fournisseur, le grand livre et l'état des résultats la reprennent.
+  **Rentabilité par client** (`/abonnements/rentabilite`, `rentabilite`,
+  `lib/abonnementsCalculs.js`, vérifié par `npm run test:abonnements`) :
+  par période (ce mois-ci, le mois passé, 12 derniers mois, l'année, l'année
+  passée, depuis le début, du … au …), le facturé de chaque client (avant
+  taxes, factures annulées exclues) moins sa part des dépenses, sa marge et
+  son taux — rentable dès 20 %, juste de 0 à 20 %, à perte sous 0 % ; frais
+  généraux et « où va l'argent » par catégorie ; dépenses et marge de
+  l'année aussi sur la fiche du client. Le portrait global (salaires, bureau,
+  tout le reste) est à l'état des résultats et au bilan de la Comptabilité.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un
