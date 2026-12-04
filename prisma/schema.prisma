@@ -3016,6 +3016,7 @@ model Abonnement {
   dateFin              DateTime? // dernière journée facturée, au besoin
   prochaineFacturation DateTime // début de la prochaine période à facturer
   proratiser           Boolean             @default(true) // première période partielle au prorata des jours
+  moisAvance           Int                 @default(0) // nouveau contrat : N premiers mois payés d'avance sur la première facture (0 = non)
   delaiPaiement        Int                 @default(15) // jours entre l'émission et l'échéance
   note                 String? // imprimée sur chaque facture
   notesInternes        String?

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sessionAbonnements, refus, erreur, normaliserClient } from "@/lib/abonnements";
+import { sessionAbonnements, refus, erreur, normaliserClient, supprimerClientAbo } from "@/lib/abonnements";
 
 // Coordonnées du client
 export async function PATCH(req, props) {
@@ -11,4 +11,14 @@ export async function PATCH(req, props) {
   if (e) return erreur(e);
   await prisma.client.update({ where: { id }, data });
   return NextResponse.json({ ok: true });
+}
+
+// Supprime le client et tout ce qu'il a dans les Abonnements (lib/abonnements.js)
+export async function DELETE(req, props) {
+  const session = await sessionAbonnements();
+  if (!session) return refus();
+  const { id } = await props.params;
+  const r = await supprimerClientAbo(id, session.nom);
+  if (r.erreur) return erreur(r.erreur, r.status);
+  return NextResponse.json({ ok: true, avertissement: r.avertissement });
 }

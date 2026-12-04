@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
-import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeDepuis, periodeBornee, lignesPeriode, dateLongue } from "@/lib/abonnementsCalculs";
+import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeAFacturer, lignesPeriode, dateLongue, repriseApresAvance } from "@/lib/abonnementsCalculs";
+import { ChoixNouveauContrat } from "../nouveau/NouvelAbonnementClient";
 import {
   NavAbo, Section, Champ, champStyle, Erreur, Succes, EditeurLignes, lignesEditeur, lireLignes, BoutonTexte, boutonPrincipal, bouton, boutonContour,
   PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link,
@@ -28,7 +29,8 @@ export default function AbonnementClient({ abonnement: a, aujourdhui, taxes, cou
   const freq = trouver(FREQUENCES, a.frequence);
   const prochaine = jourISO(a.prochaineFacturation);
   const termine = a.dateFin && prochaine > jourISO(a.dateFin);
-  const periode = !termine ? periodeBornee(periodeDepuis(prochaine, a), a) : null;
+  const periode = !termine ? periodeAFacturer(prochaine, a) : null;
+  const reprise = repriseApresAvance(a);
   const montantProchaine = periode ? lignesPeriode(a.lignes, periode).reduce((s, l) => s + l.montant, 0) : 0;
   const solde = a.factures.reduce((s, f) => s + soldeFacture(f), 0);
   const enRetard = a.factures.some((f) => etatFacture(f, aujourdhui) === "EN_RETARD");
@@ -85,7 +87,8 @@ export default function AbonnementClient({ abonnement: a, aujourdhui, taxes, cou
             ["Début du service", dateLongue(jourISO(a.dateDebut))],
             ["Fin du service", a.dateFin ? dateLongue(jourISO(a.dateFin)) : null],
             ["Délai de paiement", `${a.delaiPaiement} jours`],
-            ["Prochaine facture", a.statut !== "ACTIF" ? "— aucune (abonnement " + (a.statut === "SUSPENDU" ? "suspendu" : "terminé") + ") —" : termine ? "— service terminé —" : `${dateLongue(prochaine)} : ${argent(montantProchaine)} pour le ${libellePeriode(periode.debut, periode.fin)}${periode.facteur < 0.99999 ? " (au prorata)" : ""}`],
+            ["Nouveau contrat", reprise ? `${a.moisAvance} premiers mois payés d'avance (${argent(montantPeriode(a.lignes) * a.moisAvance)}), facturation reprise le ${dateLongue(reprise)}` : null],
+            ["Prochaine facture", a.statut !== "ACTIF" ? "— aucune (abonnement " + (a.statut === "SUSPENDU" ? "suspendu" : "terminé") + ") —" : termine ? "— service terminé —" : `${dateLongue(prochaine)} : ${argent(montantProchaine)} pour le ${libellePeriode(periode.debut, periode.fin)}${periode.mois ? ` (${periode.mois} mois payés d'avance)` : periode.facteur < 0.99999 ? " (au prorata)" : ""}`],
           ]} />
         </div>
 
@@ -152,6 +155,7 @@ function Modification({ a, onFini }) {
     titre: a.titre, contactNom: a.contactNom || "", contactCourriel: a.contactCourriel || "", frequence: a.frequence, jourFacturation: String(a.jourFacturation),
     dateDebut: jourISO(a.dateDebut), dateFin: a.dateFin ? jourISO(a.dateFin) : "", proratiser: a.proratiser, delaiPaiement: String(a.delaiPaiement),
     prochaineFacturation: jourISO(a.prochaineFacturation), note: a.note || "", notesInternes: a.notesInternes || "",
+    nouveauContrat: a.moisAvance > 0, moisAvance: String(a.moisAvance > 0 ? a.moisAvance : 3),
   });
   const [lignes, setLignes] = useState(lignesEditeur(a.lignes));
   const { appeler, enCours, erreur } = useApi();
@@ -159,8 +163,10 @@ function Modification({ a, onFini }) {
   const dejaFacture = a.factures.length > 0;
 
   async function enregistrer() {
-    const corps = { ...v, jourFacturation: Number(v.jourFacturation), delaiPaiement: Number(v.delaiPaiement), lignes };
+    const { nouveauContrat, ...reste } = v;
+    const corps = { ...reste, jourFacturation: Number(v.jourFacturation), delaiPaiement: Number(v.delaiPaiement), moisAvance: nouveauContrat && v.frequence === "MENSUEL" ? Number(v.moisAvance) : 0, lignes };
     if (!dejaFacture) delete corps.prochaineFacturation;
+    else delete corps.moisAvance; // fixé à la première facture
     const data = await appeler(`/api/abonnements/${a.id}`, "PATCH", corps);
     if (data) {
       onFini();
@@ -200,6 +206,7 @@ function Modification({ a, onFini }) {
           <input type="checkbox" checked={v.proratiser} onChange={(e) => maj("proratiser", e.target.checked)} /> Période partielle au prorata des jours
         </label>
       )}
+      {v.frequence === "MENSUEL" && !dejaFacture && <ChoixNouveauContrat v={v} maj={maj} />}
       <Champ label="Note imprimée sur chaque facture"><textarea value={v.note} onChange={(e) => maj("note", e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
       <Champ label="Notes internes"><textarea value={v.notesInternes} onChange={(e) => maj("notesInternes", e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} /></Champ>
       <Erreur texte={erreur} />

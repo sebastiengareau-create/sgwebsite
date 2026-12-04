@@ -1,7 +1,8 @@
 // Vérifie les calculs du module Abonnements (lib/abonnementsCalculs.js) :
 // périodes de facturation mensuelles et annuelles, prorata de la première
 // période, fin du service, montants et taxes, état d'une facture, revenu
-// mensuel récurrent — et le texte de la lettre d'entente
+// mensuel récurrent, mois payés d'avance d'un nouveau contrat — et le texte
+// de la lettre d'entente
 // (lib/ententeAbonnement.js).
 //
 //   node scripts/tester-abonnements.mjs
@@ -20,6 +21,7 @@ const {
   periodeDepuis, periodeBornee, periodeDue, lignesPeriode, totaux, etatFacture, joursRetard, soldeFacture, revenuMensuel, resume, libellePeriode, nomPeriode,
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
   repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
+  periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 
@@ -248,6 +250,56 @@ test("rentabilité : classement et périodes", () => {
   assert.deepEqual([p["mois-passe"].du, p["mois-passe"].au], ["2026-12-01", "2026-12-31"]);
   assert.deepEqual([p["12-mois"].du, p["12-mois"].au], ["2026-01-16", "2027-01-15"]);
   assert.deepEqual([p["annee-passee"].du, p.tout.du], ["2026-01-01", null]);
+});
+
+test("nouveau contrat : 3 mois d'avance, reprise au 4e mois", () => {
+  const abo = { ...mensuel, dateDebut: "2026-12-01", moisAvance: 3 };
+  const p = periodeAFacturer("2026-12-01", abo);
+  assert.deepEqual([p.debut, p.fin, p.prochaine, p.mois], ["2026-12-01", "2027-02-28", "2027-03-01", 3]);
+  const lignes = lignesPeriode([{ description: "Forfait", quantite: 1, prixUnitaire: 150 }, { description: "Utilisateurs", quantite: 2, prixUnitaire: 10 }], p);
+  assert.deepEqual(lignes.map((l) => [l.quantite, l.montant]), [[3, 450], [6, 60]]);
+  assert.match(lignes[0].description, /3 premiers mois, payés d'avance/);
+  // La période suivante est normale
+  const q = periodeAFacturer(p.prochaine, abo);
+  assert.deepEqual([q.debut, q.fin, q.mois], ["2027-03-01", "2027-03-31", undefined]);
+  assert.equal(repriseApresAvance(abo), "2027-03-01");
+});
+
+test("nouveau contrat : début en cours de mois, puis retour au jour de facturation", () => {
+  const abo = { ...mensuel, dateDebut: "2026-12-15", moisAvance: 3 };
+  const p = periodeAFacturer("2026-12-15", abo);
+  assert.deepEqual([p.fin, p.prochaine], ["2027-03-14", "2027-03-15"]);
+  const q = periodeAFacturer("2027-03-15", abo);
+  assert.deepEqual([q.fin, q.prochaine, q.partielle], ["2027-03-31", "2027-04-01", true]);
+});
+
+test("nouveau contrat : pas d'avance si annuel, déjà en service ou fin trop tôt", () => {
+  assert.equal(periodeAvance("2026-12-01", { frequence: "ANNUEL", dateDebut: "2026-12-01", moisAvance: 3 }), null);
+  assert.equal(periodeAvance("2027-01-01", { ...mensuel, dateDebut: "2026-12-01", moisAvance: 3 }), null);
+  assert.equal(periodeAvance("2026-12-01", { ...mensuel, dateDebut: "2026-12-01", moisAvance: 3, dateFin: "2027-01-31" }), null);
+  assert.equal(periodeAvance("2026-12-01", { ...mensuel, dateDebut: "2026-12-01", moisAvance: 0 }), null);
+  assert.ok(moisAvanceValide(0) && moisAvanceValide(3) && moisAvanceValide(12));
+  assert.ok(!moisAvanceValide(1) && !moisAvanceValide(13) && !moisAvanceValide(2.5));
+});
+
+test("lettre d'entente : mois payés d'avance d'un nouveau contrat", () => {
+  const v = {
+    entreprise: { nomEntreprise: "kontrolshop" }, client: { nom: "Garage Test" }, reglages: {},
+    abonnement: { titre: "Forfait", frequence: "MENSUEL", jourFacturation: 1, dateDebut: "2026-12-01", moisAvance: 3, lignes: [{ description: "Forfait", quantite: 1, prixUnitaire: 150 }] },
+  };
+  const t = texteEntente(MODELE_ENTENTE, v);
+  assert.match(t, /les 3 premiers mois sont payables d'avance/);
+  assert.match(t, /450,00 \$ \(150,00 \$ × 3 mois\)\. Ils couvrent le service du 1er décembre 2026 au 28 février 2027/);
+  assert.match(t, /reprend ensuite au 4e mois, le 1er mars 2027/);
+  assert.ok(t.indexOf("payables d'avance") < t.indexOf("5. Retard"));
+  // Sans avance : la ligne disparaît, rien de vide
+  const sans = texteEntente(MODELE_ENTENTE, { ...v, abonnement: { ...v.abonnement, moisAvance: 0 } });
+  assert.ok(!sans.includes("{avance}") && !sans.includes("d'avance"));
+  assert.match(sans, /comptant\.\n\n5\. Retard/);
+  // Modèle modifié sans {avance} : ajouté avant l'article 5
+  const perso = MODELE_ENTENTE.replace("\n{avance}", "");
+  const t2 = texteEntente(perso, v);
+  assert.ok(t2.indexOf("payables d'avance") > t2.indexOf("4. Facturation") && t2.indexOf("payables d'avance") < t2.indexOf("5. Retard"));
 });
 
 console.log(`\n${reussis} tests réussis`);

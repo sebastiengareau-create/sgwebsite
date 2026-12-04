@@ -592,7 +592,19 @@ on décide quand et à qui une modification s'applique.
   de base, options, utilisateurs supplémentaires —, mensuel au jour choisi
   du 1er au 28 ou annuel, début, délai de paiement, première période au
   prorata des jours au besoin, « client déjà en service » pour ne pas
-  refacturer le passé ; actif, suspendu ou terminé) ; **factures**
+  refacturer le passé, **nouveau contrat** — les N premiers mois (3 par
+  défaut, 2 à 12, `Abonnement.moisAvance`) payés d'avance sur la première
+  facture pour défrayer les coûts de création, la facturation reprenant au
+  mois N + 1 (`periodeAvance`, `periodeAFacturer`, lignes « — 3 premiers
+  mois, payés d'avance » ; mensuel seulement, fixé à la première facture) et
+  mentionnés dans l'entente (`{avance}`, `texteAvance`, ajouté avant
+  l'article 5 d'un texte type modifié qui ne l'a pas) ; actif, suspendu ou
+  terminé) ; **client supprimable** depuis sa fiche (`supprimerClientAbo`,
+  `DELETE /api/abonnements/clients/<id>`) avec ses abonnements, ententes,
+  factures et paiements — retirés des livres —, sa part des dépenses
+  passant aux frais généraux ; ce qui part est dit avant de confirmer, et
+  « SUPPRIMER » est à écrire s'il a payé quelque chose ; refusé s'il a un
+  historique au garage ou une pièce en période verrouillée ; **factures**
   FA-001 (`FactureAbonnement`, à part des factures du garage) de chaque
   période ou ponctuelles (installation, formation…), émises une seule fois
   par période (garde sur `prochaineFacturation`), annulables sans paiement

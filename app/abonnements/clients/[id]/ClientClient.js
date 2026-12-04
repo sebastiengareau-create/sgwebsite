@@ -21,7 +21,30 @@ export default function ClientClient({ client: c, depenses, contexte, aujourdhui
   const r = rentabilite({ factures: c.facturesAbonnement.map((f) => ({ ...f, clientId: c.id })), depenses, du: `${annee}-01-01`, au: `${annee}-12-31` });
   const sienne = r.clients.find((x) => x.clientId === c.id) || { revenus: 0, depenses: 0, marge: 0, taux: null };
   const etat = etatRentabilite(sienne.taux);
+  const [suppression, setSuppression] = useState({ enCours: false, erreur: "" });
   const adresse = [c.adresse, [c.ville, c.province].filter(Boolean).join(" "), c.codePostal].filter(Boolean).join(", ");
+
+  // Ce qui part avec lui, dit avant de confirmer
+  async function supprimer() {
+    const actives = c.facturesAbonnement.filter((f) => f.statut !== "ANNULEE");
+    const recu = c.facturesAbonnement.reduce((t, f) => t + (f.montantPaye || 0), 0);
+    const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+    const morceaux = [
+      c.abonnements.length && `${pluriel(c.abonnements.length, "abonnement")} (et ${c.abonnements.length > 1 ? "leurs ententes" : "son entente"})`,
+      c.facturesAbonnement.length && `${pluriel(c.facturesAbonnement.length, "facture")}${recu > 0.005 ? `, avec ${argent(recu)} de paiements reçus` : ""}`,
+      depenses.length && `sa part de ${pluriel(depenses.length, "dépense")} (elle passe aux frais généraux ; les factures des fournisseurs restent)`,
+    ].filter(Boolean);
+    const question = `Supprimer ${c.nom} ?${morceaux.length ? `\n\nSeront aussi supprimés : ${morceaux.join(" ; ")}.` : ""}${actives.length ? "\n\nSes factures et ses paiements seront retirés de la comptabilité." : ""}\n\nC'est définitif.`;
+    if (!window.confirm(question)) return;
+    if (recu > 0.005 && window.prompt(`Ce client a payé ${argent(recu)}. Pour confirmer, écris SUPPRIMER :`)?.trim().toUpperCase() !== "SUPPRIMER") return;
+    setSuppression({ enCours: true, erreur: "" });
+    const res = await fetch(`/api/abonnements/clients/${c.id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return setSuppression({ enCours: false, erreur: data.erreur || "Erreur." });
+    if (data.avertissement) window.alert(data.avertissement);
+    router.push("/abonnements/clients");
+    router.refresh();
+  }
 
   return (
     <div className="conteneur-page">
@@ -92,7 +115,11 @@ export default function ClientClient({ client: c, depenses, contexte, aujourdhui
         <ListeDepenses depenses={depenses} {...contexte} pourClient={c.id} vide="Aucune dépense à son nom." />
       </Section>
 
-      <p style={{ fontSize: 12.5 }}><Link href="/abonnements/clients" style={lien}>← Tous les clients</Link></p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5 }}>
+        <Link href="/abonnements/clients" style={lien}>← Tous les clients</Link>
+        <BoutonTexte onClick={supprimer} couleur="var(--danger)">{suppression.enCours ? "Suppression…" : "🗑 Supprimer ce client"}</BoutonTexte>
+      </div>
+      {suppression.erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{suppression.erreur}</p>}
     </div>
   );
 }
