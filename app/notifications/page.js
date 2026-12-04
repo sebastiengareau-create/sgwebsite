@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection, estNiveauMaxOuDev, nomAffichageRole, ROLES_VALIDES } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clePubliqueVapid, tousLesRolesParType, notificationsActives } from "@/lib/notifications";
+import { lireParametres } from "@/lib/parametres";
+import { sectionRetiree } from "@/lib/client";
+import { typesOfferts } from "@/lib/typesNotifications";
 import EnTete from "../components/EnTete";
 import NotificationsClient from "./NotificationsClient";
 
@@ -10,6 +13,8 @@ import NotificationsClient from "./NotificationsClient";
 // accès, gérant par défaut) : l'envoi d'un message et les notifications
 // cédulées (voir lib/notificationsCedulees.js). Niveau 4 seulement :
 // ses préférences et le choix de qui reçoit quoi (voir lib/typesNotifications.js)
+const CLES_MODULES_NOTIFS = ["module_jobs_deplacement", "module_calendrier", "module_inspection", "module_paiement_en_ligne", "module_textos", "module_comptabilite", "module_copropriete", "module_immobilier", "module_abonnements"];
+
 export default async function Notifications() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
@@ -17,6 +22,11 @@ export default async function Notifications() {
   const estEmploye = session.role !== "DEVELOPPEUR";
   const peutEnvoyer = await aAccesSection(session, "notifications");
   const peutRegler = estNiveauMaxOuDev(session);
+
+  // Types d'avis qui ont un sens ici : l'Immobilier ne voit pas ceux des
+  // bons, soumissions et pièces du garage (offertSi, lib/typesNotifications.js)
+  const modules = await lireParametres(CLES_MODULES_NOTIFS);
+  const types = typesOfferts({ sectionPresente: (cle) => !sectionRetiree(cle), modules });
 
   const [notifications, moi] = estEmploye
     ? await Promise.all([
@@ -53,6 +63,7 @@ export default async function Notifications() {
         coupeesInitiales={moi?.notificationsCoupees || []}
         clePublique={estEmploye ? await clePubliqueVapid() : null}
         gestion={gestion}
+        types={types}
       />
     </div>
   );

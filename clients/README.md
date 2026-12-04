@@ -600,6 +600,12 @@ on décide quand et à qui une modification s'applique.
   **Double vérification à la connexion** (inactive par défaut : gérants et
   niveau 4 reçoivent un code par courriel après leur mot de passe,
   `lib/protectionConnexion.js` — exige l'envoi de courriel configuré).
+- **Notifications** (page `/notifications`) : n'y paraissent, dans « Ce que
+  je veux recevoir » et « Qui reçoit quoi », que les types d'avis qui ont un
+  sens dans l'installation — sections présentes et modules actifs
+  (`offertSi`, `typesOfferts`, `lib/typesNotifications.js`) : l'Immobilier
+  n'y voit ni bons, ni soumissions, ni pièces du garage, mais ses demandes
+  de locataires, baux à surveiller et rappels de mémos.
 - **Abonnements** (module, inactif par défaut, `/abonnements`, accès
   « Abonnements » ; calculs dans `lib/abonnementsCalculs.js`, vérifiés par
   `npm run test:abonnements` ; serveur `lib/abonnements.js`) : facturation

@@ -8,7 +8,8 @@ import { depuis } from "../components/Cloche";
 import { TYPES_NOTIFICATIONS, FREQUENCES_CEDULEES, JOURS_SEMAINE } from "@/lib/typesNotifications";
 import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "../components/StyleSection";
 
-const TYPES = Object.entries(TYPES_NOTIFICATIONS);
+// Types offerts dans l'installation (calculés par la page), dans l'ordre
+const typesAffiches = (types) => (types || Object.keys(TYPES_NOTIFICATIONS)).filter((t) => TYPES_NOTIFICATIONS[t]).map((t) => [t, TYPES_NOTIFICATIONS[t]]);
 
 async function envoyer(url, methode, corps) {
   const res = await fetch(url, { method: methode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
@@ -17,7 +18,8 @@ async function envoyer(url, methode, corps) {
   return data;
 }
 
-export default function NotificationsClient({ estEmploye, notificationsInitiales, coupeesInitiales, clePublique, gestion }) {
+export default function NotificationsClient({ estEmploye, notificationsInitiales, coupeesInitiales, clePublique, gestion, types }) {
+  const TYPES = typesAffiches(types);
   return (
     <div className="conteneur-page">
       <BandeauSection icone="🔔" titre="Notifications" sousTitre="Tes avis récents, aussi sur ton téléphone même l'app fermée." />
@@ -25,7 +27,7 @@ export default function NotificationsClient({ estEmploye, notificationsInitiales
         <>
           <ActivationNotifications clePublique={clePublique} />
           <Historique notificationsInitiales={notificationsInitiales} />
-          {gestion?.peutRegler && <Preferences coupeesInitiales={coupeesInitiales} />}
+          {gestion?.peutRegler && <Preferences coupeesInitiales={coupeesInitiales} TYPES={TYPES} />}
         </>
       )}
       {gestion && (
@@ -33,7 +35,7 @@ export default function NotificationsClient({ estEmploye, notificationsInitiales
           <QuiAActive abonnes={gestion.abonnes} />
           {gestion.peutEnvoyer && <EnvoiMessage gestion={gestion} />}
           {gestion.peutEnvoyer && <NotificationsCedulees gestion={gestion} />}
-          {gestion.peutRegler && <QuiRecoitQuoi gestion={gestion} />}
+          {gestion.peutRegler && <QuiRecoitQuoi gestion={gestion} TYPES={TYPES} />}
         </>
       )}
     </div>
@@ -92,7 +94,7 @@ function Historique({ notificationsInitiales }) {
   );
 }
 
-function Preferences({ coupeesInitiales }) {
+function Preferences({ coupeesInitiales, TYPES }) {
   const [coupees, setCoupees] = useState(coupeesInitiales);
   const [erreur, setErreur] = useState("");
 
@@ -440,7 +442,7 @@ function QuiAActive({ abonnes }) {
   );
 }
 
-function QuiRecoitQuoi({ gestion }) {
+function QuiRecoitQuoi({ gestion, TYPES }) {
   const [rolesParType, setRolesParType] = useState(gestion.rolesParType);
   const [modifie, setModifie] = useState(false);
   const [occupe, setOccupe] = useState(false);
