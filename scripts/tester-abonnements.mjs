@@ -302,4 +302,40 @@ test("lettre d'entente : mois payés d'avance d'un nouveau contrat", () => {
   assert.ok(t2.indexOf("payables d'avance") > t2.indexOf("4. Facturation") && t2.indexOf("payables d'avance") < t2.indexOf("5. Retard"));
 });
 
+// ---------- Lettre de bienvenue (lib/ententeAbonnement.js) ----------
+const { texteBienvenue, MODELE_BIENVENUE, adresseAppli } = await import("../lib/ententeAbonnement.js");
+const { chiffrer, dechiffrer } = await import("../lib/chiffrement.js");
+
+test("Lettre de bienvenue : sujet, accès et champs vides signalés", () => {
+  const v = {
+    entreprise: { nomEntreprise: "kontrolshop", personneResponsable: "Sébastien", telephone: "450 555-1234" },
+    client: { nom: "Garage Tremblay" }, abonnement: { titre: "Forfait garage", contactNom: "Marc" },
+    acces: { adresse: "https://garage-tremblay.up.railway.app", utilisateur: "marc" }, motDePasse: "Secret-123",
+  };
+  const { sujet, corps } = texteBienvenue(MODELE_BIENVENUE, v);
+  assert.equal(sujet, "Bienvenue ! Votre accès à votre application");
+  assert.match(corps, /^Bonjour Marc,/);
+  assert.match(corps, /Adresse web : https:\/\/garage-tremblay\.up\.railway\.app/);
+  assert.match(corps, /Nom d'utilisateur : marc\nMot de passe : Secret-123/);
+  assert.match(corps, /Sébastien\nkontrolshop$/);
+  assert.ok(!/Objet/.test(corps));
+  const vide = texteBienvenue("Mot de passe : {motdepasse} {inconnu}", { ...v, motDePasse: "", abonnement: {} });
+  assert.equal(vide.sujet, "Bienvenue chez kontrolshop");
+  assert.equal(vide.corps, "Mot de passe : [son mot de passe ?] {inconnu}");
+  assert.equal(texteBienvenue(MODELE_BIENVENUE, { ...v, abonnement: {} }).corps.split("\n")[0], "Bonjour Garage Tremblay,");
+});
+
+test("Lettre de bienvenue : adresse web et mot de passe chiffré", () => {
+  assert.equal(adresseAppli("garage.up.railway.app/"), "https://garage.up.railway.app");
+  assert.equal(adresseAppli(" http://x.ca/login "), "http://x.ca/login");
+  assert.equal(adresseAppli("pas une adresse"), null);
+  assert.equal(adresseAppli(""), null);
+  const c = chiffrer("Mot de passe é 123");
+  assert.ok(!c.includes("passe"));
+  assert.equal(dechiffrer(c), "Mot de passe é 123");
+  assert.notEqual(chiffrer("a"), chiffrer("a"));
+  assert.equal(dechiffrer(c.slice(0, -2) + "xx"), null);
+  assert.equal(dechiffrer("n'importe quoi"), null);
+});
+
 console.log(`\n${reussis} tests réussis`);

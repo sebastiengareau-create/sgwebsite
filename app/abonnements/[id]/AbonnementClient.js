@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
 import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeAFacturer, lignesPeriode, dateLongue, repriseApresAvance } from "@/lib/abonnementsCalculs";
 import { ChoixNouveauContrat } from "../nouveau/NouvelAbonnementClient";
+import { texteBienvenue, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
 import {
   NavAbo, Section, Champ, champStyle, Erreur, Succes, EditeurLignes, lignesEditeur, lireLignes, BoutonTexte, boutonPrincipal, bouton, boutonContour,
   PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link,
@@ -19,7 +20,7 @@ const STATUTS_ENTENTE = {
 };
 const dateHeure = (d) => (d ? new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d)) : "");
 
-export default function AbonnementClient({ abonnement: a, aujourdhui, taxes, courriel }) {
+export default function AbonnementClient({ abonnement: a, bienvenue, aujourdhui, taxes, courriel }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const { appeler, enCours, erreur, setErreur } = useApi();
@@ -130,6 +131,7 @@ export default function AbonnementClient({ abonnement: a, aujourdhui, taxes, cou
       </Section>
 
       <Entente a={a} courriel={courriel} />
+      {bienvenue && <Bienvenue a={a} {...bienvenue} courriel={courriel} />}
 
       <Section titre="Factures" sousTitre={`${a.factures.length} facture${a.factures.length > 1 ? "s" : ""}`}>
         {a.factures.length === 0 ? <Vide>Aucune facture encore.</Vide> : (
@@ -336,6 +338,90 @@ function Entente({ a, courriel }) {
             </div>
           ))}
         </details>
+      )}
+    </Section>
+  );
+}
+
+// Accès du client à son appli et lettre de bienvenue (lib/abonnements.js,
+// envoyerBienvenue) : envoyée par courriel quand l'entente revient signée,
+// si c'est coché, ou tout de suite. Le mot de passe n'est jamais réaffiché ;
+// il est effacé dès que la lettre est partie.
+function Bienvenue({ a, acces, modele, entreprise, courriel }) {
+  const { appeler, enCours, erreur } = useApi();
+  const [v, setV] = useState({ adresse: acces.adresse, utilisateur: acces.utilisateur, motDePasse: "" });
+  const [voir, setVoir] = useState(false);
+  const [apercu, setApercu] = useState(false);
+  const [message, setMessage] = useState("");
+  const maj = (k, x) => { setMessage(""); setV((o) => ({ ...o, [k]: x })); };
+  const signee = a.ententes.some((e) => e.statut === "SIGNEE");
+  const destinataire = a.contactCourriel || a.client.courriel;
+  const corps = () => ({ adresse: v.adresse, utilisateur: v.utilisateur, ...(v.motDePasse ? { motDePasse: v.motDePasse } : {}) });
+
+  async function enregistrer() {
+    if (await appeler(`/api/abonnements/${a.id}/bienvenue`, "POST", corps())) {
+      setV((o) => ({ ...o, motDePasse: "" }));
+      setMessage("Accès enregistrés.");
+    }
+  }
+  async function basculerAuto(envoiAuto) {
+    if (await appeler(`/api/abonnements/${a.id}/bienvenue`, "POST", { ...corps(), envoiAuto })) setMessage(envoiAuto ? "La lettre partira quand l'entente reviendra signée." : "Envoi automatique retiré.");
+  }
+  async function envoyer() {
+    if (!window.confirm(`Envoyer la lettre de bienvenue avec ses accès à ${destinataire} ?`)) return;
+    const data = await appeler(`/api/abonnements/${a.id}/bienvenue`, "POST", { ...corps(), envoyer: true });
+    if (data) {
+      setV((o) => ({ ...o, motDePasse: "" }));
+      setMessage(`Lettre de bienvenue envoyée à ${data.a}. Le mot de passe n'est plus gardé.`);
+    }
+  }
+
+  const mdpApercu = v.motDePasse || (acces.motDePasseInscrit ? "••••••••" : "");
+  const lettre = texteBienvenue(modele || MODELE_BIENVENUE, { entreprise, client: a.client, abonnement: a, acces: v, motDePasse: mdpApercu });
+  const pret = v.adresse && v.utilisateur && (v.motDePasse || acces.motDePasseInscrit);
+  return (
+    <Section titre="Accès à l'appli et lettre de bienvenue" sousTitre="Le client reçoit un mot de remerciement avec l'adresse de son appli, son nom d'utilisateur et son mot de passe. Texte type à adapter dans Réglages.">
+      <Erreur texte={erreur} />
+      <Succes texte={message} />
+      {acces.envoyeeLe && (
+        <p style={{ fontSize: 13, margin: "0 0 10px", color: "var(--success)", fontWeight: 700 }}>
+          ✅ Envoyée le {dateHeure(acces.envoyeeLe)} à {acces.envoyeeA}{acces.envoyeePar ? ` (${acces.envoyeePar})` : ""}
+        </p>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+        <Champ label="Adresse web de son appli"><input value={v.adresse} onChange={(e) => maj("adresse", e.target.value)} placeholder="https://client.up.railway.app" inputMode="url" autoComplete="off" style={champStyle} /></Champ>
+        <Champ label="Nom d'utilisateur"><input value={v.utilisateur} onChange={(e) => maj("utilisateur", e.target.value)} autoComplete="off" autoCapitalize="none" style={champStyle} /></Champ>
+        <Champ label={acces.motDePasseInscrit ? "Mot de passe (inscrit — à retaper pour le changer)" : "Mot de passe"}>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input type={voir ? "text" : "password"} value={v.motDePasse} onChange={(e) => maj("motDePasse", e.target.value)} placeholder={acces.motDePasseInscrit ? "••••••••" : acces.envoyeeLe ? "effacé après l'envoi" : ""} autoComplete="new-password" autoCapitalize="none" style={{ ...champStyle, flex: 1 }} />
+            <button type="button" onClick={() => setVoir((x) => !x)} title={voir ? "Cacher" : "Afficher"} style={{ ...boutonContour, padding: "0 10px", marginBottom: 8 }}>{voir ? "🙈" : "👁"}</button>
+          </div>
+        </Champ>
+      </div>
+      <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 10px" }}>
+        Le mot de passe est gardé chiffré et n&apos;est jamais réaffiché ; il est effacé dès que la lettre est partie.
+      </p>
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5, margin: "0 0 12px", cursor: "pointer" }}>
+        <input type="checkbox" checked={acces.envoiAuto} disabled={enCours || Boolean(acces.envoyeeLe)} onChange={(e) => basculerAuto(e.target.checked)} style={{ marginTop: 3 }} />
+        <span>
+          <strong>Envoyer la lettre quand l&apos;entente revient signée</strong>
+          <span style={{ display: "block", color: "var(--text-muted)", fontSize: 12.5 }}>
+            {acces.envoyeeLe ? "Déjà envoyée." : signee ? "L'entente est déjà signée : envoyez la lettre maintenant." : !pret ? "Inscrivez d'abord l'adresse, le nom d'utilisateur et le mot de passe, sinon la lettre ne pourra pas partir (vous en serez avisé)." : `Elle partira toute seule à ${destinataire || "— aucun courriel —"}, juste après la signature.`}
+          </span>
+        </span>
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Enregistrer les accès"}</button>
+        <button type="button" onClick={() => setApercu((x) => !x)} style={boutonContour}>{apercu ? "Cacher l'aperçu" : "👁 Aperçu de la lettre"}</button>
+        {courriel && destinataire && <button type="button" onClick={envoyer} disabled={enCours || !pret} style={boutonContour}>📧 {acces.envoyeeLe ? "Renvoyer" : "Envoyer"} maintenant</button>}
+      </div>
+      {!courriel && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>L&apos;envoi de courriel n&apos;est pas configuré pour cette installation.</p>}
+      {courriel && !destinataire && <p style={{ fontSize: 12.5, color: "var(--danger)", margin: "8px 0 0" }}>Aucun courriel pour ce client : ajoutez le courriel de facturation ou celui de sa fiche.</p>}
+      {apercu && (
+        <div style={{ marginTop: 12, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 14 }}>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 8 }}>À : {destinataire || "—"} · Objet : <strong style={{ color: "var(--text)" }}>{lettre.sujet}</strong></div>
+          <div style={{ whiteSpace: "pre-wrap", fontSize: 13.5, lineHeight: 1.55 }}>{lettre.corps}</div>
+        </div>
       )}
     </Section>
   );

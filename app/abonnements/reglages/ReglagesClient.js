@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
-import { CHAMPS_ENTENTE, MODELE_ENTENTE } from "@/lib/ententeAbonnement";
+import { CHAMPS_ENTENTE, MODELE_ENTENTE, CHAMPS_BIENVENUE, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
 import { NavAbo, Section, Champ, champStyle, Erreur, Succes, BoutonTexte, bouton, boutonContour, lien, Link } from "../ui";
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
@@ -19,7 +19,7 @@ function Case({ coche, onChange, children, aide }) {
 
 export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel }) {
   const router = useRouter();
-  const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE });
+  const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
   const [auto, setAuto] = useState({ ...autoInitial, joursRappel: String(autoInitial.joursRappel) });
   const [enCours, setEnCours] = useState("");
   const [msg, setMsg] = useState({}); // { [section]: { erreur, succes } }
@@ -100,6 +100,21 @@ export default function ReglagesClient({ reglages, auto: autoInitial, dernier, n
           <BoutonTexte onClick={() => { if (window.confirm("Revenir au texte d'origine ?")) setR({ ...r, modeleEntente: MODELE_ENTENTE }); }} couleur="var(--text-muted)">Revenir au texte d&apos;origine</BoutonTexte>
         </div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>Ce texte est un point de départ, pas un avis juridique : faites-le relire au besoin.</p>
+      </Section>
+
+      <Section id="bienvenue" titre="Lettre de bienvenue type" sousTitre="Envoyée par courriel au client avec ses accès à son appli : quand son entente revient signée (au choix, sur la fiche de l'abonnement) ou sur demande. Une ligne « Objet : … » en tête devient le sujet du courriel.">
+        <textarea value={r.modeleBienvenue} onChange={(e) => setR({ ...r, modeleBienvenue: e.target.value })} rows={16} style={{ ...champStyle, resize: "vertical", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12.5, lineHeight: 1.5 }} aria-label="Modèle de la lettre de bienvenue" />
+        <details style={{ fontSize: 12.5, margin: "4px 0 10px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>Champs remplis tout seuls</summary>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+            {CHAMPS_BIENVENUE.map(([c, l]) => <li key={c}><code>{c}</code> : {l}</li>)}
+          </ul>
+        </details>
+        <Messages cle="bienvenue" />
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <button type="button" onClick={() => enregistrer("bienvenue", ["modeleBienvenue"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "bienvenue" ? "…" : "Enregistrer le modèle"}</button>
+          <BoutonTexte onClick={() => { if (window.confirm("Revenir au texte d'origine ?")) setR({ ...r, modeleBienvenue: MODELE_BIENVENUE }); }} couleur="var(--text-muted)">Revenir au texte d&apos;origine</BoutonTexte>
+        </div>
       </Section>
 
       <Section id="automatisations" titre="Automatisations" sousTitre="Une vérification par jour, entre 8 h et 18 h.">

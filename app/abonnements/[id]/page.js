@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { adresseDeLaRequete } from "@/lib/adressePublique";
 import EnTete from "../../components/EnTete";
-import { lireReglagesAbo, lienEntente } from "@/lib/abonnements";
+import { lireReglagesAbo, lienEntente, accesPourEcran } from "@/lib/abonnements";
+import { obtenirInfosEntreprise } from "@/lib/config";
 import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { exigerAccesAbo, simple } from "../acces";
 import AbonnementClient from "./AbonnementClient";
@@ -21,15 +22,23 @@ export default async function FicheAbonnement(props) {
         orderBy: { creeLe: "desc" },
         select: { id: true, titre: true, contenu: true, statut: true, jeton: true, signataireNom: true, courriel: true, demandeLe: true, vuLe: true, reponduLe: true, nomInscrit: true, note: true, empreinte: true, empreinteSignee: true, creeLe: true },
       },
+      acces: true,
     },
   });
   if (!abonnement) notFound();
-  const [reglages, base] = await Promise.all([lireReglagesAbo(), adresseDeLaRequete()]);
+  const [reglages, base, entreprise] = await Promise.all([lireReglagesAbo(), adresseDeLaRequete(), obtenirInfosEntreprise()]);
   const ententes = abonnement.ententes.map(({ jeton, ...e }) => ({ ...e, lien: jeton && e.statut === "ENVOYEE" ? lienEntente(jeton, base) : null }));
+  // Accès à l'appli du client : jamais le mot de passe vers l'écran
+  const { acces, ...abo } = abonnement;
+  const bienvenue = {
+    acces: accesPourEcran(acces),
+    modele: reglages.modeleBienvenue,
+    entreprise: Object.fromEntries(["nomEntreprise", "personneResponsable", "telephone", "courriel"].map((k) => [k, entreprise[k] || ""])),
+  };
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AbonnementClient {...simple({ abonnement: { ...abonnement, ententes }, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <AbonnementClient {...simple({ abonnement: { ...abo, ententes }, bienvenue, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

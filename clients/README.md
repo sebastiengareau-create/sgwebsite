@@ -656,7 +656,17 @@ on décide quand et à qui une modification s'applique.
   l'abonnement, retouchable avant l'envoi) en PDF, **signée en ligne** par
   le client (`/entente/<jeton>`, lien personnel, signature au doigt,
   consentement, IP, empreinte SHA-256, certificat, copie signée par
-  courriel ; une seule réponse). **Automatisations**
+  courriel ; une seule réponse). **Lettre de bienvenue** (section « Accès à
+  l'appli » de la fiche de l'abonnement, `AccesAbonnement`,
+  `envoyerBienvenue`, texte type `MODELE_BIENVENUE` modifiable dans
+  Réglages, `lib/ententeAbonnement.js`, vérifié par
+  `npm run test:abonnements`) : merci de nous faire confiance, avec
+  l'adresse web de l'appli du client (Railway), son nom d'utilisateur et
+  son mot de passe — envoyée par courriel quand l'entente revient signée si
+  c'est coché (sinon un avis dans la cloche dit ce qui manque), ou sur
+  demande ; aperçu avant l'envoi ; mot de passe chiffré
+  (`lib/chiffrement.js`, clé tirée de `SESSION_SECRET`), jamais réaffiché,
+  effacé dès que la lettre est partie. **Automatisations**
   (`lib/abonnementsAuto.js`, réglage `abo_automatisations`, une
   vérification par jour de 8 h à 18 h, « Vérifier maintenant ») : facture
   de chaque période émise toute seule, envoyée par courriel (seulement

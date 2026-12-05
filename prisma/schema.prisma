@@ -3023,12 +3023,32 @@ model Abonnement {
   lignes               LigneAbonnement[]
   factures             FactureAbonnement[]
   ententes             EntenteAbonnement[]
+  acces                AccesAbonnement?
   creePar              String?
   creeLe               DateTime            @default(now())
   modifieLe            DateTime            @updatedAt
 
   @@index([clientId])
   @@index([statut, prochaineFacturation])
+}
+
+// Accès du client à son appli (adresse web, nom d'utilisateur, mot de passe
+// créé pour lui) et lettre de bienvenue envoyée par courriel, au choix toute
+// seule quand l'entente revient signée (lib/abonnements.js, envoyerBienvenue).
+// À part de l'abonnement pour que le mot de passe ne suive aucune liste ; il
+// est chiffré (lib/chiffrement.js) et effacé dès que la lettre est partie.
+model AccesAbonnement {
+  id           String     @id @default(cuid())
+  abonnementId String     @unique
+  abonnement   Abonnement @relation(fields: [abonnementId], references: [id], onDelete: Cascade)
+  adresse      String? // https://…up.railway.app
+  utilisateur  String?
+  motDePasse   String? // chiffré ; null une fois la lettre envoyée
+  envoiAuto    Boolean    @default(false) // envoyer la lettre quand l'entente revient signée
+  envoyeeLe    DateTime?
+  envoyeeA     String?
+  envoyeePar   String?
+  modifieLe    DateTime   @updatedAt
 }
 
 // Ligne du forfait : montant par période, avant taxes
