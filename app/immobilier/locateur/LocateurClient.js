@@ -57,7 +57,7 @@ export default function LocateurClient({ locateur, maSignature, nomSession }) {
       <Erreur texte={erreur} />
       <button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "Enregistrement…" : fait ? "✓ Enregistré" : "Enregistrer"}</button>
       <div style={{ height: 18 }} />
-      <Panneau icone="personne" teinte={TEINTES.vert} titre="Ma signature" sousTitre="Dessinée une fois, pour signer d'un clic comme locateur">
+      <Panneau id="ma-signature" style={{ scrollMarginTop: 80 }} icone="personne" teinte={TEINTES.vert} titre="Ma signature" sousTitre="Dessinée une fois, pour signer d'un clic comme locateur">
         <MaSignature signature={maSignature} nomDefaut={locateur.representant || locateur.locateurs[0]?.nom || nomSession} />
       </Panneau>
     </div>
