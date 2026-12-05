@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FORMATS_ETIQUETTES } from "@/lib/codesBarres";
+import AvisFeuilleEntamee from "./AvisFeuilleEntamee";
 
 const CLE_FORMAT = "etiquettes_format";
 
@@ -102,6 +103,7 @@ export default function ImpressionEtiquettes({ pieces, uneSeule = false, onFerme
         <>
           <label style={labelStyle}>Feuille déjà entamée ? Commencer à l'étiquette n° (1 à 30, de gauche à droite)</label>
           <input type="number" min={1} max={30} value={depart} onChange={(e) => setDepart(e.target.value)} style={{ ...champStyle, width: 90 }} />
+          <AvisFeuilleEntamee depart={depart} />
           <p style={{ fontSize: 10.5, color: "var(--text-muted)", margin: "0 0 8px" }}>
             À l'impression, choisis « Taille réelle » (100 %), pas « Ajuster à la page ».
           </p>

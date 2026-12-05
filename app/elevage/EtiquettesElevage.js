@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FORMATS_ETIQUETTES_ELEVAGE } from "@/lib/elevageCalculs";
+import AvisFeuilleEntamee from "../components/AvisFeuilleEntamee";
 import { champStyle, labelStyle, boutonPrincipal, boutonLien, Erreur } from "./ui";
 
 const CLE_FORMAT = "etiquettes_elevage_format";
@@ -103,6 +104,7 @@ export default function EtiquettesElevage({ type, beteId, lotIds, recus = 0, enS
 
       <label style={labelStyle}>Feuille déjà entamée ? Commencer à l'étiquette n° (1 à {parFeuille}, de gauche à droite)</label>
       <input type="number" min={1} max={parFeuille} value={depart} onChange={(e) => setDepart(e.target.value)} style={{ ...champStyle, width: 90 }} />
+      {parFeuille > 1 && <AvisFeuilleEntamee depart={depart} />}
       <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 10px" }}>
         À l'impression, choisis « Taille réelle » (100 %), pas « Ajuster à la page ».
       </p>

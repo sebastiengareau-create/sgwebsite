@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import AvisFeuilleEntamee from "../../components/AvisFeuilleEntamee";
 import { useRouter } from "next/navigation";
 import { libelleVehicule } from "@/lib/vehicules";
 import { compresserImage } from "@/lib/images";
@@ -384,6 +385,7 @@ function Etiquettes({ jeu }) {
         )}
         <button type="button" onClick={imprimer} style={boutonContour}>🖨️ Imprimer</button>
       </div>
+      {parFeuille > 1 && <div style={{ marginTop: 8 }}><AvisFeuilleEntamee depart={depart} /></div>}
       {erreur && <p role="alert" style={{ fontSize: 12.5, color: "var(--danger)", margin: "6px 0 0" }}>{erreur}</p>}
     </section>
   );
