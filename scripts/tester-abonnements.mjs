@@ -313,11 +313,14 @@ test("Lettre de bienvenue : sujet, accès et champs vides signalés", () => {
     acces: { adresse: "https://garage-tremblay.up.railway.app", utilisateur: "marc" }, motDePasse: "Secret-123",
   };
   const { sujet, corps } = texteBienvenue(MODELE_BIENVENUE, v);
-  assert.equal(sujet, "Bienvenue ! Votre accès à votre application");
+  assert.equal(sujet, "Bienvenue ! Votre accès à notre logiciel");
   assert.match(corps, /^Bonjour Marc,/);
   assert.match(corps, /Adresse web : https:\/\/garage-tremblay\.up\.railway\.app/);
   assert.match(corps, /Nom d'utilisateur : marc\nMot de passe : Secret-123/);
   assert.match(corps, /Sébastien\nkontrolshop$/);
+  assert.match(corps, /Sur iPhone ou iPad :\n1\. Ouvrez/);
+  assert.match(corps, /Sur Android :/);
+  assert.match(corps, /Sur l.ordinateur/);
   assert.ok(!/Objet/.test(corps));
   const vide = texteBienvenue("Mot de passe : {motdepasse} {inconnu}", { ...v, motDePasse: "", abonnement: {} });
   assert.equal(vide.sujet, "Bienvenue chez kontrolshop");
