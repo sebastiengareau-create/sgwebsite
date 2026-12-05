@@ -57,6 +57,8 @@ export default function MonCompteClient({ moi, cles }) {
       const r = await fetch("/api/moi/cles-acces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etape: "enregistrer", reponse, nom }) });
       const rd = await r.json().catch(() => ({}));
       if (!r.ok) return setErreur(rd.erreur || "Clé refusée.");
+      // La page de connexion la proposera d'elle-même sur cet appareil (LoginForm.js)
+      try { localStorage.setItem("cle-acces-utilisee", "1"); } catch {}
       setFait(`Clé « ${rd.cle.nom} » créée. À ta prochaine connexion, touche « Se connecter avec une clé d'accès ».`);
       router.refresh();
     } finally {

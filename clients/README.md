@@ -628,7 +628,11 @@ on décide quand et à qui une modification s'applique.
   par le trousseau iCloud ou Google ; renommer, supprimer, dernière
   utilisation. Page de connexion : « 🔑 Se connecter avec une clé
   d'accès », et la clé proposée par le clavier dans le champ courriel
-  (`autoComplete="username webauthn"`). La vérification de l'appareil tient
+  (`autoComplete="username webauthn"`) ; sur un appareil déjà entré avec
+  sa clé (ou qui l'a créée), la fenêtre de l'appareil s'ouvre dès
+  l'arrivée sur la page (`cle-acces-utilisee` dans le navigateur), sauf
+  après « Déconnexion » (`/login?sortie=1`) — si le navigateur la refuse
+  sans un toucher, le bouton reste. La vérification de l'appareil tient
   lieu de double vérification (pas de code par courriel) ; un compte
   désactivé ne se connecte plus ; limite d'essais par adresse IP. Une clé
   est liée au domaine où elle a été créée (adresse Railway ou domaine

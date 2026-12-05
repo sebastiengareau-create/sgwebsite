@@ -22,11 +22,14 @@ import { startAuthentication, browserSupportsWebAuthn, browserSupportsWebAuthnAu
 // connecté — un deuxième renvoi en moins de 15 secondes n'est pas refait.
 const CLE_RETOUR = "retour-connexion";
 const DELAI_RETOUR_MS = 15 * 1000;
+// Appareil déjà entré avec sa clé d'accès : elle se relance toute seule
+const CLE_UTILISEE = "cle-acces-utilisee"; // aussi posé par Mon compte (MonCompteClient.js)
 
 export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const deconnecteInactivite = searchParams.get("deconnecte") === "inactivite";
+  const sortieVoulue = searchParams.get("sortie") === "1";
   const [courriel, setCourriel] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState("");
@@ -51,24 +54,37 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
     window.location.replace(dejaConnecte.accueil);
   }, [dejaConnecte]);
 
-  // Clé d'accès : bouton, ou proposée par le clavier dans le champ courriel
-  // (remplissage automatique). Annuler la fenêtre de l'appareil n'est pas une erreur.
-  async function connecterAvecCle({ auto = false } = {}) {
-    let enCours = !auto;
-    if (!auto) { setErreur(""); setChargement(true); }
+  // Clé d'accès (lib/clesAcces.js), de trois façons :
+  // - "bouton" : « Se connecter avec une clé d'accès » ;
+  // - "lancement" : sur un appareil déjà entré avec sa clé, la fenêtre de
+  //   l'appareil s'ouvre dès l'arrivée sur la page (sauf après « Déconnexion ») ;
+  // - "clavier" : la clé proposée par le clavier dans le champ courriel.
+  // → "ok", "annule" (fenêtre fermée, ou refusée sans un toucher) ou "erreur"
+  async function connecterAvecCle(mode = "bouton") {
+    const silencieux = mode !== "bouton";
+    let enCours = !silencieux;
+    if (!silencieux) { setErreur(""); setChargement(true); }
     try {
       const o = await fetch("/api/auth/cle-acces/options", { method: "POST" });
       const od = await o.json().catch(() => ({}));
-      if (!o.ok) { if (!auto) setErreur(od.erreur || "Clé d'accès indisponible."); return; }
-      const reponse = await startAuthentication({ optionsJSON: od.options, useBrowserAutofill: auto });
-      if (auto) { enCours = true; setChargement(true); }
+      if (!o.ok) { if (!silencieux) setErreur(od.erreur || "Clé d'accès indisponible."); return "erreur"; }
+      const reponse = await startAuthentication({ optionsJSON: od.options, useBrowserAutofill: mode === "clavier" });
+      if (silencieux) { enCours = true; setChargement(true); }
       const res = await fetch("/api/auth/cle-acces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reponse }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErreur(data.erreur || "Clé d'accès refusée."); return; }
+      if (!res.ok) {
+        // Clé supprimée ou refusée : ne plus la relancer toute seule ici
+        try { localStorage.removeItem(CLE_UTILISEE); } catch {}
+        setErreur(data.erreur || "Clé d'accès refusée.");
+        return "erreur";
+      }
+      try { localStorage.setItem(CLE_UTILISEE, "1"); } catch {}
       entrer(data.role);
+      return "ok";
     } catch (e) {
       const annule = e?.name === "NotAllowedError" || e?.name === "AbortError" || e?.code === "ERROR_CEREMONY_ABORTED";
-      if (!auto && !annule) setErreur("La clé d'accès n'a pas fonctionné sur cet appareil. Connecte-toi avec ton mot de passe.");
+      if (!silencieux && !annule) setErreur("La clé d'accès n'a pas fonctionné sur cet appareil. Connecte-toi avec ton mot de passe.");
+      return annule ? "annule" : "erreur";
     } finally {
       if (enCours) setChargement(false);
     }
@@ -78,7 +94,16 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
     if (!browserSupportsWebAuthn()) return;
     setClesPossibles(true);
     let actif = true;
-    browserSupportsWebAuthnAutofill().then((oui) => { if (oui && actif) connecterAvecCle({ auto: true }); }).catch(() => {});
+    const clavier = () => browserSupportsWebAuthnAutofill().then((oui) => { if (oui && actif) connecterAvecCle("clavier"); }).catch(() => {});
+    let dejaUtilisee = false;
+    try { dejaUtilisee = localStorage.getItem(CLE_UTILISEE) === "1"; } catch {}
+    if (dejaUtilisee && !dejaConnecte && !sortieVoulue) {
+      // Fenêtre fermée, ou refusée par le navigateur sans un toucher : le
+      // bouton reste, et le clavier propose la clé
+      connecterAvecCle("lancement").then((r) => { if (r !== "ok" && actif) clavier(); });
+    } else {
+      clavier();
+    }
     return () => { actif = false; WebAuthnAbortService.cancelCeremony(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -222,7 +247,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
       {clesPossibles && (
         <>
           <div className="connexion-ou"><span>ou</span></div>
-          <button type="button" onClick={() => connecterAvecCle()} disabled={chargement} className="connexion-bouton-cle">
+          <button type="button" onClick={() => connecterAvecCle("bouton")} disabled={chargement} className="connexion-bouton-cle">
             🔑 Se connecter avec une clé d&apos;accès
           </button>
           <p className="connexion-aide-cle">Face ID, empreinte ou NIP de l&apos;appareil — à créer une fois dans Mon compte.</p>

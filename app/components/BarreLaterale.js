@@ -13,7 +13,7 @@ export default function BarreLaterale({ liens, nomEntreprise, version, nom, role
 
   async function seDeconnecter() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
+    router.push("/login?sortie=1"); // déconnexion voulue : la clé d'accès ne se relance pas toute seule
     router.refresh();
   }
 
