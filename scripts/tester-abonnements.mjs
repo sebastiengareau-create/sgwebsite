@@ -21,7 +21,7 @@ const {
   periodeDepuis, periodeBornee, periodeDue, lignesPeriode, totaux, etatFacture, joursRetard, soldeFacture, revenuMensuel, resume, libellePeriode, nomPeriode,
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
   repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
-  periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide,
+  periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide, noteFacturation,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 
@@ -271,6 +271,23 @@ test("nouveau contrat : début en cours de mois, puis retour au jour de facturat
   assert.deepEqual([p.fin, p.prochaine], ["2027-03-14", "2027-03-15"]);
   const q = periodeAFacturer("2027-03-15", abo);
   assert.deepEqual([q.fin, q.prochaine, q.partielle], ["2027-03-31", "2027-04-01", true]);
+});
+
+test("note de facturation : automatique, manuelle, nouveau contrat", () => {
+  const abo = { ...mensuel, statut: "ACTIF", dateDebut: "2026-12-15", moisAvance: 3, prochaineFacturation: "2026-12-15" };
+  // Avant la première facture : l'avance, puis la reprise au 4e mois
+  let n = noteFacturation(abo, { factureAuto: true, envoiAuto: true }, "2026-12-10");
+  assert.match(n.texte, /^Facturation automatique · prochaine facture émise le 15 décembre 2026 et envoyée par courriel \(3 premiers mois payés d'avance, puis à partir du 15 mars 2027\)$/);
+  // Avance facturée : rien avant le 15 mars
+  n = noteFacturation({ ...abo, prochaineFacturation: "2027-03-15" }, { factureAuto: true }, "2027-01-10");
+  assert.equal(n.texte, "Facturation automatique · prochaine facture émise le 15 mars 2027 · payé d'avance jusqu'au 14 mars 2027");
+  // Ensuite, normal
+  n = noteFacturation({ ...abo, prochaineFacturation: "2027-04-01" }, { factureAuto: true }, "2027-03-20");
+  assert.equal(n.texte, "Facturation automatique · prochaine facture émise le 1er avril 2027");
+  // Manuelle, en attente
+  n = noteFacturation({ ...abo, moisAvance: 0, prochaineFacturation: "2027-04-01" }, { factureAuto: false }, "2027-04-03");
+  assert.equal(n.texte, "Facturation manuelle · à facturer depuis le 1er avril 2027");
+  assert.equal(noteFacturation({ ...abo, statut: "SUSPENDU" }, {}), null);
 });
 
 test("nouveau contrat : pas d'avance si annuel, déjà en service ou fin trop tôt", () => {

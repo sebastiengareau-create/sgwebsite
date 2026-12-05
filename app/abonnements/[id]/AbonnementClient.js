@@ -9,7 +9,7 @@ import { ChoixNouveauContrat } from "../nouveau/NouvelAbonnementClient";
 import { texteBienvenue, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
 import {
   NavAbo, Section, Champ, champStyle, Erreur, Succes, EditeurLignes, lignesEditeur, lireLignes, BoutonTexte, boutonPrincipal, bouton, boutonContour,
-  PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link,
+  PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link, NoteFacturation,
 } from "../ui";
 
 const STATUTS_ENTENTE = {
@@ -21,7 +21,7 @@ const STATUTS_ENTENTE = {
 };
 const dateHeure = (d) => (d ? new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d)) : "");
 
-export default function AbonnementClient({ abonnement: a, bienvenue, signataire, aujourdhui, taxes, courriel }) {
+export default function AbonnementClient({ abonnement: a, bienvenue, signataire, auto, aujourdhui, taxes, courriel }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const { appeler, enCours, erreur, setErreur } = useApi();
@@ -72,6 +72,10 @@ export default function AbonnementClient({ abonnement: a, bienvenue, signataire,
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
               <PastilleStatut statut={a.statut} />
               {a.frequence === "ANNUEL" && <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>soit {argent(revenuMensuel(a))} par mois</span>}
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <NoteFacturation abonnement={a} auto={auto} aujourdhui={aujourdhui} style={{ fontSize: 12.5 }} />{" "}
+              <Link href="/abonnements/reglages#automatisations" style={{ ...lien, fontSize: 12 }}>régler</Link>
             </div>
           </div>
           <div style={{ textAlign: "right", fontSize: 13 }}>

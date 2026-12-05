@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { listerDepenses, contexteDepenses } from "@/lib/abonnements";
+import { lireReglagesAboAuto } from "@/lib/abonnementsAuto";
 import { exigerAccesAbo, simple } from "../../acces";
 import ClientClient from "./ClientClient";
 
@@ -22,13 +23,13 @@ export default async function FicheClientAbo(props) {
     },
   });
   if (!client) notFound();
-  const [depenses, contexte] = await Promise.all([listerDepenses({ clientId: id }), contexteDepenses()]);
+  const [depenses, contexte, auto] = await Promise.all([listerDepenses({ clientId: id }), contexteDepenses(), lireReglagesAboAuto()]);
   // Un client tout neuf (sans abonnement ni facture) : offert quand même dans ses dépenses
   if (!contexte.clients.some((x) => x.id === id)) contexte.clients.push({ id, nom: client.nom, actif: false });
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ClientClient {...simple({ client, depenses, contexte, aujourdhui: aujourdhuiQuebec() })} />
+      <ClientClient {...simple({ client, depenses, contexte, auto, aujourdhui: aujourdhuiQuebec() })} />
     </div>
   );
 }

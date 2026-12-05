@@ -705,7 +705,14 @@ on décide quand et à qui une modification s'applique.
   de chaque période émise toute seule, envoyée par courriel (seulement
   celles des 7 derniers jours : un rattrapage est signalé, pas envoyé),
   rappel unique N jours après l'échéance, avis dans la cloche (type
-  `ABONNEMENTS`). Tableau de bord : revenu mensuel récurrent, à recevoir,
+  `ABONNEMENTS`). **Note de facturation** sur la carte de chaque
+  abonnement actif (tableau de bord, fiche du client) et sa fiche
+  (`noteFacturation`, `lib/abonnementsCalculs.js`, vérifié par
+  `npm run test:abonnements`) : 🔁 facturation automatique — prochaine
+  facture émise le …, envoyée par courriel s'il y a lieu — ou ✋ manuelle ;
+  pour un nouveau contrat, la facture des N mois d'avance puis « payé
+  d'avance jusqu'au … » : la facture suivante n'est émise qu'au mois N + 1.
+  Tableau de bord : revenu mensuel récurrent, à recevoir,
   en retard, encaissé du mois, liste « À faire ». **Lien avec la
   comptabilité** (`/abonnements/comptabilite`, `lib/abonnementsCompta.js`,
   moteur commun `lib/lienCompta.js`) : option du forfait

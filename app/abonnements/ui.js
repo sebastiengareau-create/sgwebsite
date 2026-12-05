@@ -13,7 +13,7 @@ import {
   boutonPrincipal, grille2, Champ, Erreur, useApi, Onglets, Statistique, aujourdhui, champsAdresse, TitreGroupe,
 } from "../copropriete/ui";
 import ChampArgent from "../components/ChampArgent";
-import { ETATS_FACTURE, STATUTS_ABONNEMENT, trouver, etatFacture, montantLigne, arrondi, argent, lireMontant } from "@/lib/abonnementsCalculs";
+import { ETATS_FACTURE, STATUTS_ABONNEMENT, trouver, etatFacture, montantLigne, arrondi, argent, lireMontant, noteFacturation } from "@/lib/abonnementsCalculs";
 
 export {
   Formulaire, ChampsFormulaire, BoutonTexte, BoutonSupprimer, Vide, Recherche, CarteListe, Retour, valeursDe, champStyle, labelStyle,
@@ -23,6 +23,14 @@ export {
 export const lien = { color: "var(--accent)", fontWeight: 700 };
 export const bouton = { padding: "9px 14px", borderRadius: 11, fontSize: 13.5, fontWeight: 700, cursor: "pointer" };
 export const boutonContour = { ...bouton, background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 };
+
+// Note de facturation d'un abonnement (automatique ou manuelle, prochaine
+// facture, avance d'un nouveau contrat) : sur sa carte et sa fiche
+export function NoteFacturation({ abonnement, auto, aujourdhui, style }) {
+  const n = noteFacturation(abonnement, auto, aujourdhui);
+  if (!n) return null;
+  return <span style={{ flexBasis: "100%", fontSize: 12, fontWeight: 700, color: n.couleur, ...style }}>{n.icone} {n.texte}</span>;
+}
 
 // Menu du module : une rangée qui défile au doigt sur un téléphone
 export function NavAbo({ actif }) {

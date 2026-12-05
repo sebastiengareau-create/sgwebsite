@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import BandeauSection from "../../../components/BandeauSection";
 import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode, rentabilite, etatRentabilite, pourcent } from "@/lib/abonnementsCalculs";
 import { ListeDepenses, NouvelleDepense } from "../../depenses/composants";
-import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique } from "../../ui";
+import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
 
-export default function ClientClient({ client: c, depenses, contexte, aujourdhui }) {
+export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const actifs = c.abonnements.filter((a) => a.statut === "ACTIF");
@@ -87,8 +87,8 @@ export default function ClientClient({ client: c, depenses, contexte, aujourdhui
               <CarteListe
                 key={a.id} href={`/abonnements/${a.id}`}
                 titre={a.titre}
-                sousTitre={a.statut === "ACTIF" ? `Prochaine facture le ${dateCourte(jourISO(a.prochaineFacturation))}` : `Depuis le ${dateCourte(jourISO(a.dateDebut))}`}
-                bas={<><PastilleStatut statut={a.statut} />{a.ententes[0]?.statut === "SIGNEE" && <span style={{ fontSize: 12, fontWeight: 700, color: "var(--success)" }}>✅ Entente signée</span>}</>}
+                sousTitre={a.statut === "ACTIF" ? null : `Depuis le ${dateCourte(jourISO(a.dateDebut))}`}
+                bas={<><PastilleStatut statut={a.statut} />{a.ententes[0]?.statut === "SIGNEE" && <span style={{ fontSize: 12, fontWeight: 700, color: "var(--success)" }}>✅ Entente signée</span>}<NoteFacturation abonnement={a} auto={auto} aujourdhui={aujourdhui} /></>}
                 droite={<><div style={{ fontWeight: 800 }}>{argent(montantPeriode(a.lignes))}</div><div style={{ color: "var(--text-muted)" }}>par {trouver(FREQUENCES, a.frequence)?.court}</div></>}
               />
             ))}

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../components/BandeauSection";
 import { FREQUENCES, STATUTS_ABONNEMENT, trouver, argent, montantPeriode, soldeFacture, joursRetard, etatFacture, jourISO } from "@/lib/abonnementsCalculs";
-import { NavAbo, Section, Statistique, CarteListe, Recherche, Vide, Erreur, Succes, PastilleStatut, PastilleEtat, dateCourte, lien, bouton, boutonContour, Link, couleurEtat } from "./ui";
+import { NavAbo, Section, Statistique, CarteListe, Recherche, Vide, Erreur, Succes, PastilleStatut, PastilleEtat, dateCourte, lien, bouton, boutonContour, Link, couleurEtat, NoteFacturation } from "./ui";
 
 const FILTRES = [{ code: "ACTIF", label: "Actifs" }, ...STATUTS_ABONNEMENT.filter((s) => s.code !== "ACTIF").map((s) => ({ code: s.code, label: `${s.label}s` })), { code: "TOUS", label: "Tous" }];
 
@@ -127,8 +127,8 @@ export default function TableauBordClient({ abonnements, factures, chiffres, dus
                 <CarteListe
                   key={a.id} href={`/abonnements/${a.id}`} couleur={statut?.couleur}
                   titre={a.client.nom}
-                  sousTitre={`${a.titre}${a.statut === "ACTIF" ? ` · prochaine facture le ${dateCourte(jourISO(a.prochaineFacturation))}` : ""}`}
-                  bas={<><PastilleStatut statut={a.statut} /><span style={{ fontSize: 12, fontWeight: 700, color: e.couleur }}>{e.texte}</span></>}
+                  sousTitre={a.titre}
+                  bas={<><PastilleStatut statut={a.statut} /><span style={{ fontSize: 12, fontWeight: 700, color: e.couleur }}>{e.texte}</span><NoteFacturation abonnement={a} auto={auto} aujourdhui={aujourdhui} /></>}
                   droite={<><div style={{ fontWeight: 800, fontSize: 15 }}>{argent(montantPeriode(a.lignes))}</div><div style={{ color: "var(--text-muted)" }}>par {trouver(FREQUENCES, a.frequence)?.court}</div></>}
                 />
               );
