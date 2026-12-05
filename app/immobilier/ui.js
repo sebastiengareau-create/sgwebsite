@@ -660,7 +660,7 @@ function SignaturesDocument({ d, signataires, envoi }) {
   const [message, setMessage] = useState("");
   const [resultat, setResultat] = useState("");
   const [copie, setCopie] = useState(null);
-  // Signature enregistrée de la personne connectée (Locateur → Ma signature)
+  // Signature enregistrée de la personne connectée (Mon compte → Ma signature)
   const [maSignature, setMaSignature] = useState(undefined);
   const [signerTout, setSignerTout] = useState(true);
   const locateurAttend = actives.some((s) => s.role === "LOCATEUR" && s.statut === "EN_ATTENTE");
@@ -759,11 +759,11 @@ function SignaturesDocument({ d, signataires, envoi }) {
           {!avis && locateur && maSignature && (
             <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, padding: "2px 0 2px 24px", cursor: "pointer" }}>
               <input type="checkbox" checked={signerTout} onChange={(e) => setSignerTout(e.target.checked)} style={{ marginTop: 3 }} />
-              <span>Signer tout de suite avec ma signature enregistrée ({maSignature.nom}) — j&apos;ai lu le document et je consens à le signer électroniquement · <Link href="/immobilier/locateur#ma-signature" style={{ color: "var(--accent)", fontWeight: 700 }}>changer</Link></span>
+              <span>Signer tout de suite avec ma signature enregistrée ({maSignature.nom}) — j&apos;ai lu le document et je consens à le signer électroniquement · <Link href="/mon-compte#ma-signature" style={{ color: "var(--accent)", fontWeight: 700 }}>changer</Link></span>
             </label>
           )}
           {!avis && locateur && maSignature === null && (
-            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 2px 24px" }}>Pour signer d&apos;un clic, <Link href="/immobilier/locateur#ma-signature" style={{ color: "var(--accent)", fontWeight: 700 }}>enregistre ta signature</Link> (Locateur → Ma signature).</p>
+            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 2px 24px" }}>Pour signer d&apos;un clic, <Link href="/mon-compte#ma-signature" style={{ color: "var(--accent)", fontWeight: 700 }}>enregistre ta signature</Link> (Mon compte → Ma signature).</p>
           )}
           {envoi && (
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "2px 0", cursor: "pointer" }}>

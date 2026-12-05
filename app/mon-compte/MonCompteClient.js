@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import BandeauSection from "../components/BandeauSection";
+import MaSignature from "../components/MaSignature";
 import { TitrePanneau, stylePanneau, TEINTES, BoutonPlein, Pastille } from "../components/StyleSection";
 
 const DATE = new Intl.DateTimeFormat("fr-CA", { dateStyle: "medium", timeZone: "America/Toronto" });
@@ -24,7 +25,7 @@ function nomAppareil() {
   return "Cet appareil";
 }
 
-export default function MonCompteClient({ moi, cles }) {
+export default function MonCompteClient({ moi, cles, maSignature }) {
   const router = useRouter();
   const [possible, setPossible] = useState(true);
   const [domaine, setDomaine] = useState("");
@@ -146,6 +147,11 @@ export default function MonCompteClient({ moi, cles }) {
             </div>
           </>
         )}
+      </div>
+
+      <div id="ma-signature" style={{ ...stylePanneau, scrollMarginTop: 80 }}>
+        <TitrePanneau icone="personne" teinte={TEINTES.vert} titre="Ma signature" sousTitre="Dessinée une fois, pour signer d'un clic les documents de l'appli" />
+        <MaSignature signature={maSignature} nomDefaut={moi.nom} />
       </div>
     </div>
   );

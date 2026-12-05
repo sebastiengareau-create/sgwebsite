@@ -2,18 +2,21 @@ import { redirect } from "next/navigation";
 import { obtenirSession, nomAffichageRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { listerCles } from "@/lib/clesAcces";
+import { lireMaSignature } from "@/lib/signatureImmo";
 import EnTete from "../components/EnTete";
 import MonCompteClient from "./MonCompteClient";
 
-// Mon compte : la personne connectée et ses clés d'accès (lib/clesAcces.js)
+// Mon compte : la personne connectée, ses clés d'accès (lib/clesAcces.js)
+// et sa signature enregistrée (lib/signatureImmo.js)
 export default async function MonCompte() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
   const developpeur = session.role === "DEVELOPPEUR";
-  const [moi, cles, role] = await Promise.all([
+  const [moi, cles, role, maSignature] = await Promise.all([
     developpeur ? null : prisma.user.findUnique({ where: { id: session.id }, select: { nom: true, courriel: true } }),
     developpeur ? [] : listerCles(session.id),
     nomAffichageRole(session.role),
+    lireMaSignature(session.id),
   ]);
   return (
     <div>
@@ -21,6 +24,7 @@ export default async function MonCompte() {
       <MonCompteClient
         moi={{ nom: moi?.nom || session.nom, courriel: moi?.courriel || null, role, developpeur }}
         cles={JSON.parse(JSON.stringify(cles))}
+        maSignature={maSignature}
       />
     </div>
   );

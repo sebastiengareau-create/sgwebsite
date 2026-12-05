@@ -42,7 +42,7 @@ export default async function PageSignature(props) {
     })
     : null;
   // Le locateur connecté peut signer avec sa signature enregistrée, ou
-  // retenir celle qu'il dessine ici (Locateur → Ma signature)
+  // retenir celle qu'il dessine ici (Mon compte → Ma signature)
   const gestion = d.role === "LOCATEUR" && d.statut === "EN_ATTENTE" ? await sessionImmo().catch(() => null) : null;
   const maSignature = gestion ? await lireMaSignature(gestion.id) : null;
   const reglementRemisLe = d.statut === "EN_ATTENTE" ? await reglementAAttester(d, doc) : null;

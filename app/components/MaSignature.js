@@ -1,11 +1,13 @@
 "use client";
 
-// Signature enregistrée de la personne connectée (lib/signatureImmo.js) :
-// dessinée une fois, réutilisée d'un clic pour signer comme locateur.
+// Signature enregistrée de la personne connectée (Mon compte → Ma
+// signature, lib/signatureImmo.js, /api/moi/signature) : dessinée une fois,
+// réutilisée d'un clic partout où l'on signe — baux, lettres et avis de
+// l'Immobilier, ententes des Abonnements.
 
 import { useState } from "react";
-import CaseSignature from "../components/CaseSignature";
-import { Erreur, champStyle, labelStyle, boutonPrincipal, useApi } from "./ui";
+import CaseSignature from "./CaseSignature";
+import { Erreur, champStyle, labelStyle, boutonPrincipal, useApi } from "../elevage/ui";
 
 const DATE = new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeZone: "America/Toronto" });
 
@@ -17,17 +19,17 @@ export default function MaSignature({ signature, nomDefaut }) {
 
   async function enregistrer() {
     if (!image) return setErreur("Signe dans la case.");
-    if (await appeler("/api/immobilier/ma-signature", "POST", { image, nom })) setEdition(false);
+    if (await appeler("/api/moi/signature", "POST", { image, nom })) setEdition(false);
   }
   async function supprimer() {
     if (!window.confirm("Effacer ta signature enregistrée ? Les documents déjà signés la gardent.")) return;
-    if (await appeler("/api/immobilier/ma-signature", "DELETE")) { setEdition(true); setImage(null); }
+    if (await appeler("/api/moi/signature", "DELETE")) { setEdition(true); setImage(null); }
   }
 
   return (
     <div>
       <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
-        Dessine ta signature une fois : elle sert ensuite d'un clic, « ✍️ Signer avec ma signature », quand le locateur signe un document en ligne (bail, lettre, état des lieux). Elle est à toi seul — chaque utilisateur a la sienne — et n'est jamais montrée aux locataires ailleurs que sur les documents signés.
+        Dessine ta signature une fois : elle sert ensuite d'un clic, « ✍️ Signer avec ma signature », partout où tu signes un document dans l'appli (bail, lettre, avis, entente de service). Elle est à toi seul — chaque utilisateur a la sienne — et n'est montrée à personne ailleurs que sur les documents que tu signes.
       </p>
       {signature && !edition ? (
         <>

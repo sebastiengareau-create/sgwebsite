@@ -484,7 +484,7 @@ function SignerEntente({ ententeId, signataire, onFini }) {
           <div style={{ maxWidth: 520 }}><CaseSignature onChange={setImage} /></div>
           <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, margin: "8px 0", cursor: "pointer" }}>
             <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} style={{ marginTop: 2 }} />
-            <span>Retenir cette signature pour signer d&apos;un clic la prochaine fois{ma ? " (remplace celle enregistrée)" : ""}</span>
+            <span>Retenir cette signature pour signer d&apos;un clic la prochaine fois{ma ? " (remplace celle enregistrée)" : ""} — elle se gère dans <Link href="/mon-compte#ma-signature" style={lien}>Mon compte</Link></span>
           </label>
         </>
       )}

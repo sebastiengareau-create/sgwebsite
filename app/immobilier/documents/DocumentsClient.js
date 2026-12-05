@@ -24,7 +24,7 @@ export default function DocumentsClient({ documents, immeubles }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Déposer un document"}</BoutonPlein>
         <Link href="/immobilier/modeles" style={{ ...lien, fontSize: 13.5, fontWeight: 700 }}>📝 Modèles de lettres</Link>
-        <Link href="/immobilier/locateur#ma-signature" style={{ ...lien, fontSize: 13.5, fontWeight: 700 }}>✍️ Ma signature</Link>
+        <Link href="/mon-compte#ma-signature" style={{ ...lien, fontSize: 13.5, fontWeight: 700 }}>✍️ Ma signature</Link>
         <Link href="/immobilier/locateur" style={{ ...lien, fontSize: 13.5, fontWeight: 700 }}>🧑‍💼 Locateur</Link>
         {immeubles.length > 1 && (
           <select value={immeuble} onChange={(e) => setImmeuble(e.target.value)} style={{ ...champStyle, width: "auto", marginBottom: 0 }}>

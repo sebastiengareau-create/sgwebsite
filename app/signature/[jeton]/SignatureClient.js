@@ -30,7 +30,7 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [reponduLe, setReponduLe] = useState(demande.reponduLe);
-  // Locateur connecté : signature enregistrée (Locateur → Ma signature)
+  // Locateur connecté : signature enregistrée (Mon compte → Ma signature)
   const enregistree = gestion?.maSignature || null;
   const [retenir, setRetenir] = useState(Boolean(gestion && !enregistree));
   const [signeAvec, setSigneAvec] = useState(null);

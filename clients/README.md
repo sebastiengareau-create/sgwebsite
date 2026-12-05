@@ -386,8 +386,8 @@ on décide quand et à qui une modification s'applique.
   et de tout PDF déposé : lien personnel par courriel (`/signature/<jeton>`),
   signature au doigt avec consentement, IP et empreinte SHA-256 ; le
   locateur peut signer seul (lettre, avis) et **signer d'un clic avec sa
-  signature enregistrée** — dessinée une fois dans Locateur → Ma signature,
-  ou retenue sur la page de signature, une par utilisateur (réglage
+  signature enregistrée** — dessinée une fois dans Mon compte → Ma
+  signature, ou retenue sur la page de signature, une par utilisateur (réglage
   `immo_signature:<id>`, `signerAvecMaSignature`, `lib/signatureImmo.js`) :
   « Signer tout de suite avec ma signature enregistrée » à la demande,
   « ✍️ Signer avec ma signature » sur la demande en attente ; version
@@ -626,7 +626,11 @@ on décide quand et à qui une modification s'applique.
   Chacun crée les siennes dans **Mon compte** (`/mon-compte`, un clic sur
   son nom au bas du menu) — une par appareil, ou une seule synchronisée
   par le trousseau iCloud ou Google ; renommer, supprimer, dernière
-  utilisation. Page de connexion : « 🔑 Se connecter avec une clé
+  utilisation. **Ma signature** (aussi dans Mon compte, toutes les
+  installations, `MaSignature.js`, `/api/moi/signature`) : signature
+  dessinée une fois et nom qui l'accompagne, pour signer d'un clic les baux,
+  lettres et avis de l'Immobilier et les ententes des Abonnements (réglage
+  `immo_signature:<id>`, `lib/signatureImmo.js`). Page de connexion : « 🔑 Se connecter avec une clé
   d'accès », et la clé proposée par le clavier dans le champ courriel
   (`autoComplete="username webauthn"`) ; sur un appareil déjà entré avec
   sa clé (ou qui l'a créée), la fenêtre de l'appareil s'ouvre dès
@@ -680,7 +684,7 @@ on décide quand et à qui une modification s'applique.
   l'abonnement, retouchable avant l'envoi) en PDF, **signée d'abord par
   le fournisseur** au besoin (« ✍️ Signer l'entente » sur l'entente en
   préparation : signature tracée ou la signature enregistrée de la personne
-  connectée — la même que « Ma signature » de l'Immobilier —, imprimée dans
+  connectée — Mon compte → Ma signature —, imprimée dans
   la case « Le fournisseur », PDF et empreinte refaits ; retirée si le texte
   change, `signerEntenteFournisseur`), puis **signée en ligne** par
   le client (`/entente/<jeton>`, lien personnel, signature au doigt,

@@ -3,10 +3,10 @@
 // Fiche du locateur : les lignes de la section A du bail (lib/locateurImmo.js)
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES } from "../../components/StyleSection";
-import MaSignature from "../MaSignature";
 import { NavImmo, Panneau, ChampsFormulaire, Erreur, boutonPrincipal, useApi, RetourArriere, champsAdresse } from "../ui";
 
 // Par blocs, comme la fiche du locataire (ChampsFormulaire : groupe)
@@ -58,7 +58,10 @@ export default function LocateurClient({ locateur, maSignature, nomSession }) {
       <button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "Enregistrement…" : fait ? "✓ Enregistré" : "Enregistrer"}</button>
       <div style={{ height: 18 }} />
       <Panneau id="ma-signature" style={{ scrollMarginTop: 80 }} icone="personne" teinte={TEINTES.vert} titre="Ma signature" sousTitre="Dessinée une fois, pour signer d'un clic comme locateur">
-        <MaSignature signature={maSignature} nomDefaut={locateur.representant || locateur.locateurs[0]?.nom || nomSession} />
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
+          {maSignature ? <>Signature enregistrée au nom de <strong style={{ color: "var(--text)" }}>{maSignature.nom}</strong>. </> : "Aucune signature enregistrée. "}
+          Ta signature se garde maintenant dans <Link href="/mon-compte#ma-signature" style={{ color: "var(--accent)", fontWeight: 700 }}>Mon compte → Ma signature</Link>, pour toute l&apos;appli.
+        </p>
       </Panneau>
     </div>
   );
