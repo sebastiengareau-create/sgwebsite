@@ -660,11 +660,29 @@ function SignaturesDocument({ d, signataires, envoi }) {
   const [message, setMessage] = useState("");
   const [resultat, setResultat] = useState("");
   const [copie, setCopie] = useState(null);
+  // Signature enregistrée de la personne connectée (Locateur → Ma signature)
+  const [maSignature, setMaSignature] = useState(undefined);
+  const [signerTout, setSignerTout] = useState(true);
+  const locateurAttend = actives.some((s) => s.role === "LOCATEUR" && s.statut === "EN_ATTENTE");
+  useEffect(() => {
+    if (!locateurAttend && !(peutDemander && !avis)) return;
+    let fini = false;
+    fetch("/api/immobilier/ma-signature").then((r) => (r.ok ? r.json() : null)).then((x) => { if (!fini) setMaSignature(x?.signature || null); }).catch(() => {});
+    return () => { fini = true; };
+  }, [locateurAttend, peutDemander, avis]);
+  const avecMaSignature = Boolean(maSignature && locateur && signerTout);
+
+  async function signerAvecMaSignature(idDemande, { confirmer = true } = {}) {
+    if (confirmer && !window.confirm(`Signer « ${d.titre} » comme locateur avec ta signature enregistrée (${maSignature.nom}) ?\n\nTu as lu le document et tu consens à le signer électroniquement.`)) return null;
+    return appeler(`/api/immobilier/signatures/${idDemande}/ma-signature`, "POST", { consentement: true });
+  }
 
   async function demander() {
     setResultat("");
     const data = await appeler(`/api/immobilier/documents/${d.id}/signatures`, "POST", { locataireIds: [...choisis], locateur, envoyer: parCourriel, message });
     if (!data) return;
+    // Le locateur est la première demande créée (lib/signatureImmo.js)
+    if (avecMaSignature && data.demandes?.[0]) await signerAvecMaSignature(data.demandes[0], { confirmer: false });
     const e = data.envoi;
     setResultat(e ? `Demande créée${e.envoyes ? ` — lien envoyé à ${e.envoyes} locataire${e.envoyes > 1 ? "s" : ""}` : ""}${e.sansCourriel?.length ? ` (sans courriel : ${e.sansCourriel.join(", ")} — copie-leur le lien)` : ""}${e.erreur ? ` — ${e.erreur}` : ""}.` : "Demande créée : copie les liens ci-dessous pour les transmettre.");
   }
@@ -702,7 +720,10 @@ function SignaturesDocument({ d, signataires, envoi }) {
                 {s.statut === "EN_ATTENTE" && (
                   <>
                     {s.role === "LOCATEUR"
-                      ? <a href={`/signature/${s.jeton}`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12, fontWeight: 700 }}>✍️ Signer maintenant</a>
+                      ? <>
+                        {maSignature && <button type="button" onClick={() => signerAvecMaSignature(s.id)} disabled={enCours} style={boutonLien}>✍️ Signer avec ma signature</button>}
+                        <a href={`/signature/${s.jeton}`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12, fontWeight: 700 }}>{maSignature ? "Signer à la main" : "✍️ Signer maintenant"}</a>
+                      </>
                       : <>
                         <button type="button" onClick={() => copier(s)} style={boutonLien}>{copie === s.id ? "✓ copié" : "🔗 Copier le lien"}</button>
                         {envoi && s.courriel && <BoutonEnvoyer url={`/api/immobilier/signatures/${s.id}`} confirmation={`Relancer ${s.nom} par courriel ?`}>✉️ Relancer</BoutonEnvoyer>}
@@ -735,6 +756,15 @@ function SignaturesDocument({ d, signataires, envoi }) {
               <input type="checkbox" checked={locateur} onChange={(e) => setLocateur(e.target.checked)} /> Le locateur signe aussi (lien « Signer maintenant » ici)
             </label>
           )}
+          {!avis && locateur && maSignature && (
+            <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, padding: "2px 0 2px 24px", cursor: "pointer" }}>
+              <input type="checkbox" checked={signerTout} onChange={(e) => setSignerTout(e.target.checked)} style={{ marginTop: 3 }} />
+              <span>Signer tout de suite avec ma signature enregistrée ({maSignature.nom}) — j&apos;ai lu le document et je consens à le signer électroniquement</span>
+            </label>
+          )}
+          {!avis && locateur && maSignature === null && (
+            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "2px 0 2px 24px" }}>Pour signer d&apos;un clic, <Link href="/immobilier/locateur" style={{ color: "var(--accent)", fontWeight: 700 }}>enregistre ta signature</Link> (Locateur → Ma signature).</p>
+          )}
           {envoi && (
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "2px 0", cursor: "pointer" }}>
               <input type="checkbox" checked={parCourriel} onChange={(e) => setParCourriel(e.target.checked)} /> Envoyer le lien par courriel aux locataires (PDF joint)
@@ -742,8 +772,8 @@ function SignaturesDocument({ d, signataires, envoi }) {
           )}
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={1000} placeholder="Message joint à la demande (facultatif)" style={{ ...champStyle, resize: "vertical", margin: "6px 0 8px" }} />
           <Erreur texte={erreur} />
-          {choisis.size === 0 && locateur && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 8px" }}>Seul le locateur signe : « ✍️ Signer maintenant » apparaîtra ici. Une fois signé, « ✉️ Envoyer » ou 🖨 donnent la version signée.</p>}
-          <button type="button" onClick={demander} disabled={enCours || (choisis.size === 0 && !locateur)} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 14px" }}>{enCours ? "…" : "✍️ Demander la signature"}</button>
+          {choisis.size === 0 && locateur && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 8px" }}>{avecMaSignature ? "Seul le locateur signe : ta signature enregistrée est apposée tout de suite." : "Seul le locateur signe : « ✍️ Signer maintenant » apparaîtra ici."} Une fois signé, « ✉️ Envoyer » ou 🖨 donnent la version signée.</p>}
+          <button type="button" onClick={demander} disabled={enCours || (choisis.size === 0 && !locateur)} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 14px" }}>{enCours ? "…" : choisis.size === 0 && avecMaSignature ? "✍️ Signer avec ma signature" : "✍️ Demander la signature"}</button>
         </>
       )}
       {resultat && <p style={{ fontSize: 12.5, fontWeight: 700, color: "var(--success)", margin: "8px 0 0" }}>{resultat}</p>}

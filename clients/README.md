@@ -384,7 +384,13 @@ on décide quand et à qui une modification s'applique.
   devient un aide-mémoire),
   **signature électronique** du bail, de la réponse à l'avis de modification
   et de tout PDF déposé : lien personnel par courriel (`/signature/<jeton>`),
-  signature au doigt avec consentement, IP et empreinte SHA-256, version
+  signature au doigt avec consentement, IP et empreinte SHA-256 ; le
+  locateur peut signer seul (lettre, avis) et **signer d'un clic avec sa
+  signature enregistrée** — dessinée une fois dans Locateur → Ma signature,
+  ou retenue sur la page de signature, une par utilisateur (réglage
+  `immo_signature:<id>`, `signerAvecMaSignature`, `lib/signatureImmo.js`) :
+  « Signer tout de suite avec ma signature enregistrée » à la demande,
+  « ✍️ Signer avec ma signature » sur la demande en attente ; version
   signée et certificat de signature envoyés aux locataires avec l'empreinte
   de la version signée (conservée, `empreinteSignee`) ; **le document avec
   ses signatures** à ouvrir partout où il paraît (`versionDocument`) : une

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
-import { signatureParJeton, modeReponse, reglementAAttester } from "@/lib/signatureImmo";
+import { signatureParJeton, modeReponse, reglementAAttester, lireMaSignature } from "@/lib/signatureImmo";
+import { sessionImmo } from "@/lib/immobilier";
 import { adresseLogement, ajouterMois } from "@/lib/immobilierCalculs";
 import LogoClient from "../../components/LogoClient";
 import SignatureClient from "./SignatureClient";
@@ -40,6 +41,10 @@ export default async function PageSignature(props) {
       select: { loyer: true, nouveauLoyer: true, dateFin: true, avisEnvoyeLe: true, logement: { select: { numero: true, type: true, adresseCivique: true, immeuble: { select: { nom: true, adresse: true, ville: true, codePostal: true } } } } },
     })
     : null;
+  // Le locateur connecté peut signer avec sa signature enregistrée, ou
+  // retenir celle qu'il dessine ici (Locateur → Ma signature)
+  const gestion = d.role === "LOCATEUR" && d.statut === "EN_ATTENTE" ? await sessionImmo().catch(() => null) : null;
+  const maSignature = gestion ? await lireMaSignature(gestion.id) : null;
   const reglementRemisLe = d.statut === "EN_ATTENTE" ? await reglementAAttester(d, doc) : null;
   const avis = mode === "AVIS" && bail?.dateFin ? {
     loyer: bail.loyer, nouveauLoyer: bail.nouveauLoyer ?? bail.loyer, finBail: bail.dateFin,
@@ -69,6 +74,7 @@ export default async function PageSignature(props) {
             avis,
           }))}
           telephone={entreprise.telephone}
+          gestion={gestion ? { id: d.id, maSignature } : null}
         />
       </div>
     </div>

@@ -17,7 +17,7 @@ const LIBELLES_STATUT = { EN_ATTENTE: "en attente", SIGNE: "signé", REFUSE: "re
 
 // Signature d'un document (bail, document déposé) ou réponse signée à un
 // avis de modification (mode « AVIS »)
-export default function SignatureClient({ jeton, mode, demande, document, parties, avis, reglementRemisLe, telephone }) {
+export default function SignatureClient({ jeton, mode, demande, document, parties, avis, reglementRemisLe, telephone, gestion }) {
   const avisMode = mode === "AVIS";
   const [statut, setStatut] = useState(demande.statut);
   const [nom, setNom] = useState(demande.nom || "");
@@ -30,6 +30,10 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [reponduLe, setReponduLe] = useState(demande.reponduLe);
+  // Locateur connecté : signature enregistrée (Locateur → Ma signature)
+  const enregistree = gestion?.maSignature || null;
+  const [retenir, setRetenir] = useState(Boolean(gestion && !enregistree));
+  const [signeAvec, setSigneAvec] = useState(null);
   const aRepondre = statut === "EN_ATTENTE";
   const lienPdf = `/api/signature/${jeton}/document`;
   const choix = REPONSES(avis);
@@ -54,8 +58,29 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
       const data = await res?.json().catch(() => ({}));
       return setErreur(data?.erreur || "Envoi impossible. Vérifiez votre connexion et réessayez.");
     }
+    if (action === "SIGNER" && gestion && retenir) {
+      await fetch("/api/immobilier/ma-signature", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: signature, nom }) }).catch(() => null);
+    }
     setReponduLe(new Date().toISOString());
     setStatut(action === "SIGNER" ? "SIGNE" : "REFUSE");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function signerEnregistree() {
+    setErreur("");
+    if (!consentement) return setErreur("Cochez la case de consentement.");
+    setEnCours(true);
+    const res = await fetch(`/api/immobilier/signatures/${gestion.id}/ma-signature`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consentement: true }),
+    }).catch(() => null);
+    setEnCours(false);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => ({}));
+      return setErreur(data?.erreur || "Envoi impossible. Vérifiez votre connexion et réessayez.");
+    }
+    setSigneAvec(enregistree);
+    setReponduLe(new Date().toISOString());
+    setStatut("SIGNE");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -65,7 +90,7 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
       {statut === "SIGNE" && (
         <Bandeau couleur="var(--success)" titre={avisMode ? "Réponse transmise — merci !" : "Document signé — merci !"}>
           {avisMode && reponseFinale ? `${choix.find((c) => c.code === reponseFinale)?.label}. ` : ""}
-          Signé{demande.signataireNom || nom ? ` par ${demande.signataireNom || nom}` : ""}{reponduLe ? ` le ${DATE_HEURE.format(new Date(reponduLe))}` : ""}.
+          Signé{signeAvec?.nom || demande.signataireNom || nom ? ` par ${signeAvec?.nom || demande.signataireNom || nom}` : ""}{reponduLe ? ` le ${DATE_HEURE.format(new Date(reponduLe))}` : ""}.
           {demande.role === "LOCATAIRE" && !document.signe && " Une copie signée vous sera transmise une fois toutes les signatures reçues."}
         </Bandeau>
       )}
@@ -118,11 +143,11 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
         </div>
       )}
 
-      {!aRepondre && demande.signature && statut === "SIGNE" && (
+      {!aRepondre && (demande.signature || signeAvec) && statut === "SIGNE" && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>Signature de {demande.signataireNom}</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>Signature de {signeAvec?.nom || demande.signataireNom}</div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={demande.signature} alt="Signature" style={{ display: "block", width: "100%", maxWidth: 360, height: "auto", background: "#fff", border: "1px solid var(--border)", borderRadius: 10 }} />
+          <img src={signeAvec?.image || demande.signature} alt="Signature" style={{ display: "block", width: "100%", maxWidth: 360, height: "auto", background: "#fff", border: "1px solid var(--border)", borderRadius: 10 }} />
         </div>
       )}
 
@@ -142,10 +167,28 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
               ))}
             </div>
           )}
+          {enregistree && (
+            <div style={{ padding: 12, borderRadius: 12, border: "1.5px solid var(--success)", background: "var(--surface)", marginBottom: 16 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 6 }}>Signer avec ma signature enregistrée</div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={enregistree.image} alt="Ma signature" style={{ display: "block", width: "100%", maxWidth: 300, height: "auto", background: "#fff", border: "1px solid var(--border)", borderRadius: 10, marginBottom: 6 }} />
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 10 }}>Au nom de <strong style={{ color: "var(--text)" }}>{enregistree.nom}</strong>. Cochez le consentement plus bas, puis :</div>
+              <button onClick={signerEnregistree} disabled={enCours} style={{ width: "100%", padding: 13, borderRadius: 12, border: "none", background: "var(--success)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
+                {enCours ? "Envoi…" : "✍️ Signer avec ma signature"}
+              </button>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>Ou signez à la main ci-dessous.</div>
+            </div>
+          )}
           <label style={etiquette}>Votre nom</label>
           <input value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="name" style={champ} />
           <label style={etiquette}>Votre signature</label>
           <CaseSignature onChange={setSignature} />
+          {gestion && (
+            <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 13, margin: "-4px 0 12px", cursor: "pointer" }}>
+              <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--success)" }} />
+              <span>{enregistree ? "Remplacer ma signature enregistrée par celle-ci" : "Retenir cette signature pour les prochains documents"}</span>
+            </label>
+          )}
           <label style={etiquette}>Message (facultatif)</label>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} style={{ ...champ, resize: "vertical", fontFamily: "inherit" }} />
           {reglementRemisLe && (

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES } from "../../components/StyleSection";
+import MaSignature from "../MaSignature";
 import { NavImmo, Panneau, ChampsFormulaire, Erreur, boutonPrincipal, useApi, RetourArriere, champsAdresse } from "../ui";
 
 // Par blocs, comme la fiche du locataire (ChampsFormulaire : groupe)
@@ -19,7 +20,7 @@ const champs = (n) => [
 ];
 const vide = () => ({ ...Object.fromEntries(champs(0).map((c) => [c.nom, ""])), province: "QC" });
 
-export default function LocateurClient({ locateur }) {
+export default function LocateurClient({ locateur, maSignature, nomSession }) {
   const router = useRouter();
   const { appeler, enCours, erreur } = useApi();
   const [l1, setL1] = useState({ ...vide(), ...locateur.locateurs[0] });
@@ -55,6 +56,10 @@ export default function LocateurClient({ locateur }) {
       </Panneau>
       <Erreur texte={erreur} />
       <button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "Enregistrement…" : fait ? "✓ Enregistré" : "Enregistrer"}</button>
+      <div style={{ height: 18 }} />
+      <Panneau icone="personne" teinte={TEINTES.vert} titre="Ma signature" sousTitre="Dessinée une fois, pour signer d'un clic comme locateur">
+        <MaSignature signature={maSignature} nomDefaut={locateur.representant || locateur.locateurs[0]?.nom || nomSession} />
+      </Panneau>
     </div>
   );
 }
