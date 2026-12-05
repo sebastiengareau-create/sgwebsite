@@ -620,6 +620,20 @@ on décide quand et à qui une modification s'applique.
   **Double vérification à la connexion** (inactive par défaut : gérants et
   niveau 4 reçoivent un code par courriel après leur mot de passe,
   `lib/protectionConnexion.js` — exige l'envoi de courriel configuré).
+- **Clés d'accès** (passkeys, pour tous, `lib/clesAcces.js`,
+  `@simplewebauthn/server` et `/browser`, table `CleAcces`) : connexion
+  sans mot de passe par Face ID, l'empreinte ou le NIP de l'appareil.
+  Chacun crée les siennes dans **Mon compte** (`/mon-compte`, un clic sur
+  son nom au bas du menu) — une par appareil, ou une seule synchronisée
+  par le trousseau iCloud ou Google ; renommer, supprimer, dernière
+  utilisation. Page de connexion : « 🔑 Se connecter avec une clé
+  d'accès », et la clé proposée par le clavier dans le champ courriel
+  (`autoComplete="username webauthn"`). La vérification de l'appareil tient
+  lieu de double vérification (pas de code par courriel) ; un compte
+  désactivé ne se connecte plus ; limite d'essais par adresse IP. Une clé
+  est liée au domaine où elle a été créée (adresse Railway ou domaine
+  personnalisé) ; le mot de passe reste valide, et l'accès développeur
+  n'a pas de clé.
 - **Notifications** (page `/notifications`) : n'y paraissent, dans « Ce que
   je veux recevoir » et « Qui reçoit quoi », que les types d'avis qui ont un
   sens dans l'installation — sections présentes et modules actifs

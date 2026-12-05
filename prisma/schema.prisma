@@ -80,6 +80,7 @@ model User {
   notifications        Notification[] // avis reçus (cloche 🔔), voir lib/notifications.js
   notificationsCoupees String[]             @default([]) // types d'avis qu'il a choisi de ne plus recevoir (voir lib/typesNotifications.js)
   relevesEmploi        ReleveEmploi[] // relevés d'emploi produits à son départ (lib/releveEmploi.js)
+  clesAcces          CleAcces[] // clés d'accès (passkeys) : connexion sans mot de passe, voir lib/clesAcces.js
 }
 
 // ---------- CLIENTS ----------
@@ -3207,4 +3208,24 @@ model PartDepenseAbonnement {
 
   @@index([depenseId])
   @@index([clientId])
+}
+
+// Clé d'accès (passkey, WebAuthn) d'un utilisateur : connexion par Face ID,
+// empreinte ou NIP de l'appareil, sans mot de passe (lib/clesAcces.js). Liée
+// au domaine (rpId) où elle a été créée.
+model CleAcces {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String    @unique // identifiant de la clé, base64url
+  clePublique  Bytes
+  compteur     Int       @default(0)
+  transports   String? // séparés par virgule (internal, hybrid…)
+  nom          String // « iPhone », « Ordinateur du bureau »…
+  rpId         String // domaine de l'installation à la création
+  synchronisee Boolean   @default(false) // copiée dans le trousseau (iCloud, Google…)
+  creeLe       DateTime  @default(now())
+  utiliseeLe   DateTime?
+
+  @@index([userId])
 }

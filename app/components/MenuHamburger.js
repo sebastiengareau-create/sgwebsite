@@ -69,7 +69,7 @@ export default function MenuHamburger({ liens, version, nomEntreprise, nom, role
             <div style={{ flex: 1, overflowY: "auto" }}>
               <MenuNavigation liens={liens} actif={lienActif(liens, pathname)} onNaviguer={() => setOuvert(false)} />
             </div>
-            <CarteUtilisateur nom={nom} role={role} onDeconnexion={seDeconnecter} version={version} />
+            <CarteUtilisateur nom={nom} role={role} onDeconnexion={seDeconnecter} version={version} onNaviguer={() => setOuvert(false)} />
           </nav>
         </div>,
         document.body,

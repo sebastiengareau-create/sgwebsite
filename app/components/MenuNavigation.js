@@ -84,17 +84,20 @@ export default function MenuNavigation({ liens, actif, onNaviguer }) {
 }
 
 // Carte du bas : la personne connectée et le bouton de déconnexion
-export function CarteUtilisateur({ nom, role, onDeconnexion, version }) {
+// (un clic sur la personne ouvre Mon compte : clés d'accès)
+export function CarteUtilisateur({ nom, role, onDeconnexion, version, onNaviguer }) {
   return (
     <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, marginTop: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 8px" }}>
-        <span className="avatar-marque" style={{ flexShrink: 0, width: 36, height: 36, fontSize: 15 }}>
-          {(nom || "?").charAt(0).toUpperCase()}
-        </span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nom}</span>
-          <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{role}</span>
-        </span>
+        <Link href="/mon-compte" onClick={onNaviguer} title="Mon compte — clés d'accès" style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none" }}>
+          <span className="avatar-marque" style={{ flexShrink: 0, width: 36, height: 36, fontSize: 15 }}>
+            {(nom || "?").charAt(0).toUpperCase()}
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nom}</span>
+            <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{role} · Mon compte</span>
+          </span>
+        </Link>
         <button
           onClick={onDeconnexion}
           aria-label="Déconnexion" title="Déconnexion"

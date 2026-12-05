@@ -1063,6 +1063,22 @@ html[data-theme="light"] {
 }
 .connexion-bouton:hover { transform: translateY(-1px); box-shadow: 0 10px 24px color-mix(in srgb, var(--marque, var(--accent)) 45%, transparent); }
 .connexion-bouton:disabled { opacity: 0.7; cursor: wait; transform: none; }
+.connexion-ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--text-muted); font-size: 12px; }
+.connexion-ou::before, .connexion-ou::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.connexion-bouton-cle {
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--marque, var(--accent));
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.connexion-bouton-cle:hover { background: color-mix(in srgb, var(--marque, var(--accent)) 8%, var(--surface)); }
+.connexion-bouton-cle:disabled { opacity: 0.7; cursor: wait; }
+.connexion-aide-cle { font-size: 11.5px; color: var(--text-muted); text-align: center; margin: 6px 0 0; }
 .connexion-erreur { color: var(--danger); font-size: 13px; margin: 0 0 8px; }
 .connexion-avis {
   margin: 0 0 16px;

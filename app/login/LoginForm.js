@@ -8,6 +8,7 @@ import { CielIllustre, VOILES } from "../components/RueIllustree";
 import SceneDeclinaison from "../components/SceneDeclinaison";
 import { CLIENT, accueilDuRole } from "@/lib/client";
 import { ACCROCHES } from "@/lib/sceneConnexion";
+import { startAuthentication, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, WebAuthnAbortService } from "@simplewebauthn/browser";
 
 // Page de connexion aux couleurs de la déclinaison : à gauche (en haut au
 // téléphone), la scène de la déclinaison — atelier, VR, ferme, plex ou
@@ -38,6 +39,8 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
   // Encore connecté : renvoyé tout seul dans l'appli, sauf si on en revient
   // à l'instant (accès refusé) — le bouton « Continuer » reste alors offert
   const [renvoi, setRenvoi] = useState(!!dejaConnecte);
+  // Clés d'accès (lib/clesAcces.js) : offertes si le navigateur les connaît
+  const [clesPossibles, setClesPossibles] = useState(false);
 
   useEffect(() => {
     if (!dejaConnecte) return;
@@ -47,6 +50,38 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
     try { sessionStorage.setItem(CLE_RETOUR, String(Date.now())); } catch {}
     window.location.replace(dejaConnecte.accueil);
   }, [dejaConnecte]);
+
+  // Clé d'accès : bouton, ou proposée par le clavier dans le champ courriel
+  // (remplissage automatique). Annuler la fenêtre de l'appareil n'est pas une erreur.
+  async function connecterAvecCle({ auto = false } = {}) {
+    let enCours = !auto;
+    if (!auto) { setErreur(""); setChargement(true); }
+    try {
+      const o = await fetch("/api/auth/cle-acces/options", { method: "POST" });
+      const od = await o.json().catch(() => ({}));
+      if (!o.ok) { if (!auto) setErreur(od.erreur || "Clé d'accès indisponible."); return; }
+      const reponse = await startAuthentication({ optionsJSON: od.options, useBrowserAutofill: auto });
+      if (auto) { enCours = true; setChargement(true); }
+      const res = await fetch("/api/auth/cle-acces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reponse }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErreur(data.erreur || "Clé d'accès refusée."); return; }
+      entrer(data.role);
+    } catch (e) {
+      const annule = e?.name === "NotAllowedError" || e?.name === "AbortError" || e?.code === "ERROR_CEREMONY_ABORTED";
+      if (!auto && !annule) setErreur("La clé d'accès n'a pas fonctionné sur cet appareil. Connecte-toi avec ton mot de passe.");
+    } finally {
+      if (enCours) setChargement(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!browserSupportsWebAuthn()) return;
+    setClesPossibles(true);
+    let actif = true;
+    browserSupportsWebAuthnAutofill().then((oui) => { if (oui && actif) connecterAvecCle({ auto: true }); }).catch(() => {});
+    return () => { actif = false; WebAuthnAbortService.cancelCeremony(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function entrer(role) {
     router.push(accueilDuRole(role));
@@ -150,7 +185,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
       <input
         id="courriel-connexion"
         type="email"
-        autoComplete="username"
+        autoComplete="username webauthn"
         required
         value={courriel}
         onChange={(e) => setCourriel(e.target.value)}
@@ -184,6 +219,15 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
       <button type="submit" disabled={chargement} className="connexion-bouton">
         {chargement ? "Connexion…" : "Se connecter →"}
       </button>
+      {clesPossibles && (
+        <>
+          <div className="connexion-ou"><span>ou</span></div>
+          <button type="button" onClick={() => connecterAvecCle()} disabled={chargement} className="connexion-bouton-cle">
+            🔑 Se connecter avec une clé d&apos;accès
+          </button>
+          <p className="connexion-aide-cle">Face ID, empreinte ou NIP de l&apos;appareil — à créer une fois dans Mon compte.</p>
+        </>
+      )}
 
       {/* Marque du logiciel — discrète, sous le formulaire du client */}
       <div style={{ marginTop: 32, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
