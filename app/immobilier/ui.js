@@ -655,7 +655,7 @@ function SignaturesDocument({ d, signataires, envoi }) {
   const avis = d.genre === "AVIS_MODIFICATION";
   const peutDemander = !d.signeLe && !enAttente;
   const [choisis, setChoisis] = useState(() => new Set(signataires.map((l) => l.id)));
-  const [locateur, setLocateur] = useState(d.genre === "BAIL_LOGEMENT" || d.genre === "BAIL_FORMULAIRE" || d.genre === "ETAT_LIEUX_NUMERIQUE");
+  const [locateur, setLocateur] = useState(d.genre === "BAIL_LOGEMENT" || d.genre === "BAIL_FORMULAIRE" || d.genre === "ETAT_LIEUX_NUMERIQUE" || d.genre === "MODELE");
   const [parCourriel, setParCourriel] = useState(envoi);
   const [message, setMessage] = useState("");
   const [resultat, setResultat] = useState("");
@@ -742,7 +742,8 @@ function SignaturesDocument({ d, signataires, envoi }) {
           )}
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={1000} placeholder="Message joint à la demande (facultatif)" style={{ ...champStyle, resize: "vertical", margin: "6px 0 8px" }} />
           <Erreur texte={erreur} />
-          <button type="button" onClick={demander} disabled={enCours || choisis.size === 0} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 14px" }}>{enCours ? "…" : "✍️ Demander la signature"}</button>
+          {choisis.size === 0 && locateur && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 8px" }}>Seul le locateur signe : « ✍️ Signer maintenant » apparaîtra ici. Une fois signé, « ✉️ Envoyer » ou 🖨 donnent la version signée.</p>}
+          <button type="button" onClick={demander} disabled={enCours || (choisis.size === 0 && !locateur)} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 14px" }}>{enCours ? "…" : "✍️ Demander la signature"}</button>
         </>
       )}
       {resultat && <p style={{ fontSize: 12.5, fontWeight: 700, color: "var(--success)", margin: "8px 0 0" }}>{resultat}</p>}
