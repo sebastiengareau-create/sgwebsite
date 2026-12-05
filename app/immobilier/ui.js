@@ -538,6 +538,45 @@ export function FormulaireDocument({ immeubles = [], fixe = {}, categorie = "BAI
   );
 }
 
+// Imprime un document (PDF ou image) sans quitter la page : chargé dans un
+// cadre invisible, puis la fenêtre d'impression du navigateur. Au téléphone
+// et à la tablette, où un PDF ne s'imprime pas d'un cadre, il s'ouvre dans un
+// onglet (Partager → Imprimer).
+export function imprimerFichier(url) {
+  const ua = navigator.userAgent;
+  const mobile = /iPad|iPhone|iPod|Android/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (mobile) {
+    window.open(url, "_blank");
+    return;
+  }
+  document.getElementById("cadre-impression")?.remove();
+  const cadre = document.createElement("iframe");
+  cadre.id = "cadre-impression";
+  cadre.title = "Impression";
+  cadre.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+  cadre.onload = () => setTimeout(() => {
+    try {
+      cadre.contentWindow.focus();
+      cadre.contentWindow.print();
+    } catch {
+      window.open(url, "_blank");
+    }
+  }, 400); // le lecteur PDF du navigateur doit avoir fini de s'installer
+  cadre.src = url;
+  document.body.appendChild(cadre);
+}
+
+// Bouton 🖨 d'un document : la version signée s'il est signé
+export function BoutonImprimer({ d }) {
+  if (d.typeMime !== "application/pdf" && !d.typeMime?.startsWith("image/")) return null;
+  const url = `/api/immobilier/documents/${d.id}${d.signeLe ? "?version=signee" : ""}`;
+  return (
+    <button type="button" onClick={() => imprimerFichier(url)} title={d.signeLe ? "Imprimer le document signé" : "Imprimer"} aria-label={`Imprimer « ${d.titre} »`} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 14, lineHeight: 1 }}>
+      🖨
+    </button>
+  );
+}
+
 // Liste de documents, avec ouverture et suppression
 // envoi : bouton « ✉️ Envoyer » sur les documents rattachés à un bail ou un locataire
 // signataires : locataires qui peuvent signer (fiche d'un bail) — active la
@@ -566,6 +605,7 @@ export function ListeDocuments({ documents, vide = "Aucun document.", envoi = fa
             {exp && exp.code !== "OK" && <PastilleEtat etat={exp} />}
             {sig && <button type="button" onClick={() => setOuvert((x) => (x === d.id ? null : d.id))} style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}><PastilleEtat etat={sig} /></button>}
             {signable && !sig && <button type="button" onClick={() => setOuvert((x) => (x === d.id ? null : d.id))} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>✍️ Faire signer</button>}
+            <BoutonImprimer d={d} />
             {envoi && (d.bailId || d.locataireId) && <BoutonEnvoyer url={`/api/immobilier/documents/${d.id}/envoyer`} confirmation={`Envoyer « ${d.titre} » par courriel au locataire ? Le PDF est joint ; l'envoi est consigné sur la fiche du bail.`} />}
             <BasculeVisible d={d} />
             {verrouille

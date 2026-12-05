@@ -5,7 +5,8 @@ import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { BoutonPlein } from "../../components/StyleSection";
 import { correspondRecherche } from "@/lib/recherche";
 import { CATEGORIES_DOCUMENTS, trouver, etatExpiration, dateLisible, taille } from "@/lib/immobilierCalculs";
-import { NavImmo, Section, Recherche, Vide, FormulaireDocument, PastilleEtat, BoutonSupprimer, nomLogement, lien, champStyle } from "../ui";
+import Link from "next/link";
+import { NavImmo, Section, Recherche, Vide, FormulaireDocument, PastilleEtat, BoutonSupprimer, BoutonImprimer, nomLogement, lien, champStyle } from "../ui";
 
 export default function DocumentsClient({ documents, immeubles }) {
   const [formulaire, setFormulaire] = useState(false);
@@ -22,6 +23,7 @@ export default function DocumentsClient({ documents, immeubles }) {
       <NavImmo actif="/immobilier/documents" />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Déposer un document"}</BoutonPlein>
+        <Link href="/immobilier/modeles" style={{ ...lien, fontSize: 13.5, fontWeight: 700 }}>📝 Modèles de lettres</Link>
         {immeubles.length > 1 && (
           <select value={immeuble} onChange={(e) => setImmeuble(e.target.value)} style={{ ...champStyle, width: "auto", marginBottom: 0 }}>
             <option value="">Tous les immeubles</option>
@@ -57,6 +59,7 @@ export default function DocumentsClient({ documents, immeubles }) {
                 </span>
                 <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
                   {d.expireLe && <PastilleEtat etat={etatExpiration(d.expireLe)} />}
+                  <BoutonImprimer d={d} />
                   <BoutonSupprimer url={`/api/immobilier/documents/${d.id}`} confirmation={`Supprimer le document « ${d.titre} » ?`}>✕</BoutonSupprimer>
                 </span>
               </div>

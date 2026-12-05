@@ -10,13 +10,14 @@ import {
   datesRenouvellement, servicesLisibles, soldeBail, releveBail, dateCourte, etatCompte, etatRetard,
 } from "@/lib/immobilierCalculs";
 import { champStyle, BoutonEnvoyer } from "../../ui";
+import { remplirModeleImmo, valeursModele, aCompleter } from "@/lib/modelesImmo";
 import BailOfficiel from "./BailOfficiel";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, aujourdhui, useApi, Erreur, LigneMouvement,
   ChampsFormulaire, boutonPrincipal, FormulaireBail, FormulaireDocument, ListeDocuments, champsPaiement, champsCharge, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos, bienvenue, contactEntreprise }) {
+export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos, bienvenue, contactEntreprise, modeles = [], entrepriseModeles = {} }) {
   // Envoi par courriel possible : configuré, et au moins un locataire a un courriel
   const envoi = courriel && bail.locataires.some((l) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.courriel || ""));
   const compte = etatCompte(bail);
@@ -41,7 +42,7 @@ export default function BailClient({ bail, locataires, suivant, precedent, courr
       {bail.statut === "ACTIF" && <Renouvellement bail={bail} etat={etat} />}
       <Compte bail={bail} envoi={envoi} />
       <EtatsLieux bail={bail} />
-      <GenerateurDocuments bail={bail} envoi={envoi} bienvenue={bienvenue} contactEntreprise={contactEntreprise} />
+      <GenerateurDocuments bail={bail} envoi={envoi} bienvenue={bienvenue} contactEntreprise={contactEntreprise} modeles={modeles} entreprise={entrepriseModeles} />
       <Documents bail={bail} envoi={envoi} />
       <Envois bail={bail} courriel={courriel} envoi={envoi} />
       {bail.statut === "ACTIF" && <Fin bail={bail} />}
@@ -344,7 +345,7 @@ function limiteReprise(bail) {
   return { date: new Date(new Date(lendemain).setUTCMonth(lendemain.getUTCMonth() - (duree > 6 ? 6 : 1))), mois: duree > 6 ? 6 : 1 };
 }
 
-function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = "" }) {
+function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = "", modeles = [], entreprise = {} }) {
   const [envoyer, setEnvoyer] = useState(false);
   const [faireSigner, setFaireSigner] = useState(true);
   const [type, setType] = useState("");
@@ -359,6 +360,12 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
     setType(code);
     setErreur("");
     const auj = aujourdhui();
+    // Modèle de lettre (lib/modelesImmo.js) : rempli avec le bail, à relire
+    const modele = code.startsWith("MODELE:") && modeles.find((m) => `MODELE:${m.id}` === code);
+    if (modele) {
+      setV({ dateAvis: auj, titre: modele.nom, texte: remplirModeleImmo(modele.contenu, valeursModele(bail, entreprise, auj)) });
+      return;
+    }
     setV({
       dateAvis: auj,
       ...(code === "AVIS_MODIFICATION" ? { nouveauLoyer: String(bail.nouveauLoyer ?? bail.loyer).replace(".", ","), duree: String(dureeMois(bail) || 12), autresModifications: "" } : {}),
@@ -410,8 +417,10 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
     BAIL_LOGEMENT: [{ nom: "dateAvis", label: "Date du bail", type: "date" }, { nom: "lieu", label: "Signé à (ville)", placeholder: "Saint-Jean-sur-Richelieu" }],
     BAIL_FORMULAIRE: [{ nom: "dateAvis", label: "Date du bail", type: "date" }],
   }[type] || [];
-  const def = TYPES_GENERES.find((t) => t.code === type);
+  const modele = type.startsWith("MODELE:") ? modeles.find((m) => `MODELE:${m.id}` === type) : null;
+  const def = modele ? { code: "MODELE", signature: modele.signature !== "AUCUNE" } : TYPES_GENERES.find((t) => t.code === type);
   const signer = Boolean(def?.signature && faireSigner);
+  const crochets = modele ? aCompleter(v.texte) : [];
   // Bail de logement : mentions importantes encore vides
   const manquantes = type === "BAIL_LOGEMENT" || type === "BAIL_FORMULAIRE" ? [
     !bail.immeubleNeuf && bail.loyerAncien == null && !bail.loyerAncienNote && "le loyer le plus bas des 12 derniers mois (section G)",
@@ -426,10 +435,21 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
       <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
         Bail complet et lettres prêts à imprimer, à envoyer ou à faire signer en ligne, remplis avec les données du bail et rangés dans ses documents. Le suivi des signatures se fait dans Documents du bail.
       </p>
-      <select value={type} onChange={(e) => choisir(e.target.value)} style={{ ...champStyle, marginBottom: 10 }}>
+      <select value={type} onChange={(e) => choisir(e.target.value)} style={{ ...champStyle, marginBottom: 6 }}>
         <option value="">— Choisir un document —</option>
-        {offerts.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+        <optgroup label="Documents de l'appli">
+          {offerts.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+        </optgroup>
+        {modeles.length > 0 && (
+          <optgroup label="Mes modèles de lettres">
+            {modeles.map((m) => <option key={m.id} value={`MODELE:${m.id}`}>{m.nom}{m.signature !== "AUCUNE" ? " ✍️" : ""}</option>)}
+          </optgroup>
+        )}
       </select>
+      <p style={{ fontSize: 12, margin: "0 0 10px" }}>
+        <Link href="/immobilier/modeles" style={{ ...lien, fontWeight: 700 }}>📝 Mes modèles de lettres</Link>
+        <span style={{ color: "var(--text-muted)" }}> — ajoute tes propres lettres types (avis, ententes, attestations…).</span>
+      </p>
       {type && (
         <>
           {fenetre && <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>À envoyer entre le <strong>{dateLisible(fenetre.debut)}</strong> et le <strong>{dateLisible(fenetre.fin)}</strong>. Le bail sera noté « avis envoyé » à la date de l'avis.</p>}
@@ -452,11 +472,23 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
               {manquantes.length > 0 && <strong style={{ color: "var(--danger)" }}> À compléter avant : {manquantes.join(", ")}.</strong>}
             </p>
           )}
-          <ChampsFormulaire champs={champs} valeurs={v} maj={maj} />
+          {modele ? (
+            <>
+              {modele.note && <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>💡 {modele.note}</p>}
+              <ChampsFormulaire champs={[{ nom: "titre", label: "Titre de la lettre" }, { nom: "dateAvis", label: "Date", type: "date" }]} valeurs={v} maj={maj} />
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-muted)", marginBottom: 4 }}>Texte — relis et complète avant de générer</label>
+              <textarea value={v.texte || ""} onChange={(e) => maj("texte", e.target.value)} rows={14} style={{ ...champStyle, fontFamily: "inherit", lineHeight: 1.45, resize: "vertical" }} />
+              {crochets.length > 0 && (
+                <p style={{ fontSize: 12.5, color: "var(--avertissement)", margin: "-4px 0 8px" }}>
+                  ⚠️ {crochets.length} passage{crochets.length > 1 ? "s" : ""} à compléter : {crochets.slice(0, 4).join(" · ")}{crochets.length > 4 ? " …" : ""}
+                </p>
+              )}
+            </>
+          ) : <ChampsFormulaire champs={champs} valeurs={v} maj={maj} />}
           {def?.signature && (
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginBottom: 10, cursor: "pointer" }}>
               <input type="checkbox" checked={faireSigner} onChange={(e) => setFaireSigner(e.target.checked)} />
-              {type === "AVIS_MODIFICATION" ? "Demander aux locataires une réponse signée en ligne" : "Faire signer en ligne par les locataires et le locateur"}{envoi ? " (lien envoyé par courriel, PDF joint)" : " (liens à transmettre)"}
+              {type === "AVIS_MODIFICATION" ? "Demander aux locataires une réponse signée en ligne" : modele?.signature === "LOCATAIRES" ? "Faire signer en ligne par les locataires" : "Faire signer en ligne par les locataires et le locateur"}{envoi ? " (lien envoyé par courriel, PDF joint)" : " (liens à transmettre)"}
             </label>
           )}
           {envoi && !signer && type !== "FICHE_BAIL" && type !== "ETAT_LIEUX" && (
@@ -466,7 +498,10 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
           )}
           {envoyer && !signer && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 8px" }}>Le courriel est une preuve écrite d'envoi, consignée ci-dessous. Pour une mise en demeure ou si le locataire conteste la réception, envoie aussi une copie par courrier recommandé.</p>}
           <Erreur texte={erreur} />
-          <button type="button" disabled={enCours} onClick={async () => { if (await generer(appeler, bail.id, { type, ...v, faireSigner: signer, envoyer: !signer && envoyer && type !== "FICHE_BAIL" && type !== "ETAT_LIEUX" })) { setType(""); setEnvoyer(false); } }} className="bouton-3d" style={boutonPrincipal}>
+          <button type="button" disabled={enCours} onClick={async () => {
+            const corps = modele ? { ...v, type: "MODELE", modeleId: modele.id, signature: modele.signature, categorie: modele.categorie } : { type, ...v };
+            if (await generer(appeler, bail.id, { ...corps, faireSigner: signer, envoyer: !signer && envoyer && type !== "FICHE_BAIL" && type !== "ETAT_LIEUX" })) { setType(""); setEnvoyer(false); }
+          }} className="bouton-3d" style={boutonPrincipal}>
             {enCours ? "Préparation…" : "📄 Générer le PDF"}
           </button>
         </>

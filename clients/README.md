@@ -329,6 +329,20 @@ on décide quand et à qui une modification s'applique.
   une page ; urgence, déchets et espaces communs retenus par immeuble,
   réglage `immo_bienvenue`, `bienvenueImmeuble` ; visible au portail, à
   envoyer par courriel comme les avis),
+  **modèles de lettres** (`/immobilier/modeles`, `lib/modelesImmo.js`,
+  réglage `immo_modeles`, vérifié par `npm run test:immobilier`) : lettres
+  types du propriétaire offertes sous « Mes modèles de lettres » de
+  « Générer un document » du bail — champs {locataires}, {adresse_logement},
+  {loyer}, {en_retard}… remplis avec le bail, texte relu et corrigé avant le
+  PDF à l'en-tête de l'entreprise (`lettreModele`), rangé dans les documents
+  du bail, à imprimer, envoyer ou faire signer en ligne selon le modèle (par
+  le locateur seulement, les locataires, ou les deux parties) ; sept modèles
+  de départ (entente de paiement, attestation de résidence et de loyer, avis
+  de travaux, trouble de voisinage, réponse à une sous-location ou cession,
+  accusé de réception du départ, remise des clés), modifiables, supprimables
+  et rétablis au besoin ; **🖨 Imprimer** sur chaque document (PDF ou image,
+  la version signée s'il est signé — `imprimerFichier`, un onglet au
+  téléphone),
   **bail officiel** dans la fiche du bail : le formulaire obligatoire
   (formulaire de la Régie du logement, valide pour les baux conclus jusqu'au
   31 décembre 2026, gabarit vierge `lib/modeles/bail-logement.pdf`) rempli

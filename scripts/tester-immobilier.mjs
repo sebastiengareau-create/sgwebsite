@@ -523,5 +523,59 @@ test("Bail officiel du TAL : adresse de départ du formulaire", () => {
   assert.equal(debutFormulaire("pas une adresse"), null);
 });
 
+// ---------- Modèles de lettres (lib/modelesImmo.js) ----------
+const { valeursModele, remplirModeleImmo, aCompleter, validerModele, MODELES_DEPART, CHAMPS_MODELE } = await import("../lib/modelesImmo.js");
+const { TYPES_DOCUMENTS_GENERES } = await import("../lib/pdfImmobilier.js");
+const bailModele = {
+  id: "b1", loyer: 1250, jourPaiement: 1, dateDebut: jour("2026-07-01"), dateFin: jour("2027-06-30"),
+  logement: { numero: "201", type: "LOGEMENT", immeuble: { nom: "Le Richelieu", adresse: "145 rue du Quai", ville: "Saint-Jean-sur-Richelieu", codePostal: "J3B 6X2" } },
+  locataires: [{ id: "l1", nom: "Marie Tremblay" }, { id: "l2", nom: "Luc Gagnon" }],
+  charges: [loyer("2026-11-01", 1250), loyer("2026-12-01", 1250)], paiements: [{ date: jour("2026-11-03"), montant: 1250 }],
+};
+const entrepriseModele = { nomEntreprise: "Gestion Riviera", ville: "Saint-Jean-sur-Richelieu", telephone: "450 555-1234", personneResponsable: "Julie Roy" };
+
+test("Modèles de lettres : champs remplis avec le bail", () => {
+  const v = valeursModele(bailModele, entrepriseModele, "2026-12-05");
+  assert.equal(v.locataires, "Marie Tremblay et Luc Gagnon");
+  assert.equal(v.date, "5 décembre 2026");
+  assert.equal(v.jour_paiement, "1er");
+  assert.equal(v.date_debut, "1er juillet 2026");
+  assert.match(v.adresse_logement, /145 rue du Quai/);
+  assert.equal(v.signataire, "Julie Roy");
+  const t = remplirModeleImmo("Bonjour {locataires}, loyer {loyer} le {jour_paiement}. {inconnu} {courriel_entreprise}", v);
+  assert.match(t, /^Bonjour Marie Tremblay et Luc Gagnon, loyer 1[\s\u00a0\u202f]?250,00[\s\u00a0\u202f]?\$ le 1er\. \{inconnu\} \[Courriel de l'entreprise \?\]$/);
+  assert.deepEqual(aCompleter(t), ["[Courriel de l'entreprise ?]"]);
+});
+
+test("Modèles de lettres : départ valides, champs connus", () => {
+  for (const m of MODELES_DEPART) {
+    assert.ok(!validerModele(m).erreur, m.nom);
+    assert.equal(validerModele(m).modele.id, m.id);
+    for (const [, cle] of m.contenu.matchAll(/\{([a-z_]+)\}/g)) assert.ok(Object.hasOwn(CHAMPS_MODELE, cle), `{${cle}} inconnu dans « ${m.nom} »`);
+  }
+  assert.ok(validerModele({ nom: " ", contenu: "x" }).erreur);
+  assert.ok(validerModele({ nom: "A", contenu: "  " }).erreur);
+  const n = validerModele({ nom: "Avis", contenu: "Texte", signature: "N_IMPORTE", categorie: "TAXES" }).modele;
+  assert.equal(n.signature, "AUCUNE");
+  assert.equal(n.categorie, "AVIS");
+  assert.match(n.id, /^m-/);
+});
+
+test("Modèles de lettres : PDF, avec et sans cases de signature", async () => {
+  const fonction = TYPES_DOCUMENTS_GENERES.MODELE.fonction;
+  const texte = remplirModeleImmo(MODELES_DEPART[0].contenu, valeursModele(bailModele, entrepriseModele, "2026-12-05"));
+  for (const signature of ["AUCUNE", "LOCATAIRES", "PARTIES"]) {
+    const pdf = await fonction(bailModele, entrepriseModele, { dateAvis: jour("2026-12-05"), titre: "Entente de paiement", texte, signature });
+    const lu = await PDFDocument.load(pdf);
+    assert.ok(lu.getPageCount() >= 1, signature);
+  }
+  const signee = await fonction(bailModele, entrepriseModele, {
+    dateAvis: jour("2026-12-05"), titre: "Entente", texte, signature: "PARTIES",
+    signatures: [{ statut: "SIGNE", role: "LOCATAIRE", locataireId: "l1", reponduLe: new Date(), signature: "" }],
+    certificat: { titre: "Entente", documentId: "d1", empreinte: "abc", signatures: [{ role: "LOCATAIRE", nom: "Marie Tremblay", statut: "SIGNE" }], finaliseLe: new Date() },
+  });
+  assert.ok((await PDFDocument.load(signee)).getPageCount() >= 2, "certificat ajouté");
+});
+
 await Promise.all(asynchrones);
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
