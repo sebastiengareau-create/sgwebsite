@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { adresseDeLaRequete } from "@/lib/adressePublique";
-import { sessionAbonnements, refus, erreur, envoyerEntente } from "@/lib/abonnements";
+import { sessionAbonnements, refus, erreur, envoyerEntente, signerEntenteFournisseur, retirerSignatureFournisseur, origineRequete } from "@/lib/abonnements";
 
 // { action: "envoyer", nom, courriel, message } : lien de signature envoyé au
 // client (et retourné, à copier au besoin) ; { action: "annuler" } : le lien
-// ne fonctionne plus
+// ne fonctionne plus ; { action: "signer", nom, signature | maSignature,
+// consentement, retenir } : le fournisseur signe avant l'envoi ;
+// { action: "retirerSignature" }
 export async function POST(req, props) {
   const session = await sessionAbonnements();
   if (!session) return refus();
@@ -16,6 +18,16 @@ export async function POST(req, props) {
     if (!e) return erreur("Entente introuvable.", 404);
     if (e.statut === "SIGNEE") return erreur("Une entente signée ne s'annule pas.");
     await prisma.ententeAbonnement.update({ where: { id }, data: { statut: "ANNULEE", jeton: null } });
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "signer") {
+    const r = await signerEntenteFournisseur(id, body, session, origineRequete(req));
+    if (r.erreur) return erreur(r.erreur);
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "retirerSignature") {
+    const r = await retirerSignatureFournisseur(id);
+    if (r.erreur) return erreur(r.erreur);
     return NextResponse.json({ ok: true });
   }
   if (body.action !== "envoyer") return erreur("Action inconnue.");

@@ -49,6 +49,7 @@ export default async function PageEntente(props) {
             entente: {
               titre: e.titre, contenu: e.contenu, statut: e.statut, signataireNom: e.signataireNom, nomInscrit: e.nomInscrit,
               signature: e.statut === "SIGNEE" ? e.signature : null, reponduLe: e.reponduLe, empreinteSignee: e.empreinteSignee, client: e.abonnement.client.nom,
+              fournisseur: e.fournisseurSignature ? { nom: e.fournisseurNom, signature: e.fournisseurSignature, le: e.fournisseurSigneLe, entreprise: entreprise.nomEntreprise } : null,
             },
           }))}
         />

@@ -4,6 +4,7 @@ import { adresseDeLaRequete } from "@/lib/adressePublique";
 import EnTete from "../../components/EnTete";
 import { lireReglagesAbo, lienEntente, accesPourEcran } from "@/lib/abonnements";
 import { obtenirInfosEntreprise } from "@/lib/config";
+import { lireMaSignature } from "@/lib/signatureImmo";
 import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { exigerAccesAbo, simple } from "../acces";
 import AbonnementClient from "./AbonnementClient";
@@ -20,13 +21,13 @@ export default async function FicheAbonnement(props) {
       factures: { orderBy: { dateEmission: "desc" }, select: { id: true, numero: true, statut: true, dateEmission: true, dateEcheance: true, periodeDebut: true, periodeFin: true, total: true, montantPaye: true, envoyeeLe: true } },
       ententes: {
         orderBy: { creeLe: "desc" },
-        select: { id: true, titre: true, contenu: true, statut: true, jeton: true, signataireNom: true, courriel: true, demandeLe: true, vuLe: true, reponduLe: true, nomInscrit: true, note: true, empreinte: true, empreinteSignee: true, creeLe: true },
+        select: { id: true, titre: true, contenu: true, statut: true, jeton: true, signataireNom: true, courriel: true, demandeLe: true, vuLe: true, reponduLe: true, nomInscrit: true, note: true, empreinte: true, empreinteSignee: true, creeLe: true, fournisseurNom: true, fournisseurSigneLe: true, fournisseurSignePar: true },
       },
       acces: true,
     },
   });
   if (!abonnement) notFound();
-  const [reglages, base, entreprise] = await Promise.all([lireReglagesAbo(), adresseDeLaRequete(), obtenirInfosEntreprise()]);
+  const [reglages, base, entreprise, maSignature] = await Promise.all([lireReglagesAbo(), adresseDeLaRequete(), obtenirInfosEntreprise(), lireMaSignature(session.id)]);
   const ententes = abonnement.ententes.map(({ jeton, ...e }) => ({ ...e, lien: jeton && e.statut === "ENVOYEE" ? lienEntente(jeton, base) : null }));
   // Accès à l'appli du client : jamais le mot de passe vers l'écran
   const { acces, ...abo } = abonnement;
@@ -35,10 +36,13 @@ export default async function FicheAbonnement(props) {
     modele: reglages.modeleBienvenue,
     entreprise: Object.fromEntries(["nomEntreprise", "personneResponsable", "telephone", "courriel"].map((k) => [k, entreprise[k] || ""])),
   };
+  // Signature du fournisseur sur l'entente : la signature enregistrée de la
+  // personne connectée (la même que celle du locateur, lib/signatureImmo.js)
+  const signataire = { maSignature, nomDefaut: maSignature?.nom || entreprise.personneResponsable || session.nom || "" };
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AbonnementClient {...simple({ abonnement: { ...abo, ententes }, bienvenue, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <AbonnementClient {...simple({ abonnement: { ...abo, ententes }, bienvenue, signataire, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

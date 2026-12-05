@@ -65,6 +65,15 @@ export default function EntenteClient({ jeton, entente, telephone }) {
         <a href={lienPdf} target="_blank" rel="noreferrer" style={lien}>📄 {statut === "SIGNEE" ? "Copie signée en PDF" : "Lire en PDF"}</a>
         <a href={`${lienPdf}?telecharger`} style={lien}>⬇️ Télécharger</a>
       </div>
+      {entente.fournisseur && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>
+            Déjà signée pour {entente.fournisseur.entreprise} par {entente.fournisseur.nom}{entente.fournisseur.le ? ` le ${DATE_HEURE.format(new Date(entente.fournisseur.le))}` : ""}
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={entente.fournisseur.signature} alt={`Signature de ${entente.fournisseur.nom}`} style={{ display: "block", width: "100%", maxWidth: 280, height: "auto", background: "#fff", border: "1px solid var(--border)", borderRadius: 10 }} />
+        </div>
+      )}
       {statut === "SIGNEE" && entente.empreinteSignee && (
         <p style={{ fontSize: 11.5, color: "var(--text-muted)", textAlign: "center", margin: "-8px 0 18px", overflowWrap: "anywhere" }}>
           Empreinte SHA-256 de la copie signée : <code>{entente.empreinteSignee}</code>

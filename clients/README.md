@@ -677,7 +677,12 @@ on décide quand et à qui une modification s'applique.
   30 000 $ : mention « Aucune taxe facturée » ; avec, TPS et TVQ aux taux et
   numéros des Paramètres). **Lettre d'entente** (`lib/ententeAbonnement.js`,
   texte type à 9 articles modifiable dans Réglages, rempli avec la fiche de
-  l'abonnement, retouchable avant l'envoi) en PDF, **signée en ligne** par
+  l'abonnement, retouchable avant l'envoi) en PDF, **signée d'abord par
+  le fournisseur** au besoin (« ✍️ Signer l'entente » sur l'entente en
+  préparation : signature tracée ou la signature enregistrée de la personne
+  connectée — la même que « Ma signature » de l'Immobilier —, imprimée dans
+  la case « Le fournisseur », PDF et empreinte refaits ; retirée si le texte
+  change, `signerEntenteFournisseur`), puis **signée en ligne** par
   le client (`/entente/<jeton>`, lien personnel, signature au doigt,
   consentement, IP, empreinte SHA-256, certificat, copie signée par
   courriel ; une seule réponse). **Lettre de bienvenue** (section « Accès à

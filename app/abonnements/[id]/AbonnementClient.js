@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
+import CaseSignature from "../../components/CaseSignature";
 import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeAFacturer, lignesPeriode, dateLongue, repriseApresAvance } from "@/lib/abonnementsCalculs";
 import { ChoixNouveauContrat } from "../nouveau/NouvelAbonnementClient";
 import { texteBienvenue, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
@@ -20,7 +21,7 @@ const STATUTS_ENTENTE = {
 };
 const dateHeure = (d) => (d ? new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d)) : "");
 
-export default function AbonnementClient({ abonnement: a, bienvenue, aujourdhui, taxes, courriel }) {
+export default function AbonnementClient({ abonnement: a, bienvenue, signataire, aujourdhui, taxes, courriel }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const { appeler, enCours, erreur, setErreur } = useApi();
@@ -130,7 +131,7 @@ export default function AbonnementClient({ abonnement: a, bienvenue, aujourdhui,
         {a.notesInternes && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "6px 0 0", whiteSpace: "pre-wrap" }}>🔒 {a.notesInternes}</p>}
       </Section>
 
-      <Entente a={a} courriel={courriel} />
+      <Entente a={a} courriel={courriel} signataire={signataire} />
       {bienvenue && <Bienvenue a={a} {...bienvenue} courriel={courriel} />}
 
       <Section titre="Factures" sousTitre={`${a.factures.length} facture${a.factures.length > 1 ? "s" : ""}`}>
@@ -219,8 +220,9 @@ function Modification({ a, onFini }) {
 
 // Lettre d'entente : préparer (texte modifiable), envoyer pour signature,
 // suivre ; la copie signée reste au dossier
-function Entente({ a, courriel }) {
+function Entente({ a, courriel, signataire }) {
   const { appeler, enCours, erreur } = useApi();
+  const [signer, setSigner] = useState(false);
   const [texte, setTexte] = useState(null); // texte en modification
   const [envoi, setEnvoi] = useState(null); // { nom, courriel, message }
   const [message, setMessage] = useState("");
@@ -242,6 +244,10 @@ function Entente({ a, courriel }) {
       setLienCopie(data.lien);
       setMessage(data.envoye ? `Lien de signature envoyé à ${data.a}.` : "Lien de signature créé : copiez-le pour l'envoyer au client.");
     }
+  }
+  async function retirerSignature() {
+    if (!window.confirm("Retirer votre signature de l'entente ?")) return;
+    if (await appeler(`/api/abonnements/ententes/${actuelle.id}`, "POST", { action: "retirerSignature" })) setMessage("Signature retirée.");
   }
   async function annuler() {
     if (!window.confirm("Annuler la demande de signature ? Le lien ne fonctionnera plus.")) return;
@@ -279,12 +285,21 @@ function Entente({ a, courriel }) {
             {actuelle.vuLe && actuelle.statut === "ENVOYEE" && <> · ouverte le {dateHeure(actuelle.vuLe)}</>}
             {actuelle.reponduLe && actuelle.statut === "SIGNEE" && <> · signée par {actuelle.nomInscrit} le {dateHeure(actuelle.reponduLe)}</>}
           </div>
+          {actuelle.fournisseurSigneLe ? (
+            <div style={{ fontSize: 12.5, marginTop: 6, color: "var(--success)", fontWeight: 700 }}>
+              ✍️ Signée de notre côté par {actuelle.fournisseurNom} le {dateHeure(actuelle.fournisseurSigneLe)}
+              {actuelle.statut === "BROUILLON" && <> · <button type="button" onClick={retirerSignature} disabled={enCours} style={{ ...lien, fontSize: 12.5, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--danger)" }}>retirer</button></>}
+            </div>
+          ) : actuelle.statut === "BROUILLON" && (
+            <div style={{ fontSize: 12.5, marginTop: 6, color: "var(--text-muted)" }}>Pas encore signée de notre côté : signez-la avant de l&apos;envoyer pour que votre signature paraisse dans la case « Le fournisseur ».</div>
+          )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             <a href={`/api/abonnements/ententes/${actuelle.id}/pdf`} target="_blank" rel="noreferrer" style={boutonContour}>📄 {actuelle.statut === "SIGNEE" ? "Copie signée" : "Voir le PDF"}</a>
             {actuelle.statut === "BROUILLON" && (
               <>
-                <button type="button" onClick={() => setEnvoi({ nom: actuelle.signataireNom || "", courriel: actuelle.courriel || "", message: "" })} className="bouton-3d" style={bouton}>Envoyer pour signature</button>
-                <button type="button" onClick={() => setTexte(actuelle.contenu)} style={boutonContour}>✏️ Modifier le texte</button>
+                {!actuelle.fournisseurSigneLe && <button type="button" onClick={() => { setSigner(true); setEnvoi(null); setTexte(null); }} className="bouton-3d" style={bouton}>✍️ Signer l&apos;entente</button>}
+                <button type="button" onClick={() => { setEnvoi({ nom: actuelle.signataireNom || "", courriel: actuelle.courriel || "", message: "" }); setSigner(false); }} className="bouton-3d" style={actuelle.fournisseurSigneLe ? bouton : boutonContour}>Envoyer pour signature</button>
+                <button type="button" onClick={() => { setTexte(actuelle.contenu); setSigner(false); }} style={boutonContour}>✏️ Modifier le texte</button>
                 <button type="button" onClick={() => preparer()} disabled={enCours} style={boutonContour}>↻ Refaire d&apos;après la fiche</button>
               </>
             )}
@@ -303,8 +318,17 @@ function Entente({ a, courriel }) {
         </div>
       )}
 
+      {signer && actuelle?.statut === "BROUILLON" && !actuelle.fournisseurSigneLe && (
+        <SignerEntente
+          ententeId={actuelle.id}
+          signataire={signataire}
+          onFini={(ok) => { setSigner(false); if (ok) setMessage("Entente signée de votre côté : votre signature est dans le PDF. Envoyez-la maintenant au client."); }}
+        />
+      )}
+
       {texte !== null && (
         <div style={{ marginTop: 12 }}>
+          {actuelle?.fournisseurSigneLe && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 8px" }}>Changer le texte retire votre signature : il faudra signer de nouveau.</p>}
           <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={18} style={{ ...champStyle, fontFamily: "inherit", resize: "vertical", lineHeight: 1.5 }} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={() => preparer(texte)} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Enregistrer le texte"}</button>
@@ -424,5 +448,55 @@ function Bienvenue({ a, acces, modele, entreprise, courriel }) {
         </div>
       )}
     </Section>
+  );
+}
+
+// Le fournisseur signe l'entente avant de l'envoyer : signature enregistrée
+// d'un clic (la même que « Ma signature » de l'Immobilier), ou tracée ici
+function SignerEntente({ ententeId, signataire, onFini }) {
+  const { appeler, enCours, erreur } = useApi();
+  const ma = signataire?.maSignature || null;
+  const [avecMa, setAvecMa] = useState(Boolean(ma));
+  const [nom, setNom] = useState(signataire?.nomDefaut || "");
+  const [image, setImage] = useState(null);
+  const [retenir, setRetenir] = useState(!ma);
+  const [consentement, setConsentement] = useState(false);
+
+  async function signer() {
+    const corps = avecMa ? { maSignature: true, nom, consentement } : { signature: image, nom, consentement, retenir };
+    if (await appeler(`/api/abonnements/ententes/${ententeId}`, "POST", { action: "signer", ...corps })) onFini(true);
+  }
+
+  return (
+    <div style={{ marginTop: 12, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
+      <Champ label="Nom de la personne qui signe pour l'entreprise"><input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={120} style={champStyle} /></Champ>
+      {ma && (
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "0 0 8px", fontSize: 13 }}>
+          <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><input type="radio" checked={avecMa} onChange={() => setAvecMa(true)} /> Ma signature enregistrée</label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><input type="radio" checked={!avecMa} onChange={() => setAvecMa(false)} /> Signer à la main</label>
+        </div>
+      )}
+      {avecMa && ma ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={ma.image} alt="Ma signature" style={{ display: "block", width: "100%", maxWidth: 320, height: "auto", background: "#fff", border: "1px solid var(--border)", borderRadius: 10, marginBottom: 8 }} />
+      ) : (
+        <>
+          <div style={{ maxWidth: 520 }}><CaseSignature onChange={setImage} /></div>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, margin: "8px 0", cursor: "pointer" }}>
+            <input type="checkbox" checked={retenir} onChange={(e) => setRetenir(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>Retenir cette signature pour signer d&apos;un clic la prochaine fois{ma ? " (remplace celle enregistrée)" : ""}</span>
+          </label>
+        </>
+      )}
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, margin: "8px 0", cursor: "pointer" }}>
+        <input type="checkbox" checked={consentement} onChange={(e) => setConsentement(e.target.checked)} style={{ marginTop: 2 }} />
+        <span>J&apos;ai lu l&apos;entente et je consens à la signer électroniquement pour l&apos;entreprise.</span>
+      </label>
+      <Erreur texte={erreur} />
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" onClick={signer} disabled={enCours || !consentement || (!avecMa && !image)} className="bouton-3d" style={bouton}>{enCours ? "…" : "✍️ Signer"}</button>
+        <button type="button" onClick={() => onFini(false)} style={boutonContour}>Annuler</button>
+      </div>
+    </div>
   );
 }

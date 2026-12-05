@@ -3161,6 +3161,12 @@ model EntenteAbonnement {
   note            String? // message laissé par le client (refus)
   pdfSigne        Bytes?
   empreinteSignee String?
+  // Signature du fournisseur, apposée avant l'envoi (dans sa case du PDF)
+  fournisseurNom       String?
+  fournisseurSignature String? // image (data URL PNG)
+  fournisseurSigneLe   DateTime?
+  fournisseurSignePar  String? // utilisateur connecté qui a signé
+  fournisseurIp        String?
   creePar         String?
   creeLe          DateTime   @default(now())
 
