@@ -18,10 +18,11 @@ import { PastilleEtat, EncadreEtat, VueDetailPneus } from "../EtatJeu";
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 const CLE_FORMAT = "pneus_format_etiquettes";
 
-export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, courrielPret }) {
+export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, courrielPret, peutBon = false, bonsOuverts = [] }) {
   const router = useRouter();
   const [jeu, setJeu] = useState(jeuInitial);
-  const [geste, setGeste] = useState(null); // "entreposer" | "deplacer" | "remettre" | null
+  const [geste, setGeste] = useState(null); // "sortir" | "entreposer" | "deplacer" | "remettre" | null
+  const [choixBon, setChoixBon] = useState("nouveau"); // sortie : "nouveau", id d'un bon ouvert, ou "aucun"
   const [emplacement, setEmplacement] = useState("");
   const [usures, setUsures] = useState([]);
   const [note, setNote] = useState("");
@@ -66,6 +67,17 @@ export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, c
     setMessage({ texte: { sortir: "Sorti de l'entrepôt : posé sur le véhicule.", entreposer: `Entreposé à ${data.emplacement}.`, deplacer: `Déplacé à ${data.emplacement}.`, remettre: "Remis au client." }[action] });
     router.refresh(); // historique
     setJeu((j) => ({ ...j, ...data }));
+  }
+
+  // Sortie sur un bon de travail : nouveau bon ou bon ouvert du client ;
+  // la pose s'y ajoute en tâche, puis on va au bon
+  async function sortirSurBon() {
+    if (choixBon === "aucun") return faire("sortir");
+    const data = await appel(`/api/pneus/${jeu.id}/sortir`, { method: "POST", body: JSON.stringify({ bonId: choixBon === "nouveau" ? null : choixBon }) });
+    if (!data) return;
+    setGeste(null);
+    setMessage({ texte: `Sorti de l'entrepôt : pose ajoutée au bon ${data.bon.numero}${data.nouveau ? " (nouveau)" : ""}.` });
+    router.push(`/bons/${data.bon.id}`);
   }
 
   async function enregistrerFiche(e) {
@@ -139,13 +151,55 @@ export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, c
 
       {/* Gestes */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {jeu.statut === "ENTREPOSE" && <button type="button" disabled={enCours} onClick={() => faire("sortir")} className="bouton-3d" style={boutonPlein}>Sortir et poser sur le véhicule</button>}
+        {jeu.statut === "ENTREPOSE" && (
+          <button
+            type="button" disabled={enCours} className="bouton-3d" style={boutonPlein}
+            onClick={() => { setChoixBon("nouveau"); setGeste(geste === "sortir" ? null : "sortir"); }}
+          >
+            Sortir et poser sur le véhicule
+          </button>
+        )}
         {jeu.statut !== "ENTREPOSE" && <button type="button" onClick={() => setGeste(geste === "entreposer" ? null : "entreposer")} className="bouton-3d" style={boutonPlein}>Entreposer</button>}
         {jeu.statut === "ENTREPOSE" && <button type="button" onClick={() => setGeste(geste === "deplacer" ? null : "deplacer")} style={boutonContour}>Changer d&apos;emplacement</button>}
         {jeu.statut !== "REMIS" && <button type="button" onClick={() => setGeste(geste === "remettre" ? null : "remettre")} style={boutonContour}>Remettre au client</button>}
       </div>
 
-      {geste && (
+      {geste === "sortir" && (
+        <div style={{ background: "var(--surface)", border: "1px solid var(--accent)", borderRadius: 14, padding: 14, marginBottom: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontSize: 15, fontWeight: 800 }}>Créer un bon de travail pour la pose ?</div>
+          {peutBon ? (
+            <>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+                La pose du jeu s&apos;ajoute en tâche au bon{jeu.antivol || jeu.couple ? " (clé antivol et serrage rappelés au mécanicien)" : ""} ; le jeu qui sort du véhicule pourra s&apos;entreposer depuis le bon.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <ChoixRadio valeur="nouveau" choix={choixBon} onChange={setChoixBon}>
+                  <b>Nouveau bon de travail</b> pour {jeu.client.nom}{jeu.vehicule ? ` · ${libelleVehicule(jeu.vehicule)}` : ""}
+                </ChoixRadio>
+                {bonsOuverts.map((b) => (
+                  <ChoixRadio key={b.id} valeur={b.id} choix={choixBon} onChange={setChoixBon}>
+                    Ajouter au bon ouvert <b>{b.numero}</b>
+                    {b.problemes.length > 0 && <span style={{ color: "var(--text-muted)" }}> · {b.problemes.map((p) => p.description).join(", ")}</span>}
+                  </ChoixRadio>
+                ))}
+                <ChoixRadio valeur="aucun" choix={choixBon} onChange={setChoixBon}>Sortir sans bon de travail</ChoixRadio>
+              </div>
+            </>
+          ) : (
+            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+              Créer un bon de travail demande l&apos;accès « Opérations » : le jeu sortira sans bon. Le comptoir pourra faire la pose sur un bon (carte « Pneus entreposés »).
+            </p>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" disabled={enCours} onClick={() => (peutBon ? sortirSurBon() : faire("sortir"))} className="bouton-3d" style={boutonPlein}>
+              {!peutBon || choixBon === "aucun" ? "Sortir sans bon" : choixBon === "nouveau" ? "Créer le bon et sortir" : "Ajouter au bon et sortir"}
+            </button>
+            <button type="button" onClick={() => setGeste(null)} style={boutonContour}>Annuler</button>
+          </div>
+        </div>
+      )}
+
+      {geste && geste !== "sortir" && (
         <div style={{ background: "var(--surface)", border: "1px solid var(--accent)", borderRadius: 14, padding: 14, marginBottom: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           {(geste === "entreposer" || geste === "deplacer") && (
             <ChoixEmplacement
@@ -396,3 +450,14 @@ const titre = { fontSize: 15, fontWeight: 800, margin: 0 };
 const etiquette = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 4 };
 const boutonPlein = { padding: "10px 14px", borderRadius: 10, fontSize: 13.5, fontWeight: 800, cursor: "pointer" };
 const boutonContour = { padding: "9px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", cursor: "pointer" };
+
+// Un choix de la sortie (bon de travail) : bouton radio sur toute la ligne
+function ChoixRadio({ valeur, choix, onChange, children }) {
+  const actif = valeur === choix;
+  return (
+    <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13.5, cursor: "pointer", border: `1px solid ${actif ? "var(--accent)" : "var(--border)"}`, borderRadius: 10, padding: "8px 10px", background: actif ? "var(--bg)" : "transparent" }}>
+      <input type="radio" checked={actif} onChange={() => onChange(valeur)} style={{ marginTop: 2 }} />
+      <span style={{ minWidth: 0 }}>{children}</span>
+    </label>
+  );
+}

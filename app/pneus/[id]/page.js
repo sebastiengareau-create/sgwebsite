@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { lirePlanEntrepot, lireSeuilsPneus, emplacementsOccupes } from "@/lib/pneus";
+import { lirePlanEntrepot, lireSeuilsPneus, emplacementsOccupes, bonsPourSortie } from "@/lib/pneus";
+import { aAccesSection } from "@/lib/auth";
 import { courrielConfigure } from "@/lib/courrielDocuments";
 import EnTete from "../../components/EnTete";
 import { exigerAccesPneus, simple } from "../acces";
 import JeuClient from "./JeuClient";
 
 // Fiche d'un jeu de pneus : où il est, son état pneu par pneu, gestes
-// (sortir, entreposer, déplacer, remettre), photos, reçu d'entreposage,
+// (sortir — sur un bon de travail, nouveau ou ouvert, au choix —,
+// entreposer, déplacer, remettre), photos, reçu d'entreposage,
 // étiquettes à code QR et historique. Le QR des étiquettes mène ici.
 export default async function FicheJeu(props) {
   const session = await exigerAccesPneus();
@@ -30,11 +32,14 @@ export default async function FicheJeu(props) {
     }),
     lirePlanEntrepot(), lireSeuilsPneus(), emplacementsOccupes(),
   ]);
+  // Sortie du jeu sur un bon de travail : avec l'accès « Opérations »
+  const peutBon = jeu.statut === "ENTREPOSE" && (await aAccesSection(session, "operations"));
+  const bonsOuverts = peutBon ? await bonsPourSortie(jeu) : [];
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <JeuClient
-        jeuInitial={simple(jeu)} autres={autres} plan={plan} seuils={seuils} courrielPret={courrielConfigure()}
+        jeuInitial={simple(jeu)} autres={autres} peutBon={peutBon} bonsOuverts={simple(bonsOuverts)} plan={plan} seuils={seuils} courrielPret={courrielConfigure()}
         occupes={occupes.filter((e) => e !== jeu.emplacement || jeu.statut !== "ENTREPOSE")}
       />
     </div>

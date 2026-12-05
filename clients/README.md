@@ -580,6 +580,11 @@ on décide quand et à qui une modification s'applique.
   entreposé et entrepose celui qui sort du véhicule à l'emplacement libéré,
   avec la tâche (clé antivol et serrage à revérifier) et le prix de
   l'entreposage (réglage `pneus_prix_saison`, poste 4040) ajoutés au bon.
+  **Sortir un jeu** depuis sa fiche demande d'abord un bon de travail
+  (`sortirAvecBon`, `/api/pneus/<id>/sortir`, accès « Opérations ») :
+  nouveau bon pour son client et son véhicule, ou un bon ouvert du client
+  (`bonsPourSortie`), avec la tâche de la pose — puis on arrive au bon,
+  d'où le jeu qui sort du véhicule s'entrepose ; ou « Sortir sans bon ».
   Rappels de changement de saison (pneus d'hiver avant le 1er décembre, d'été
   au printemps) par courriel ou texto, qui signalent un jeu à remplacer ; le
   portail client le signale aussi. Calculs vérifiés par `npm run test:pneus`.
