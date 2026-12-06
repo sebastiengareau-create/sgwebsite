@@ -37,7 +37,9 @@ function Alerte({ children }) {
 // la comptabilité » ; module : « l'Immobilier » ; points : ce qui va aux
 // livres (<li>) ; notes : paragraphes ; encaissements : « Paiements des
 // locataires déposés dans » ; postes : « Immeubles — … »
-export default function LienComptabilite({ api, entete, titre, module, points, notes = [], encaissements, postes, reglages, dernier, etat, tresorerie, moduleCompta, acces, comptes }) {
+// immeubles : [{ id, nom, suggestion }] — part récupérable des taxes par
+// immeuble (Immobilier) ; sinon une part pour tout le module (Copropriété)
+export default function LienComptabilite({ api, entete, titre, module, points, notes = [], encaissements, postes, reglages, dernier, etat, tresorerie, moduleCompta, acces, comptes, immeubles, exempte }) {
   const router = useRouter();
   const [depuis, setDepuis] = useState(reglages.depuis);
   const [resultat, setResultat] = useState(dernier);
@@ -94,6 +96,8 @@ export default function LienComptabilite({ api, entete, titre, module, points, n
         </Panneau>
       )}
 
+      {actif && postes && <PanneauTaxes reglages={reglages} immeubles={immeubles} exempte={exempte} envoyer={envoyer} enCours={enCours} acces={acces} />}
+
       {actif && (
         <Panneau icone="graphique" teinte={TEINTES.vert} titre="Aux livres">
           {etat.ecritures.map((e) => <div key={e.libelle} className="ligne-info"><span>{e.libelle}</span><span>{e.nombre}</span></div>)}
@@ -122,5 +126,62 @@ export default function LienComptabilite({ api, entete, titre, module, points, n
         </Panneau>
       )}
     </div>
+  );
+}
+
+// TPS et TVQ payées aux fournisseurs : non récupérables par défaut (loyer
+// résidentiel, syndicat résidentiel) ; inscrit aux taxes, la part
+// récupérable va en crédit de taxe (lib/taxesTravaux.js, lib/lienCompta.js)
+function PanneauTaxes({ reglages, immeubles, exempte, envoyer, enCours, acces }) {
+  const taxes = reglages.taxes || { inscrit: false, part: 100, parts: {} };
+  const partDe = (i) => (taxes.parts?.[i.id] != null ? taxes.parts[i.id] : i.suggestion);
+  const [parts, setParts] = useState(() => Object.fromEntries((immeubles || []).map((i) => [i.id, String(partDe(i))])));
+  const [part, setPart] = useState(String(taxes.part ?? 100));
+  const lire = (x) => Math.min(100, Math.max(0, Math.round(Number(String(x).replace(",", ".")) || 0)));
+  const change = immeubles ? immeubles.some((i) => lire(parts[i.id]) !== partDe(i)) : lire(part) !== taxes.part;
+  function inscrire(inscrit) {
+    // Inscrit : chaque immeuble part de la suggestion (part de ses locaux commerciaux)
+    envoyer({ taxes: { inscrit, part: taxes.part, parts: immeubles ? Object.fromEntries(immeubles.map((i) => [i.id, partDe(i)])) : {} } });
+  }
+  function enregistrer() {
+    envoyer({ taxes: { inscrit: true, part: immeubles ? taxes.part : lire(part), parts: immeubles ? Object.fromEntries(immeubles.map((i) => [i.id, lire(parts[i.id])])) : {} } });
+  }
+  return (
+    <Panneau icone="calculatrice" teinte={TEINTES.rouge} titre="Taxes payées aux fournisseurs (TPS et TVQ)" sousTitre={taxes.inscrit ? "Inscrit aux fichiers de la TPS et de la TVQ" : "Non récupérables — dans le coût des dépenses"}>
+      <p style={{ ...note, marginTop: 0 }}>
+        Les factures des fournisseurs sont inscrites taxes incluses, avec leur TPS et leur TVQ notées à part. {exempte}
+      </p>
+      <label style={{ ...ligne, flexWrap: "nowrap", alignItems: "flex-start", marginTop: 10, cursor: acces ? "pointer" : "default" }}>
+        <input type="checkbox" checked={taxes.inscrit} onChange={(e) => inscrire(e.target.checked)} disabled={enCours || !acces} />
+        <span style={{ flex: "1 1 260px" }}>L'entreprise est inscrite à la TPS et à la TVQ et récupère une partie des taxes payées (crédits et remboursements de taxe sur les intrants)</span>
+      </label>
+      {taxes.inscrit && (
+        <>
+          {immeubles ? (
+            immeubles.length === 0 ? <p style={note}>Aucun immeuble pour l'instant.</p> : (
+              <div style={{ display: "grid", gap: 6, marginTop: 4 }}>
+                {immeubles.map((i) => (
+                  <div key={i.id} style={{ ...ligne, marginBottom: 0, justifyContent: "space-between" }}>
+                    <span>{i.nom} <span style={{ color: "var(--text-muted)", fontSize: 12 }}>(suggéré : {i.suggestion} % — part des loyers de ses locaux commerciaux)</span></span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <input type="number" min={0} max={100} step={1} value={parts[i.id] ?? ""} onChange={(e) => setParts((p) => ({ ...p, [i.id]: e.target.value }))} disabled={!acces} aria-label={`Part récupérable — ${i.nom}`} style={{ ...champ, width: 80 }} /> %
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <div style={ligne}>
+              <span>Part récupérable des taxes payées</span>
+              <input type="number" min={0} max={100} step={1} value={part} onChange={(e) => setPart(e.target.value)} disabled={!acces} aria-label="Part récupérable" style={{ ...champ, width: 80 }} /> %
+            </div>
+          )}
+          {change && <div style={{ marginTop: 10 }}><button type="button" onClick={enregistrer} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Enregistrer"}</button></div>}
+          <p style={note}>
+            La part récupérable va en TPS et TVQ payées : elle réduit les taxes à remettre (rapport de taxes) et sort du coût de la dépense ; le reste demeure dans la dépense. Un immeuble seulement résidentiel : 0 %. Confirme la part avec ton comptable — elle suit l'usage commercial de l'immeuble. Les factures déjà inscrites suivent à la prochaine mise à jour des livres.
+          </p>
+        </>
+      )}
+    </Panneau>
   );
 }

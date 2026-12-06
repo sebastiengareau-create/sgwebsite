@@ -1,0 +1,5 @@
+-- TPS et TVQ des factures de l'Immobilier et de la Copropriété ; taxes non récupérables aux comptes à payer
+ALTER TABLE "ReparationImmo" ADD COLUMN "tps" DOUBLE PRECISION, ADD COLUMN "tvq" DOUBLE PRECISION;
+ALTER TABLE "TravailCopro" ADD COLUMN "tps" DOUBLE PRECISION, ADD COLUMN "tvq" DOUBLE PRECISION;
+ALTER TABLE "DepenseImmo" ADD COLUMN "tps" DOUBLE PRECISION, ADD COLUMN "tvq" DOUBLE PRECISION;
+ALTER TABLE "Depense" ADD COLUMN "tpsNonRecuperable" DOUBLE PRECISION NOT NULL DEFAULT 0, ADD COLUMN "tvqNonRecuperable" DOUBLE PRECISION NOT NULL DEFAULT 0;

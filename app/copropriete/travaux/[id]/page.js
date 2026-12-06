@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import { exigerAccesCopro, simple, SANS_DONNEES } from "../../acces";
-import { lienComptaCoproActif, statutsFactures, ORIGINE_TRAVAIL } from "@/lib/coproprieteCompta";
+import { lienComptaCoproActif, lireLienComptaCopro, statutsFactures, ORIGINE_TRAVAIL } from "@/lib/coproprieteCompta";
+import { partRecuperable } from "@/lib/lienCompta";
 import TravailClient from "./TravailClient";
 
 export default async function FicheTravail(props) {
@@ -27,12 +28,14 @@ export default async function FicheTravail(props) {
   ]);
   if (!travail) notFound();
   // Copropriété reliée à la comptabilité : facture du bon aux comptes à payer
-  const compta = await lienComptaCoproActif();
+  const reglages = await lireLienComptaCopro();
+  const compta = await lienComptaCoproActif(reglages);
+  const partTaxes = compta ? partRecuperable(reglages.taxes) : 0;
   const facture = compta ? (await statutsFactures(ORIGINE_TRAVAIL, [travail.id]))[travail.id] || "AUCUNE" : null;
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <TravailClient {...simple({ travail, unites, batiments, fournisseurs })} facture={facture} compta={Boolean(compta)} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <TravailClient {...simple({ travail, unites, batiments, fournisseurs })} facture={facture} compta={Boolean(compta)} partTaxes={partTaxes} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

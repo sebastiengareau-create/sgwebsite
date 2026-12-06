@@ -1623,6 +1623,10 @@ model Depense {
   montant               Float // montant total, taxes incluses (ce qui est vraiment dû au fournisseur) — dérivé de la somme des lignes + taxes
   tpsPayee              Float                @default(0) // récupérable — réduit la TPS nette à remettre
   tvqPayee              Float                @default(0) // récupérable — réduit la TVQ nette à remettre
+  // Taxes payées qui ne se récupèrent pas (Immobilier, Copropriété : loyer
+  // résidentiel exonéré) : comprises dans le coût des lignes, notées pour l'affichage
+  tpsNonRecuperable     Float                @default(0)
+  tvqNonRecuperable     Float                @default(0)
   dateFacture           DateTime
   dateEcheance          DateTime?
   statut                String               @default("IMPAYEE") // "IMPAYEE" | "PAYEE"
@@ -2379,6 +2383,9 @@ model TravailCopro {
   // vide : selon la catégorie et le fonds de prévoyance) et sa date
   poste           String?
   dateFacture     DateTime?
+  // TPS et TVQ comprises dans le montant de la facture (lib/taxesTravaux.js)
+  tps             Float?
+  tvq             Float?
   // Bon de commande (contrat) remis au fournisseur : conditions propres à ce
   // bon, ajoutées aux conditions générales (lib/pdfCopro.js), et dernier envoi
   conditions      String?
@@ -2689,6 +2696,9 @@ model DepenseImmo {
   categorie     String // voir CATEGORIES_DEPENSE
   description   String?
   montant       Float
+  // TPS et TVQ comprises dans le montant (lib/taxesTravaux.js)
+  tps           Float?
+  tvq           Float?
   payeA         String? // à qui (texte libre ; nom du fournisseur quand il est choisi)
   // Fournisseur des comptes à payer, quand l'Immobilier est relié à la comptabilité
   fournisseurId String?
@@ -2729,6 +2739,9 @@ model ReparationImmo {
   coutEstime            Float?
   coutReel              Float?
   numeroFacture         String?
+  // TPS et TVQ comprises dans le montant de la facture (lib/taxesTravaux.js)
+  tps                   Float?
+  tvq                   Float?
   // Dépense d'immobilisation (travaux majeurs : toiture, fenêtres…) : amortie
   // à l'impôt plutôt que déduite (état des revenus de location), et comptée
   // dans le calcul des hausses de loyer (lib/immobilierHausses.js)

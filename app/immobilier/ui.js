@@ -302,6 +302,10 @@ export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
   { nom: "date", label: "Date", type: "date" },
   { nom: "categorie", label: "Catégorie", type: "choix", options: CATEGORIES_DEPENSE, defaut: "ENTRETIEN" },
   { nom: "montant", label: "Montant ($), taxes incluses", type: "argent" },
+  // TPS et TVQ comprises (facultatif : taxes municipales, assurances,
+  // intérêts n'en ont pas) — lib/taxesTravaux.js
+  { nom: "tps", label: "dont TPS (facultatif)", type: "argent" },
+  { nom: "tvq", label: "dont TVQ (facultatif)", type: "argent" },
   ...(fournisseurs ? [champFournisseur(fournisseurs, "— selon « Payé à » —")] : []),
   { nom: "payeA", label: fournisseurs ? "Payé à (nouveau fournisseur)" : "Payé à" },
   { nom: "reference", label: "Référence (facture, chèque…)" },

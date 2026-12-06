@@ -15,6 +15,7 @@ export default function ComptabiliteClient(props) {
       module="l'Immobilier"
       encaissements="Paiements des locataires déposés dans"
       postes="Immeubles — …"
+      exempte="Le loyer résidentiel est exonéré : un propriétaire de logements n'est pas inscrit et ne récupère pas ces taxes — elles demeurent dans le coût. Avec des locaux commerciaux qui paient la TPS et la TVQ, l'entreprise peut être inscrite et récupérer la part de chaque immeuble qui sert à ces locaux."
       entete={<>
         <RetourArriere href="/immobilier/depenses" />
         <BandeauImmo icone="📚" titre="Lien avec la comptabilité" sousTitre="Loyers, paiements, dépenses et réparations aux livres, aux fournisseurs et aux comptes à payer." />
@@ -28,7 +29,7 @@ export default function ComptabiliteClient(props) {
         <li><strong>Travaux majeurs</strong> (dépense d'immobilisation) : au compte d'actif « Immeubles — améliorations », pas en dépense.</li>
       </>}
       notes={[
-        "Le fournisseur se choisit dans la dépense ou la réparation ; sinon, celui du même nom que « Payé à » ou « Entrepreneur » est repris (ou créé). Taxes : le loyer résidentiel est exonéré, donc la TPS et la TVQ payées sur les dépenses d'un immeuble restent dans la dépense (pas de crédit de taxe).",
+        "Le fournisseur se choisit dans la dépense ou la réparation ; sinon, celui du même nom que « Payé à » ou « Entrepreneur » est repris (ou créé). Taxes : voir « Taxes payées aux fournisseurs » plus bas.",
         "L'Immobilier reste la source : une correction ou un retrait dans l'Immobilier suit aux livres. Une facture de l'Immobilier se paie aux comptes à payer, mais se modifie ici.",
       ]}
     />

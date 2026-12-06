@@ -18,6 +18,8 @@ import { LigneInfo } from "@/app/components/ui";
 import { argent } from "@/lib/format";
 import { Section, Formulaire, BoutonTexte, valeursDe, useApi, Erreur, champStyle, aujourdhui } from "@/app/copropriete/ui";
 
+import { taxesIncluses } from "@/lib/taxesTravaux";
+
 const TAXES_QC = 0.14975; // TPS 5 % + TVQ 9,975 %
 const dateLisible = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(d));
 const bouton = { padding: "8px 14px", borderRadius: 10, fontSize: 13, fontWeight: 700 };
@@ -89,7 +91,9 @@ function EnvoiBon({ base, a: aInitial, onFini }) {
 // pas de choix, le module n'est pas relié) ; postes : [{ code, numero, label }] ;
 // poste : poste actuel (code) ; facture : statut aux comptes à payer
 // (« IMPAYEE », « PAYEE », null) ; modes : modes de paiement ; mentionTaxes : texte
-export function SectionFacture({ base, e, fournisseur, fournisseurs, postes, poste, facture, compta, modes, annule = false, mentionTaxes, note }) {
+// partTaxes : part récupérable des taxes (0 à 100) quand le module est relié
+// à la comptabilité ; termine : statut « terminé » du module
+export function SectionFacture({ base, e, fournisseur, fournisseurs, postes, poste, facture, compta, modes, annule = false, mentionTaxes, note, partTaxes = 0, termine }) {
   const inscrite = Boolean(e.numeroFacture && e.coutReel > 0);
   const [ouvert, setOuvert] = useState(false);
   const ecart = e.coutReel != null && e.coutEstime != null ? Math.round((e.coutReel - e.coutEstime * (1 + TAXES_QC)) * 100) / 100 : null;
@@ -97,18 +101,24 @@ export function SectionFacture({ base, e, fournisseur, fournisseurs, postes, pos
   return (
     <Section titre="Facture du fournisseur" droite={!annule && <BoutonTexte onClick={() => setOuvert((v) => !v)}>{ouvert ? "Annuler" : inscrite ? "Corriger" : "Inscrire la facture"}</BoutonTexte>}>
       {ouvert ? (
-        <FormulaireFacture base={base} e={e} fournisseurs={fournisseurs} postes={postes} poste={poste} compta={compta} modes={modes} mentionTaxes={mentionTaxes} onFini={() => setOuvert(false)} />
+        <FormulaireFacture base={base} e={e} fournisseurs={fournisseurs} postes={postes} poste={poste} compta={compta} modes={modes} mentionTaxes={mentionTaxes} partTaxes={partTaxes} termine={termine} onFini={() => setOuvert(false)} />
       ) : (
         <>
           {!inscrite && e.coutReel == null && (
             <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 8px" }}>
-              Quand la facture arrive, inscris son numéro, sa date et son montant{compta ? " : elle va aux comptes à payer, chez ce fournisseur et au poste choisi, et se paie là (ou tout de suite si elle l'est déjà)" : ""}.
+              Quand la facture arrive, inscris son numéro, sa date et son montant{compta ? " : elle va aux comptes à payer, chez ce fournisseur et au poste choisi, et se paie là (ou tout de suite si elle l'est déjà)" : ""}. Les travaux passent alors à « terminé » (ou « en cours » pour une facture d'acompte).
             </p>
           )}
           <LigneInfo label="Fournisseur" valeur={fournisseur && (fournisseur.id ? <Link href={`/gerant/fournisseurs/${fournisseur.id}`} style={{ color: "var(--accent)" }}>{fournisseur.nom}</Link> : fournisseur.nom)} />
           <LigneInfo label="N° de facture" valeur={e.numeroFacture} />
           <LigneInfo label="Date de la facture" valeur={e.dateFacture && dateLisible(e.dateFacture)} />
           <LigneInfo label="Montant (taxes incluses)" valeur={e.coutReel != null && <strong>{argent(e.coutReel)}</strong>} />
+          {(e.tps != null || e.tvq != null) && (
+            <LigneInfo
+              label="Taxes comprises"
+              valeur={e.tps || e.tvq ? <>TPS {argent(e.tps || 0)} · TVQ {argent(e.tvq || 0)} <span style={{ fontSize: 11.5, fontWeight: 400, color: "var(--text-muted)" }}>({texteRecuperable(partTaxes)})</span></> : "Aucune (fournisseur non inscrit)"}
+            />
+          )}
           {ecart != null && (
             <LigneInfo
               label="Écart avec le montant autorisé"
@@ -129,7 +139,15 @@ export function SectionFacture({ base, e, fournisseur, fournisseurs, postes, pos
   );
 }
 
-function FormulaireFacture({ base, e, fournisseurs, postes, poste, compta, modes, mentionTaxes, onFini }) {
+// « non récupérables », « récupérables », « récupérables à 40 % »
+function texteRecuperable(part) {
+  if (!(part > 0)) return "non récupérables, dans le coût";
+  return part >= 100 ? "récupérables" : `récupérables à ${part} %`;
+}
+
+const enTexte = (x) => (x == null ? "" : Number(x).toFixed(2).replace(".", ","));
+
+function FormulaireFacture({ base, e, fournisseurs, postes, poste, compta, modes, mentionTaxes, partTaxes, termine, onFini }) {
   const { appeler, enCours, erreur, setErreur } = useApi();
   const [v, setV] = useState({
     fournisseurId: e.fournisseurId || "",
@@ -139,13 +157,26 @@ function FormulaireFacture({ base, e, fournisseurs, postes, poste, compta, modes
     poste,
     payee: false,
     modePaiement: "CHEQUE",
+    // Taxes : calculées du montant tant qu'on ne les change pas
+    avecTaxes: !(e.tps === 0 && e.tvq === 0),
+    tps: enTexte(e.tps),
+    tvq: enTexte(e.tvq),
+    taxesALaMain: e.tps != null || e.tvq != null,
+    termines: true,
   });
   const maj = (nom) => (ev) => setV((o) => ({ ...o, [nom]: ev.target.type === "checkbox" ? ev.target.checked : ev.target.value }));
   const montant = lireMontant(v.montant);
+  const calculees = taxesIncluses(montant);
+  const tps = v.taxesALaMain ? v.tps : enTexte(calculees.tps);
+  const tvq = v.taxesALaMain ? v.tvq : enTexte(calculees.tvq);
+  const majTaxe = (nom) => (ev) => setV((o) => ({ ...o, tps, tvq, taxesALaMain: true, [nom]: ev.target.value }));
   async function inscrire(ev) {
     ev.preventDefault();
     if (!(Number.isFinite(montant) && montant > 0)) { setErreur("Indique le montant de la facture, taxes incluses."); return; }
-    const r = await appeler(`${base}/facture`, "POST", { ...v, montant: montant.toFixed(2) });
+    const r = await appeler(`${base}/facture`, "POST", {
+      ...v, montant: montant.toFixed(2),
+      tps: v.avecTaxes ? lireMontant(tps) : 0, tvq: v.avecTaxes ? lireMontant(tvq) : 0,
+    });
     if (r && !r.avertissement) onFini(); // un écart aux livres reste affiché
   }
   const petit = { ...champStyle, marginBottom: 0 };
@@ -169,6 +200,26 @@ function FormulaireFacture({ base, e, fournisseurs, postes, poste, compta, modes
           </select>
         </label>
       </div>
+      <div style={{ marginTop: 10 }}>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+          <input type="checkbox" checked={v.avecTaxes} onChange={maj("avecTaxes")} /> Le fournisseur facture la TPS et la TVQ
+        </label>
+        {v.avecTaxes && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 8 }}>
+            <label><span style={etiquette}>TPS comprise</span><ChampArgent value={tps} onChange={majTaxe("tps")} negatif={false} style={petit} /></label>
+            <label><span style={etiquette}>TVQ comprise</span><ChampArgent value={tvq} onChange={majTaxe("tvq")} negatif={false} style={petit} /></label>
+            <p style={{ gridColumn: "1 / -1", fontSize: 12, color: "var(--text-muted)", margin: 0 }}>
+              Calculées du montant (5 % et 9,975 %) — corrige-les selon la facture au besoin.{compta ? ` Elles sont ${texteRecuperable(partTaxes)}.` : ""}
+              {v.taxesALaMain && <> <button type="button" onClick={() => setV((o) => ({ ...o, taxesALaMain: false }))} style={{ border: "none", background: "none", color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 12, textDecoration: "underline" }}>Recalculer</button></>}
+            </p>
+          </div>
+        )}
+      </div>
+      {e.statut !== termine && (
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer", marginTop: 10 }}>
+          <input type="checkbox" checked={v.termines} onChange={maj("termines")} /> Les travaux sont terminés <span style={{ color: "var(--text-muted)", fontSize: 12 }}>(sinon, facture d'acompte : ils restent en cours)</span>
+        </label>
+      )}
       {compta && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
           <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>

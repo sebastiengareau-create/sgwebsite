@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { routesCollection } from "@/lib/coproprieteRoutes";
 import { creerTravail, aviserDemandeur } from "@/lib/copropriete";
+import { statutAutomatique, STATUTS_AUTO } from "@/lib/taxesTravaux";
 
 // Nouveau bon de travail. Créé depuis une demande, il en reprend l'endroit
 // et la catégorie, et la demande passe à « Acceptée » ; depuis un entretien
@@ -21,7 +22,8 @@ export const { POST } = routesCollection("travailCopro", "travail", {
     }
   },
   creer: async (data, { session }) => {
-    const statut = data.statut || (data.fournisseurId && data.datePrevue ? "PLANIFIE" : "A_PLANIFIER");
+    // Planifié dès qu'une date est prévue, en cours si elle est déjà venue
+    const statut = ["TERMINE", "ANNULE"].includes(data.statut) ? data.statut : statutAutomatique({ ...data, statut: data.statut || "A_PLANIFIER" }, STATUTS_AUTO.copro);
     const travail = await creerTravail({
       ...data, statut, creePar: session.nom,
       suivis: { create: { statut, texte: "Bon de travail créé.", auteur: session.nom } },

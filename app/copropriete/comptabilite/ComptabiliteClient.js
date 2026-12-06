@@ -17,6 +17,7 @@ export default function ComptabiliteClient(props) {
       module="la Copropriété"
       encaissements="Paiements des copropriétaires déposés dans"
       postes="Copropriété — …"
+      exempte="Un syndicat de copropriété résidentiel n'est généralement pas inscrit : il ne récupère pas ces taxes — elles demeurent dans le coût des travaux. Un syndicat inscrit (locaux commerciaux, par exemple) règle ici sa part récupérable."
       entete={<>
         <div style={{ marginBottom: 10 }}><Retour href="/copropriete/finances">Charges</Retour></div>
         <BandeauCopro icone="📚" titre="Lien avec la comptabilité" sousTitre="Cotisations, paiements et travaux aux livres du syndicat, aux fournisseurs et aux comptes à payer." />

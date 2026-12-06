@@ -344,7 +344,18 @@ on décide quand et à qui une modification s'applique.
   majeurs si la réparation est une immobilisation — le poste « travaux
   majeurs » la coche —, sinon le poste choisi, sinon selon la catégorie),
   « déjà payée » au besoin — aux comptes à payer dès qu'elle est inscrite,
-  même avant la fin des travaux, **état des lieux numérique** d'entrée et de
+  même avant la fin des travaux, avec sa TPS et sa TVQ comprises (calculées
+  du montant, à corriger, ou « fournisseur non inscrit ») ; **statut qui
+  suit tout seul** (`statutAutomatique`, `statutApresFacture`,
+  `lib/taxesTravaux.js`, vérifié par `npm run test:immobilier` — de même
+  pour les bons de travail de la Copropriété) : planifiée dès qu'une date
+  est prévue ou que le bon de commande est envoyé, en cours le jour prévu
+  (planificateur, chaque heure : `avancerReparations`,
+  `avancerTravauxCopro`), terminée quand la facture est inscrite — « Les
+  travaux sont terminés » coché par défaut, sinon facture d'acompte : en
+  cours ; un statut changé à la main reste ; le locataire ou le
+  copropriétaire qui l'a demandée est avisé comme avant
+  (`suiteReparation`, `suiteStatutTravail`), **état des lieux numérique** d'entrée et de
   sortie depuis la fiche du bail (`/immobilier/etats-lieux/<id>`,
   `lib/etatsLieux.js`, `lib/etatsLieuxCalculs.js` : rempli au téléphone pièce
   par pièce — grille selon le nombre de pièces —, état de chaque élément,
@@ -496,7 +507,17 @@ on décide quand et à qui une modification s'applique.
   « Immeubles — … » créés à l'activation seulement ; TPS et TVQ laissées dans
   la dépense (loyer résidentiel exonéré) ; l'Immobilier reste la source et
   les livres suivent chaque correction, sauf en période verrouillée ou fermée
-  et pour une écriture conciliée — l'écart est signalé), sinon relié ni aux
+  et pour une écriture conciliée — l'écart est signalé ; **taxes payées
+  aux fournisseurs** (`lib/taxesTravaux.js`, `partRecuperable`,
+  `lib/lienCompta.js`) : la TPS et la TVQ comprises dans une réparation ou
+  une dépense (« dont TPS / TVQ », facultatif) sont notées sur la facture
+  des comptes à payer — non récupérables par défaut, dans le coût
+  (`Depense.tpsNonRecuperable` / `tvqNonRecuperable`) ; une entreprise
+  inscrite (locaux commerciaux) coche « inscrite à la TPS et à la TVQ » et
+  règle la part récupérable de chaque immeuble (suggérée : part des loyers
+  de ses locaux commerciaux, `partSuggeree`), qui va en TPS et TVQ payées
+  et réduit les taxes à remettre — réglage `taxes` de `immo_comptabilite`,
+  une part pour le syndicat dans `copro_comptabilite`), sinon relié ni aux
   clients ni aux autres modules ; parc de démonstration à charger ou
   retirer dans Administrateur, `lib/immobilierDemo.js` — le logement 201 y
   a un nouveau locataire, pour montrer le bail officiel à préparer).

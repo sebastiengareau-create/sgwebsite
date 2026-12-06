@@ -11,7 +11,7 @@ import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, valeursDe, useApi, Erreur, EnvoiFichiers, ListeFichiers, champStyle, aujourdhui, Endroit,
 } from "../../ui";
 
-export default function TravailClient({ travail: t, unites, batiments, fournisseurs, facture, compta = false, courriel = false }) {
+export default function TravailClient({ travail: t, unites, batiments, fournisseurs, facture, compta = false, partTaxes = 0, courriel = false }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const champs = champsTravail({ unites, batiments, fournisseurs });
@@ -22,6 +22,7 @@ export default function TravailClient({ travail: t, unites, batiments, fournisse
       <div style={{ margin: "10px 0 14px" }}>
         <h1 style={{ fontSize: 21, margin: "0 0 6px" }}>🧾 {t.numero} — {t.titre}</h1>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><PastilleCode liste={STATUTS_TRAVAIL} code={t.statut} /><PastilleCode liste={PRIORITES} code={t.priorite} /></div>
+        {!["TERMINE", "ANNULE"].includes(t.statut) && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "6px 0 0" }}>🔁 Le statut suit tout seul : planifié dès qu'une date est prévue ou que le bon de commande est envoyé, en cours le jour prévu, terminé quand la facture du fournisseur est inscrite. Tu peux toujours le changer à la main.</p>}
       </div>
 
       <Progression t={t} demandeur={demandeur} />
@@ -53,7 +54,8 @@ export default function TravailClient({ travail: t, unites, batiments, fournisse
       <SectionFacture
         base={`/api/copropriete/travaux/${t.id}`} e={t} fournisseur={t.fournisseur} fournisseurs={fournisseurs} postes={POSTES_COPRO} poste={posteTravail(t)}
         facture={facture === "AUCUNE" ? null : facture} compta={compta} modes={MODES_PAIEMENT} annule={t.statut === "ANNULE"}
-        mentionTaxes="Les taxes restent dans le montant : un syndicat de copropriété ne les récupère pas."
+        mentionTaxes={partTaxes > 0 ? "La part récupérable de la TPS et de la TVQ réduit les taxes à remettre ; le reste demeure dans le coût." : "TPS et TVQ restent dans le coût : un syndicat de copropriété résidentiel ne les récupère pas."}
+        partTaxes={partTaxes} termine="TERMINE"
       />
 
       <Cloture t={t} />

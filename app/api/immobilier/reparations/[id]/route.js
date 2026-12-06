@@ -1,21 +1,20 @@
 import { routesElement } from "@/lib/immobilierRoutes";
-import { aviserLocataireReparation, appliquerFournisseur } from "@/lib/immobilier";
-import { STATUTS_REPARATION, libelle, dateLisible } from "@/lib/immobilierCalculs";
+import { suiteReparation, appliquerFournisseur } from "@/lib/immobilier";
+import { statutAutomatique, STATUTS_AUTO } from "@/lib/taxesTravaux";
 
-// Passée à « Terminée » sans date de fin : aujourd'hui. Le locataire qui l'a
-// demandée est avisé par courriel quand l'état, la date prévue ou la réponse
-// changent (voir aviserLocataireReparation).
+// Passée à « Terminée » sans date de fin : aujourd'hui. Sans changement à la
+// main, le statut suit la date prévue : planifiée, puis en cours le jour venu
+// (lib/taxesTravaux.js). Le locataire qui l'a demandée est avisé par
+// courriel quand l'état, la date prévue ou la réponse changent
+// (suiteReparation).
 export const { PATCH, DELETE } = routesElement("reparationImmo", "reparation", {
   avant: (data, { element }) => {
+    if (data.statut === undefined || data.statut === element.statut) {
+      const auto = statutAutomatique({ ...element, ...data }, STATUTS_AUTO.immo);
+      if (auto !== element.statut) data.statut = auto;
+    }
     if (data.statut === "TERMINEE" && !element.dateFin && data.dateFin === undefined) data.dateFin = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
     return appliquerFournisseur(data, "entrepreneur");
   },
-  apres: async (r, { avant }) => {
-    if (!r.locataireId) return;
-    const messages = [];
-    if (r.statut !== avant.statut) messages.push(`Nouvel état : ${libelle(STATUTS_REPARATION, r.statut)}.`);
-    if (r.datePrevue && String(r.datePrevue) !== String(avant.datePrevue)) messages.push(`Travaux prévus le ${dateLisible(r.datePrevue)}.`);
-    if (r.reponse && r.reponse !== avant.reponse) messages.push(r.reponse);
-    if (messages.length > 0) await aviserLocataireReparation(r.id, messages.join("\n\n"));
-  },
+  apres: (r, { avant }) => suiteReparation(r, avant),
 });

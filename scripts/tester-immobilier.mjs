@@ -25,6 +25,7 @@ const { piecesParDefaut, piecesPourSortie, comparerAEntree, dommagesDepuisEntree
 const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL } = await import("../lib/bailTal.js");
 const { donneesFormulaire, separerAdresse, casesDate, bailFormulaire } = await import("../lib/pdfBailFormulaire.js");
 const { PDFDocument } = await import("pdf-lib");
+const { taxesIncluses, partagerTaxes, lireTaxesFacture, partSuggeree, statutAutomatique, statutApresFacture, STATUTS_AUTO } = await import("../lib/taxesTravaux.js");
 const { momentQuebec, rangeesImmeuble, etatLogement, CONSEILS_MOIS } = await import("../lib/immobilierVisuel.js");
 
 let reussis = 0;
@@ -587,6 +588,39 @@ test("Poste de la facture d'une réparation", () => {
   assert.equal(posteReparation({ poste: "IMMOBILISATION" }), "REPARATIONS", "l'immobilisation suit la case, pas le poste");
   assert.ok(POSTES_REPARATION.every((p) => POSTES_IMMO.includes(p)));
   assert.equal(POSTES_IMMO.find((p) => p.code === "REPARATIONS").nom, "Immeubles — réparations", "nom du compte inchangé (les livres le retrouvent)");
+});
+
+test("Taxes d'une facture de fournisseur : comprises, récupérables ou non", () => {
+  assert.deepEqual(taxesIncluses(1149.75), { tps: 50, tvq: 99.75 });
+  assert.deepEqual(taxesIncluses(0), { tps: 0, tvq: 0 });
+  assert.deepEqual(partagerTaxes({ tps: 50, tvq: 99.75 }, 0), { tps: 0, tvq: 0, tpsNonRecuperable: 50, tvqNonRecuperable: 99.75 }, "loyer résidentiel : rien de récupérable");
+  assert.deepEqual(partagerTaxes({ tps: 50, tvq: 99.75 }, 100), { tps: 50, tvq: 99.75, tpsNonRecuperable: 0, tvqNonRecuperable: 0 });
+  const p = partagerTaxes({ tps: 50, tvq: 99.75 }, 40);
+  assert.equal(p.tps + p.tpsNonRecuperable, 50);
+  assert.equal(Math.round((p.tvq + p.tvqNonRecuperable) * 100) / 100, 99.75, "les deux parts refont la taxe payée");
+  assert.deepEqual(lireTaxesFacture({}, 1149.75), { tps: 50, tvq: 99.75 }, "non indiquées : calculées du montant");
+  assert.deepEqual(lireTaxesFacture({ avecTaxes: false }, 500), { tps: 0, tvq: 0 }, "fournisseur non inscrit");
+  assert.deepEqual(lireTaxesFacture({ tps: "49,99", tvq: "99,70" }, 1149.75), { tps: 49.99, tvq: 99.7 });
+  assert.ok(lireTaxesFacture({ tps: 600, tvq: 600 }, 1000).erreur);
+  assert.equal(partSuggeree([{ type: "LOGEMENT", loyer: 1000 }, { type: "LOGEMENT", loyer: 1000 }, { type: "COMMERCIAL", loyer: 2000 }]), 50);
+  assert.equal(partSuggeree([{ type: "LOGEMENT" }, { type: "COMMERCIAL" }, { type: "LOGEMENT" }, { type: "STATIONNEMENT" }]), 33, "sans loyers : nombre de locaux");
+  assert.equal(partSuggeree([{ type: "LOGEMENT", loyer: 900 }]), 0);
+});
+
+test("Statut d'une réparation ou d'un bon de travail qui suit tout seul", () => {
+  const I = STATUTS_AUTO.immo, C = STATUTS_AUTO.copro;
+  const maintenant = new Date("2026-12-06T15:00:00Z");
+  assert.equal(statutAutomatique({ statut: "NOUVELLE" }, I, maintenant), "NOUVELLE");
+  assert.equal(statutAutomatique({ statut: "NOUVELLE", datePrevue: "2026-12-10T12:00:00Z" }, I, maintenant), "PLANIFIEE", "date prévue : planifiée");
+  assert.equal(statutAutomatique({ statut: "NOUVELLE", bonEnvoyeLe: maintenant }, I, maintenant), "PLANIFIEE", "bon de commande envoyé : planifiée");
+  assert.equal(statutAutomatique({ statut: "PLANIFIEE", datePrevue: "2026-12-06T12:00:00Z" }, I, maintenant), "EN_COURS", "jour prévu venu : en cours");
+  assert.equal(statutAutomatique({ statut: "A_PLANIFIER", datePrevue: "2026-12-01T12:00:00Z" }, C, maintenant), "EN_COURS");
+  assert.equal(statutAutomatique({ statut: "TERMINEE", datePrevue: "2026-12-01T12:00:00Z" }, I, maintenant), "TERMINEE", "terminée ne bouge plus");
+  assert.equal(statutAutomatique({ statut: "ANNULE", datePrevue: "2026-12-01T12:00:00Z" }, C, maintenant), "ANNULE");
+  assert.equal(statutApresFacture({ statut: "NOUVELLE" }, true, I, maintenant), "TERMINEE", "facture : travaux terminés");
+  assert.equal(statutApresFacture({ statut: "NOUVELLE" }, false, I, maintenant), "EN_COURS", "facture d'acompte : en cours");
+  assert.equal(statutApresFacture({ statut: "TERMINE" }, false, C, maintenant), "TERMINE");
+  assert.equal(statutApresFacture({ statut: "ANNULEE" }, true, I, maintenant), "ANNULEE");
 });
 
 await Promise.all(asynchrones);

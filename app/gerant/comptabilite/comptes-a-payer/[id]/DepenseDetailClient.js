@@ -8,6 +8,7 @@ import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { etatEcheance } from "@/lib/echeance";
 import { FormulairePaiementDepense, FormulaireEditionDepense, BoutonAction, formaterDate, lienDepense } from "../ComptesAPayerClient";
 import { argent } from "@/lib/format";
+import { ORIGINES_DEPENSE } from "@/lib/comptesAPayerVisuel";
 
 export default function DepenseDetailClient({ depense, fournisseurs, categories, comptesTresorerie, tpsTaux, tvqTaux, autresImpayees }) {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
   const [enCours, setEnCours] = useState(false);
 
   const payee = depense.statut === "PAYEE";
+  const origine = ORIGINES_DEPENSE[depense.origine];
   const echeance = etatEcheance(depense);
   const sousTotal = depense.lignes.reduce((s, l) => s + l.montant, 0);
   const soldeFournisseur = autresImpayees.reduce((s, d) => s + d.montant, 0) + (payee ? 0 : depense.montant);
@@ -80,13 +82,15 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
 
       {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginBottom: 10 }}>{erreur}</p>}
 
-      {mode === null && (
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${payee ? 2 : 3}, 1fr)`, gap: 8, marginBottom: 16 }}>
+      {/* Facture venue d'un module (Immobilier, Copropriété…) : elle s'y corrige ; seul son paiement se fait ici */}
+      {mode === null && origine && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>{origine.icone} Vient de {origine.de} : elle se corrige là ; seul son paiement se fait ici.</p>}
+      {mode === null && (!origine || !payee) && (
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${(payee ? 0 : 1) + (origine ? 0 : 2)}, 1fr)`, gap: 8, marginBottom: 16 }}>
           {!payee && (
             <BoutonAction icone="crochet" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={() => setMode("payer")}>Payer</BoutonAction>
           )}
-          <BoutonAction icone="crayon" onClick={() => setMode("modifier")}>Corriger</BoutonAction>
-          <BoutonAction icone="poubelle" couleur="var(--danger)" onClick={enCours ? undefined : supprimer}>{enCours ? "…" : "Supprimer"}</BoutonAction>
+          {!origine && <BoutonAction icone="crayon" onClick={() => setMode("modifier")}>Corriger</BoutonAction>}
+          {!origine && <BoutonAction icone="poubelle" couleur="var(--danger)" onClick={enCours ? undefined : supprimer}>{enCours ? "…" : "Supprimer"}</BoutonAction>}
         </div>
       )}
 
@@ -145,6 +149,11 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
           <LigneDetail label="Sous-total" valeur={argent(sousTotal)} premiere />
           <LigneDetail label="TPS (récupérable)" valeur={argent(depense.tpsPayee)} />
           <LigneDetail label="TVQ (récupérable)" valeur={argent(depense.tvqPayee)} />
+          {(depense.tpsNonRecuperable > 0 || depense.tvqNonRecuperable > 0) && (
+            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 2px 2px", lineHeight: 1.5 }}>
+              Le sous-total comprend aussi TPS {argent(depense.tpsNonRecuperable)} et TVQ {argent(depense.tvqNonRecuperable)} payées <strong>non récupérables</strong> : elles font partie du coût (loyer résidentiel exonéré, ou part non commerciale de l'immeuble).
+            </p>
+          )}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 12, background: "rgba(232,163,61,0.16)", marginTop: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)" }}>Total</span>

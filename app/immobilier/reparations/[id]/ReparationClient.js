@@ -14,7 +14,7 @@ import {
 // Prochaine étape proposée selon l'état
 const SUITE = { NOUVELLE: ["PLANIFIEE", "📅 Planifiée"], PLANIFIEE: ["EN_COURS", "🔧 Commencée"], EN_COURS: ["TERMINEE", "✅ Terminée"] };
 
-export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture, memos, compta = false, courriel = false }) {
+export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture, memos, compta = false, partTaxes = 0, courriel = false }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const { appeler, enCours } = useApi();
@@ -32,6 +32,7 @@ export default function ReparationClient({ reparation: r, locataires, fournisseu
         <PastilleCode liste={STATUTS_REPARATION} code={r.statut} />
         {r.source === "PORTAIL" && <span style={{ fontSize: 11.5, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: "var(--surface-alt)" }}>🌐 Demandée dans le portail</span>}
       </div>
+      {!["TERMINEE", "ANNULEE"].includes(r.statut) && <div style={{ marginTop: -8, marginBottom: 14 }}><p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "6px 0 0" }}>🔁 Le statut suit tout seul : planifiée dès qu'une date est prévue ou que le bon de commande est envoyé, en cours le jour prévu, terminée quand la facture du fournisseur est inscrite. Tu peux toujours le changer à la main.</p></div>}
 
       <Section titre="Réparation" droite={<BoutonTexte onClick={() => setEdition((v) => !v)}>{edition ? "Annuler" : "Modifier"}</BoutonTexte>}>
         {edition ? (
@@ -66,7 +67,8 @@ export default function ReparationClient({ reparation: r, locataires, fournisseu
       <SectionFacture
         base={`/api/immobilier/reparations/${r.id}`} e={r} fournisseur={r.fournisseur || (r.entrepreneur ? { nom: r.entrepreneur } : null)} fournisseurs={fournisseurs}
         postes={POSTES_REPARATION} poste={posteReparation(r)} facture={facture} compta={compta} modes={MODES_PAIEMENT} annule={r.statut === "ANNULEE"}
-        mentionTaxes="TPS et TVQ restent dans le montant (loyer résidentiel exonéré). Le poste « travaux majeurs » coche la réparation comme immobilisation, amortie à l'impôt."
+        mentionTaxes={`${partTaxes > 0 ? "La part récupérable de la TPS et de la TVQ réduit les taxes à remettre ; le reste demeure dans le coût." : "TPS et TVQ restent dans le coût : le loyer résidentiel est exonéré, elles ne se récupèrent pas."} Le poste « travaux majeurs » coche la réparation comme immobilisation, amortie à l'impôt.`}
+        partTaxes={partTaxes} termine="TERMINEE"
       />
 
       <Section titre="Photos et pièces jointes">
