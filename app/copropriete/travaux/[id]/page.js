@@ -32,7 +32,7 @@ export default async function FicheTravail(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <TravailClient {...simple({ travail, unites, batiments, fournisseurs })} facture={facture} />
+      <TravailClient {...simple({ travail, unites, batiments, fournisseurs })} facture={facture} compta={Boolean(compta)} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

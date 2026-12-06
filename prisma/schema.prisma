@@ -2374,6 +2374,16 @@ model TravailCopro {
   // des parties communes) plutôt que par les charges courantes ; la facture va
   // alors à ce poste quand la Copropriété est reliée à la comptabilité
   fondsPrevoyance Boolean             @default(false)
+  // Facture du fournisseur aux comptes à payer (Copropriété reliée à la
+  // comptabilité) : son poste (code de POSTES_COPRO, lib/coproprieteCalculs.js —
+  // vide : selon la catégorie et le fonds de prévoyance) et sa date
+  poste           String?
+  dateFacture     DateTime?
+  // Bon de commande (contrat) remis au fournisseur : conditions propres à ce
+  // bon, ajoutées aux conditions générales (lib/pdfCopro.js), et dernier envoi
+  conditions      String?
+  bonEnvoyeLe     DateTime?
+  bonEnvoyeA      String?
   notes           String?
   suivis          SuiviTravailCopro[]
   fichiers        FichierCopro[]

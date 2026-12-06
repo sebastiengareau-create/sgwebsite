@@ -245,7 +245,11 @@ on décide quand et à qui une modification s'applique.
   d'avance, Toutes, recherche ; « 💵 Payé » du solde en un clic avec le
   mode, ou **paiement partiel** (montant, date, mode, référence, note,
   solde avant et après, le reste demeurant au compte) ; paiements reçus
-  des 12 derniers mois groupés par mois,
+  des 12 derniers mois groupés par mois ; **reçu en PDF** de chaque
+  paiement (`/api/copropriete/paiements/<id>/recu`, `recuCotisation`,
+  `lib/pdfCopro.js` — solde du compte après le paiement), envoyé par
+  courriel aux propriétaires de l'unité (`envoyerRecuPaiement`,
+  `lib/coproprieteDocuments.js`), aussi au compte de l'unité,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance »), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de
@@ -263,9 +267,21 @@ on décide quand et à qui une modification s'applique.
   d'exploitation, le fonds de prévoyance et le fonds d'autoassurance dans la
   proportion du budget de l'exercice, cotisations spéciales et frais d'usage
   à leurs comptes, paiements au compte de banque choisi, bons de travail
-  terminés en factures du fournisseur aux comptes à payer
-  (`Depense.origine` `COPRO_TRAVAIL`, poste du fonds de prévoyance au
-  besoin), postes « Copropriété — … » pour les autres dépenses du syndicat ;
+  terminés, ou dont la facture est inscrite, en factures du fournisseur
+  aux comptes à payer (`Depense.origine` `COPRO_TRAVAIL`) au poste du bon
+  (`posteTravail`, `POSTES_COPRO`, `lib/coproprieteCalculs.js` : choisi,
+  sinon fonds de prévoyance, sinon selon la catégorie) ; **fiche d'un bon
+  de travail** : **bon de commande** au fournisseur, le contrat à signer
+  (`bonCommandeTravail`, `lib/pdfCopro.js` — parties, travaux, endroit,
+  date, montant autorisé taxes en sus, conditions générales
+  `CONDITIONS_BON` et propres au bon `TravailCopro.conditions`,
+  signatures), en PDF ou envoyé par courriel au fournisseur, envoi noté au
+  bon et au suivi (`bonEnvoyeLe`, `bonEnvoyeA`,
+  `/api/copropriete/travaux/<id>/bon-commande`) ; **facture du
+  fournisseur** (`/api/copropriete/travaux/<id>/facture`,
+  `inscrireFactureTravail`) : fournisseur, n°, date, montant taxes
+  incluses et poste, « déjà payée » au besoin, écart avec le montant
+  autorisé taxes comprises, postes « Copropriété — … » pour les autres dépenses du syndicat ;
   copropriété de démonstration à charger ou retirer dans Administrateur,
   `lib/coproprieteDemo.js` — deux bâtiments, chacun à 100 % avec son budget :
   Les Jardins du Richelieu (13 fractions) et Le Pavillon du Canal (6

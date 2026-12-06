@@ -203,7 +203,10 @@ function Compte({ unite }) {
             {affiche.map((l) => (
               <tr key={`${l.genre}-${l.id}`}>
                 <td style={{ ...cellule, whiteSpace: "nowrap" }}>{dateLisible(l.date)}</td>
-                <td style={cellule}>{l.genre === "paiement" ? "💵 " : ""}{l.libelle}</td>
+                <td style={cellule}>
+                  {l.genre === "paiement" ? "💵 " : ""}{l.libelle}
+                  {l.genre === "paiement" && <a href={`/api/copropriete/paiements/${l.id}/recu`} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>🧾 Reçu</a>}
+                </td>
                 <td style={{ ...celluleDroite, color: l.montant < 0 ? "var(--success)" : undefined }}>{argent(l.montant)}</td>
                 <td style={{ ...celluleDroite, fontWeight: 700 }}>{argent(l.solde)}</td>
                 <td style={{ ...cellule, textAlign: "right" }}>

@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -131,6 +131,16 @@ test("Compte d'une unité : à recevoir, en retard, paiement partiel, payé d'av
   assert.equal(c.solde, -100);
   assert.equal(categorieCompte(c), "AVANCE");
   assert.equal(categorieCompte(undefined), "A_JOUR", "unité sans charge");
+});
+
+test("Poste de la facture d'un bon de travail", () => {
+  assert.equal(posteTravail({ categorie: "PLOMBERIE" }), "REPARATIONS");
+  assert.equal(posteTravail({ categorie: "TERRAIN" }), "DENEIGEMENT");
+  assert.equal(posteTravail({ categorie: "MENAGE" }), "MENAGE");
+  assert.equal(posteTravail({ categorie: "TOITURE", fondsPrevoyance: true }), "PREVOYANCE", "le fonds de prévoyance passe avant la catégorie");
+  assert.equal(posteTravail({ categorie: "TOITURE", fondsPrevoyance: true, poste: "HONORAIRES" }), "HONORAIRES", "le poste choisi passe avant tout");
+  assert.equal(posteTravail({ poste: "INCONNU" }), "REPARATIONS", "un code inconnu est ignoré");
+  assert.equal(new Set(POSTES_COPRO.map((p) => p.numero)).size, POSTES_COPRO.length, "un compte par poste");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

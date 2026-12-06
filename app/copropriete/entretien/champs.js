@@ -43,10 +43,10 @@ export function champsTravail({ unites, batiments, fournisseurs }) {
 }
 
 // Champs de clôture d'un bon : coût réel, facture, garantie
+// Fin des travaux et garantie (la facture du fournisseur — n°, date,
+// montant, poste — s'inscrit à part : FactureFournisseur, fiche du bon)
 export const champsCloture = [
   { nom: "dateFin", label: "Terminé le", type: "date" },
-  { nom: "coutReel", label: "Coût réel ($)", type: "argent" },
-  { nom: "numeroFacture", label: "No de facture du fournisseur" },
   { nom: "garantieFin", label: "Garantie jusqu'au", type: "date" },
   { nom: "fondsPrevoyance", label: "Payé par le fonds de prévoyance", type: "case" },
 ];

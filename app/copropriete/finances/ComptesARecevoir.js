@@ -27,7 +27,7 @@ const FILTRES = [
 // Nom du ou des propriétaires, sinon l'unité
 const quiPaie = (u) => nomsProprietaires(u) || `l'unité ${u.numero}`;
 
-export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode }) {
+export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode, courriel = false }) {
   const [filtre, setFiltre] = useState("DUS");
   const [recherche, setRecherche] = useState("");
   // Paiements inscrits depuis l'ouverture de la page : la ligne reste
@@ -100,7 +100,7 @@ export default function ComptesARecevoir({ unites, comptes, paiements, duMois = 
                 {nom && <div style={{ fontSize: 11.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: 700, padding: "12px 2px 2px" }}>{nom}</div>}
                 {liste.map((l) => (
                   <LigneCompte
-                    key={l.id} l={l} avecBatiment={filtre === "RETARD"} fait={faits[l.id]}
+                    key={l.id} l={l} avecBatiment={filtre === "RETARD"} fait={faits[l.id]} courriel={courriel}
                     onFait={(r) => setFaits((f) => ({ ...f, [l.id]: r }))}
                     onFermer={() => setFaits((f) => { const n = { ...f }; delete n[l.id]; return n; })}
                   />
@@ -144,7 +144,7 @@ function EtatCompte({ compte }) {
   return <span style={{ color: "var(--success)", fontWeight: 700 }}>À jour</span>;
 }
 
-function LigneCompte({ l, avecBatiment, fait, onFait, onFermer }) {
+function LigneCompte({ l, avecBatiment, fait, courriel, onFait, onFermer }) {
   const [partiel, setPartiel] = useState(false);
   const solde = l.compte.solde;
   const telephones = [...new Set(l.proprietes.map((p) => p.coproprietaire.telephone).filter(Boolean))];
@@ -169,7 +169,7 @@ function LigneCompte({ l, avecBatiment, fait, onFait, onFermer }) {
         <div className="partiel">
           {partiel
             ? <PaiementPartiel unite={l} solde={solde} mois={l.mois} onAnnuler={() => setPartiel(false)} onFait={(r) => { setPartiel(false); onFait(r); }} />
-            : <PaiementInscrit {...fait} onFermer={onFermer} />}
+            : <PaiementInscrit {...fait} courriel={courriel} onFermer={onFermer} />}
         </div>
       )}
     </div>
@@ -183,7 +183,7 @@ function Encaisser({ unite, montant, onPartiel, onFait }) {
   async function payer() {
     if (!window.confirm(`Inscrire un paiement de ${argent(montant)} reçu aujourd'hui de ${quiPaie(unite)} (unité ${unite.numero}, ${libelle(MODES_PAIEMENT, mode).toLowerCase()}) ?`)) return;
     const r = await appeler("/api/copropriete/paiements", "POST", { uniteId: unite.id, date: aujourdhui(), montant: montant.toFixed(2), mode });
-    if (r) onFait({ montant, reste: 0 });
+    if (r) onFait({ id: r.id, montant, reste: 0 });
   }
   return (
     <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -217,7 +217,7 @@ function PaiementPartiel({ unite, solde, mois, onAnnuler, onFait }) {
     e.preventDefault();
     if (!valide) { setErreur("Indique le montant reçu."); return; }
     const r = await appeler("/api/copropriete/paiements", "POST", { uniteId: unite.id, date: v.date, montant: montant.toFixed(2), mode: v.mode, reference: v.reference, note: v.note });
-    if (r) onFait({ montant, reste });
+    if (r) onFait({ id: r.id, montant, reste });
   }
   const petit = { ...champStyle, marginBottom: 0 };
   const etiquette = { display: "block", fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)", marginBottom: 3 };
@@ -246,14 +246,30 @@ function PaiementPartiel({ unite, solde, mois, onAnnuler, onFait }) {
   );
 }
 
-// Paiement inscrit : montant et ce qui reste au compte
-function PaiementInscrit({ montant, reste, onFermer }) {
+// Paiement inscrit : montant, ce qui reste au compte, le reçu (et son envoi)
+function PaiementInscrit({ id, montant, reste, courriel, onFermer }) {
   return (
     <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, padding: "8px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--success) 10%, transparent)" }}>
       <span style={{ flex: 1, minWidth: 0 }}>✓ Paiement de <strong>{argent(montant)}</strong> inscrit — {phraseReste(reste, true)}.</span>
+      {id && <a href={`/api/copropriete/paiements/${id}/recu`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🧾 Reçu</a>}
+      {id && courriel && <EnvoyerRecu id={id} />}
       <button type="button" onClick={onFermer} aria-label="Fermer" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>✕</button>
     </div>
   );
+}
+
+// Reçu envoyé par courriel aux propriétaires de l'unité
+function EnvoyerRecu({ id }) {
+  const [etat, setEtat] = useState("");
+  async function envoyer() {
+    setEtat("…");
+    const res = await fetch(`/api/copropriete/paiements/${id}/recu`, { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok && !d.envoyes) { setEtat(d.erreur || "Envoi impossible."); return; }
+    setEtat(`Envoyé (${d.envoyes})${d.sansCourriel?.length ? ` · sans courriel : ${d.sansCourriel.join(", ")}` : ""}`);
+  }
+  if (etat && etat !== "…") return <span style={{ fontSize: 12, fontWeight: 700, color: etat.startsWith("Envoyé") ? "var(--success)" : "var(--danger)" }}>{etat}</span>;
+  return <button type="button" onClick={envoyer} disabled={etat === "…"} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit", padding: 0 }}>{etat === "…" ? "Envoi…" : "✉️ Envoyer le reçu"}</button>;
 }
 
 // Paiements reçus des 12 derniers mois, groupés par mois : le plus récent
@@ -290,6 +306,7 @@ function PaiementsRecus({ paiements }) {
                     </span>
                     <span style={{ whiteSpace: "nowrap", textAlign: "right" }}>
                       <span style={{ display: "block", fontWeight: 700 }}>{argent(p.montant)}</span>
+                      <a href={`/api/copropriete/paiements/${p.id}/recu`} target="_blank" rel="noreferrer" title="Reçu en PDF" style={{ ...lien, fontSize: 12, fontWeight: 700, marginRight: 8 }}>🧾 Reçu</a>
                       <BoutonSupprimer url={`/api/copropriete/paiements/${p.id}`} confirmation={`Supprimer ce paiement de ${argent(p.montant)} (unité ${p.unite.numero}) ?`}>✕</BoutonSupprimer>
                     </span>
                   </div>

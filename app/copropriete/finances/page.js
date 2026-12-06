@@ -35,7 +35,7 @@ export default async function FinancesCopro(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode })} ongletInitial={searchParams?.onglet} compta={compta} />
+      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }
