@@ -35,8 +35,15 @@ export function TuileMenu({ lien, taille = 26 }) {
 // plutôt que /secretaire quand on est sur la fiche d'un client)
 // Pages hors du menu rattachées à leur section (ex. un bon : /bons/…)
 const RATTACHEES = [["/bons/", "/secretaire"]];
+// Pages rangées sous l'adresse d'une autre section, qui appartiennent à
+// celle-ci (même accès, « Retour aux … ») : elles l'allument, avant le préfixe
+// de leur adresse — les comptes à payer sont aux Fournisseurs, pas à la
+// Comptabilité. Seulement si ce lien est au menu.
+const APPARTIENNENT = [["/gerant/comptabilite/comptes-a-payer", "/gerant/fournisseurs"]];
 
 export function lienActif(liens, pathname) {
+  const section = APPARTIENNENT.find(([prefixe]) => pathname === prefixe || pathname.startsWith(`${prefixe}/`))?.[1];
+  if (section && liens.some((l) => l.href === section)) return section;
   const direct = liens
     .filter((l) => pathname === l.href || pathname.startsWith(`${l.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
