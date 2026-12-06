@@ -19,6 +19,7 @@ const {
   etatCompte, etatRetard, additionnerComptes, aSurveillerBail, finReponseAvis, JOURS_RETARD_TAL,
   periodeTal, pourcentageBase, excedentHausse, calculHausseTal, loyersImmeuble, haussesImmeuble, debutHausse,
   etatRevenusLocation, ligneT776, aSurveillerEntretien, prochaineApres, ENTRETIENS_SUGGERES_IMMO, CATEGORIES_REPARATION,
+  posteReparation, POSTES_REPARATION, POSTES_IMMO,
 } = await import("../lib/immobilierCalculs.js");
 const { piecesParDefaut, piecesPourSortie, comparerAEntree, dommagesDepuisEntree, avancement, normaliserPieces } = await import("../lib/etatsLieuxCalculs.js");
 const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL } = await import("../lib/bailTal.js");
@@ -575,6 +576,17 @@ test("Modèles de lettres : PDF, avec et sans cases de signature", async () => {
     certificat: { titre: "Entente", documentId: "d1", empreinte: "abc", signatures: [{ role: "LOCATAIRE", nom: "Marie Tremblay", statut: "SIGNE" }], finaliseLe: new Date() },
   });
   assert.ok((await PDFDocument.load(signee)).getPageCount() >= 2, "certificat ajouté");
+});
+
+test("Poste de la facture d'une réparation", () => {
+  assert.equal(posteReparation({ categorie: "PLOMBERIE" }), "REPARATIONS");
+  assert.equal(posteReparation({ categorie: "TERRAIN" }), "DENEIGEMENT");
+  assert.equal(posteReparation({ categorie: "TOITURE", immobilisation: true, poste: "ENTRETIEN" }), "IMMOBILISATION", "travaux majeurs : toujours amortis");
+  assert.equal(posteReparation({ categorie: "TERRAIN", poste: "HONORAIRES" }), "HONORAIRES", "le poste choisi passe avant la catégorie");
+  assert.equal(posteReparation({ poste: "TAXES_MUNICIPALES" }), "REPARATIONS", "un poste qui n'est pas offert est ignoré");
+  assert.equal(posteReparation({ poste: "IMMOBILISATION" }), "REPARATIONS", "l'immobilisation suit la case, pas le poste");
+  assert.ok(POSTES_REPARATION.every((p) => POSTES_IMMO.includes(p)));
+  assert.equal(POSTES_IMMO.find((p) => p.code === "REPARATIONS").nom, "Immeubles — réparations", "nom du compte inchangé (les livres le retrouvent)");
 });
 
 await Promise.all(asynchrones);

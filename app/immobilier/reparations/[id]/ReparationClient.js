@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
-import { PRIORITES, STATUTS_REPARATION, CATEGORIES_REPARATION, argent, libelle, dateLisible } from "@/lib/immobilierCalculs";
+import { SectionBonCommande, SectionFacture } from "@/app/components/BonCommandeFacture";
+import { PRIORITES, STATUTS_REPARATION, CATEGORIES_REPARATION, POSTES_REPARATION, MODES_PAIEMENT, libelle, dateLisible, posteReparation } from "@/lib/immobilierCalculs";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, valeursDe, champsReparation, ListeFichiers, EnvoiFichiers, useApi, nomLogement, lien,
 } from "../../ui";
@@ -13,7 +14,7 @@ import {
 // Prochaine étape proposée selon l'état
 const SUITE = { NOUVELLE: ["PLANIFIEE", "📅 Planifiée"], PLANIFIEE: ["EN_COURS", "🔧 Commencée"], EN_COURS: ["TERMINEE", "✅ Terminée"] };
 
-export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture, memos }) {
+export default function ReparationClient({ reparation: r, locataires, fournisseurs, facture, memos, compta = false, courriel = false }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const { appeler, enCours } = useApi();
@@ -49,15 +50,6 @@ export default function ReparationClient({ reparation: r, locataires, fournisseu
             <LigneInfo label="Entrepreneur" valeur={r.entrepreneur && <>{r.entrepreneur}{r.telephoneEntrepreneur && <> · <a href={`tel:${r.telephoneEntrepreneur}`} style={lien}>{r.telephoneEntrepreneur}</a></>}</>} />
             <LigneInfo label="Date prévue" valeur={r.datePrevue && dateLisible(r.datePrevue)} />
             <LigneInfo label="Terminée le" valeur={r.dateFin && dateLisible(r.dateFin)} />
-            <LigneInfo label="Coût estimé" valeur={r.coutEstime != null && argent(r.coutEstime)} />
-            <LigneInfo label="Coût réel" valeur={r.coutReel != null && <strong>{argent(r.coutReel)}</strong>} />
-            <LigneInfo label="Facture" valeur={r.numeroFacture} />
-            {fournisseurs && (
-              <LigneInfo
-                label="Comptes à payer"
-                valeur={facture ? <Link href="/gerant/comptabilite/comptes-a-payer" style={lien}>{facture === "PAYEE" ? "✅ Facture payée" : "Facture à payer"}</Link> : "Inscrite une fois terminée, avec son coût réel"}
-              />
-            )}
             {r.immobilisation && <LigneInfo label="Immobilisation" valeur="Oui — travaux majeurs, amortis à l'impôt" />}
             {r.description && <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "8px 0 0" }}>{r.description}</p>}
             {r.reponse && <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "8px 0 0", padding: "8px 10px", borderRadius: 10, background: "rgba(232,163,61,0.12)" }}><strong>Réponse au locataire :</strong> {r.reponse}</p>}
@@ -65,6 +57,17 @@ export default function ReparationClient({ reparation: r, locataires, fournisseu
           </>
         )}
       </Section>
+
+      <SectionBonCommande
+        base={`/api/immobilier/reparations/${r.id}`} e={r} courriel={courriel} donneur="le propriétaire"
+        fournisseur={r.fournisseur || (r.entrepreneur ? { nom: r.entrepreneur } : null)} manque="À indiquer (Réparation → Modifier : entrepreneur)"
+      />
+
+      <SectionFacture
+        base={`/api/immobilier/reparations/${r.id}`} e={r} fournisseur={r.fournisseur || (r.entrepreneur ? { nom: r.entrepreneur } : null)} fournisseurs={fournisseurs}
+        postes={POSTES_REPARATION} poste={posteReparation(r)} facture={facture} compta={compta} modes={MODES_PAIEMENT} annule={r.statut === "ANNULEE"}
+        mentionTaxes="TPS et TVQ restent dans le montant (loyer résidentiel exonéré). Le poste « travaux majeurs » coche la réparation comme immobilisation, amortie à l'impôt."
+      />
 
       <Section titre="Photos et pièces jointes">
         <ListeFichiers fichiers={r.fichiers} base="/api/immobilier/fichiers" />

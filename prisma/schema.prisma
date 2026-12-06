@@ -2736,6 +2736,16 @@ model ReparationImmo {
   // Intervention d'un entretien préventif (« Fait », lib/entretienImmo.js)
   entretienId           String?
   entretien             EntretienImmo? @relation(fields: [entretienId], references: [id], onDelete: SetNull)
+  // Facture de l'entrepreneur aux comptes à payer (Immobilier relié à la
+  // comptabilité) : son poste (code de POSTES_REPARATION,
+  // lib/immobilierCalculs.js — vide : selon la catégorie) et sa date
+  poste                 String?
+  dateFacture           DateTime?
+  // Bon de commande (contrat) remis à l'entrepreneur : conditions propres à
+  // ce bon (lib/pdfCopro.js, bonCommandePdf) et dernier envoi
+  conditions            String?
+  bonEnvoyeLe           DateTime?
+  bonEnvoyeA            String?
   notes                 String?
   fichiers              FichierImmo[]
   creePar               String?

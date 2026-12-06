@@ -15,6 +15,7 @@ export default async function FicheReparation(props) {
       immeuble: { select: { id: true, nom: true, logements: { select: { id: true, numero: true, type: true }, orderBy: { numero: "asc" } } } },
       logement: { select: { id: true, numero: true, type: true } },
       locataire: { select: { id: true, nom: true, telephone: true } },
+      fournisseur: { select: { id: true, nom: true, courriel: true } },
       fichiers: { select: FICHIER_SANS_DONNEES, orderBy: { creeLe: "asc" } },
     },
   });
@@ -25,7 +26,7 @@ export default async function FicheReparation(props) {
     select: { id: true, nom: true }, orderBy: { nom: "asc" },
   });
   // Immobilier relié à la comptabilité : entrepreneur choisi parmi les
-  // fournisseurs, facture aux comptes à payer une fois terminée
+  // fournisseurs, facture aux comptes à payer une fois inscrite ou terminée
   const compta = await lienComptaActif();
   const [fournisseurs, statuts] = compta
     ? await Promise.all([
@@ -36,7 +37,7 @@ export default async function FicheReparation(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ReparationClient {...simple({ reparation, locataires, fournisseurs, facture: statuts[reparation.id] || null, memos })} />
+      <ReparationClient {...simple({ reparation, locataires, fournisseurs, facture: statuts[reparation.id] || null, memos })} compta={Boolean(compta)} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

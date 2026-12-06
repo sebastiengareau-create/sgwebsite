@@ -96,7 +96,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA }) {
         </Bloc>
       )}
       {proprietes.length === 0 && <Bloc icone="immeuble" teinte={TEINTES.bleu} titre="Mes unités"><Vide>Aucune unité n'est inscrite à votre nom en ce moment.</Vide></Bloc>}
-      {proprietes.map((p) => <Unite key={p.id} p={p} />)}
+      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} />)}
       {ouvertes.length > 0 && (
         <Bloc
           icone="outils" teinte={TEINTES.ambre} titre="Demandes en cours"
@@ -114,7 +114,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA }) {
   );
 }
 
-function Unite({ p }) {
+function Unite({ p, jeton }) {
   const [tout, setTout] = useState(false);
   const u = p.unite;
   const solde = soldeUnite(u);
@@ -141,7 +141,10 @@ function Unite({ p }) {
             <div key={`${l.genre}-${l.id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "9px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>{l.genre === "paiement" ? "Paiement reçu" : l.libelle}</span>
-                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{dateLisible(l.date)}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>
+                  {dateLisible(l.date)}
+                  {l.genre === "paiement" && <a href={`/api/portail-copro/${jeton}/recus/${l.id}`} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontWeight: 700, color: "var(--accent)" }}>🧾 Reçu</a>}
+                </span>
               </span>
               <span style={{ textAlign: "right", flexShrink: 0 }}>
                 <span style={{ display: "block", fontSize: 14, fontWeight: 800, color: l.montant < 0 ? "var(--success)" : "var(--text)" }}>{argent(l.montant)}</span>

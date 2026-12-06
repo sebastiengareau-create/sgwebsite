@@ -249,7 +249,9 @@ on décide quand et à qui une modification s'applique.
   paiement (`/api/copropriete/paiements/<id>/recu`, `recuCotisation`,
   `lib/pdfCopro.js` — solde du compte après le paiement), envoyé par
   courriel aux propriétaires de l'unité (`envoyerRecuPaiement`,
-  `lib/coproprieteDocuments.js`), aussi au compte de l'unité,
+  `lib/coproprieteDocuments.js`), aussi au compte de l'unité et dans le
+  relevé du portail du copropriétaire (`/api/portail-copro/<jeton>/recus/<id>`,
+  ses unités actuelles seulement),
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance »), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de
@@ -281,7 +283,8 @@ on décide quand et à qui une modification s'applique.
   fournisseur** (`/api/copropriete/travaux/<id>/facture`,
   `inscrireFactureTravail`) : fournisseur, n°, date, montant taxes
   incluses et poste, « déjà payée » au besoin, écart avec le montant
-  autorisé taxes comprises, postes « Copropriété — … » pour les autres dépenses du syndicat ;
+  autorisé taxes comprises (sections communes avec les réparations de
+  l'Immobilier : `app/components/BonCommandeFacture.js`), postes « Copropriété — … » pour les autres dépenses du syndicat ;
   copropriété de démonstration à charger ou retirer dans Administrateur,
   `lib/coproprieteDemo.js` — deux bâtiments, chacun à 100 % avec son budget :
   Les Jardins du Richelieu (13 fractions) et Le Pavillon du Canal (6
@@ -326,7 +329,20 @@ on décide quand et à qui une modification s'applique.
   PDF pour le comptable et détail en CSV ; les travaux majeurs, cochés
   « dépense d'immobilisation » sur la réparation ou en catégorie de dépense
   « Travaux majeurs », sont listés à part pour l'amortissement et préchoisis
-  dans le calcul des hausses), **état des lieux numérique** d'entrée et de
+  dans le calcul des hausses), **réparations confiées à un entrepreneur**
+  comme les bons de travail de la Copropriété (`lib/immobilierBons.js`,
+  `app/components/BonCommandeFacture.js`) : **bon de commande** (contrat
+  à signer, `bonCommandePdf`, `lib/pdfCopro.js` — le propriétaire, les
+  locataires avisés 24 h d'avance) en PDF ou par courriel
+  (`/api/immobilier/reparations/<id>/bon-commande`, envoi noté :
+  `bonEnvoyeLe`, `bonEnvoyeA`) ; **facture de l'entrepreneur**
+  (`/api/immobilier/reparations/<id>/facture`) — fournisseur, n°, date,
+  montant taxes incluses, poste (`POSTES_REPARATION`, `posteReparation`,
+  `lib/immobilierCalculs.js`, vérifié par `npm run test:immobilier` : travaux
+  majeurs si la réparation est une immobilisation — le poste « travaux
+  majeurs » la coche —, sinon le poste choisi, sinon selon la catégorie),
+  « déjà payée » au besoin — aux comptes à payer dès qu'elle est inscrite,
+  même avant la fin des travaux, **état des lieux numérique** d'entrée et de
   sortie depuis la fiche du bail (`/immobilier/etats-lieux/<id>`,
   `lib/etatsLieux.js`, `lib/etatsLieuxCalculs.js` : rempli au téléphone pièce
   par pièce — grille selon le nombre de pièces —, état de chaque élément,
