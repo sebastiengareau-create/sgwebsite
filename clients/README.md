@@ -300,7 +300,9 @@ on décide quand et à qui une modification s'applique.
   — montant, date, mode, référence, note — depuis Loyers du mois et Retards,
   avec le solde du compte avant et après, le reste demeurant au compte du
   bail ; « reçu » du mois sous chaque loyer ; reçu avec le solde du compte
-  après le paiement ; un loyer inscrit est « à recevoir » jusqu'à son
+  après le paiement, « ✉️ Envoyer le reçu » par courriel aux locataires
+  dès le paiement inscrit et sous chaque paiement reçu (`envoyerRecu`,
+  `lib/immobilierCourriel.js`) ; un loyer inscrit est « à recevoir » jusqu'à son
   échéance, en retard dès le lendemain, signalé passé trois semaines — seuil
   de résiliation au TAL ; `etatCompte`, `lib/immobilierCalculs.js`, vérifié
   par `npm run test:immobilier`), tableau de bord avec la liste « À faire »

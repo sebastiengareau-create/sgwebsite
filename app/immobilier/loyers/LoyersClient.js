@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { argent, dateLisible, libelle, periodeLisible, nomsLocataires, loyerDuMois, MODES_PAIEMENT, JOURS_RETARD_TAL } from "@/lib/immobilierCalculs";
-import { NavImmo, Section, Onglets, Vide, Tableau, cellule, celluleDroite, useApi, Erreur, Statistique, Solde, nomLogement, lien, aujourdhui, champStyle } from "../ui";
+import { NavImmo, Section, Onglets, Vide, Tableau, cellule, celluleDroite, useApi, Erreur, Statistique, Solde, nomLogement, lien, aujourdhui, champStyle, BoutonEnvoyer } from "../ui";
 
 const ONGLETS = [{ code: "MOIS", label: "Loyers du mois" }, { code: "RETARDS", label: "Retards" }, { code: "PAIEMENTS", label: "Paiements reçus" }];
 
@@ -23,14 +23,14 @@ export default function LoyersClient({ courriel, periode, courante, baux, charge
       <BandeauImmo icone="💵" titre="Loyers" sousTitre="Loyers du mois, paiements reçus et retards." />
       <NavImmo actif="/immobilier/loyers" />
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-      {onglet === "MOIS" && <Mois periode={periode} courante={courante} baux={baux} charges={charges} soldes={soldes} comptes={comptes} paiements={paiements} />}
+      {onglet === "MOIS" && <Mois periode={periode} courante={courante} baux={baux} charges={charges} soldes={soldes} comptes={comptes} paiements={paiements} courriel={courriel} />}
       {onglet === "RETARDS" && <Retards dus={dus} comptes={comptes} courriel={courriel} />}
-      {onglet === "PAIEMENTS" && <Paiements paiements={paiements} />}
+      {onglet === "PAIEMENTS" && <Paiements paiements={paiements} courriel={courriel} />}
     </div>
   );
 }
 
-function Mois({ periode, courante, baux, charges, soldes, comptes, paiements }) {
+function Mois({ periode, courante, baux, charges, soldes, comptes, paiements, courriel }) {
   const router = useRouter();
   const { appeler, enCours, erreur } = useApi();
   const [message, setMessage] = useState("");
@@ -90,7 +90,7 @@ function Mois({ periode, courante, baux, charges, soldes, comptes, paiements }) 
             {parImmeuble(lignes).map(([immeuble, liste]) => (
               <section key={immeuble} aria-label={immeuble}>
                 <div style={{ fontSize: 11.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: 700, padding: "12px 2px 2px" }}>{immeuble}</div>
-                {liste.map((l) => <LigneLoyer key={l.id} l={l} />)}
+                {liste.map((l) => <LigneLoyer key={l.id} l={l} courriel={courriel} />)}
               </section>
             ))}
           </>
@@ -115,7 +115,7 @@ const arrondi2 = (x) => Math.round(x * 100) / 100;
 
 // Une ligne des loyers du mois : loyer, ce qui en est reçu, solde du compte
 // et l'encaissement (tout le solde, ou un paiement partiel)
-function LigneLoyer({ l }) {
+function LigneLoyer({ l, courriel }) {
   const [partiel, setPartiel] = useState(false);
   const [fait, setFait] = useState(null);
   const montantLoyer = l.charge?.montant ?? l.du;
@@ -136,7 +136,7 @@ function LigneLoyer({ l }) {
         <div className="partiel">
           {partiel
             ? <PaiementPartiel bail={l} solde={l.solde} loyer={montantLoyer} onAnnuler={() => setPartiel(false)} onFait={(r) => { setPartiel(false); setFait(r); }} />
-            : <PaiementInscrit {...fait} onFermer={() => setFait(null)} />}
+            : <PaiementInscrit {...fait} courriel={courriel} onFermer={() => setFait(null)} />}
         </div>
       )}
     </div>
@@ -213,12 +213,14 @@ function PaiementPartiel({ bail, solde, loyer, onAnnuler, onFait }) {
   );
 }
 
-// Paiement inscrit : montant, ce qui reste au compte et le reçu
-function PaiementInscrit({ id, montant, reste, onFermer }) {
+// Paiement inscrit : montant, ce qui reste au compte, le reçu et son envoi
+// par courriel aux locataires du bail
+function PaiementInscrit({ id, montant, reste, courriel, onFermer }) {
   return (
     <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, padding: "8px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--success) 10%, transparent)" }}>
       <span style={{ flex: 1, minWidth: 0 }}>✓ Paiement de <strong>{argent(montant)}</strong> inscrit — {phraseReste(reste, true)}.</span>
       {id && <a href={`/api/immobilier/paiements/${id}/recu`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🧾 Reçu</a>}
+      {id && courriel && <BoutonEnvoyer url={`/api/immobilier/paiements/${id}/recu`} style={{ fontSize: 12.5 }}>✉️ Envoyer le reçu</BoutonEnvoyer>}
       <button type="button" onClick={onFermer} aria-label="Fermer" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>✕</button>
     </div>
   );
@@ -242,7 +244,7 @@ function Retards({ dus, comptes, courriel }) {
       )}
       {lignes.length === 0 ? <Vide>Aucun retard. 🎉</Vide> : (
         <Tableau entetes={["Locataires et logement", "En retard"]} alignDroite={[1]}>
-          {lignes.map((l) => <LigneRetard key={l.id} l={l} />)}
+          {lignes.map((l) => <LigneRetard key={l.id} l={l} courriel={courriel} />)}
         </Tableau>
       )}
     </Section>
@@ -251,7 +253,7 @@ function Retards({ dus, comptes, courriel }) {
 
 // Un compte en retard : à qui téléphoner, combien, depuis quand, et
 // l'encaissement (tout le solde, ou un paiement partiel)
-function LigneRetard({ l }) {
+function LigneRetard({ l, courriel }) {
   const [partiel, setPartiel] = useState(false);
   const [fait, setFait] = useState(null);
   const solde = l.compte.solde;
@@ -276,7 +278,7 @@ function LigneRetard({ l }) {
           <td colSpan={2} style={{ ...cellule, paddingTop: 0 }}>
             {partiel
               ? <PaiementPartiel bail={l} solde={solde} loyer={l.loyer} onAnnuler={() => setPartiel(false)} onFait={(r) => { setPartiel(false); setFait(r); }} />
-              : <PaiementInscrit {...fait} onFermer={() => setFait(null)} />}
+              : <PaiementInscrit {...fait} courriel={courriel} onFermer={() => setFait(null)} />}
           </td>
         </tr>
       )}
@@ -286,7 +288,7 @@ function LigneRetard({ l }) {
 
 // Paiements reçus des 12 derniers mois, groupés par mois : le plus récent
 // ouvert, les autres repliés avec leur total
-function Paiements({ paiements }) {
+function Paiements({ paiements, courriel }) {
   const mois = groupesParMois(paiements);
   const courant = aujourdhui().slice(0, 7);
   const duMois = mois.find((m) => m.cle === courant)?.total || 0;
@@ -318,7 +320,11 @@ function Paiements({ paiements }) {
                       <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{nomLogement(p.bail.logement)} · {p.bail.logement.immeuble.nom}</span>
                       <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{[dateLisible(p.date), libelle(MODES_PAIEMENT, p.mode), p.reference, p.note].filter((x) => x && x !== "—").join(" · ")}</span>
                     </span>
-                    <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{argent(p.montant)}</span>
+                    <span style={{ whiteSpace: "nowrap", textAlign: "right" }}>
+                      <span style={{ display: "block", fontWeight: 700 }}>{argent(p.montant)}</span>
+                      <a href={`/api/immobilier/paiements/${p.id}/recu`} target="_blank" rel="noreferrer" title="Reçu de loyer (PDF)" style={{ ...lien, fontSize: 12, fontWeight: 700 }}>🧾 Reçu</a>
+                      {courriel && <span style={{ display: "block" }}><BoutonEnvoyer url={`/api/immobilier/paiements/${p.id}/recu`} confirmation={`Envoyer le reçu de ${argent(p.montant)} par courriel aux locataires ?`}>✉️ Envoyer</BoutonEnvoyer></span>}
+                    </span>
                   </div>
                 ))}
               </div>
