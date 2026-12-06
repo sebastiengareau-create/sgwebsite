@@ -21,7 +21,7 @@ import { LIBELLE_MATERIEL_ATELIER, TAUX_MATERIEL_ATELIER, montantMaterielAtelier
 import { montantEscompte, libelleEscompte } from "@/lib/escompte";
 import { heuresFacturablesTache, tacheAuForfait, libelleContenuKit } from "@/lib/kits";
 import TableauRentabilite from "@/app/components/TableauRentabilite";
-import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces, estLigneService } from "@/lib/piecesSoumission";
+import { separerPiecesSoumission, totauxLignesFixes, coutLignesPieces, estLigneService, estLigneMainOeuvreFixe, coutLigneMainOeuvre } from "@/lib/piecesSoumission";
 import { deplacerTache as deplacerDansListe } from "@/lib/ordreTaches";
 import { heuresLisibles, fourchetteLisible } from "@/lib/baremeTemps";
 import { nomClientBon } from "@/lib/nomClient";
@@ -432,14 +432,21 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   );
   // Soumission facturée (profil soumissionCoutMainOeuvre) : pas de poinçon,
   // le coût fixé à la facturation (heures estimées × coûtant horaire) compte
-  const coutMainOeuvreFixe = bon.problemes.reduce((s, pr) => s + (pr.coutMainOeuvreFixe || 0), 0);
+  // Facture comptoir : main-d'œuvre saisie en heures, au coûtant horaire des
+  // Paramètres (figé sur la ligne ; une ligne entrée avant ce calcul prend le
+  // coûtant d'aujourd'hui)
+  const coutFixeLigne = (pr) => pr.coutMainOeuvreFixe
+    ?? (comptoir && estLigneMainOeuvreFixe(pr) ? coutLigneMainOeuvre(pr, coutHoraireMecanicien) : 0);
+  const coutMainOeuvreFixe = bon.problemes.reduce((s, pr) => s + (coutFixeLigne(pr) || 0), 0);
   const coutMainOeuvre = coutMainOeuvreFixe + bon.problemes.reduce(
     (s, pr) => s + pr.entreesTemps
       .filter((t) => t.fin)
       .reduce((s2, t) => s2 + dureeHeures(t.debut, t.fin) * (t.employe?.tauxHoraireEmploye || coutHoraireMecanicien), 0),
     0
   );
-  const libelleCoutMainOeuvre = coutMainOeuvreFixe > 0 ? "Coût main-d'œuvre (heures estimées × coûtant horaire)" : "Coût réel main-d'œuvre (taux employés)";
+  const libelleCoutMainOeuvre = coutMainOeuvreFixe > 0
+    ? (comptoir ? "Coût main-d'œuvre (heures × coûtant horaire)" : "Coût main-d'œuvre (heures estimées × coûtant horaire)")
+    : "Coût réel main-d'œuvre (taux employés)";
 
   async function sauvegarderEscompte() {
     setEnCours(true);
@@ -478,6 +485,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
       {comptoir && (
         <LignesService
           bonId={bon.id} lignes={lignesService} postesRevenu={postesRevenu} tauxHoraire={tauxHoraireEffectif}
+          coutHoraire={estGerant ? coutHoraireMecanicien : null}
           modifiable={peutModifier && !factureExiste} peutRetirer={bon.problemes.length > 1}
           onRafraichir={() => router.refresh()}
         />

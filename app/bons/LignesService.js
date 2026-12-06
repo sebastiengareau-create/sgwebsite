@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { COMPTE_MAIN_OEUVRE_FIXE, estLigneMainOeuvreFixe, montantLigneFixe } from "@/lib/piecesSoumission";
+import { COMPTE_MAIN_OEUVRE_FIXE, estLigneMainOeuvreFixe, montantLigneFixe, coutLigneMainOeuvre } from "@/lib/piecesSoumission";
 import { argent } from "@/lib/format";
 
 // Section « Services et main-d'œuvre » d'une facture comptoir
@@ -10,7 +10,10 @@ import { argent } from "@/lib/format";
 // du bon proposé ; autres postes du plan comptable (remorquage, alignement,
 // autres revenus…) : quantité × prix. Avant la facture, une ligne se modifie
 // ou se retire, et « + Service ou main-d'œuvre » en ajoute une.
-export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire, modifiable, peutRetirer = true, onRafraichir }) {
+// coutHoraire (gérants seulement) : coûtant horaire des Paramètres — la
+// main-d'œuvre montre son coût et sa marge (coutMainOeuvreFixe de la ligne,
+// figé à la saisie par l'API).
+export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire, coutHoraire = null, modifiable, peutRetirer = true, onRafraichir }) {
   const [formulaire, setFormulaire] = useState(null); // null | { id?: ligne modifiée, ...champs }
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -98,7 +101,14 @@ export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire
           <div key={pr.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12.5, padding: "4px 0", borderTop: "1px solid var(--border)" }}>
             <span style={{ minWidth: 0 }}>
               {pr.description}
-              <span style={{ display: "block", fontSize: 10.5, color: "var(--text-muted)" }}>{nomPoste(pr)}</span>
+              <span style={{ display: "block", fontSize: 10.5, color: "var(--text-muted)" }}>
+                {nomPoste(pr)}
+                {coutHoraire != null && estLigneMainOeuvreFixe(pr) && (() => {
+                  const cout = pr.coutMainOeuvreFixe ?? coutLigneMainOeuvre(pr, coutHoraire);
+                  const marge = montantLigneFixe(pr) - cout;
+                  return <> · coûtant {argent(cout)} · marge <span style={{ color: marge < 0 ? "var(--danger)" : "var(--success)" }}>{argent(marge)}</span></>;
+                })()}
+              </span>
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
               <span>{quantite} × {argent(pr.facturePrixUnitaire || 0)} = <strong style={{ color: "var(--text)" }}>{argent(montantLigneFixe(pr))}</strong></span>
@@ -146,7 +156,14 @@ export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire
               <input inputMode="decimal" value={formulaire.prix} onChange={(e) => setFormulaire({ ...formulaire, prix: e.target.value })} required placeholder="0,00" style={champ} />
             </label>
           </div>
-          {apercu != null && <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: 0 }}>Total facturé : <strong style={{ color: "var(--text)" }}>{argent(apercu)}</strong> (avant taxes)</p>}
+          {apercu != null && (
+            <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: 0 }}>
+              Total facturé : <strong style={{ color: "var(--text)" }}>{argent(apercu)}</strong> (avant taxes)
+              {mainOeuvre && coutHoraire != null && (
+                <> · coûtant {argent(nombre(formulaire.qte) * coutHoraire)} ({argent(coutHoraire)}/h, Paramètres) · marge {argent(apercu - nombre(formulaire.qte) * coutHoraire)}</>
+              )}
+            </p>
+          )}
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" disabled={enCours} style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#17150f", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
               {formulaire.id ? "Enregistrer" : "Ajouter à la facture"}

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { bonEstVerrouille, MESSAGE_BON_VERROUILLE } from "@/lib/bons";
 import { lireLigneService } from "@/lib/piecesSoumission";
-import { verifierPosteService } from "@/lib/comptoir";
+import { verifierPosteService, coutMainOeuvreService } from "@/lib/comptoir";
 
 // Ligne de service d'une facture comptoir (lib/comptoir.js) : description,
 // poste, quantité et prix unitaire — main-d'œuvre à prix fixe, remorquage…
@@ -28,7 +28,7 @@ export async function POST(request, props) {
   if (poste.erreur) return NextResponse.json({ erreur: poste.erreur }, { status: 400 });
 
   const ligne = await prisma.probleme.create({
-    data: { ...data, factureDescription: poste.nom, bonId: bon.id },
+    data: { ...data, factureDescription: poste.nom, coutMainOeuvreFixe: await coutMainOeuvreService(data), bonId: bon.id },
   });
   return NextResponse.json(ligne);
 }

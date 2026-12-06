@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { bonEstVerrouille, MESSAGE_BON_VERROUILLE } from "@/lib/bons";
 import { lireLigneService, estLigneService } from "@/lib/piecesSoumission";
-import { verifierPosteService } from "@/lib/comptoir";
+import { verifierPosteService, coutMainOeuvreService } from "@/lib/comptoir";
 
 // Modifier une ligne de service d'une facture comptoir (avant la facture).
 // Pour la retirer : DELETE /api/bons/[id]/problemes/[problemeId], qui remet
@@ -31,6 +31,6 @@ export async function PATCH(request, props) {
 
   return NextResponse.json(await prisma.probleme.update({
     where: { id: ligne.id },
-    data: { ...data, factureDescription: poste.nom },
+    data: { ...data, factureDescription: poste.nom, coutMainOeuvreFixe: await coutMainOeuvreService(data) },
   }));
 }

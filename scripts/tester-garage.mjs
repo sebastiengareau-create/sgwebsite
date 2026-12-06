@@ -27,6 +27,7 @@ const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauR
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
+const { coutLigneMainOeuvre } = await import("../lib/piecesSoumission.js");
 const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
 const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
 const { totauxLignesFixes, lireLigneService, estLigneService, estLigneMainOeuvreFixe, ligneComptoirVide } = await import("../lib/piecesSoumission.js");
@@ -922,6 +923,13 @@ test("noms des états d'un point selon le profil (Bon, À prévoir, Majeur, N/A)
   assert.equal(vr.URGENT.libelleClient, "Majeur");
   assert.equal(vr.URGENT.couleur, base.URGENT.couleur);
   assert.equal(vr.SURVEILLER.libelle, "À surveiller");
+});
+
+test("facture comptoir : main-d'œuvre au coûtant horaire des Paramètres", () => {
+  assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4000", factureQte: 2.5, facturePrixUnitaire: 125 }, 95), 237.5);
+  assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4000", factureQte: 1 / 3 }, 95), 31.67);
+  assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4000" }, "80"), 80);
+  assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4050", factureQte: 1, facturePrixUnitaire: 150 }, 95), null);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
