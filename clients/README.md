@@ -237,6 +237,15 @@ on décide quand et à qui une modification s'applique.
   propriétaires, contact d'urgence, clés magnétiques, mobilité réduite
   (aide pour évacuer, ♿ sur l'unité) et autres personnes sous leur toit —
   jamais sur le portail, charges communes,
+  **comptes à recevoir** (Charges → Comptes à recevoir,
+  `ComptesARecevoir.js`, `etatCompteUnite` et `comptesDesUnites`, vérifié
+  par `npm run test:copropriete`) comme les loyers de l'Immobilier — une
+  cotisation est « à recevoir » jusqu'au 1er de son mois, en retard dès le
+  lendemain (rouge passé 30 jours) ; filtres À encaisser, En retard, Payé
+  d'avance, Toutes, recherche ; « 💵 Payé » du solde en un clic avec le
+  mode, ou **paiement partiel** (montant, date, mode, référence, note,
+  solde avant et après, le reste demeurant au compte) ; paiements reçus
+  des 12 derniers mois groupés par mois,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance »), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de

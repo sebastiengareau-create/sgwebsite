@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -96,6 +96,41 @@ test("Quotes-parts à 100 % par bâtiment, un budget par bâtiment", () => {
   assert.equal(budgetDuGroupe([budgets[2]], "2026-11", "A", seulGroupe(seules)).id, "gc");
   assert.equal(budgetDuGroupe(budgets, "2026-11", "A", seulGroupe(seules)).id, "ga", "son propre budget passe d'abord");
   assert.equal(budgetDuGroupe(budgets, "2026-11", null, true).id, "gc", "sans bâtiment : le budget de la copropriété");
+});
+
+test("Compte d'une unité : à recevoir, en retard, paiement partiel, payé d'avance", () => {
+  const le = (j) => new Date(`${j}T12:00:00Z`);
+  const maintenant = new Date("2026-12-06T15:00:00Z");
+  const charges = [
+    { date: le("2026-10-01"), montant: 500 },
+    { date: le("2026-11-01"), montant: 500 },
+    { date: le("2026-12-01"), montant: 500 },
+  ];
+  // Rien de payé : tout est en retard depuis le 1er octobre
+  let c = etatCompteUnite({ charges, paiements: [] }, maintenant);
+  assert.equal(c.solde, 1500);
+  assert.equal(c.enRetard, 1500);
+  assert.equal(c.aRecevoir, 0);
+  assert.equal(c.joursRetard, 66);
+  assert.equal(c.grave, true);
+  assert.equal(categorieCompte(c), "RETARD");
+  // Paiement partiel de 700 $ : octobre couvert, novembre en partie
+  c = etatCompteUnite({ charges, paiements: [{ montant: 700 }] }, maintenant);
+  assert.equal(c.solde, 800);
+  assert.equal(c.enRetard, 800);
+  assert.equal(new Date(c.depuis).toISOString().slice(0, 10), "2026-11-01");
+  assert.equal(c.joursRetard, 35);
+  // Cotisation de décembre pas encore échue le 1er décembre
+  c = etatCompteUnite({ charges, paiements: [{ montant: 1000 }] }, new Date("2026-12-01T15:00:00Z"));
+  assert.equal(c.enRetard, 0);
+  assert.equal(c.aRecevoir, 500);
+  assert.equal(categorieCompte(c), "A_RECEVOIR");
+  // Payé en entier, puis d'avance
+  assert.equal(categorieCompte(etatCompteUnite({ charges, paiements: [{ montant: 1500 }] }, maintenant)), "A_JOUR");
+  c = etatCompteUnite({ charges, paiements: [{ montant: 1600 }] }, maintenant);
+  assert.equal(c.solde, -100);
+  assert.equal(categorieCompte(c), "AVANCE");
+  assert.equal(categorieCompte(undefined), "A_JOUR", "unité sans charge");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

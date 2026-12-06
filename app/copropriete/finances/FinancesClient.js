@@ -3,18 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import BandeauCopro from "@/app/copropriete/BandeauCopro";
+import ComptesARecevoir from "./ComptesARecevoir";
 import { BoutonPlein } from "../../components/StyleSection";
 import {
-  MODES_PAIEMENT, argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE, nomUnite,
+  argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
 } from "@/lib/coproprieteCalculs";
 import {
-  NavCopro, Section, Formulaire, Onglets, BoutonTexte, BoutonSupprimer, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, Erreur, champStyle, Statistique,
+  NavCopro, Section, Formulaire, Onglets, BoutonTexte, BoutonSupprimer, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, Erreur, champStyle,
 } from "../ui";
 
 const ONGLETS = [
   { code: "BUDGET", label: "Budget" },
   { code: "COTISATIONS", label: "Cotisations" },
-  { code: "SOLDES", label: "Paiements" },
+  { code: "SOLDES", label: "Comptes à recevoir" },
 ];
 
 const champsBudget = [
@@ -27,7 +28,7 @@ const champsBudget = [
   { nom: "notes", label: "Notes", type: "long", lignes: 2 },
 ];
 
-export default function FinancesClient({ budgets, unites, soldes, cotisations, derniersPaiements, batiments = [], ongletInitial, compta }) {
+export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "BUDGET");
   return (
     <div className="conteneur-page">
@@ -42,7 +43,7 @@ export default function FinancesClient({ budgets, unites, soldes, cotisations, d
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
       {onglet === "BUDGET" && <Budgets budgets={budgets} unites={unites} batiments={batiments} />}
       {onglet === "COTISATIONS" && <Cotisations budgets={budgets} unites={unites} batiments={batiments} cotisations={cotisations} />}
-      {onglet === "SOLDES" && <Soldes unites={unites} soldes={soldes} derniersPaiements={derniersPaiements} />}
+      {onglet === "SOLDES" && <ComptesARecevoir unites={unites} comptes={comptes} paiements={paiements} duMois={duMois} periode={periode} />}
     </div>
   );
 }
@@ -216,61 +217,6 @@ function Cotisations({ budgets, unites, batiments, cotisations }) {
                 <td style={celluleDroite}>{argent(c._sum.montant)}</td>
               </tr>
             )))}
-          </Tableau>
-        )}
-      </Section>
-    </>
-  );
-}
-
-const champsPaiement = (unites) => [
-  { nom: "uniteId", label: "Unité", type: "choix", vide: "—", options: unites.map((u) => ({ code: u.id, label: `${nomUnite(u)}${nomsProprietaires(u) ? ` — ${nomsProprietaires(u)}` : ""}` })) },
-  { nom: "date", label: "Date", type: "date" },
-  { nom: "montant", label: "Montant ($)", type: "argent" },
-  { nom: "mode", label: "Mode", type: "choix", vide: "—", options: MODES_PAIEMENT },
-  { nom: "reference", label: "Référence (no de chèque…)" },
-];
-
-function Soldes({ unites, soldes, derniersPaiements }) {
-  const [formulaire, setFormulaire] = useState(false);
-  const solde = (id) => Math.round((soldes[id] || 0) * 100) / 100;
-  const aRecevoir = unites.filter((u) => solde(u.id) > 0.005);
-  const credits = unites.filter((u) => solde(u.id) < -0.005);
-  return (
-    <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14 }}>
-        <Statistique valeur={argent(aRecevoir.reduce((s, u) => s + solde(u.id), 0))} label={`À recevoir (${aRecevoir.length} unité${aRecevoir.length > 1 ? "s" : ""})`} teinte="var(--danger)" />
-        <Statistique valeur={argent(-credits.reduce((s, u) => s + solde(u.id), 0))} label={`Payé d'avance (${credits.length})`} teinte="var(--success)" />
-      </div>
-      <div style={{ marginBottom: 14 }}>
-        <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Enregistrer un paiement"}</BoutonPlein>
-      </div>
-      {formulaire && <Formulaire champs={champsPaiement(unites)} initial={{ date: aujourdhui() }} url="/api/copropriete/paiements" bouton="Enregistrer le paiement" onFini={() => setFormulaire(false)} />}
-      <Section titre="Solde de chaque unité">
-        {unites.length === 0 ? <Vide>Aucune unité.</Vide> : (
-          <Tableau entetes={["Unité", "Propriétaires", "Solde"]} alignDroite={[2]}>
-            {unites.map((u) => (
-              <tr key={u.id}>
-                <td style={cellule}><Link href={`/copropriete/unites/${u.id}`} style={{ color: "var(--accent)", fontWeight: 700 }}>{nomUnite(u)}</Link></td>
-                <td style={{ ...cellule, fontSize: 12.5 }}>{nomsProprietaires(u) || "—"}</td>
-                <td style={{ ...celluleDroite, fontWeight: 700, color: solde(u.id) > 0.005 ? "var(--danger)" : solde(u.id) < -0.005 ? "var(--success)" : "var(--text-muted)" }}>{argent(solde(u.id))}</td>
-              </tr>
-            ))}
-          </Tableau>
-        )}
-      </Section>
-      <Section titre="Derniers paiements reçus">
-        {derniersPaiements.length === 0 ? <Vide>Aucun paiement.</Vide> : (
-          <Tableau entetes={["Date", "Unité", "Mode", "Montant", ""]} alignDroite={[3]}>
-            {derniersPaiements.map((p) => (
-              <tr key={p.id}>
-                <td style={cellule}>{dateLisible(p.date)}</td>
-                <td style={cellule}>{p.unite.numero}</td>
-                <td style={cellule}>{[p.mode && libelle(MODES_PAIEMENT, p.mode), p.reference].filter(Boolean).join(" · ") || "—"}</td>
-                <td style={celluleDroite}>{argent(p.montant)}</td>
-                <td style={{ ...cellule, textAlign: "right" }}><BoutonSupprimer url={`/api/copropriete/paiements/${p.id}`} confirmation={`Supprimer ce paiement de ${argent(p.montant)} (unité ${p.unite.numero}) ?`}>✕</BoutonSupprimer></td>
-              </tr>
-            ))}
           </Tableau>
         )}
       </Section>
