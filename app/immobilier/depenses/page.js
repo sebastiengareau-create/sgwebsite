@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import { donneesRendement } from "@/lib/immobilier";
 import { periodeCourante } from "@/lib/immobilierCalculs";
-import { lienComptaActif, statutsFactures, ORIGINE_DEPENSE } from "@/lib/immobilierCompta";
+import { lienComptaActif, statutsFactures, ORIGINE_DEPENSE, ORIGINE_REPARATION } from "@/lib/immobilierCompta";
 import { exigerAccesImmo, simple } from "../acces";
 import DepensesClient from "./DepensesClient";
 
@@ -18,16 +18,17 @@ export default async function DepensesImmo(props) {
   ]);
   // Immobilier relié à la comptabilité : fournisseurs et état aux comptes à payer
   const compta = await lienComptaActif();
-  const [fournisseurs, statuts] = compta
+  const [fournisseurs, statuts, statutsReparations] = compta
     ? await Promise.all([
       prisma.fournisseur.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
       statutsFactures(ORIGINE_DEPENSE, depenses.map((d) => d.id)),
+      statutsFactures(ORIGINE_REPARATION, donnees.reparations.map((r) => r.id)),
     ])
-    : [null, {}];
+    : [null, {}, {}];
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <DepensesClient {...simple({ immeubles, depenses, donnees, annee, courante, immeubleInit: params?.immeuble || "", fournisseurs, statuts })} />
+      <DepensesClient {...simple({ immeubles, depenses, donnees, annee, courante, immeubleInit: params?.immeuble || "", fournisseurs, statuts, statutsReparations })} />
     </div>
   );
 }

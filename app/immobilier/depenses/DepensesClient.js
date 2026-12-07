@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { BoutonPlein } from "../../components/StyleSection";
-import { CATEGORIES_DEPENSE, argent, libelle, trouver, dateLisible, dateCourte, rendement } from "@/lib/immobilierCalculs";
+import { CATEGORIES_DEPENSE, argent, libelle, trouver, dateLisible, dateCourte, rendement, posteReparation } from "@/lib/immobilierCalculs";
 import { NavImmo, Section, Formulaire, Vide, BoutonTexte, BoutonSupprimer, valeursDe, champsDepense, aujourdhui, champStyle, lien, TableauRendement, LigneMouvement } from "../ui";
 
 const STATUT_FACTURE = { IMPAYEE: { texte: "À payer", couleur: "var(--danger)" }, PAYEE: { texte: "Payée", couleur: "var(--success)" } };
 
-export default function DepensesClient({ immeubles, depenses, donnees, annee, courante, immeubleInit, fournisseurs, statuts = {} }) {
+export default function DepensesClient({ immeubles, depenses, donnees, annee, courante, immeubleInit, fournisseurs, statuts = {}, statutsReparations = {} }) {
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
@@ -22,16 +22,32 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
   const { lignes, total } = rendement({ immeubles: immeubles.filter((i) => !immeuble || i.id === immeuble), ...donnees });
   const t = immeuble ? lignes[0] || total : total;
 
+  // Factures des réparations de l'année (inscrites depuis la réparation) :
+  // comptées avec les dépenses, à la catégorie de leur poste
+  const reparations = donnees.reparations
+    .filter((r) => !immeuble || r.immeubleId === immeuble)
+    .map((r) => ({ ...r, posteCode: posteReparation(r) }));
+  const libelleCategorie = (c) => (c === "REPARATIONS" ? "Réparations" : libelle(CATEGORIES_DEPENSE, c));
+  const iconeCategorie = (c) => (c === "REPARATIONS" ? "🔧" : trouver(CATEGORIES_DEPENSE, c)?.icone);
+  const lignesListe = [
+    ...filtrees.map((d) => ({ genre: "depense", date: d.date, d })),
+    ...reparations.map((r) => ({ genre: "reparation", date: r.date, r })),
+  ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
   // Dépenses par catégorie
   const parCategorie = {};
   for (const d of filtrees) parCategorie[d.categorie] = (parCategorie[d.categorie] || 0) + d.montant;
+  for (const r of reparations) parCategorie[r.posteCode] = (parCategorie[r.posteCode] || 0) + r.coutReel;
   const categories = Object.entries(parCategorie).sort((a, b) => b[1] - a[1]);
-  const totalDepenses = filtrees.reduce((s, d) => s + d.montant, 0);
+  const totalDepenses = filtrees.reduce((s, d) => s + d.montant, 0) + reparations.reduce((s, r) => s + r.coutReel, 0);
 
   function exporter() {
     const echapper = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
     const csv = [["Date", "Immeuble", "Catégorie", "Description", "Payé à", "Référence", "Montant"].join(";"),
-      ...filtrees.map((d) => [dateCourte(d.date), nomImmeuble[d.immeubleId], libelle(CATEGORIES_DEPENSE, d.categorie), d.description, d.payeA, d.reference, String(d.montant).replace(".", ",")].map(echapper).join(";"))].join("\r\n");
+      ...lignesListe.map(({ genre, d, r }) => (genre === "depense"
+        ? [dateCourte(d.date), nomImmeuble[d.immeubleId], libelle(CATEGORIES_DEPENSE, d.categorie), d.description, d.payeA, d.reference, String(d.montant).replace(".", ",")]
+        : [dateCourte(r.date), nomImmeuble[r.immeubleId], libelleCategorie(r.posteCode), `Réparation ${r.numero} — ${r.titre}`, r.entrepreneur, r.numeroFacture, String(r.coutReel).replace(".", ",")]
+      ).map(echapper).join(";"))].join("\r\n");
     const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -67,7 +83,7 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
         <div className="ligne-info"><span>Loyers facturés</span><span>{argent(t.facture)}</span></div>
         <div className="ligne-info"><span>Loyers perçus</span><span>{argent(t.percu)}</span></div>
         <div className="ligne-info"><span>Dépenses</span><span>− {argent(t.depenses)}</span></div>
-        <div className="ligne-info"><span>Réparations terminées</span><span>− {argent(t.reparations)}</span></div>
+        <div className="ligne-info"><span>Réparations (factures)</span><span>− {argent(t.reparations)}</span></div>
         <div className="ligne-info" style={{ fontWeight: 800 }}><span>Revenu net</span><span style={{ color: t.net < 0 ? "var(--danger)" : "var(--success)" }}>{argent(t.net)}</span></div>
         {!immeuble && lignes.length > 1 && (
           <div style={{ marginTop: 12 }}>
@@ -81,7 +97,7 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
         {categories.length === 0 ? <Vide>Aucune dépense en {annee}.</Vide> : categories.map(([c, m]) => (
           <div key={c} style={{ marginBottom: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
-              <span style={{ minWidth: 0 }}>{trouver(CATEGORIES_DEPENSE, c)?.icone} {libelle(CATEGORIES_DEPENSE, c)}</span>
+              <span style={{ minWidth: 0 }}>{iconeCategorie(c)} {libelleCategorie(c)}</span>
               <span style={{ fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0 }}>{argent(m)} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>· {Math.round((m / totalDepenses) * 100)} %</span></span>
             </div>
             <div style={{ height: 6, borderRadius: 3, background: "var(--surface-alt)", marginTop: 4 }}>
@@ -91,10 +107,19 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
         ))}
       </Section>
 
-      <Section titre={`Dépenses ${annee} — ${argent(totalDepenses)}`} droite={filtrees.length > 0 && <BoutonTexte onClick={exporter}>⬇️ Exporter (CSV)</BoutonTexte>}>
-        {filtrees.length === 0 ? <Vide>Aucune dépense.</Vide> : (
+      <Section titre={`Dépenses ${annee} — ${argent(totalDepenses)}`} droite={lignesListe.length > 0 && <BoutonTexte onClick={exporter}>⬇️ Exporter (CSV)</BoutonTexte>}>
+        {lignesListe.length === 0 ? <Vide>Aucune dépense.</Vide> : (
           <div>
-            {filtrees.map((d) => (
+            {lignesListe.map(({ genre, d, r }) => genre === "reparation" ? (
+              <LigneMouvement
+                key={`r-${r.id}`}
+                titre={<span title={libelleCategorie(r.posteCode)}>{iconeCategorie(r.posteCode) || "🔧"} Réparation {r.numero} — {r.titre}</span>}
+                detail={[dateLisible(r.date), nomImmeuble[r.immeubleId], r.entrepreneur && `${r.entrepreneur}${r.numeroFacture ? ` · facture ${r.numeroFacture}` : ""}`, r.statut !== "TERMINEE" && "travaux en cours"].filter(Boolean).join(" · ")}
+                montant={argent(r.coutReel)}
+                sousMontant={STATUT_FACTURE[statutsReparations[r.id]] && <span style={{ color: STATUT_FACTURE[statutsReparations[r.id]].couleur, fontWeight: 700 }}>{STATUT_FACTURE[statutsReparations[r.id]].texte}</span>}
+                actions={<Link href={`/immobilier/reparations/${r.id}`} style={{ fontSize: 13, fontWeight: 700, ...lien }}>Voir la réparation</Link>}
+              />
+            ) : (
               <LigneMouvement
                 key={d.id}
                 titre={<span title={libelle(CATEGORIES_DEPENSE, d.categorie)}>{trouver(CATEGORIES_DEPENSE, d.categorie)?.icone} {d.description || libelle(CATEGORIES_DEPENSE, d.categorie)}</span>}

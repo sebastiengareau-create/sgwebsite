@@ -325,7 +325,10 @@ on décide quand et à qui une modification s'applique.
   choisis et détail du calcul en PDF dans leurs documents — le pourcentage
   publié chaque janvier par le TAL s'ajoute à `POURCENTAGES_BASE_TAL`,
   `lib/immobilierCalculs.js`, ou s'inscrit dans l'appli en attendant),
-  dépenses et rendement par immeuble, **revenus de location pour l'impôt**
+  dépenses et rendement par immeuble (factures des réparations comprises —
+  terminées ou inscrites en acompte, datées de la facture, à la catégorie de
+  leur poste : `filtreCoutsReparations`, `lib/immobilierCalculs.js`, comme
+  les comptes à payer et l'impôt), **revenus de location pour l'impôt**
   (`/immobilier/depenses/impot`, `lib/immobilierImpot.js` : état annuel de
   chaque immeuble sur les lignes du T776 — mêmes renseignements au TP-128 —,
   PDF pour le comptable et détail en CSV ; les travaux majeurs, cochés

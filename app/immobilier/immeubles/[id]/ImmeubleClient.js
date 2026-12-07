@@ -176,7 +176,7 @@ function Rendement({ r, annee }) {
       <LigneInfo label="Loyers facturés" valeur={argent(r.facture)} />
       <LigneInfo label="Loyers perçus" valeur={argent(r.percu)} />
       <LigneInfo label="Dépenses" valeur={`− ${argent(r.depenses)}`} />
-      <LigneInfo label="Réparations terminées" valeur={`− ${argent(r.reparations)}`} />
+      <LigneInfo label="Réparations (factures)" valeur={`− ${argent(r.reparations)}`} />
       <div className="ligne-info" style={{ fontWeight: 800 }}><span>Revenu net</span><span style={{ color: r.net < 0 ? "var(--danger)" : "var(--success)" }}>{argent(r.net)}</span></div>
     </Section>
   );

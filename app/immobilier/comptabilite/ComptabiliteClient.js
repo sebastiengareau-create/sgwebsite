@@ -25,7 +25,7 @@ export default function ComptabiliteClient(props) {
         <li><strong>Loyers et frais</strong> inscrits aux baux : au compte « Loyers à recevoir » et aux revenus de location.</li>
         <li><strong>Paiements des locataires</strong> : au compte de banque choisi ci-dessous, prêts pour la conciliation bancaire.</li>
         <li><strong>Dépenses des immeubles</strong> : facture du fournisseur aux <Link href="/gerant/comptabilite/comptes-a-payer" style={lien}>comptes à payer</Link>, à payer là comme les autres — ou « déjà payée » à la saisie.</li>
-        <li><strong>Réparations terminées</strong> avec un coût réel : facture de l'entrepreneur aux comptes à payer.</li>
+        <li><strong>Réparations</strong> terminées avec un coût réel, ou dont la facture est inscrite : facture de l'entrepreneur aux comptes à payer.</li>
         <li><strong>Travaux majeurs</strong> (dépense d'immobilisation) : au compte d'actif « Immeubles — améliorations », pas en dépense.</li>
       </>}
       notes={[

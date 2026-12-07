@@ -270,6 +270,7 @@ test("État annuel d'un immeuble : revenus, dépenses par ligne, immobilisations
       { immeubleId: "I1", coutReel: 400, immobilisation: false, numero: "RP-1", titre: "Robinet", date: jour("2026-03-01") },
       { immeubleId: "I1", coutReel: 1700, immobilisation: true, numero: "RP-2", titre: "Chauffe-eau", date: jour("2026-02-01") },
       { immeubleId: "I1", coutReel: null, immobilisation: false, numero: "RP-3", titre: "Sans coût" },
+      { immeubleId: "I2", coutReel: 250, immobilisation: false, poste: "HONORAIRES", numero: "RP-4", titre: "Rapport d'ingénieur" },
     ],
   });
   const t = immeubles[0];
@@ -283,8 +284,9 @@ test("État annuel d'un immeuble : revenus, dépenses par ligne, immobilisations
   assert.deepEqual(t.immobilisations.map((x) => x.description), ["RP-2 — Chauffe-eau", "Fenêtres"], "immobilisations par date");
   egal(t.totalImmobilisations, 10700, "immobilisations");
   egal(total.revenus.total, 19525, "total des revenus");
-  egal(total.totalDepenses, 4900, "total des dépenses");
-  egal(total.net, 14625, "total net");
+  egal(immeubles[1].depenses.find((d) => d.ligne === "8860").montant, 250, "réparation au poste des honoraires → sa ligne");
+  egal(total.totalDepenses, 5150, "total des dépenses");
+  egal(total.net, 14375, "total net");
   assert.equal(total.immeuble.unites, 5);
 });
 
