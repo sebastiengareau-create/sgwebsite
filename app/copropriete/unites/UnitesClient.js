@@ -13,7 +13,7 @@ import { adresseComplete as adresseLisible } from "@/lib/adresse";
 import { FacadeIllustree } from "../../components/RueIllustree";
 import { etatUnite, ETATS_UNITE, batimentsPourRue } from "@/lib/coproprieteVisuel";
 import {
-  TYPES_UNITE, TYPES_ESPACE, MODES_ESPACE, argent, pourcent, libelle, trouver, nomsProprietaires, nomUnite,
+  TYPES_UNITE, TYPES_ESPACE, MODES_ESPACE, argent, pourcent, libelle, trouver, nomsProprietaires, nomUnite, libelleUnite, seulGroupe,
 } from "@/lib/coproprieteCalculs";
 import {
   NavCopro, Section, Formulaire, Onglets, Recherche, CarteListe, Vide, BoutonTexte, BoutonSupprimer, Tableau, cellule, celluleDroite, valeursDe, champsAdresse,
@@ -58,21 +58,21 @@ const ONGLETS = [
   { code: "BATIMENTS", label: "Bâtiments" },
 ];
 
-export default function UnitesClient({ unites, batiments, espaces, soldes, vueRue, duCeMois = {}, demandesDe = {}, visuel, ongletInitial, rappelsFen = {} }) {
+export default function UnitesClient({ unites, batiments, espaces, soldes, retards = {}, vueRue, demandesDe = {}, visuel, ongletInitial, rappelsFen = {} }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "UNITES");
   return (
     <div className="conteneur-page">
       <BandeauCopro icone="🏠" titre="Unités" sousTitre="Parties privatives, quotes-parts, stationnements, rangements et bâtiments." />
       <NavCopro actif="/copropriete/unites" />
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-      {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} />}
+      {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} retards={retards} />}
       {onglet === "ESPACES" && <ListeEspaces espaces={espaces} batiments={batiments} unites={unites} />}
-      {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} soldes={soldes} duCeMois={duCeMois} demandesDe={demandesDe} visuel={visuel} rappelsFen={rappelsFen} />}
+      {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} retards={retards} demandesDe={demandesDe} visuel={visuel} rappelsFen={rappelsFen} />}
     </div>
   );
 }
 
-function ListeUnites({ unites, batiments, soldes }) {
+function ListeUnites({ unites, batiments, soldes, retards = {} }) {
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [recherche, setRecherche] = useState("");
@@ -114,11 +114,13 @@ function ListeUnites({ unites, batiments, soldes }) {
             {g.unites.map((u) => {
               const type = trouver(TYPES_UNITE, u.type);
               const solde = Math.round((soldes[u.id] || 0) * 100) / 100;
+              // En retard (rouge) comme dans Comptes à recevoir ; un solde pas encore échu reste neutre
+              const retard = (retards[u.id] || 0) > 0.005;
               const locataires = u.occupants.filter((o) => o.type === "LOCATAIRE");
               return (
                 <CarteListe
                   key={u.id} href={`/copropriete/unites/${u.id}`}
-                  couleur={solde > 0.005 ? "var(--danger)" : u.proprietes.length === 0 ? "var(--accent)" : "var(--success)"}
+                  couleur={retard ? "var(--danger)" : solde > 0.005 ? "var(--avertissement)" : u.proprietes.length === 0 ? "var(--avertissement)" : "var(--success)"}
                   titre={<>{type?.icone} Unité {u.numero}{[...u.proprietes.map((p) => p.coproprietaire), ...u.occupants].some((x) => x.mobiliteReduite) && <span title="Mobilité réduite : aide pour évacuer"> ♿</span>}</>}
                   sousTitre={[
                     nomsProprietaires(u) || "Aucun propriétaire inscrit",
@@ -129,7 +131,7 @@ function ListeUnites({ unites, batiments, soldes }) {
                   droite={<>
                     <div style={{ fontSize: 15, fontWeight: 800 }}>{pourcent(u.quotePart)}</div>
                     <div style={{ color: "var(--text-muted)" }}>quote-part</div>
-                    {Math.abs(solde) > 0.005 && <div style={{ fontWeight: 700, color: solde > 0 ? "var(--danger)" : "var(--success)" }}>{solde > 0 ? `Doit ${argent(solde)}` : `Crédit ${argent(-solde)}`}</div>}
+                    {Math.abs(solde) > 0.005 && <div style={{ fontWeight: 700, color: solde > 0 ? (retard ? "var(--danger)" : "var(--text)") : "var(--success)" }}>{solde > 0 ? `${retard ? "En retard" : "Doit"} ${argent(solde)}` : `Crédit ${argent(-solde)}`}</div>}
                   </>}
                 />
               );
@@ -156,6 +158,7 @@ function ListeEspaces({ espaces, batiments, unites }) {
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   const champs = champsEspace(batiments, unites);
+  const plusieurs = !seulGroupe(unites);
   return (
     <>
       <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
@@ -174,7 +177,7 @@ function ListeEspaces({ espaces, batiments, unites }) {
             {espaces.map((e) => (
               <tr key={e.id}>
                 <td style={cellule}>{trouver(TYPES_ESPACE, e.type)?.icone} <strong>{e.numero}</strong>{e.emplacement && <span style={{ color: "var(--text-muted)" }}> · {e.emplacement}</span>}</td>
-                <td style={cellule}>{e.unite ? <a href={`/copropriete/unites/${e.unite.id}`} style={{ color: "var(--accent)" }}>{e.unite.numero}</a> : <span style={{ color: "var(--success)" }}>Libre</span>}</td>
+                <td style={cellule}>{e.unite ? <a href={`/copropriete/unites/${e.unite.id}`} style={{ color: "var(--accent)" }}>{libelleUnite(e.unite, plusieurs, { mot: "" })}</a> : <span style={{ color: "var(--success)" }}>Libre</span>}</td>
                 <td style={cellule}>{libelle(MODES_ESPACE, e.mode)}</td>
                 <td style={celluleDroite}>{e.fraisMensuel > 0 ? argent(e.fraisMensuel) : "—"}</td>
                 <td style={{ ...cellule, whiteSpace: "nowrap", textAlign: "right" }}>
@@ -190,13 +193,13 @@ function ListeEspaces({ espaces, batiments, unites }) {
   );
 }
 
-function ListeBatiments({ batiments, vueRue, unites, soldes, duCeMois, demandesDe, visuel, rappelsFen = {} }) {
+function ListeBatiments({ batiments, vueRue, unites, retards = {}, demandesDe, visuel, rappelsFen = {} }) {
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   // Façade illustrée (une fenêtre par unité) quand il n'y a ni photo ni vue de la rue
   const facades = Object.fromEntries(batimentsPourRue(batiments, unites).map((b) => [b.id, b]));
   const infos = avecRappels(Object.fromEntries(unites.map((u) => {
-    const etat = etatUnite({ solde: soldes[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
+    const etat = etatUnite({ enRetard: retards[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
     return [u.id, { etat, texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") }];
   })), rappelsFen);
   return (

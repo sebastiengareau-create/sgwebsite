@@ -10,10 +10,12 @@ import { FONDS } from "./BandeauBatiments";
 // moment au Québec, avec la scène propre au portail (ses véhicules à
 // l'atelier, son immeuble, son bâtiment — son logement marqué d'un 📍).
 // variante : couleurs (FONDS de BandeauBatiments) ; couleur : --marque du
-// portail, pour ses boutons (StylePortail, globals.css .portail).
+// portail, pour ses boutons (StylePortail, globals.css .portail) ; la classe
+// portail-<variante> (ex. .portail-copropriete : liens dans le bleu de la
+// Copropriété plutôt qu'en ambre).
 export function StylePortail({ variante, couleur, children }) {
   return (
-    <div className="portail" style={{ "--marque": couleur, "--marque-degrade": FONDS[variante] || FONDS.garage }}>
+    <div className={variante ? `portail portail-${variante}` : "portail"} style={{ "--marque": couleur, "--marque-degrade": FONDS[variante] || FONDS.garage }}>
       {children}
     </div>
   );

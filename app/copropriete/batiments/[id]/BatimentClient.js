@@ -22,8 +22,8 @@ import PastilleMemos from "@/app/components/PastilleMemos";
 const COULEURS_PLAN = { RETARD: "var(--danger)", SURVEILLER: "var(--bleu)", SANS: "var(--avertissement)", OK: "var(--success)" };
 const ORDRE_ETATS = ["RETARD", "SURVEILLER", "SANS", "OK"];
 
-export default function BatimentClient({ batiment: b, batiments, soldes, duCeMois, demandesDe, vueRue, visuel, memos, rappelsFen = {}, memosUnites = {} }) {
-  const etats = Object.fromEntries(b.unites.map((u) => [u.id, etatUnite({ solde: soldes[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length })]));
+export default function BatimentClient({ batiment: b, batiments, soldes, retards = {}, duCeMois, demandesDe, vueRue, visuel, memos, rappelsFen = {}, memosUnites = {} }) {
+  const etats = Object.fromEntries(b.unites.map((u) => [u.id, etatUnite({ enRetard: retards[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length })]));
   const infos = avecRappels(Object.fromEntries(b.unites.map((u) => [u.id, { etat: etats[u.id], texte: [`Unité ${u.numero}`, nomsProprietaires(u), ETATS_UNITE[etats[u.id]].toLowerCase()].filter(Boolean).join(" · ") }])), rappelsFen);
   const facade = batimentsPourRue([b], b.unites)[0];
   const quoteParts = b.unites.reduce((s, u) => s + (u.quotePart || 0), 0);

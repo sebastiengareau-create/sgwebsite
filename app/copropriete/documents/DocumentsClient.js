@@ -4,7 +4,7 @@ import { useState } from "react";
 import BandeauCopro from "@/app/copropriete/BandeauCopro";
 import { BoutonPlein, Pastille } from "../../components/StyleSection";
 import { correspondRecherche } from "@/lib/recherche";
-import { CATEGORIES_DOCUMENTS, VISIBILITES, libelle, dateLisible, taille, nomUnite } from "@/lib/coproprieteCalculs";
+import { CATEGORIES_DOCUMENTS, VISIBILITES, libelle, dateLisible, taille, nomUnite, libelleUnite, seulGroupe } from "@/lib/coproprieteCalculs";
 import FormulaireDocument from "./FormulaireDocument";
 import { NavCopro, Section, Formulaire, Recherche, BoutonTexte, BoutonSupprimer, Vide, valeursDe, champStyle } from "../ui";
 
@@ -16,6 +16,7 @@ export default function DocumentsClient({ documents, unites, batiments }) {
   const [categorie, setCategorie] = useState("");
   const [edition, setEdition] = useState(null);
   const q = recherche.trim().toLowerCase();
+  const plusieurs = !seulGroupe(unites);
   const affiches = documents.filter((d) => (!categorie || d.categorie === categorie) && (!q || correspondRecherche(q, d.titre, d.description, d.nom, d.unite?.numero)));
   const parCategorie = CATEGORIES_DOCUMENTS.map((c) => ({ ...c, docs: affiches.filter((d) => d.categorie === c.code) })).filter((c) => c.docs.length > 0);
   const champsEdition = [
@@ -60,11 +61,11 @@ export default function DocumentsClient({ documents, unites, batiments }) {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <a href={`/api/copropriete/documents/${d.id}`} target="_blank" rel="noreferrer" style={{ color: "var(--accent)", fontWeight: 700, fontSize: 14 }}>{d.titre}</a>
                 <Pastille couleur={COULEURS_VISIBILITE[d.visibilite]} fond={d.visibilite === "COPROPRIETAIRES" ? "var(--success-fond)" : d.visibilite === "UNITE" ? "var(--bleu-fond)" : "var(--surface-alt)"}>
-                  {d.visibilite === "COPROPRIETAIRES" ? "Tous" : d.visibilite === "UNITE" ? `Unité ${d.unite?.numero || "?"}` : "Admin"}
+                  {d.visibilite === "COPROPRIETAIRES" ? "Tous" : d.visibilite === "UNITE" ? (d.unite ? libelleUnite(d.unite, plusieurs) : "Unité ?") : "Admin"}
                 </Pastille>
               </div>
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-                {[d.date && dateLisible(d.date), d.visibilite !== "UNITE" && d.unite && `unité ${d.unite.numero}`, d.batiment?.nom, d.nom, taille(d.taille), d.creePar && `déposé par ${d.creePar}`].filter(Boolean).join(" · ")}
+                {[d.date && dateLisible(d.date), d.visibilite !== "UNITE" && d.unite && libelleUnite(d.unite, plusieurs, { mot: "unité" }), !(d.unite && plusieurs && d.unite.batiment?.nom === d.batiment?.nom) && d.batiment?.nom, d.nom, taille(d.taille), d.creePar && `déposé par ${d.creePar}`].filter(Boolean).join(" · ")}
               </div>
               {d.description && <div style={{ fontSize: 12.5, marginTop: 2 }}>{d.description}</div>}
               <div style={{ display: "flex", gap: 14, marginTop: 4 }}>

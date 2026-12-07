@@ -1,6 +1,7 @@
 import { donneesFil, rappelsFenetres, memosParFiche } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { comptesDesUnites } from "@/lib/copropriete";
 import EnTete from "../../../components/EnTete";
 import { exigerAccesCopro, simple } from "../../acces";
 import { vueRueDisponible } from "@/lib/photoBatimentServeur";
@@ -33,17 +34,16 @@ export default async function FicheBatiment(props) {
   if (!batiment) notFound();
   const [memos, rappelsFen, memosUnites] = await Promise.all([donneesFil("COPRO", { type: "BATIMENT", id }, session), rappelsFenetres("COPRO", session), memosParFiche("COPRO", session, batiment.unites.map((u) => u.id))]);
   const ids = batiment.unites.map((u) => u.id);
-  const [charges, paiements, chargesDuMois, demandes, batiments, vueRue] = await Promise.all([
-    prisma.chargeCopro.groupBy({ by: ["uniteId"], where: { uniteId: { in: ids } }, _sum: { montant: true } }),
-    prisma.paiementCopro.groupBy({ by: ["uniteId"], where: { uniteId: { in: ids } }, _sum: { montant: true } }),
+  const [comptes, chargesDuMois, demandes, batiments, vueRue] = await Promise.all([
+    // Solde et retard de chaque unité, comme Charges → Comptes à recevoir
+    comptesDesUnites({ uniteId: { in: ids } }),
     prisma.chargeCopro.groupBy({ by: ["uniteId"], where: { uniteId: { in: ids }, periode }, _sum: { montant: true } }),
     prisma.demandeCopro.groupBy({ by: ["uniteId"], where: { uniteId: { in: ids }, statut: { in: ["NOUVELLE", "ACCEPTEE", "EN_COURS"] } }, _count: true }),
     prisma.batimentCopro.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
     vueRueDisponible(),
   ]);
-  const soldes = {};
-  for (const c of charges) soldes[c.uniteId] = (soldes[c.uniteId] || 0) + (c._sum.montant || 0);
-  for (const p of paiements) soldes[p.uniteId] = (soldes[p.uniteId] || 0) - (p._sum.montant || 0);
+  const soldes = Object.fromEntries(Object.entries(comptes).map(([uid, c]) => [uid, c.solde]));
+  const retards = Object.fromEntries(Object.entries(comptes).map(([uid, c]) => [uid, c.enRetard]));
   const duCeMois = Object.fromEntries(chargesDuMois.map((c) => [c.uniteId, c._sum.montant || 0]));
   const demandesDe = Object.fromEntries(demandes.map((d) => [d.uniteId, d._count]));
   batiment.espaces.sort((a, b) => a.type.localeCompare(b.type) || a.numero.localeCompare(b.numero, "fr", { numeric: true }));
@@ -51,7 +51,7 @@ export default async function FicheBatiment(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <BatimentClient {...simple({ batiment, batiments, soldes, duCeMois, demandesDe, vueRue, memos, rappelsFen, memosUnites })} visuel={momentQuebec()} />
+      <BatimentClient {...simple({ batiment, batiments, soldes, retards, duCeMois, demandesDe, vueRue, memos, rappelsFen, memosUnites })} visuel={momentQuebec()} />
     </div>
   );
 }

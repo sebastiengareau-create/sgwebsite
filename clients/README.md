@@ -227,14 +227,19 @@ on décide quand et à qui une modification s'applique.
   locataire, quote-part et solde —, ses stationnements et rangements, ses
   demandes et bons de travail ouverts), unités et quotes-parts — numéro
   unique dans son bâtiment (une unité 101 dans chaque bâtiment,
-  `verifierNumeroUnite`, `lib/copropriete.js`), listées par bâtiment —,
+  `verifierNumeroUnite`, `lib/copropriete.js`), listées par bâtiment et
+  nommées avec leur bâtiment dès qu'il y en a plusieurs (« Unité 101 · Le
+  Pavillon du Canal » : `libelleUnite`, `plusieursBatiments`) —,
   quotes-parts à 100 % **dans chaque bâtiment** et **un budget par
   bâtiment** (`BudgetCopro.batimentId`, Charges → Budget, un onglet par
   bâtiment), réparti en cotisations entre les unités du bâtiment
   (`groupesRepartition`, `budgetDuGroupe`, `lib/coproprieteCalculs.js`,
   vérifié par `npm run test:copropriete`) — un immeuble seul garde le
   budget de la copropriété entière, copropriétaires et historique des
-  propriétaires, contact d'urgence, clés magnétiques, mobilité réduite
+  propriétaires (liste : actuels par défaut, anciens à part ; quote-part
+  détenue donnée bâtiment par bâtiment, jamais additionnée d'un bâtiment à
+  l'autre — `quotePartParBatiment`, vérifié par `npm run test:copropriete`),
+  contact d'urgence, clés magnétiques, mobilité réduite
   (aide pour évacuer, ♿ sur l'unité) et autres personnes sous leur toit —
   jamais sur le portail, charges communes,
   **comptes à recevoir** (Charges → Comptes à recevoir,
@@ -292,10 +297,16 @@ on décide quand et à qui une modification s'applique.
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de
   bord avec la **rue illustrée** des bâtiments en immeubles « condo » (une
   fenêtre par unité : cotisations à jour, en retard, demande en cours, sans
-  propriétaire ; `lib/coproprieteVisuel.js`), cotisations du mois encaissées,
+  propriétaire ; `lib/coproprieteVisuel.js` — le retard est celui des
+  comptes à recevoir, `etatCompteUnite` par `comptesDesUnites`, partout :
+  tableau de bord, Unités, fiche du bâtiment et de l'unité), cotisations du mois encaissées,
   conseil du mois du syndicat et cartes des bâtiments (photo, vue de la rue
   ou façade illustrée, aussi dans Unités → Bâtiments), couleurs bleues de la
-  marque Copropriété (`BandeauCopro.js`) ; **lien avec la comptabilité**
+  marque Copropriété (`BandeauCopro.js`) — liens, boutons et choix aussi en
+  bleu dans tous ses écrans et au portail du copropriétaire, au lieu de
+  l'ambre (`app/copropriete/layout.js`, `.module-copro` et
+  `.portail-copropriete` dans globals.css ; la bande du haut garde les
+  couleurs de l'installation) ; **lien avec la comptabilité**
   (`/copropriete/comptabilite`, `lib/coproprieteCompta.js`, calculs vérifiés
   par `npm run test:copropriete`) : option du
   forfait comme celle de l'Immobilier (`module_copropriete_comptabilite`,

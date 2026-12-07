@@ -187,7 +187,7 @@ function Documents({ documents, jeton }) {
         {[{ code: "", label: "Tous", icone: "🗂️" }, ...categories].map((c) => {
           const actif = categorie === c.code;
           return (
-            <button key={c.code} type="button" onClick={() => setCategorie(c.code)} style={{ fontSize: 13, padding: "7px 12px", borderRadius: 999, cursor: "pointer", border: `1px solid ${actif ? "var(--accent)" : "var(--border)"}`, background: actif ? "var(--accent)" : "var(--surface)", color: actif ? "#221f18" : "var(--text)", fontWeight: 700, fontFamily: "inherit" }}>
+            <button key={c.code} type="button" onClick={() => setCategorie(c.code)} style={{ fontSize: 13, padding: "7px 12px", borderRadius: 999, cursor: "pointer", border: `1px solid ${actif ? "var(--marque)" : "var(--border)"}`, background: actif ? "var(--marque)" : "var(--surface)", color: actif ? "#fff" : "var(--text)", fontWeight: 700, fontFamily: "inherit" }}>
               {c.icone} {c.label}
             </button>
           );

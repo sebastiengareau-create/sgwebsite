@@ -4,7 +4,7 @@ import { avecRappels } from "@/lib/memosCalculs";
 import RappelsMemos from "../components/RappelsMemos";
 import Link from "next/link";
 import {
-  argent, pourcent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible,
+  argent, pourcent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible, libelleUnite,
   PRIORITES, STATUTS_DEMANDE, STATUTS_TRAVAIL, CATEGORIES_DOCUMENTS, TYPES_ENTRETIEN,
 } from "@/lib/coproprieteCalculs";
 import { CONSEILS_MOIS_COPRO, ETATS_UNITE, etatUnite, batimentsPourRue } from "@/lib/coproprieteVisuel";
@@ -20,13 +20,18 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, soldes, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {} }) {
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {} }) {
   const sansProprietaire = unites.filter((u) => u.proprietes.length === 0).length;
-  const aRecevoir = soldes.filter((s) => s.solde > 0.005);
+  // Comptes des unités (etatCompteUnite) : même solde et même retard que
+  // Charges → Comptes à recevoir
+  const aRecevoir = Object.entries(comptes).filter(([, c]) => c.solde > 0.005).map(([uniteId, c]) => ({ uniteId, ...c }));
   const totalARecevoir = aRecevoir.reduce((s, x) => s + x.solde, 0);
-  const numeroUnite = Object.fromEntries(unites.map((u) => [u.id, u.numero]));
   // Quotes-parts et budget de chaque bâtiment (100 % par bâtiment, un budget chacun)
   const seul = seulGroupe(unites);
+  // « Unité 301 · Le Pavillon du Canal » : le même numéro revient dans chaque bâtiment
+  const nomBatiment = Object.fromEntries(batiments.map((b) => [b.id, b.nom]));
+  const uniteDe = Object.fromEntries(unites.map((u) => [u.id, { numero: u.numero, batiment: { nom: nomBatiment[u.batimentId] } }]));
+  const nomUniteDe = (id, options) => libelleUnite(uniteDe[id], !seul, options);
   const groupes = groupesRepartition(unites, batiments).map((g) => ({
     ...g, qp: g.unites.reduce((s, u) => s + (u.quotePart || 0), 0), budget: budgetDuGroupe(budgets, aujourdhui().slice(0, 7), g.batimentId, seul),
   }));
@@ -41,12 +46,11 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
   const demandesTriees = [...demandes].sort((a, b) => rangPriorite(a.priorite) - rangPriorite(b.priorite) || new Date(b.creeLe) - new Date(a.creeLe));
 
   // Rue illustrée : un immeuble par bâtiment, une fenêtre par unité
-  const soldeDe = Object.fromEntries(soldes.map((x) => [x.uniteId, x.solde]));
   const demandesDe = {};
   for (const d of demandes) if (d.uniteId) demandesDe[d.uniteId] = (demandesDe[d.uniteId] || 0) + 1;
   const infos = {};
   for (const u of unites) {
-    const etat = etatUnite({ solde: soldeDe[u.id] || 0, duCeMois: duCeMois[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
+    const etat = etatUnite({ enRetard: comptes[u.id]?.enRetard || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
     const noms = u.proprietes.map((p) => p.coproprietaire?.nom).filter(Boolean).join(", ");
     infos[u.id] = { etat, texte: [`Unité ${u.numero}`, noms, ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") };
   }
@@ -119,7 +123,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
           <Link key={d.id} href={`/copropriete/demandes/${d.id}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
             <span style={{ minWidth: 0 }}>
               <strong>{d.numero}</strong> {d.titre}
-              <span style={{ color: "var(--text-muted)", fontSize: 12 }}> · {d.unite ? `unité ${d.unite.numero}` : d.emplacement || "parties communes"}{d.source === "PORTAIL" && " · 🌐 portail"}</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 12 }}> · {d.uniteId ? nomUniteDe(d.uniteId, { mot: "unité" }) : d.emplacement || "parties communes"}{d.source === "PORTAIL" && " · 🌐 portail"}</span>
             </span>
             <span style={{ display: "flex", gap: 4, flexShrink: 0 }}><PastilleCode liste={PRIORITES} code={d.priorite} /><PastilleCode liste={STATUTS_DEMANDE} code={d.statut} /></span>
           </Link>
@@ -148,12 +152,19 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
       </Section>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-        <Section titre="Comptes en souffrance" droite={<Link href="/copropriete/finances?onglet=SOLDES" style={{ fontSize: 12, color: "var(--accent)" }}>Soldes</Link>}>
-          {aRecevoir.length === 0 ? <Vide>Toutes les unités sont à jour.</Vide> : [...aRecevoir].sort((a, b) => b.solde - a.solde).slice(0, 8).map((s) => (
-            <Link key={s.uniteId} href={`/copropriete/unites/${s.uniteId}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit" }}>
-              <span>Unité {numeroUnite[s.uniteId]}</span><span style={{ color: "var(--danger)", fontWeight: 700 }}>{argent(s.solde)}</span>
-            </Link>
-          ))}
+        <Section titre="Comptes à recevoir" droite={<Link href="/copropriete/finances?onglet=SOLDES" style={{ fontSize: 12, color: "var(--accent)" }}>Tout voir</Link>}>
+          {aRecevoir.length === 0 ? <Vide>Toutes les unités sont à jour.</Vide> : [...aRecevoir].sort((a, b) => b.enRetard - a.enRetard || b.solde - a.solde).slice(0, 8).map((c) => {
+            const retard = c.enRetard > 0.005;
+            return (
+              <Link key={c.uniteId} href={`/copropriete/unites/${c.uniteId}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
+                <span style={{ minWidth: 0 }}>{nomUniteDe(c.uniteId)}</span>
+                <span style={{ textAlign: "right", flexShrink: 0 }}>
+                  <span style={{ color: retard ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{argent(c.solde)}</span>
+                  <span style={{ display: "block", fontSize: 11.5, color: "var(--text-muted)" }}>{retard ? `en retard · ${c.joursRetard} j` : "pas encore échu"}</span>
+                </span>
+              </Link>
+            );
+          })}
         </Section>
         <Section titre={budget ? `Budget ${budget.annee}` : groupes.length > 1 ? "Budgets des bâtiments" : "Budget"}>
           {groupes.length > 1 ? (

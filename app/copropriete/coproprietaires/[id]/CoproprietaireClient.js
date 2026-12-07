@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
 import { adresseComplete } from "@/lib/adresse";
-import { TYPES_UNITE, STATUTS_DEMANDE, argent, pourcent, dateLisible, trouver, soldeUnite, libelle, MODES_PAIEMENT } from "@/lib/coproprieteCalculs";
-import { champsCoproprietaire, quotePartDetenue } from "../CoproprietairesClient";
+import { TYPES_UNITE, STATUTS_DEMANDE, argent, pourcent, dateLisible, trouver, soldeUnite, libelle, libelleUnite, quotePartParBatiment, MODES_PAIEMENT } from "@/lib/coproprieteCalculs";
+import { champsCoproprietaire } from "../CoproprietairesClient";
 import { Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, useApi, Erreur } from "../../ui";
 import { Occupants, PastilleMobilite } from "../../occupants";
 
-export default function CoproprietaireClient({ coproprietaire: c, memos, lien, courrielConfigure }) {
+export default function CoproprietaireClient({ coproprietaire: c, memos, lien, courrielConfigure, plusieurs = false }) {
   const actuelles = c.proprietes.filter((p) => !p.dateFin);
+  // Quote-part détenue dans chaque bâtiment (100 % par bâtiment : jamais additionnée d'un bâtiment à l'autre)
+  const qp = quotePartParBatiment(actuelles);
   const anciennes = c.proprietes.filter((p) => p.dateFin);
   const soldeTotal = actuelles.reduce((s, p) => s + soldeUnite(p.unite), 0);
   // Ses logements et locaux, avec leurs occupants — sans lui-même s'il y est
@@ -31,10 +33,22 @@ export default function CoproprietaireClient({ coproprietaire: c, memos, lien, c
       {memos && <FilMemos {...memos} libelle={c.nom} />}
       <Section titre="Fractions détenues">
         <LigneInfo label="Nombre de fractions" valeur={String(actuelles.length)} />
-        <LigneInfo label="Quote-part dans les parties communes" valeur={pourcent(quotePartDetenue(actuelles))} />
+        <LigneInfo
+          label={qp.length > 1 ? "Quote-part" : "Quote-part dans les parties communes"}
+          valeur={qp.length > 1 ? (
+            // Une ligne par bâtiment : lisible même au téléphone
+            <span style={{ display: "grid", gap: 2, justifyItems: "end", textAlign: "right" }}>
+              {qp.map((g) => (
+                <span key={g.batimentId || "aucun"}>
+                  {pourcent(g.quotePart)} <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>· {g.nom || "sans bâtiment"}</span>
+                </span>
+              ))}
+            </span>
+          ) : pourcent(qp[0]?.quotePart || 0)}
+        />
         {actuelles.map((p) => (
           <Link key={p.id} href={`/copropriete/unites/${p.unite.id}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit" }}>
-            <span>{trouver(TYPES_UNITE, p.unite.type)?.icone} Unité <strong>{p.unite.numero}</strong> · {pourcent(p.unite.quotePart)}{p.partDetenue < 100 && ` × ${pourcent(p.partDetenue, 2)} détenu`}
+            <span>{trouver(TYPES_UNITE, p.unite.type)?.icone} Unité <strong>{p.unite.numero}</strong>{plusieurs && p.unite.batiment?.nom && ` · ${p.unite.batiment.nom}`} · {pourcent(p.unite.quotePart)}{p.partDetenue < 100 && ` × ${pourcent(p.partDetenue, 2)} détenu`}
               <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{p.dateDebut && ` · depuis le ${dateLisible(p.dateDebut)}`}</span></span>
             <span style={{ fontWeight: 700, color: soldeUnite(p.unite) > 0.005 ? "var(--danger)" : "var(--text-muted)" }}>{argent(soldeUnite(p.unite))}</span>
           </Link>
@@ -45,7 +59,7 @@ export default function CoproprietaireClient({ coproprietaire: c, memos, lien, c
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", margin: "12px 0 4px" }}>Unités détenues auparavant</div>
             {anciennes.map((p) => (
               <div key={p.id} className="ligne-info" style={{ opacity: 0.75 }}>
-                <span>Unité {p.unite.numero}</span><span style={{ fontSize: 12 }}>{p.dateDebut ? dateLisible(p.dateDebut) : "?"} → {dateLisible(p.dateFin)}</span>
+                <span>{libelleUnite(p.unite, plusieurs)}</span><span style={{ fontSize: 12 }}>{p.dateDebut ? dateLisible(p.dateDebut) : "?"} → {dateLisible(p.dateFin)}</span>
               </div>
             ))}
           </>
@@ -58,7 +72,7 @@ export default function CoproprietaireClient({ coproprietaire: c, memos, lien, c
         />
       )}
       <Portail c={c} lien={lien} courrielConfigure={courrielConfigure} />
-      <Paiements actuelles={actuelles} />
+      <Paiements actuelles={actuelles} plusieurs={plusieurs} />
       <Section titre="Demandes faites">
         {c.demandes.length === 0 ? <Vide>Aucune demande.</Vide> : c.demandes.map((d) => (
           <Link key={d.id} href={`/copropriete/demandes/${d.id}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit" }}>
@@ -142,8 +156,8 @@ function Portail({ c, lien, courrielConfigure }) {
 }
 
 // Historique des paiements de toutes ses unités actuelles
-function Paiements({ actuelles }) {
-  const paiements = actuelles.flatMap((p) => p.unite.paiements.map((x) => ({ ...x, unite: p.unite.numero }))).sort((a, b) => new Date(b.date) - new Date(a.date));
+function Paiements({ actuelles, plusieurs }) {
+  const paiements = actuelles.flatMap((p) => p.unite.paiements.map((x) => ({ ...x, unite: libelleUnite(p.unite, plusieurs, { mot: "" }) }))).sort((a, b) => new Date(b.date) - new Date(a.date));
   return (
     <Section titre="Historique des paiements">
       {paiements.length === 0 ? <Vide>Aucun paiement.</Vide> : (

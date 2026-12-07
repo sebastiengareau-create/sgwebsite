@@ -7,7 +7,7 @@ import { BoutonPlein, Pastille } from "../../components/StyleSection";
 import { correspondRecherche } from "@/lib/recherche";
 import {
   PRIORITES, STATUTS_DEMANDE, STATUTS_TRAVAIL, TYPES_ENTRETIEN, CATEGORIES_TRAVAUX, ENTRETIENS_SUGGERES,
-  argent, libelle, trouver, dateLisible, dateCourte, etatEcheance, frequenceLisible, ajouterMois,
+  argent, libelle, trouver, dateLisible, dateCourte, etatEcheance, frequenceLisible, ajouterMois, libelleUnite, seulGroupe,
 } from "@/lib/coproprieteCalculs";
 import { champsDemande, champsTravail, champsEntretien } from "./champs";
 import {
@@ -47,9 +47,10 @@ function Demandes({ demandes, unites, batiments, coproprietaires, uniteInitiale,
   const ouvertes = (d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte;
   const affichees = demandes
     .filter((d) => (filtre === "OUVERTES" ? ouvertes(d) : filtre === "FERMEES" ? !ouvertes(d) : true))
-    .filter((d) => !q || correspondRecherche(q, d.numero, d.titre, d.unite?.numero, d.emplacement, d.coproprietaire?.nom, d.signalePar))
+    .filter((d) => !q || correspondRecherche(q, d.numero, d.titre, d.unite?.numero, d.unite?.batiment?.nom, d.emplacement, d.coproprietaire?.nom, d.signalePar))
     .sort((a, b) => (filtre === "OUVERTES" ? rang(PRIORITES, a.priorite) - rang(PRIORITES, b.priorite) : 0) || new Date(b.creeLe) - new Date(a.creeLe));
   const uniteChoisie = unites.find((u) => u.id === uniteInitiale);
+  const plusieurs = !seulGroupe(unites);
 
   return (
     <>
@@ -71,7 +72,7 @@ function Demandes({ demandes, unites, batiments, coproprietaires, uniteInitiale,
             key={d.id} href={`/copropriete/demandes/${d.id}`} couleur={trouver(PRIORITES, d.priorite)?.couleur}
             titre={<>{d.numero} — {d.titre}</>}
             sousTitre={[
-              d.unite ? `Unité ${d.unite.numero}` : d.emplacement || "Parties communes",
+              d.unite ? libelleUnite(d.unite, plusieurs) : d.emplacement || "Parties communes",
               d.unite && d.emplacement,
               d.coproprietaire?.nom || d.signalePar,
               d.categorie && libelle(CATEGORIES_TRAVAUX, d.categorie),
@@ -95,6 +96,7 @@ function Demandes({ demandes, unites, batiments, coproprietaires, uniteInitiale,
 // ---------- Bons de travail ----------
 
 function Travaux({ travaux, unites, batiments, fournisseurs }) {
+  const plusieurs = !seulGroupe(unites);
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [filtre, setFiltre] = useState("OUVERTS");
@@ -103,7 +105,7 @@ function Travaux({ travaux, unites, batiments, fournisseurs }) {
   const ouvert = (t) => trouver(STATUTS_TRAVAIL, t.statut)?.ouvert;
   const affiches = travaux
     .filter((t) => (filtre === "OUVERTS" ? ouvert(t) : filtre === "FERMES" ? !ouvert(t) : true))
-    .filter((t) => !q || correspondRecherche(q, t.numero, t.titre, t.fournisseur?.nom, t.unite?.numero, t.emplacement));
+    .filter((t) => !q || correspondRecherche(q, t.numero, t.titre, t.fournisseur?.nom, t.unite?.numero, t.unite?.batiment?.nom, t.emplacement));
   const annee = aujourdhui().slice(0, 4);
   const coutAnnee = travaux.filter((t) => t.statut === "TERMINE" && t.dateFin && dateCourte(t.dateFin).startsWith(annee)).reduce((s, t) => s + (t.coutReel || 0), 0);
   const engage = travaux.filter(ouvert).reduce((s, t) => s + (t.coutEstime || 0), 0);
@@ -126,7 +128,7 @@ function Travaux({ travaux, unites, batiments, fournisseurs }) {
           <CarteListe
             key={t.id} href={`/copropriete/travaux/${t.id}`} couleur={trouver(STATUTS_TRAVAIL, t.statut)?.couleur}
             titre={<>{t.numero} — {t.titre}</>}
-            sousTitre={[t.fournisseur?.nom || "Aucun fournisseur", t.unite ? `Unité ${t.unite.numero}` : t.emplacement || "Parties communes", t.entretienId && "🛠️ préventif"].filter(Boolean).join(" · ")}
+            sousTitre={[t.fournisseur?.nom || "Aucun fournisseur", t.unite ? libelleUnite(t.unite, plusieurs) : t.emplacement || "Parties communes", t.entretienId && "🛠️ préventif"].filter(Boolean).join(" · ")}
             bas={<><PastilleCode liste={STATUTS_TRAVAIL} code={t.statut} /><PastilleCode liste={PRIORITES} code={t.priorite} /></>}
             droite={<>
               {t.datePrevue && t.statut !== "TERMINE" && <div style={{ fontWeight: 700 }}>{dateLisible(t.datePrevue)}</div>}
@@ -172,7 +174,7 @@ function Preventif({ entretiens, batiments, fournisseurs }) {
           <Section titre="Suggestions courantes en copropriété">
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {ENTRETIENS_SUGGERES.filter((s) => !dejaLa.has(s.titre)).map((s) => (
-                <button key={s.titre} type="button" onClick={() => setSuggestion(s)} style={{ fontSize: 12, padding: "5px 9px", borderRadius: 8, cursor: "pointer", border: `1px solid ${suggestion?.titre === s.titre ? "var(--accent)" : "var(--border)"}`, background: suggestion?.titre === s.titre ? "var(--accent)" : "var(--bg)", color: suggestion?.titre === s.titre ? "#221f18" : "var(--text)" }}>
+                <button key={s.titre} type="button" onClick={() => setSuggestion(s)} style={{ fontSize: 12, padding: "5px 9px", borderRadius: 8, cursor: "pointer", border: `1px solid ${suggestion?.titre === s.titre ? "var(--copro-fort)" : "var(--border)"}`, background: suggestion?.titre === s.titre ? "var(--copro-fort)" : "var(--bg)", color: suggestion?.titre === s.titre ? "#fff" : "var(--text)" }}>
                   {trouver(TYPES_ENTRETIEN, s.type)?.icone} {s.titre}{s.obligatoire && " ⚖️"}
                 </button>
               ))}

@@ -1,7 +1,8 @@
 // Vérifie les calculs de la Copropriété reliée à la comptabilité et de sa
 // rue illustrée : répartition d'une cotisation entre les fonds selon le
 // budget (lib/coproprieteCompta.js), état de chaque unité et bâtiments mis
-// en immeubles (lib/coproprieteVisuel.js).
+// en immeubles (lib/coproprieteVisuel.js), unité nommée avec son bâtiment
+// et quote-part détenue par bâtiment (lib/coproprieteCalculs.js).
 //
 //   node scripts/tester-copropriete.mjs
 //
@@ -19,7 +20,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -45,13 +46,47 @@ test("Cotisation répartie entre les fonds selon le budget", () => {
   }
 });
 
-test("État d'une unité dans la rue illustrée", () => {
-  assert.equal(etatUnite({ solde: 0 }), "OK");
-  assert.equal(etatUnite({ solde: 620, duCeMois: 620 }), "OK", "la cotisation du mois n'est pas encore en retard");
-  assert.equal(etatUnite({ solde: 1240, duCeMois: 620 }), "RETARD", "le mois d'avant est impayé");
-  assert.equal(etatUnite({ solde: 0, demandes: 1 }), "SURVEILLER");
-  assert.equal(etatUnite({ solde: 0, proprietaires: 0 }), "SANS");
+test("État d'une unité dans la rue illustrée : le retard des comptes à recevoir", () => {
+  assert.equal(etatUnite({}), "OK");
+  assert.equal(etatUnite({ enRetard: 0 }), "OK", "un solde pas encore échu n'est pas un retard");
+  assert.equal(etatUnite({ enRetard: 620 }), "RETARD");
+  assert.equal(etatUnite({ enRetard: 620, demandes: 1, proprietaires: 0 }), "RETARD", "le retard passe avant le reste");
+  assert.equal(etatUnite({ demandes: 1 }), "SURVEILLER");
+  assert.equal(etatUnite({ proprietaires: 0 }), "SANS");
+  // Même règle que Charges → Comptes à recevoir : la cotisation du mois,
+  // due le 1er, est en retard dès le 2 (l'ancien calcul l'ignorait tout le mois)
+  const le = (j) => new Date(`${j}T12:00:00Z`);
+  const compte = (maintenant) => etatCompteUnite({ charges: [{ date: le("2026-12-01"), montant: 620 }], paiements: [] }, new Date(maintenant));
+  assert.equal(etatUnite({ enRetard: compte("2026-12-01T15:00:00Z").enRetard }), "OK", "le 1er : à recevoir");
+  assert.equal(etatUnite({ enRetard: compte("2026-12-07T15:00:00Z").enRetard }), "RETARD", "le 7 : en retard, comme aux comptes à recevoir");
   assert.equal(CONSEILS_MOIS_COPRO.length, 12, "un conseil par mois");
+});
+
+test("Unité nommée avec son bâtiment quand il y en a plusieurs", () => {
+  const u = { numero: "301", batiment: { nom: "Le Pavillon du Canal" } };
+  assert.equal(libelleUnite(u, false), "Unité 301", "un seul bâtiment : le numéro suffit");
+  assert.equal(libelleUnite(u, true), "Unité 301 · Le Pavillon du Canal");
+  assert.equal(libelleUnite(u, true, { mot: "unité" }), "unité 301 · Le Pavillon du Canal");
+  assert.equal(libelleUnite(u, true, { mot: "" }), "301 · Le Pavillon du Canal");
+  assert.equal(libelleUnite({ numero: "C-1" }, true), "Unité C-1", "sans bâtiment connu");
+  assert.equal(libelleUnite(null, true), "");
+  assert.equal(seulGroupe([{ batimentId: "a" }, { batimentId: "a" }]), true);
+  assert.equal(seulGroupe([{ batimentId: "a" }, { batimentId: "b" }]), false);
+});
+
+test("Quote-part détenue : bâtiment par bâtiment, jamais additionnée entre bâtiments", () => {
+  const jardins = { batimentId: "j", batiment: { nom: "Les Jardins du Richelieu" } };
+  const pavillon = { batimentId: "p", batiment: { nom: "Le Pavillon du Canal" } };
+  // Gestion Morin : 104 et 201 aux Jardins, 202 au Pavillon (31 % avant : un total sans sens)
+  const groupes = quotePartParBatiment([
+    { partDetenue: 100, unite: { ...jardins, quotePart: 6.5 } },
+    { partDetenue: 100, unite: { ...jardins, quotePart: 7.5 } },
+    { partDetenue: 100, unite: { ...pavillon, quotePart: 17 } },
+  ]);
+  assert.deepEqual(groupes.map((g) => [g.nom, g.quotePart, g.fractions]), [["Les Jardins du Richelieu", 14, 2], ["Le Pavillon du Canal", 17, 1]]);
+  // Indivision : la part détenue de l'unité
+  assert.deepEqual(quotePartParBatiment([{ partDetenue: 50, unite: { ...jardins, quotePart: 6.5 } }]).map((g) => g.quotePart), [3.25]);
+  assert.deepEqual(quotePartParBatiment([]), []);
 });
 
 test("Bâtiments mis en immeubles « condo » pour la rue", () => {

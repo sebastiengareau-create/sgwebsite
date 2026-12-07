@@ -99,7 +99,9 @@ export function Avatar({ nom, taille = 40, alerte, titreAlerte, couleur: imposee
 }
 
 export const TEINTES = {
-  ambre: { couleur: "var(--accent-ombre)", fond: "rgba(232,163,61,0.16)" },
+  // Ambre fixe (la valeur de --accent-ombre) : reste ambre là où l'accent
+  // prend la couleur d'un module (.module-copro, app/globals.css)
+  ambre: { couleur: "#b8791f", fond: "rgba(232,163,61,0.16)" },
   bleu: { couleur: "var(--bleu)", fond: "var(--bleu-fond)" },
   vert: { couleur: "var(--success)", fond: "var(--success-fond)" },
   rouge: { couleur: "var(--danger)", fond: "var(--danger-fond)" },

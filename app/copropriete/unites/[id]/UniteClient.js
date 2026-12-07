@@ -7,7 +7,7 @@ import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
 import {
   TYPES_UNITE, TYPES_ESPACE, MODES_ESPACE, TYPES_CHARGE, MODES_PAIEMENT, STATUTS_DEMANDE, STATUTS_TRAVAIL, CATEGORIES_DOCUMENTS, VISIBILITES,
-  argent, pourcent, libelle, trouver, dateLisible, soldeUnite, releveUnite, taille,
+  argent, pourcent, libelle, trouver, dateLisible, soldeUnite, releveUnite, taille, etatCompteUnite,
 } from "@/lib/coproprieteCalculs";
 import { champsUnite } from "../UnitesClient";
 import FormulaireDocument from "../../documents/FormulaireDocument";
@@ -19,15 +19,23 @@ import {
 export default function UniteClient({ unite, batiments, coproprietaires, memos }) {
   const type = trouver(TYPES_UNITE, unite.type);
   const solde = soldeUnite(unite);
+  // Retard comme dans Charges → Comptes à recevoir (dû le 1er, en retard dès le lendemain)
+  const compte = etatCompteUnite(unite);
   // Quelqu'un dans l'unité a besoin d'aide pour évacuer
   const mobilite = [...unite.proprietes.filter((p) => !p.dateFin).map((p) => p.coproprietaire), ...unite.occupants.filter((o) => !o.dateFin)].some((x) => x.mobiliteReduite);
   return (
     <div className="conteneur-page">
       <Retour href="/copropriete/unites">Unités</Retour>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 21, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{type?.icone} Unité {unite.numero}{mobilite && <PastilleMobilite />}</h1>
-        <span style={{ fontSize: 13, fontWeight: 700, color: solde > 0.005 ? "var(--danger)" : "var(--success)" }}>
-          {solde > 0.005 ? `Solde dû : ${argent(solde)}` : solde < -0.005 ? `Crédit : ${argent(-solde)}` : "Compte à jour"}
+        <h1 style={{ fontSize: 21, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {type?.icone} Unité {unite.numero}
+          {unite.batiment && <Link href={`/copropriete/batiments/${unite.batiment.id}`} style={{ fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none" }}>· {unite.batiment.nom}</Link>}
+          {mobilite && <PastilleMobilite />}
+        </h1>
+        <span style={{ fontSize: 13, fontWeight: 700, color: compte.enRetard > 0.005 ? "var(--danger)" : solde > 0.005 ? "var(--text)" : "var(--success)" }}>
+          {compte.enRetard > 0.005
+            ? `En retard : ${argent(compte.enRetard)} · ${compte.joursRetard} j${solde - compte.enRetard > 0.005 ? ` (solde ${argent(solde)})` : ""}`
+            : solde > 0.005 ? `À recevoir : ${argent(solde)}` : solde < -0.005 ? `Crédit : ${argent(-solde)}` : "Compte à jour"}
         </span>
       </div>
       <Fiche unite={unite} batiments={batiments} />

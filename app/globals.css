@@ -874,6 +874,30 @@ html[data-theme="light"] {
   --ferme-fort: #457a3c;
   --ferme-fond: rgba(69, 122, 60, 0.11);
 }
+/* Copropriété (app/copropriete/layout.js) et portail du copropriétaire :
+   l'accent de l'appli (liens, « Modifier », soulignés des tableaux, boutons
+   3D comme « 💵 Payé ») dans le bleu de la marque plutôt qu'en ambre. Le
+   contenu de la page seulement : la barre du haut garde ses couleurs. */
+.module-copro .conteneur-page,
+.portail-copropriete {
+  --accent: var(--copro);
+  --accent-clair: color-mix(in srgb, var(--copro-fort) 72%, #fff);
+  --accent-ombre: var(--copro);
+}
+/* Même dans l'installation d'un garage qui a le module : boutons pleins,
+   onglets et filtres choisis en bleu (--marque, --fond-marque) */
+.module-copro .conteneur-page {
+  --marque: var(--copro-fort);
+  --fond-marque: linear-gradient(120deg, color-mix(in srgb, var(--copro-fort) 80%, #000), var(--copro-fort));
+}
+.module-copro .conteneur-page .bouton-3d {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--copro-fort) 78%, #fff), var(--copro-fort));
+  color: #fff;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--copro-fort) 55%, #000), 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+.module-copro .conteneur-page .bouton-3d:active {
+  box-shadow: 0 0 0 color-mix(in srgb, var(--copro-fort) 55%, #000), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
 .immeuble-rue { cursor: pointer; transition: transform 0.2s ease, filter 0.2s ease; transform-box: fill-box; transform-origin: 50% 100%; outline: none; }
 .immeuble-rue:hover, .immeuble-rue:focus-visible { filter: brightness(1.1) saturate(1.12); transform: translateY(-3px); }
 .etoile-immo { animation: scintille-immo 2.8s ease-in-out infinite alternate; }

@@ -7,11 +7,12 @@
 
 import { useState } from "react";
 import { Pastille } from "../components/StyleSection";
-import { TYPES_OCCUPANT, libelle, dateLisible } from "@/lib/coproprieteCalculs";
+import { TYPES_OCCUPANT, libelle, dateLisible, libelleUnite, seulGroupe } from "@/lib/coproprieteCalculs";
 import { Section, Formulaire, BoutonTexte, BoutonSupprimer, Vide, valeursDe, aujourdhui } from "./ui";
 
+// Unités de bâtiments différents : nommées avec leur bâtiment (même numéro possible)
 const champsOccupant = (unites) => [
-  ...(unites.length > 1 ? [{ nom: "uniteId", label: "Unité", type: "choix", options: unites.map((u) => ({ code: u.id, label: `Unité ${u.numero}` })) }] : []),
+  ...(unites.length > 1 ? [{ nom: "uniteId", label: "Unité", type: "choix", options: unites.map((u) => ({ code: u.id, label: libelleUnite(u, !seulGroupe(unites)) })) }] : []),
   { nom: "type", label: "Type", type: "choix", options: TYPES_OCCUPANT, defaut: "LOCATAIRE" },
   { nom: "nom", label: "Nom" },
   { nom: "relation", label: "Lien (conjoint, enfant, parent…)" },
@@ -35,7 +36,7 @@ export function Occupants({ unites, titre = "Occupants et locataires", typeDefau
   const [edition, setEdition] = useState(null);
   const champs = champsOccupant(unites);
   const plusieurs = unites.length > 1;
-  const tous = unites.flatMap((u) => u.occupants.map((o) => ({ ...o, uniteId: u.id, numeroUnite: u.numero })));
+  const tous = unites.flatMap((u) => u.occupants.map((o) => ({ ...o, uniteId: u.id, nomUnite: libelleUnite(u, !seulGroupe(unites), { mot: "unité" }) })));
   const actuels = tous.filter((o) => !o.dateFin);
   const anciens = tous.filter((o) => o.dateFin);
   const ligne = (o) => (
@@ -43,7 +44,7 @@ export function Occupants({ unites, titre = "Occupants et locataires", typeDefau
       <span style={{ minWidth: 0 }}>
         <strong>{o.nom}</strong>
         <span style={{ color: "var(--text-muted)", fontSize: 12 }}>
-          {" "}· {[o.relation, libelle(TYPES_OCCUPANT, o.type), plusieurs && `unité ${o.numeroUnite}`].filter(Boolean).join(" · ")}
+          {" "}· {[o.relation, libelle(TYPES_OCCUPANT, o.type), plusieurs && o.nomUnite].filter(Boolean).join(" · ")}
           {o.telephone && <> · <a href={`tel:${o.telephone}`} style={{ color: "var(--accent)" }}>{o.telephone}</a></>}
           {o.courriel && ` · ${o.courriel}`}
           {o.dateDebut && ` · depuis le ${dateLisible(o.dateDebut)}`}{o.dateFin && ` → ${dateLisible(o.dateFin)}`}

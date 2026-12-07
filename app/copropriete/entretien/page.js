@@ -10,7 +10,7 @@ export default async function EntretienCopro(props) {
     prisma.demandeCopro.findMany({
       select: {
         id: true, numero: true, type: true, titre: true, priorite: true, statut: true, categorie: true, source: true, emplacement: true, creeLe: true,
-        unite: { select: { numero: true } }, batiment: { select: { nom: true } }, coproprietaire: { select: { nom: true } }, signalePar: true,
+        unite: { select: { numero: true, batiment: { select: { nom: true } } } }, batiment: { select: { nom: true } }, coproprietaire: { select: { nom: true } }, signalePar: true,
         _count: { select: { fichiers: true, travaux: true } },
       },
       orderBy: { creeLe: "desc" },
@@ -18,7 +18,7 @@ export default async function EntretienCopro(props) {
     prisma.travailCopro.findMany({
       select: {
         id: true, numero: true, titre: true, priorite: true, statut: true, categorie: true, emplacement: true, datePrevue: true, dateFin: true, coutEstime: true, coutReel: true, creeLe: true,
-        unite: { select: { numero: true } }, batiment: { select: { nom: true } }, fournisseur: { select: { nom: true } }, entretienId: true,
+        unite: { select: { numero: true, batiment: { select: { nom: true } } } }, batiment: { select: { nom: true } }, fournisseur: { select: { nom: true } }, entretienId: true,
       },
       orderBy: { creeLe: "desc" },
     }),

@@ -364,6 +364,27 @@ export function ListeFichiers({ fichiers, base = "/api/copropriete/fichiers", su
   );
 }
 
+// Choix en pastilles, avec le nombre de chacune (comme les filtres des
+// comptes à recevoir) : options [{ code, label, nombre }]
+export function ChoixPuces({ options, valeur, onChange, label, children }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+      {options.map((o) => {
+        const actif = valeur === o.code;
+        return (
+          <button
+            key={o.code} type="button" onClick={() => onChange(o.code)} aria-pressed={actif}
+            style={{ padding: "7px 12px", borderRadius: 999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", border: actif ? "1px solid transparent" : "1px solid var(--border)", background: actif ? "var(--fond-marque, var(--accent))" : "var(--surface)", color: actif ? "#fff" : "var(--text)" }}
+          >
+            {o.label}{o.nombre != null && <span style={{ opacity: 0.8, fontWeight: 600 }}> {o.nombre}</span>}
+          </button>
+        );
+      })}
+      {children}
+    </div>
+  );
+}
+
 // Boîte de recherche avec loupe
 export function Recherche({ valeur, onChange, placeholder }) {
   return (
