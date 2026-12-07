@@ -6,7 +6,13 @@ import { normaliserProvince, normaliserCodePostal } from "@/lib/adresse";
 
 export async function POST(request) {
   const session = await obtenirSession();
-  if (!(await aAccesSection(session, "fournisseurs"))) {
+  // Aussi depuis l'Immobilier et la Copropriété : le fournisseur d'un bon de
+  // travail, d'une réparation ou d'une dépense se crée sur place
+  // (app/components/ChoixFournisseur.js)
+  const permis = await aAccesSection(session, "fournisseurs")
+    || await aAccesSection(session, "immobilier")
+    || await aAccesSection(session, "copropriete");
+  if (!permis) {
     return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
   }
   const { nom, telephone, courriel, adresse, ville, province, codePostal } = await request.json();

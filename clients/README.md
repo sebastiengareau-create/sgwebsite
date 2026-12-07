@@ -285,7 +285,10 @@ on décide quand et à qui une modification s'applique.
   dans Dépenses ; soldes de départ, intérêts et une franchise dans la
   démonstration,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
-  fonds de prévoyance »), entretien préventif, documents
+  fonds de prévoyance » ; fournisseur choisi ou créé sur place — « ➕ Nouveau
+  fournisseur… » du choix, nom, téléphone et courriel, aussi pour les
+  réparations et dépenses de l'Immobilier et la facture du fournisseur,
+  `app/components/ChoixFournisseur.js`), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de
   bord avec la **rue illustrée** des bâtiments en immeubles « condo » (une
   fenêtre par unité : cotisations à jour, en retard, demande en cours, sans

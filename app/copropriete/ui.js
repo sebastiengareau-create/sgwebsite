@@ -13,6 +13,7 @@ import { trouver, taille } from "@/lib/coproprieteCalculs";
 import ChampArgent from "../components/ChampArgent";
 import { ChampAdresse, ChampVille, ChampCodePostal } from "../components/ChampsAdresse";
 import SelectProvince from "../components/SelectProvince";
+import ChoixFournisseur from "../components/ChoixFournisseur";
 import { formaterTelephone } from "@/lib/telephone";
 import { PROVINCE_DEFAUT, decouperAdresse, normaliserCodePostal, provinceDuCodePostal } from "@/lib/adresse";
 
@@ -172,7 +173,10 @@ function UnChamp({ c, valeurs, maj }) {
     );
   }
   let entree;
-  if (c.type === "choix") {
+  if (c.type === "fournisseur") {
+    // Choix du fournisseur, avec « ➕ Nouveau fournisseur… » créé sur place
+    entree = <ChoixFournisseur valeur={v} onChange={(x) => maj(c.nom, x)} options={c.options} vide={c.vide} style={champStyle} />;
+  } else if (c.type === "choix") {
     entree = (
       <select value={v} onChange={changer} style={champStyle}>
         {c.vide !== undefined && <option value="">{c.vide}</option>}

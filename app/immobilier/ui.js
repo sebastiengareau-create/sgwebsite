@@ -295,7 +295,7 @@ export const champsCharge = [
 // fournisseurs [{ id, nom }] : Immobilier relié à la comptabilité — la
 // dépense va aux comptes à payer, chez ce fournisseur ; creation : offre
 // aussi « Déjà payée »
-const champFournisseur = (fournisseurs, aide) => ({ nom: "fournisseurId", label: `Fournisseur (comptes à payer)`, type: "choix", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
+const champFournisseur = (fournisseurs, aide) => ({ nom: "fournisseurId", label: `Fournisseur (comptes à payer)`, type: "fournisseur", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
 
 export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
   ...(immeubles ? [{ nom: "immeubleId", label: "Immeuble", type: "choix", options: immeubles.map((i) => ({ code: i.id, label: i.nom })) }] : []),

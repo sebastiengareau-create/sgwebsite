@@ -23,7 +23,7 @@ function champsDepense({ batiments, fournisseurs, creation }) {
     // TPS et TVQ comprises (facultatif : assurances, taxes n'en ont pas) — lib/taxesTravaux.js
     { nom: "tps", label: "dont TPS (facultatif)", type: "argent" },
     { nom: "tvq", label: "dont TVQ (facultatif)", type: "argent" },
-    ...(fournisseurs ? [{ nom: "fournisseurId", label: "Fournisseur (comptes à payer)", type: "choix", vide: "— selon « Payé à » —", options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) }] : []),
+    ...(fournisseurs ? [{ nom: "fournisseurId", label: "Fournisseur (comptes à payer)", type: "fournisseur", vide: "— selon « Payé à » —", options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) }] : []),
     { nom: "payeA", label: fournisseurs ? "Payé à (nouveau fournisseur)" : "Payé à" },
     { nom: "reference", label: "Référence (facture, chèque…)" },
     { nom: "description", label: "Description", pleineLargeur: true },

@@ -19,6 +19,7 @@ import { argent } from "@/lib/format";
 import { Section, Formulaire, BoutonTexte, valeursDe, useApi, Erreur, champStyle, aujourdhui } from "@/app/copropriete/ui";
 
 import { taxesIncluses } from "@/lib/taxesTravaux";
+import ChoixFournisseur from "@/app/components/ChoixFournisseur";
 
 const TAXES_QC = 0.14975; // TPS 5 % + TVQ 9,975 %
 const dateLisible = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(d));
@@ -185,10 +186,7 @@ function FormulaireFacture({ base, e, fournisseurs, postes, poste, compta, modes
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
         {fournisseurs && (
           <label><span style={etiquette}>Fournisseur</span>
-            <select value={v.fournisseurId} onChange={maj("fournisseurId")} required={compta} style={petit}>
-              <option value="">—</option>
-              {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
-            </select>
+            <ChoixFournisseur valeur={v.fournisseurId} onChange={(id) => setV((o) => ({ ...o, fournisseurId: id }))} options={fournisseurs.map((f) => ({ code: f.id, label: f.nom }))} required={compta} style={petit} />
           </label>
         )}
         <label><span style={etiquette}>N° de facture</span><input value={v.numeroFacture} onChange={maj("numeroFacture")} required style={petit} autoFocus /></label>

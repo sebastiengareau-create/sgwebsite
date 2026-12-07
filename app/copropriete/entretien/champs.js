@@ -29,7 +29,7 @@ export function champsDemande({ unites, batiments, coproprietaires }) {
 export function champsTravail({ unites, batiments, fournisseurs }) {
   return [
     { nom: "titre", label: "Travaux à faire", pleineLargeur: true },
-    { nom: "fournisseurId", label: "Fournisseur", type: "choix", vide: "— à choisir —", options: options(fournisseurs) },
+    { nom: "fournisseurId", label: "Fournisseur", type: "fournisseur", vide: "— à choisir —", options: options(fournisseurs) },
     { nom: "priorite", label: "Priorité", type: "choix", options: PRIORITES, defaut: "NORMALE" },
     { nom: "categorie", label: "Catégorie", type: "choix", vide: "—", options: CATEGORIES_TRAVAUX },
     { nom: "datePrevue", label: "Date prévue", type: "date" },
@@ -59,7 +59,7 @@ export function champsEntretien({ batiments, fournisseurs }) {
     { nom: "frequenceMois", label: "Aux combien de mois", type: "nombre", defaut: "12" },
     { nom: "prochaineDate", label: "Prochaine date", type: "date" },
     { nom: "derniereDate", label: "Dernière fois", type: "date" },
-    { nom: "fournisseurId", label: "Fournisseur habituel", type: "choix", vide: "—", options: options(fournisseurs) },
+    { nom: "fournisseurId", label: "Fournisseur habituel", type: "fournisseur", vide: "—", options: options(fournisseurs) },
     { nom: "coutEstime", label: "Coût estimé ($)", type: "argent" },
     ...(batiments.length > 0 ? [{ nom: "batimentId", label: "Bâtiment", type: "choix", vide: "—", options: options(batiments) }] : []),
     { nom: "emplacement", label: "Endroit" },
