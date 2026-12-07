@@ -7,6 +7,7 @@ import {
   PRIORITES, STATUTS_DEMANDE, STATUTS_TRAVAIL, CATEGORIES_DOCUMENTS, TYPES_ENTRETIEN,
 } from "@/lib/coproprieteCalculs";
 import { CONSEILS_MOIS_COPRO, ETATS_UNITE, etatUnite, batimentsPourRue } from "@/lib/coproprieteVisuel";
+import { STATUTS_ASSEMBLEE, dateAssemblee } from "@/lib/assembleesCalculs";
 import { TEINTES, Icone, TitrePanneau, stylePanneau } from "../components/StyleSection";
 import ListeAFaire from "../components/ListeAFaire";
 import TuileVive from "../components/TuileVive";
@@ -20,7 +21,7 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, cotisationsCeMois = [], periode, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {}, auto = null }) {
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, cotisationsCeMois = [], periode, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {}, auto = null, assemblees = [] }) {
   // Comptes des unités (etatCompteUnite) : même solde et même retard que
   // Charges → Comptes à recevoir
   const aRecevoir = Object.entries(comptes).filter(([, c]) => c.solde > 0.005).map(([uniteId, c]) => ({ uniteId, ...c }));
@@ -74,6 +75,8 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
       demandes: demandes.map((d) => ({ ...d, lieu: d.uniteId ? nomUniteDe(d.uniteId) : d.emplacement || "Parties communes" })),
       entretiens,
     }),
+    // Assemblées : ordre du jour, avis de convocation, procès-verbal (lib/assembleesCalculs.js)
+    ...assemblees.flatMap((a) => a.aFaire.map((x) => ({ cle: `assemblee:${a.id}:${x.cle}`, niveau: x.niveau, href: `/copropriete/assemblees/${a.id}`, quoi: x.quoi, lieu: a.titre, detail: x.detail }))),
   ].sort((a, b) => a.niveau - b.niveau);
 
   return (
@@ -117,7 +120,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
           </ol>
         </Panneau>
       ) : (
-        <ListeAFaire items={aFaire} sujets="cotisations, budget, demandes, entretien, rappels" couleurLien="var(--accent)" />
+        <ListeAFaire items={aFaire} sujets="cotisations, budget, demandes, entretien, assemblées, rappels" couleurLien="var(--accent)" />
       )}
 
       {/* Deux colonnes au bureau (les panneaux se répartissent d'eux-mêmes), une au téléphone */}
@@ -211,6 +214,8 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
           ) : <Vide>Aucun budget en vigueur.</Vide>}
         </Panneau>
 
+        {unites.length > 0 && <ProchaineAssemblee a={assemblees[0]} autres={assemblees.length - 1} />}
+
         <Panneau icone="document" teinte={TEINTES.neutre} titre="Derniers documents" sousTitre="Déposés au dossier du syndicat" droite={<LienPanneau href="/copropriete/documents">Tous</LienPanneau>}>
           {documents.length === 0 ? <Vide>Aucun document déposé.</Vide> : documents.map((d) => (
             <a key={d.id} href={`/api/copropriete/documents/${d.id}`} target="_blank" rel="noreferrer" style={ligneLien}>
@@ -243,6 +248,39 @@ function Panneau({ icone, teinte, titre, sousTitre, droite, children }) {
 }
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(d));
+
+// Prochaine assemblée des copropriétaires (Copropriété → Assemblées)
+function ProchaineAssemblee({ a, autres }) {
+  if (!a) {
+    return (
+      <Panneau icone="urne" teinte={TEINTE_COPRO} titre="Assemblées" sousTitre="Aucune assemblée prévue" droite={<LienPanneau href="/copropriete/assemblees">Préparer</LienPanneau>}>
+        <Vide>L'assemblée annuelle des copropriétaires se tient dans les six mois qui suivent la fin de l'exercice financier.</Vide>
+      </Panneau>
+    );
+  }
+  const statut = trouver(STATUTS_ASSEMBLEE, a.statut);
+  const quand = a.reste === 0 ? "aujourd'hui" : a.reste > 0 ? `dans ${a.reste} jour${s(a.reste)}` : `il y a ${-a.reste} jour${s(-a.reste)}`;
+  return (
+    <Panneau
+      icone="urne" teinte={TEINTE_COPRO} titre="Prochaine assemblée" sousTitre={`${majuscule(dateAssemblee(a))} · ${quand}`}
+      droite={<LienPanneau href="/copropriete/assemblees">{autres > 0 ? `+${autres} autre${s(autres)}` : "Toutes"}</LienPanneau>}
+    >
+      <Link href={`/copropriete/assemblees/${a.id}`} style={{ ...ligneLien, borderTop: "none", paddingTop: 2 }}>
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ fontWeight: 700 }}>{a.titre}</span>
+          <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{[a.lieu, a.batiment?.nom, `${a.nbPoints} point${s(a.nbPoints)} à l'ordre du jour`].filter(Boolean).join(" · ")}</span>
+        </span>
+        {statut && <PastilleCode liste={STATUTS_ASSEMBLEE} code={a.statut} />}
+      </Link>
+      {a.aFaire.map((x) => (
+        <div key={x.cle} style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 12.5, padding: "3px 2px" }}>
+          <span style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: x.niveau === 0 ? "var(--danger)" : x.niveau === 1 ? "var(--avertissement)" : "var(--bleu)" }} />
+          <span><strong>{x.quoi}</strong> <span style={{ color: "var(--text-muted)" }}>— {x.detail}</span></span>
+        </div>
+      ))}
+    </Panneau>
+  );
+}
 
 // État des automatisations (lib/coproprieteAuto.js)
 function Automatisations({ auto }) {

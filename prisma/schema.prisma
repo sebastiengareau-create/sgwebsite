@@ -2151,6 +2151,7 @@ model BatimentCopro {
   budgets           BudgetCopro[]
   depenses          DepenseCopro[]
   mouvementsFonds   MouvementFondsCopro[]
+  assemblees        AssembleeCopro[]
   photo             PhotoBatiment? // photo du bâtiment (lib/photoBatiment.js)
   creeLe            DateTime         @default(now())
 }
@@ -2334,6 +2335,54 @@ model MouvementFondsCopro {
   creeLe      DateTime       @default(now())
 
   @@index([batimentId, fonds, date])
+}
+
+// Assemblée des copropriétaires (lib/assemblees.js, calculs dans
+// lib/assembleesCalculs.js) : ordre du jour, avis de convocation, registre
+// des présences et des procurations, quorum et votes selon les quotes-parts,
+// procès-verbal. Toute la copropriété, ou un bâtiment.
+model AssembleeCopro {
+  id           String                @id @default(cuid())
+  titre        String
+  type         String                @default("ANNUELLE") // "ANNUELLE" | "EXTRAORDINAIRE"
+  date         DateTime // le jour (midi UTC)
+  heure        String? // « 19:00 », heure du Québec
+  lieu         String?
+  batimentId   String? // null : toute la copropriété
+  batiment     BatimentCopro?        @relation(fields: [batimentId], references: [id], onDelete: SetNull)
+  statut       String                @default("PREPARATION") // "PREPARATION" | "CONVOQUEE" | "TENUE" | "ANNULEE"
+  convoqueeLe  DateTime?
+  convoqueeA   String? // à qui l'avis est parti (résumé)
+  // Registre : { [uniteId]: { presence: "PRESENT" | "PROCURATION" | "ABSENT", mandataire?, voteRetabli? }
+  presences    Json?
+  president    String? // président et secrétaire d'assemblée
+  secretaire   String?
+  ouverteA     String? // « 19:05 »
+  leveeA       String?
+  notes        String? // notes du procès-verbal
+  pvDocumentId String? // procès-verbal rangé dans les documents (DocumentCopro)
+  creePar      String?
+  creeLe       DateTime              @default(now())
+  points       PointAssembleeCopro[]
+
+  @@index([date])
+}
+
+// Point de l'ordre du jour : d'information, ou à voter selon une majorité
+// (MAJORITES, lib/assembleesCalculs.js)
+model PointAssembleeCopro {
+  id          String         @id @default(cuid())
+  assembleeId String
+  assemblee   AssembleeCopro @relation(fields: [assembleeId], references: [id], onDelete: Cascade)
+  ordre       Int            @default(0)
+  titre       String
+  description String? // proposition soumise au vote, ou présentation
+  vote        Boolean        @default(false)
+  majorite    String         @default("SIMPLE")
+  votes       Json? // { [uniteId]: "POUR" | "CONTRE" | "ABSTENTION" }
+  decision    String? // texte au procès-verbal (résolution, discussion)
+
+  @@index([assembleeId, ordre])
 }
 
 // Ce qui est facturé à une unité : cotisation mensuelle, cotisation

@@ -281,7 +281,43 @@ on décide quand et à qui une modification s'applique.
   par retard, un avis envoyé à la main compte), et avis aux gestionnaires
   dans la cloche (type `COPRO_A_SURVEILLER`, actif par défaut : unité en
   retard de plus de 30 jours, budget à adopter, entretien en retard ou
-  dans 14 jours — chaque situation une seule fois),
+  dans 14 jours, avis de convocation d'une assemblée à envoyer ou en
+  retard, procès-verbal à ranger — chaque situation une seule fois),
+  **assemblées des copropriétaires** (`/copropriete/assemblees`,
+  `lib/assemblees.js`, calculs dans `lib/assembleesCalculs.js` vérifiés par
+  `npm run test:copropriete`, tables `AssembleeCopro` et
+  `PointAssembleeCopro`) : annuelle ou extraordinaire, de toute la
+  copropriété ou d'un bâtiment ; liste des prochaines puis des passées
+  (feuillet de la date, statut, compte à rebours, « À faire ») ; la fiche
+  va en quatre étapes qui servent d'onglets — **ordre du jour** (celui
+  d'une assemblée annuelle ou extraordinaire préparé d'office, points à
+  ajouter, modifier, monter ou descendre ; point soumis au vote avec sa
+  majorité, `MAJORITES` : majorité simple des présents ou représentés —
+  art. 1096 —, trois quarts des présents ou représentés — art. 1097 —,
+  trois quarts des copropriétaires et 90 % des voix de tous — art. 1098 —,
+  majorité des voix de tous), **avis de convocation** en PDF avec l'ordre
+  du jour et une page de procuration (`convocationAssembleePdf`,
+  `lib/pdfCopro.js`), fenêtre d'envoi au délai usuel de 10 à 30 jours
+  (`fenetreConvocation`, à vérifier dans la déclaration), envoyé par
+  courriel une fois à chaque copropriétaire convoqué ou noté « remis en
+  main propre ou par la poste », rangé dans les documents (Avis et
+  communications, visible au portail) ; documents à joindre à l'assemblée
+  annuelle rappelés ; **présences et votes** le jour venu — registre
+  (présent, procuration et son mandataire, absent), voix selon les
+  quotes-parts rapportées aux unités convoquées (`voixDesUnites` : deux
+  bâtiments à 100 % pèsent chacun selon leurs quotes-parts sur le total),
+  jauge du quorum (majorité des voix présentes ou représentées), retard de
+  plus de trois mois qui retire le droit de vote (art. 1094, `electeurs`,
+  à rétablir d'un clic s'il a payé), votes par unité ou « Tous pour »,
+  résultat en direct selon la majorité du point (`resultatVote`, un
+  copropriétaire de plusieurs unités compté une fois en nombre), résolution
+  au procès-verbal ; **procès-verbal** (président, secrétaire, ouverture,
+  levée, notes) en PDF avec délibérations, résultats et registre des
+  présences (`procesVerbalAssembleePdf`), rangé dans les documents
+  (Procès-verbaux des assemblées, visible au portail) — l'assemblée est
+  alors « Tenue » et le retard de chacun figé au jour de l'assemblée
+  (`presences[uniteId].compte`) ; prochaine assemblée et « À faire » au
+  tableau de bord (`assembleesOuvertes`),
   **dépenses du syndicat** (Charges → Dépenses, `DepensesCopro.js`,
   `DepenseCopro`, `/api/copropriete/depenses`) : assurances, électricité,
   déneigement, ménage, gestion… au poste (`POSTES_COPRO`) et au bâtiment
@@ -331,10 +367,11 @@ on décide quand et à qui une modification s'applique.
   rappels des mémos, quotes-parts à corriger, budget à adopter, cotisations
   du mois à générer, unités en retard — urgentes passé 30 jours —, unités
   sans propriétaire, demandes urgentes ou nouvelles, entretiens en retard
-  ou dans 14 jours), puis les panneaux en **deux colonnes au bureau**
+  ou dans 14 jours, ordre du jour, avis de convocation et procès-verbal
+  des assemblées), puis les panneaux en **deux colonnes au bureau**
   (`.colonnes-tableau`) : comptes à recevoir, demandes, travaux, entretiens,
-  bâtiments en lignes compactes (une case par unité), budget, documents,
-  automatisations ; cartes des bâtiments (photo, vue de la rue ou façade
+  bâtiments en lignes compactes (une case par unité), budget, prochaine
+  assemblée, documents, automatisations ; cartes des bâtiments (photo, vue de la rue ou façade
   illustrée) dans Unités → Bâtiments ; **menu** de la Copropriété en
   icônes sur tuile, libellé dessous (`LIENS_COPRO`, `app/copropriete/ui.js`)
   et choix du troisième niveau en pastilles avec leur nombre

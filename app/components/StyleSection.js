@@ -6,6 +6,8 @@ import Link from "next/link";
 // Icônes au trait (style uniforme), dessinées en ligne pour éviter toute dépendance.
 const ICONES = {
   echange: <><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></>,
+  // Urne : bulletin coché qui entre dans la boîte (assemblées, votes)
+  urne: <><path d="M8 12V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7" /><path d="m10 8 1.5 1.5L14 7" /><rect x="3.5" y="12" width="17" height="8.5" rx="1.5" /><path d="M7.5 16.5h9" /></>,
   liste: <><path d="m3 7 2 2 4-4" /><path d="m3 17 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></>,
   crayon: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
   livre: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></>,

@@ -30,6 +30,7 @@ export const LIENS_COPRO = [
   { href: "/copropriete/coproprietaires", label: "Copropriétaires", icone: "utilisateurs" },
   { href: "/copropriete/finances", label: "Charges", icone: "banque" },
   { href: "/copropriete/entretien", label: "Entretien", icone: "outils" },
+  { href: "/copropriete/assemblees", label: "Assemblées", icone: "urne" },
   { href: "/copropriete/documents", label: "Documents", icone: "document" },
   { href: "/copropriete/memos", label: "Mémos", icone: "bulle" },
 ];

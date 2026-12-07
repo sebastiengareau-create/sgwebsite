@@ -4,7 +4,8 @@
 // en immeubles (lib/coproprieteVisuel.js), unité nommée avec son bâtiment
 // quote-part détenue par bâtiment, liste « À faire » du tableau de bord,
 // charges en retard de l'avis de retard et relevé de compte
-// (lib/coproprieteCalculs.js).
+// (lib/coproprieteCalculs.js), voix, quorum et majorités des assemblées
+// (lib/assembleesCalculs.js).
 //
 //   node scripts/tester-copropriete.mjs
 //
@@ -23,6 +24,8 @@ const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
 const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro, chargesEnRetard, releveDepuis } = await import("../lib/coproprieteCalculs.js");
+
+const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat } = await import("../lib/assembleesCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -354,6 +357,84 @@ test("Avis de retard : les charges échues impayées, les plus anciennes payées
   assert.equal(reporte, -150, "octobre payé, 150 $ d'avance");
   assert.equal(depuisNov.length, 3);
   assert.equal(depuisNov[depuisNov.length - 1].solde, 1200);
+});
+
+test("Assemblée : voix selon les quotes-parts, privés de vote, quorum", () => {
+  // Deux bâtiments à 100 % chacun : chaque quote-part rapportée au total (200)
+  const deux = voixDesUnites([{ id: "a", quotePart: 60 }, { id: "b", quotePart: 40 }, { id: "c", quotePart: 100 }]);
+  assert.deepEqual(deux, { a: 30, b: 20, c: 50 });
+  // Un immeuble seul garde ses quotes-parts
+  assert.deepEqual(voixDesUnites([{ id: "a", quotePart: 25 }, { id: "b", quotePart: 75 }]), { a: 25, b: 75 });
+
+  const unites = [
+    { id: "u1", numero: "101", quotePart: 30, proprietaires: [{ id: "p1" }] },
+    { id: "u2", numero: "102", quotePart: 25, proprietaires: [{ id: "p2" }] },
+    { id: "u3", numero: "103", quotePart: 25, proprietaires: [{ id: "p1" }] }, // même propriétaire que 101
+    { id: "u4", numero: "104", quotePart: 20, proprietaires: [{ id: "p3" }] },
+  ];
+  const comptes = { u2: { enRetard: 1500, joursRetard: 120 }, u4: { enRetard: 300, joursRetard: 20 } };
+  const presences = { u1: { presence: "PRESENT" }, u2: { presence: "PROCURATION", mandataire: "M. Roy" }, u4: { presence: "PRESENT" } };
+  const liste = electeurs(unites, presences, comptes);
+  assert.equal(liste.find((e) => e.uniteId === "u2").prive, true, "plus de trois mois de retard : privé de vote");
+  assert.equal(liste.find((e) => e.uniteId === "u4").prive, false, "20 jours de retard : vote");
+  assert.equal(liste.find((e) => e.uniteId === "u2").mandataire, "M. Roy");
+  // Présents qui votent : 101 (30) + 104 (20) = 50 : pas la majorité
+  let q = quorum(liste);
+  assert.equal(q.voixPresentes, 50);
+  assert.equal(q.atteint, false, "50 % n'est pas la majorité");
+  assert.equal(q.prives, 1);
+  // Retard payé à l'ouverture : le vote est rétabli → 75 %
+  q = quorum(electeurs(unites, { ...presences, u2: { ...presences.u2, voteRetabli: true } }, comptes));
+  assert.equal(q.voixPresentes, 75);
+  assert.equal(q.atteint, true);
+});
+
+test("Assemblée : résultat d'un vote selon sa majorité", () => {
+  const unites = [
+    { id: "u1", numero: "101", quotePart: 30, proprietaires: [{ id: "p1" }] },
+    { id: "u2", numero: "102", quotePart: 25, proprietaires: [{ id: "p2" }] },
+    { id: "u3", numero: "103", quotePart: 25, proprietaires: [{ id: "p3" }] },
+    { id: "u4", numero: "104", quotePart: 20, proprietaires: [{ id: "p4" }] },
+  ];
+  const tousPresents = Object.fromEntries(unites.map((u) => [u.id, { presence: "PRESENT" }]));
+  const liste = electeurs(unites, { ...tousPresents, u4: { presence: "ABSENT" } }, {});
+  // Présents : 80 voix. Pour 55 (101 + 102), contre 25
+  const votes = { u1: "POUR", u2: "POUR", u3: "CONTRE" };
+  const simple = resultatVote({ majorite: "SIMPLE", votes }, liste);
+  assert.equal(simple.base, 80);
+  assert.equal(simple.adopte, true, "55 sur 80 : majorité des présents");
+  assert.equal(resultatVote({ majorite: "ART_1097", votes }, liste).adopte, false, "68,75 % < 75 %");
+  assert.equal(resultatVote({ majorite: "TOUS", votes }, liste).adopte, true, "55 sur 100 : majorité de tous");
+  // Abstention : compte dans la base des présents (n'aide pas la majorité)
+  const avecAbst = resultatVote({ majorite: "SIMPLE", votes: { u1: "POUR", u2: "ABSTENTION", u3: "CONTRE" } }, liste);
+  assert.equal(avecAbst.adopte, false, "30 pour sur 80 présents");
+  assert.equal(avecAbst.abstention, 25);
+  // Le procès-verbal donne les parts des voix de la base (ici les 80 présents)
+  assert.match(phraseResultat(avecAbst), /^Rejetée — pour 37,5 %, contre 31,25 %, abstention 31,25 % des voix des présents ou représentés/);
+  // Égalité : pas une majorité
+  const egal = electeurs([{ id: "a", quotePart: 50, proprietaires: [{ id: "x" }] }, { id: "b", quotePart: 50, proprietaires: [{ id: "y" }] }], { a: { presence: "PRESENT" }, b: { presence: "PRESENT" } });
+  assert.equal(resultatVote({ majorite: "SIMPLE", votes: { a: "POUR", b: "CONTRE" } }, egal).adopte, false);
+  // Art. 1098 : 90 % des voix de tous ET trois quarts des copropriétaires
+  const tous = electeurs(unites, tousPresents, {});
+  assert.equal(resultatVote({ majorite: "ART_1098", votes: { u1: "POUR", u2: "POUR", u3: "POUR", u4: "CONTRE" } }, tous).adopte, false, "80 % des voix");
+  const r = resultatVote({ majorite: "ART_1098", votes: { u1: "POUR", u2: "POUR", u3: "POUR", u4: "POUR" } }, tous);
+  assert.equal(r.adopte, true);
+  assert.equal(r.nombrePour, 4);
+  assert.match(phraseResultat(r), /^Adoptée — pour 100 %/);
+  // Un votant sans vote inscrit est compté à part
+  assert.equal(resultatVote({ majorite: "SIMPLE", votes: { u1: "POUR" } }, liste).sansVote, 50);
+});
+
+test("Assemblée : fenêtre de l'avis de convocation et liste À faire", () => {
+  const le = new Date("2027-03-01T15:00:00Z");
+  const a = (jour, statut = "PREPARATION") => ({ date: `${jour}T12:00:00Z`, statut });
+  assert.equal(fenetreConvocation(a("2027-04-15"), le).etat, "TROP_TOT", "45 jours avant");
+  assert.equal(fenetreConvocation(a("2027-03-20"), le).etat, "OUVERTE", "19 jours avant");
+  assert.equal(fenetreConvocation(a("2027-03-06"), le).etat, "EN_RETARD", "5 jours avant");
+  assert.equal(aFaireAssemblee(a("2027-03-06"), { nbPoints: 5, maintenant: le })[0].niveau, 0);
+  assert.equal(aFaireAssemblee(a("2027-03-20"), { nbPoints: 5, maintenant: le })[0].quoi, "Avis de convocation à envoyer");
+  assert.equal(aFaireAssemblee(a("2027-02-20", "CONVOQUEE"), { nbPoints: 5, maintenant: le })[0].cle, "pv");
+  assert.deepEqual(aFaireAssemblee(a("2027-02-20", "TENUE"), { maintenant: le }), []);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
