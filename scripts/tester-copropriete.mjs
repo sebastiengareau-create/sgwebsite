@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFondsPrevoyance } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -186,7 +186,7 @@ test("Dépenses de l'exercice comparées au budget", () => {
   assert.deepEqual(usageBudget(100, 0), { pourcent: null, etat: null });
 });
 
-test("Solde accumulé du fonds de prévoyance", () => {
+test("Solde accumulé des fonds de prévoyance et d'autoassurance", () => {
   const jour = (x) => new Date(`${x}T12:00:00Z`);
   // Budget : 10 000 $ de charges courantes, 1 000 $ au fonds de prévoyance → 1/11 de chaque cotisation
   const budgets = [{ batimentId: "B1", annee: 2026, moisDebut: 1, chargesCourantes: 10000, fondsPrevoyance: 1000, fondsAutoAssurance: 0 }];
@@ -204,7 +204,7 @@ test("Solde accumulé du fonds de prévoyance", () => {
   ];
   const depenses = [{ batimentId: "B1", date: jour("2026-03-10"), poste: "PREVOYANCE", montant: 2000 }, { batimentId: "B1", date: jour("2026-03-10"), poste: "ENERGIE", montant: 400 }];
   const travaux = [{ batimentId: "B1", date: jour("2026-02-05"), categorie: "TOITURE", fondsPrevoyance: true, coutReel: 5000 }];
-  const f = soldeFondsPrevoyance({ budgets, cotisations, mouvements, depenses, travaux, seul: true, jusqua: "2026-04" });
+  const f = soldeFonds({ budgets, cotisations, mouvements, depenses, travaux, seul: true, jusqua: "2026-04" });
   assert.equal(f.depart.montant, 50000);
   assert.equal(f.contributions, 300, "3 × 100 $");
   assert.equal(f.autres, 120);
@@ -220,11 +220,34 @@ test("Solde accumulé du fonds de prévoyance", () => {
     mouvements: [{ id: "x", batimentId: "B1", type: "SOLDE_DEPART", date: jour("2025-12-31"), montant: 1000 }],
     seul: false, jusqua: "2026-01",
   };
-  assert.equal(soldeFondsPrevoyance({ ...deux, batimentId: "B1" }).solde, 1100);
-  const b2 = soldeFondsPrevoyance({ ...deux, batimentId: "B2" });
+  assert.equal(soldeFonds({ ...deux, batimentId: "B1" }).solde, 1100);
+  const b2 = soldeFonds({ ...deux, batimentId: "B2" });
   assert.equal(b2.solde, 100, "1/5 de 500 $");
   assert.deepEqual(b2.sansDepart, ["B2"], "pas encore de solde de départ");
-  assert.equal(soldeFondsPrevoyance(deux).solde, 1200);
+  assert.equal(soldeFonds(deux).solde, 1200);
+
+  // Fonds d'autoassurance : sa part des cotisations, ses mouvements, son poste
+  const auto = {
+    budgets: [{ batimentId: null, annee: 2026, moisDebut: 1, chargesCourantes: 8000, fondsPrevoyance: 1000, fondsAutoAssurance: 1000 }],
+    cotisations: [{ batimentId: null, periode: "2026-01", montant: 1000 }],
+    mouvements: [
+      { id: "p", type: "SOLDE_DEPART", date: jour("2025-12-31"), montant: 40000 }, // sans fonds : prévoyance (anciens mouvements)
+      { id: "a", fonds: "AUTOASSURANCE", type: "SOLDE_DEPART", date: jour("2025-12-31"), montant: 15000 },
+    ],
+    depenses: [{ batimentId: null, date: jour("2026-01-20"), poste: "AUTOASSURANCE", montant: 5000 }, { batimentId: null, date: jour("2026-01-20"), poste: "PREVOYANCE", montant: 700 }],
+    travaux: [{ batimentId: null, date: jour("2026-01-25"), poste: "AUTOASSURANCE", coutReel: 1000 }],
+    jusqua: "2026-01",
+  };
+  const fa = soldeFonds({ ...auto, fonds: "AUTOASSURANCE" });
+  assert.equal(fa.depart.montant, 15000);
+  assert.equal(fa.contributions, 100, "1/10 de 1 000 $");
+  assert.equal(fa.retraits, 6000, "franchise + bon au poste de l'autoassurance");
+  assert.equal(fa.solde, 9100);
+  assert.equal(soldeFonds({ ...auto, fonds: "PREVOYANCE" }).solde, 40000 + 100 - 700, "la prévoyance ne voit pas l'autoassurance");
+  const bilan = bilanExercice({ budgets: auto.budgets, depenses: auto.depenses, travaux: auto.travaux, annee: 2026 });
+  assert.equal(bilan.autoAssurance, 6000);
+  assert.equal(bilan.prevoyance, 700);
+  assert.equal(bilan.courantes, 0, "rien aux charges courantes");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

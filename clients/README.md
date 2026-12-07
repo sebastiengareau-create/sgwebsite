@@ -261,24 +261,29 @@ on décide quand et à qui une modification s'applique.
   **budget et réel** (`bilanExercice`, `usageBudget`,
   `lib/coproprieteCalculs.js`, vérifié par `npm run test:copropriete`) —
   charges courantes contre le budget (ambre dès 90 %, rouge au-delà de
-  100 %), travaux du fonds de prévoyance contre sa contribution —, par
+  100 %), dépenses du fonds de prévoyance et du fonds d'autoassurance
+  contre leur contribution —, par
   poste (un clic filtre la liste), liste et CSV ; reliée à la comptabilité,
   chaque dépense va aux comptes à payer (`Depense.origine`
   `COPRO_DEPENSE`, « déjà payée » à la saisie au besoin, modifiée
   seulement dans la Copropriété) ; dépenses de l'exercice dans la
   copropriété de démonstration,
-  **solde du fonds de prévoyance** (Charges → Fonds de prévoyance,
-  `FondsPrevoyance.js`, `soldeFondsPrevoyance`, vérifié par
-  `npm run test:copropriete`) : un fonds par bâtiment qui a son budget, ou
-  toute la copropriété ; part du dernier **solde de départ** inscrit (états
-  financiers audités, étude du fonds — `MouvementFondsCopro`,
-  `/api/copropriete/fonds`), + la part du fonds dans les cotisations
+  **solde des deux fonds du syndicat** — prévoyance et autoassurance
+  (`FONDS_COPRO`) — (Charges → Fonds, `FondsCopro.js`, `soldeFonds`,
+  vérifié par `npm run test:copropriete`) : une carte par fonds, un clic
+  le choisit ; un fonds par bâtiment qui a son budget, ou toute la
+  copropriété ; chacun part de son dernier **solde de départ** inscrit
+  (états financiers audités, étude du fonds — `MouvementFondsCopro`,
+  colonne `fonds`, `/api/copropriete/fonds`), + sa part des cotisations
   facturées selon le budget de l'exercice (`partsCotisation`, comme les
   livres), + intérêts, cotisation spéciale versée au fonds et ajustements
-  inscrits, − dépenses au poste du fonds et bons « payé par le fonds de
-  prévoyance » ; solde du mois en courbe (en tableau au besoin) et journal
-  avec le solde après chaque ligne ; suivi seulement, rien de plus aux
-  livres ; solde de départ et intérêts dans la démonstration,
+  inscrits, − dépenses et bons à son poste (« Travaux du fonds de
+  prévoyance » et bons « payé par le fonds de prévoyance » ; « Payé par le
+  fonds d'autoassurance (franchises) ») ; solde du mois en courbe (en
+  tableau au besoin) et journal avec le solde après chaque ligne ; suivi
+  seulement, rien de plus aux livres ; les deux fonds ont aussi leur jauge
+  dans Dépenses ; soldes de départ, intérêts et une franchise dans la
+  démonstration,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance »), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de

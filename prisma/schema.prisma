@@ -2312,15 +2312,17 @@ model DepenseCopro {
   @@index([batimentId])
 }
 
-// Mouvement du fonds de prévoyance inscrit à la main (Charges → Prévoyance) :
+// Mouvement d'un fonds du syndicat — prévoyance ou autoassurance — inscrit à
+// la main (Charges → Fonds) :
 // solde de départ (le suivi repart du plus récent), intérêts, cotisation
 // spéciale versée au fonds, ajustement. Les contributions des cotisations et
-// les travaux payés par le fonds se calculent seuls (soldeFondsPrevoyance,
+// les travaux payés par le fonds se calculent seuls (soldeFonds,
 // lib/coproprieteCalculs.js). Sans bâtiment : le fonds de la copropriété entière
 model MouvementFondsCopro {
   id          String         @id @default(cuid())
   batimentId  String?
   batiment    BatimentCopro? @relation(fields: [batimentId], references: [id], onDelete: Cascade)
+  fonds       String         @default("PREVOYANCE") // "PREVOYANCE" | "AUTOASSURANCE" (FONDS_COPRO)
   date        DateTime
   type        String // voir TYPES_MOUVEMENT_FONDS
   montant     Float // solde (départ) ou montant ajouté, négatif pour un ajustement à la baisse
@@ -2328,7 +2330,7 @@ model MouvementFondsCopro {
   creePar     String?
   creeLe      DateTime       @default(now())
 
-  @@index([batimentId, date])
+  @@index([batimentId, fonds, date])
 }
 
 // Ce qui est facturé à une unité : cotisation mensuelle, cotisation

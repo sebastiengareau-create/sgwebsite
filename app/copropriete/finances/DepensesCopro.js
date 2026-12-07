@@ -8,7 +8,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BoutonPlein } from "../../components/StyleSection";
-import { argent, libelle, dateLisible, dateCourte, POSTES_COPRO, posteTravail, bilanExercice, usageBudget, seulGroupe } from "@/lib/coproprieteCalculs";
+import { argent, libelle, dateLisible, dateCourte, POSTES_COPRO, posteTravail, bilanExercice, usageBudget, seulGroupe, soldeFonds, FONDS_COPRO } from "@/lib/coproprieteCalculs";
 import { Section, Formulaire, BoutonTexte, BoutonSupprimer, Vide, valeursDe, aujourdhui, champStyle, Statistique } from "../ui";
 
 const STATUT_FACTURE = { IMPAYEE: { texte: "À payer", couleur: "var(--danger)" }, PAYEE: { texte: "Payée", couleur: "var(--success)" } };
@@ -32,15 +32,17 @@ function champsDepense({ batiments, fournisseurs, creation }) {
 }
 
 // Jauge dépensé / budget
-function Jauge({ titre, depense, budget, note }) {
+// couleurFixe : un fonds (il peut payer plus que la contribution de l'année,
+// à même son solde accumulé) — pas de vert, ambre ni rouge
+function Jauge({ titre, depense, budget, note, couleurFixe }) {
   const u = usageBudget(depense, budget);
-  const couleur = COULEUR_USAGE[u.etat] || "var(--accent)";
+  const couleur = couleurFixe || COULEUR_USAGE[u.etat] || "var(--accent)";
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13.5, flexWrap: "wrap" }}>
         <strong>{titre}</strong>
         <span style={{ whiteSpace: "nowrap" }}>
-          <strong style={{ color: u.etat === "DEPASSE" ? "var(--danger)" : undefined }}>{argent(depense)}</strong>
+          <strong style={{ color: u.etat === "DEPASSE" && !couleurFixe ? "var(--danger)" : undefined }}>{argent(depense)}</strong>
           <span style={{ color: "var(--text-muted)" }}> {budget > 0 ? `sur ${argent(budget)} · ${String(u.pourcent).replace(".", ",")} %` : "· aucun budget"}</span>
         </span>
       </div>
@@ -52,7 +54,7 @@ function Jauge({ titre, depense, budget, note }) {
   );
 }
 
-export default function DepensesCopro({ budgets, unites, batiments, depenses, travaux, fournisseurs, statuts = {}, statutsTravaux = {} }) {
+export default function DepensesCopro({ budgets, unites, batiments, depenses, travaux, fournisseurs, statuts = {}, statutsTravaux = {}, mouvementsFonds = [], cotisationsMois = [] }) {
   const courante = Number(aujourdhui().slice(0, 4));
   const annees = [...new Set([courante, ...budgets.map((b) => b.annee)])].filter((a) => a >= courante - 6 && a <= courante + 1).sort((a, b) => b - a);
   const [annee, setAnnee] = useState(courante);
@@ -68,6 +70,9 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
   const champsCreation = champsDepense({ batiments, fournisseurs, creation: true });
 
   const b = bilanExercice({ budgets, depenses, travaux, annee, batimentId: batimentId || null, seul });
+  // Solde accumulé de chaque fonds aujourd'hui (onglet Fonds)
+  const soldes = Object.fromEntries(FONDS_COPRO.map((x) => [x.code, soldeFonds({ fonds: x.code, budgets, cotisations: cotisationsMois, mouvements: mouvementsFonds, depenses, travaux, batimentId: batimentId || null, seul })]));
+  const noteFonds = (code, quoi) => `${quoi} dans l'exercice, par rapport à sa contribution. Solde accumulé du fonds aujourd'hui : ${soldes[code].sansDepart.length ? "solde de départ à inscrire (onglet Fonds)" : argent(soldes[code].solde)}.`;
   const lignes = [
     ...b.depenses.filter((d) => !poste || d.poste === poste).map((d) => ({ genre: "depense", date: d.date, d })),
     ...b.travaux.filter((t) => !poste || posteTravail(t) === poste).map((t) => ({ genre: "travail", date: t.date, t })),
@@ -117,13 +122,14 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 14 }}>
         <Statistique valeur={argent(b.total)} label={`Dépensé — exercice ${exercice}`} />
         <Statistique valeur={argent(b.courantes)} label="Charges courantes" teinte={COULEUR_USAGE[usageBudget(b.courantes, b.budget.charges).etat]} />
-        <Statistique valeur={argent(b.prevoyance)} label="Payé par le fonds de prévoyance" teinte="#5B8FD1" />
+        <Statistique valeur={argent(b.prevoyance + b.autoAssurance)} label="Payé par les fonds" note={b.autoAssurance ? `prévoyance ${argent(b.prevoyance)} · autoassurance ${argent(b.autoAssurance)}` : null} teinte="#5B8FD1" />
       </div>
 
       <Section titre={`Budget et réel — exercice ${exercice}`}>
         {!b.budget.existe && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 10px" }}>Aucun budget pour cet exercice{batimentId ? ` (${nomBatiment[batimentId]})` : ""} : ajoute-le dans l'onglet Budget pour suivre l'écart.</p>}
-        <Jauge titre="Charges courantes" depense={b.courantes} budget={b.budget.charges} note="Dépenses d'opération et bons de travail, hors fonds de prévoyance." />
-        <Jauge titre="Fonds de prévoyance" depense={b.prevoyance} budget={b.budget.prevoyance} note="Travaux payés par le fonds, comparés à la contribution de l'exercice. Le solde accumulé du fonds : onglet Fonds de prévoyance." />
+        <Jauge titre="Charges courantes" depense={b.courantes} budget={b.budget.charges} note="Dépenses d'opération et bons de travail, hors fonds de prévoyance et d'autoassurance." />
+        <Jauge titre="Fonds de prévoyance" depense={b.prevoyance} budget={b.budget.prevoyance} couleurFixe={FONDS_COPRO[0].couleur} note={noteFonds("PREVOYANCE", "Payé par le fonds")} />
+        <Jauge titre="Fonds d'autoassurance" depense={b.autoAssurance} budget={b.budget.autoAssurance} couleurFixe={FONDS_COPRO[1].couleur} note={noteFonds("AUTOASSURANCE", "Franchises payées par le fonds")} />
         {b.communes > 0 && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>Dépenses communes à toute la copropriété (sans bâtiment) : {argent(b.communes)} — dans « Toute la copropriété ».</p>}
       </Section>
 
@@ -141,7 +147,7 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
               <span style={{ fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0 }}>{argent(p.montant)} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>· {Math.round((p.montant / b.total) * 100)} %</span></span>
             </div>
             <div style={{ height: 6, borderRadius: 3, background: "var(--surface-alt)", marginTop: 4 }}>
-              <div style={{ height: 6, borderRadius: 3, width: `${(p.montant / max) * 100}%`, background: p.code === "PREVOYANCE" ? "#5B8FD1" : "var(--accent)" }} />
+              <div style={{ height: 6, borderRadius: 3, width: `${(p.montant / max) * 100}%`, background: p.code === "PREVOYANCE" ? "#5B8FD1" : p.code === "AUTOASSURANCE" ? "#7A55B8" : "var(--accent)" }} />
             </div>
           </div>
         ))}
