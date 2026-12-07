@@ -662,11 +662,13 @@ model PhotoPneus {
 model PaiementEnLigne {
   id                String    @id @default(cuid())
   sessionId         String    @unique // session Stripe Checkout (cs_…)
-  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON"
+  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON" | "COPRO_UNITE"
   factureId         String?
   soumissionId      String?
   bonId             String? // dépôt sur le bon (travaux approuvés d'une inspection)
   inspectionId      String?
+  uniteCoproId      String? // COPRO_UNITE : solde de l'unité payé au portail du copropriétaire
+  paiementCoproId   String? // paiement inscrit au compte de l'unité (PaiementCopro)
   montant           Float
   statut            String    @default("OUVERT") // "OUVERT" | "PAYE" | "A_TRAITER" | "EXPIRE"
   paymentIntentId   String?
@@ -680,6 +682,7 @@ model PaiementEnLigne {
   @@index([factureId])
   @@index([soumissionId])
   @@index([bonId])
+  @@index([uniteCoproId])
   @@index([statut])
 }
 

@@ -42,7 +42,7 @@ const ONGLETS = [
   { code: "DEMANDES", label: "Demandes" },
 ];
 
-export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], visuel }) {
+export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], visuel, paiementEnLigne = null, retourPaiement = null }) {
   const [onglet, setOnglet] = useState("ACCUEIL");
   const avis = documents.filter((d) => d.categorie === "AVIS").slice(0, 3);
   const soldeTotal = proprietes.reduce((t, p) => t + soldeUnite(p.unite), 0);
@@ -64,6 +64,15 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
           scene={rue.length > 0 && <RueIllustree immeubles={rue} infos={infos} moment={visuel.moment} saison={visuel.saison} hauteurMax={220} />}
         />
 
+        {retourPaiement === "reussi" && (
+          <BandeauPaiement couleur="var(--success)" titre="Paiement reçu — merci !">
+            Votre paiement est en cours de confirmation : il paraîtra à votre relevé de compte dans quelques instants, et votre reçu vous sera envoyé par courriel.
+          </BandeauPaiement>
+        )}
+        {retourPaiement === "annule" && (
+          <BandeauPaiement couleur="var(--text-muted)" titre="Paiement annulé">Rien n'a été débité. Vous pouvez réessayer quand vous voulez.</BandeauPaiement>
+        )}
+
         <div className="grille-trois" style={{ marginBottom: 20 }}>
           <CarteChiffre
             titre={soldeTotal < -0.005 ? "Crédit à votre compte" : "Solde dû"} montant={argent(Math.abs(soldeTotal))}
@@ -76,7 +85,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
         </div>
 
         <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} />}
+        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} paiementEnLigne={retourPaiement === "reussi" ? null : paiementEnLigne} />}
         {onglet === "DOCUMENTS" && <Documents documents={documents} jeton={jeton} />}
         {onglet === "DEMANDES" && <Demandes demandes={demandes} proprietes={proprietes} jeton={jeton} />}
         <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 12, color: "var(--text-muted)", textAlign: "center", margin: "24px 0 8px" }}>
@@ -86,7 +95,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
   );
 }
 
-function Accueil({ proprietes, avis, jeton, demandes, allerA }) {
+function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne }) {
   const ouvertes = demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte);
   return (
     <>
@@ -96,7 +105,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA }) {
         </Bloc>
       )}
       {proprietes.length === 0 && <Bloc icone="immeuble" teinte={TEINTES.bleu} titre="Mes unités"><Vide>Aucune unité n'est inscrite à votre nom en ce moment.</Vide></Bloc>}
-      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} />)}
+      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} paiementEnLigne={paiementEnLigne} />)}
       {ouvertes.length > 0 && (
         <Bloc
           icone="outils" teinte={TEINTES.ambre} titre="Demandes en cours"
@@ -114,7 +123,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA }) {
   );
 }
 
-function Unite({ p, jeton }) {
+function Unite({ p, jeton, paiementEnLigne }) {
   const [tout, setTout] = useState(false);
   const u = p.unite;
   const solde = soldeUnite(u);
@@ -129,6 +138,7 @@ function Unite({ p, jeton }) {
       icone="immeuble" teinte={TEINTES.bleu} titre={`Unité ${u.numero}`} sousTitre={[u.batiment?.nom, libelle(TYPES_UNITE, u.type)].filter(Boolean).join(" · ")}
       droite={<Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>}
     >
+      {paiementEnLigne && solde >= 0.5 && <PayerEnLigne jeton={jeton} unite={u} solde={solde} modeTest={paiementEnLigne.modeTest} />}
       <Ligne premiere label="Quote-part" valeur={<>{pourcent(u.quotePart)}{p.partDetenue < 100 && ` (vous en détenez ${pourcent(p.partDetenue, 2)})`}</>} />
       {u.batiment && <Ligne label="Bâtiment" valeur={u.batiment.nom} />}
       {u.espaces.map((e) => (
@@ -158,6 +168,46 @@ function Unite({ p, jeton }) {
         </>
       )}
     </Bloc>
+  );
+}
+
+// Retour de la page de paiement de Stripe
+function BandeauPaiement({ couleur, titre, children }) {
+  return (
+    <div role="status" style={{ border: `1px solid ${couleur}`, borderLeft: `5px solid ${couleur}`, borderRadius: 14, padding: "12px 14px", marginBottom: 16, background: "var(--surface)" }}>
+      <div style={{ fontWeight: 800, fontSize: 15, color: couleur, marginBottom: 2 }}>{titre}</div>
+      <div style={{ fontSize: 13.5 }}>{children}</div>
+    </div>
+  );
+}
+
+// « Payer en ligne » : le solde de l'unité par carte, sur la page de paiement
+// de Stripe (aucune donnée de carte ne passe par l'appli)
+function PayerEnLigne({ jeton, unite, solde, modeTest }) {
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState("");
+  async function payer() {
+    setErreur("");
+    setEnCours(true);
+    const res = await fetch(`/api/portail-copro/${jeton}/payer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uniteId: unite.id }) }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    if (!res?.ok || !data?.url) {
+      setEnCours(false);
+      return setErreur(data?.erreur || "Le paiement n'a pas pu être ouvert. Vérifiez votre connexion et réessayez.");
+    }
+    window.location.href = data.url;
+  }
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px", padding: "10px 12px", margin: "0 0 10px", borderRadius: 12, background: "var(--surface-alt)", border: "1px solid var(--border)" }}>
+      <span style={{ flex: "1 1 200px", fontSize: 13.5 }}>
+        Payez le solde de <strong>{argent(solde)}</strong> par carte, en toute sécurité.
+        {modeTest && <span style={{ display: "block", fontSize: 12, color: "var(--avertissement)" }}>Mode test : aucune carte réelle n'est débitée.</span>}
+      </span>
+      <button type="button" onClick={payer} disabled={enCours} className="bouton-3d" style={{ ...boutonPrincipal, padding: "9px 16px", fontSize: 14 }}>
+        {enCours ? "Ouverture…" : `💳 Payer ${argent(solde)} en ligne`}
+      </button>
+      {erreur && <span role="alert" style={{ flexBasis: "100%", fontSize: 13, color: "var(--danger)" }}>{erreur}</span>}
+    </div>
   );
 }
 

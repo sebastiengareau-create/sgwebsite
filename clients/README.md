@@ -256,7 +256,10 @@ on décide quand et à qui une modification s'applique.
   courriel aux propriétaires de l'unité (`envoyerRecuPaiement`,
   `lib/coproprieteDocuments.js`), aussi au compte de l'unité et dans le
   relevé du portail du copropriétaire (`/api/portail-copro/<jeton>/recus/<id>`,
-  ses unités actuelles seulement),
+  ses unités actuelles seulement), **paiement en ligne** du solde de
+  l'unité au portail, par carte (Stripe, module Paiement en ligne — voir
+  plus bas ; `/api/portail-copro/<jeton>/payer`), inscrit tout seul au
+  compte de l'unité avec son reçu,
   **relevé de compte** et **avis de retard** de chaque unité, en PDF ou
   envoyés par courriel aux propriétaires en un clic, depuis les comptes à
   recevoir et la fiche de l'unité (`releveComptePdf`, `avisRetardPdf`,
@@ -753,7 +756,14 @@ on décide quand et à qui une modification s'applique.
   (`/api/stripe/webhook`) : le paiement s'inscrit tout seul sur la facture ou
   en dépôt (compte de trésorerie « Paiements en ligne (Stripe) », GL 1020),
   frais de Stripe en frais bancaires ; un paiement qui ne peut pas s'inscrire
-  tout seul reste « à traiter » dans Paramètres.
+  tout seul reste « à traiter » dans Paramètres. Avec la Copropriété, le
+  copropriétaire paie aussi le solde de son unité depuis son portail
+  (« 💳 Payer … en ligne », `payerUniteCopro`, type `COPRO_UNITE`,
+  `PaiementEnLigne.uniteCoproId`) : paiement inscrit au compte de l'unité
+  (mode « Carte de crédit (en ligne) », référence Stripe), reçu envoyé par
+  courriel, frais de Stripe en dépense du syndicat (poste « Gestion et
+  administration », payée aux comptes à payer si la Copropriété est reliée
+  à la comptabilité).
   **Textos automatiques (Twilio)** (inactif par défaut, option payante,
   `lib/textosAuto.js`, exige `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` et
   `TWILIO_NUMERO` — voir GUIDE-NOUVEAU-CLIENT.md) : chaque envoi s'active à
