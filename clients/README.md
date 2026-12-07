@@ -252,6 +252,21 @@ on décide quand et à qui une modification s'applique.
   `lib/coproprieteDocuments.js`), aussi au compte de l'unité et dans le
   relevé du portail du copropriétaire (`/api/portail-copro/<jeton>/recus/<id>`,
   ses unités actuelles seulement),
+  **dépenses du syndicat** (Charges → Dépenses, `DepensesCopro.js`,
+  `DepenseCopro`, `/api/copropriete/depenses`) : assurances, électricité,
+  déneigement, ménage, gestion… au poste (`POSTES_COPRO`) et au bâtiment
+  (ou toute la copropriété), avec les factures des bons de travail —
+  terminés ou inscrits en acompte, datés de la facture
+  (`filtreCoutsTravaux`, comme les comptes à payer) ; par exercice,
+  **budget et réel** (`bilanExercice`, `usageBudget`,
+  `lib/coproprieteCalculs.js`, vérifié par `npm run test:copropriete`) —
+  charges courantes contre le budget (ambre dès 90 %, rouge au-delà de
+  100 %), travaux du fonds de prévoyance contre sa contribution —, par
+  poste (un clic filtre la liste), liste et CSV ; reliée à la comptabilité,
+  chaque dépense va aux comptes à payer (`Depense.origine`
+  `COPRO_DEPENSE`, « déjà payée » à la saisie au besoin, modifiée
+  seulement dans la Copropriété) ; dépenses de l'exercice dans la
+  copropriété de démonstration,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance »), entretien préventif, documents
   et portail sécurisé des copropriétaires, `lib/copropriete.js` ; tableau de

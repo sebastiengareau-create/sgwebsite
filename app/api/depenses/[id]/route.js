@@ -18,6 +18,7 @@ const ORIGINES_MODULES = {
   IMMO_DEPENSE: ["l'Immobilier", "Immobilier → Dépenses"],
   IMMO_REPARATION: ["l'Immobilier", "la réparation, dans Immobilier → Réparations"],
   COPRO_TRAVAIL: ["la Copropriété", "le bon de travail, dans Copropriété → Entretien"],
+  COPRO_DEPENSE: ["la Copropriété", "Copropriété → Charges → Dépenses"],
   ELEVAGE_ACHAT: ["l'Élevage", "la fiche de la bête, dans Élevage → Troupeau"],
   ELEVAGE_FRAIS: ["l'Élevage", "les frais de la bête, dans Élevage → Troupeau"],
   ELEVAGE_ABATTAGE: ["l'Élevage", "l'abattage, sur la fiche de la bête"],

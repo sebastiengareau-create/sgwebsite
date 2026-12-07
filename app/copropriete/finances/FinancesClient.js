@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import BandeauCopro from "@/app/copropriete/BandeauCopro";
 import ComptesARecevoir from "./ComptesARecevoir";
+import DepensesCopro from "./DepensesCopro";
 import { BoutonPlein } from "../../components/StyleSection";
 import {
   argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
@@ -16,6 +17,7 @@ const ONGLETS = [
   { code: "BUDGET", label: "Budget" },
   { code: "COTISATIONS", label: "Cotisations" },
   { code: "SOLDES", label: "Comptes à recevoir" },
+  { code: "DEPENSES", label: "Dépenses" },
 ];
 
 const champsBudget = [
@@ -28,21 +30,22 @@ const champsBudget = [
   { nom: "notes", label: "Notes", type: "long", lignes: 2 },
 ];
 
-export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false }) {
+export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false, depenses = [], travaux = [], fournisseurs = null, statuts = {}, statutsTravaux = {} }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "BUDGET");
   return (
     <div className="conteneur-page">
-      <BandeauCopro icone="💰" titre="Charges communes" sousTitre="Budget annuel, répartition selon les quotes-parts, cotisations mensuelles et paiements." />
+      <BandeauCopro icone="💰" titre="Charges communes" sousTitre="Budget annuel, répartition selon les quotes-parts, cotisations, paiements et dépenses du syndicat." />
       <NavCopro actif="/copropriete/finances" />
       {compta && (
         <p style={{ margin: "-6px 0 12px", fontSize: 13.5 }}>
           <Link href="/copropriete/comptabilite" style={{ fontWeight: 700, color: "var(--accent)" }}>📚 Reliée à la comptabilité</Link>
-          <span style={{ color: "var(--text-muted)" }}> — cotisations, paiements et travaux vont aux livres du syndicat.</span>
+          <span style={{ color: "var(--text-muted)" }}> — cotisations, paiements, dépenses et travaux vont aux livres du syndicat.</span>
         </p>
       )}
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
       {onglet === "BUDGET" && <Budgets budgets={budgets} unites={unites} batiments={batiments} />}
       {onglet === "COTISATIONS" && <Cotisations budgets={budgets} unites={unites} batiments={batiments} cotisations={cotisations} />}
+      {onglet === "DEPENSES" && <DepensesCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} fournisseurs={fournisseurs} statuts={statuts} statutsTravaux={statutsTravaux} />}
       {onglet === "SOLDES" && <ComptesARecevoir unites={unites} comptes={comptes} paiements={paiements} duMois={duMois} periode={periode} courriel={courriel} />}
     </div>
   );

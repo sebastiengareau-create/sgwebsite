@@ -1596,6 +1596,7 @@ model Fournisseur {
   reglesBancaires    RegleBancaire[] // classements appris des transactions bancaires
   travauxCopro       TravailCopro[] // bons de travail de la copropriété confiés à ce fournisseur
   depensesImmo       DepenseImmo[] // dépenses d'un immeuble (Immobilier relié à la comptabilité)
+  depensesCopro      DepenseCopro[] // dépenses du syndicat de copropriété (Copropriété reliée à la comptabilité)
   depensesAbonnement DepenseAbonnement[] // dépenses engagées pour des clients des abonnements
   reparationsImmo    ReparationImmo[] // réparations confiées à cet entrepreneur (Immobilier)
   entretiensCopro    EntretienCopro[] // entretiens préventifs et inspections dont il est chargé
@@ -2145,6 +2146,7 @@ model BatimentCopro {
   entretiens        EntretienCopro[]
   documents         DocumentCopro[]
   budgets           BudgetCopro[]
+  depenses          DepenseCopro[]
   photo             PhotoBatiment? // photo du bâtiment (lib/photoBatiment.js)
   creeLe            DateTime         @default(now())
 }
@@ -2280,6 +2282,33 @@ model BudgetCopro {
   creeLe             DateTime       @default(now())
 
   @@unique([batimentId, annee])
+}
+
+// Dépense du syndicat (assurances, électricité des parties communes,
+// déneigement, entretien ménager, gestion…), hors bons de travail — dont les
+// factures comptent aussi (Charges → Dépenses, lib/coproprieteCalculs.js) ;
+// sans bâtiment : commune à toute la copropriété
+model DepenseCopro {
+  id            String         @id @default(cuid())
+  batimentId    String?
+  batiment      BatimentCopro? @relation(fields: [batimentId], references: [id], onDelete: SetNull)
+  date          DateTime
+  poste         String // code de POSTES_COPRO (lib/coproprieteCalculs.js)
+  description   String?
+  montant       Float // taxes incluses
+  // TPS et TVQ comprises dans le montant (lib/taxesTravaux.js)
+  tps           Float?
+  tvq           Float?
+  payeA         String? // à qui (texte libre ; nom du fournisseur quand il est choisi)
+  // Fournisseur des comptes à payer, quand la Copropriété est reliée à la comptabilité
+  fournisseurId String?
+  fournisseur   Fournisseur?   @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  reference     String?
+  creePar       String?
+  creeLe        DateTime       @default(now())
+
+  @@index([date])
+  @@index([batimentId])
 }
 
 // Ce qui est facturé à une unité : cotisation mensuelle, cotisation

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
-import { lienComptaCoproActif } from "@/lib/coproprieteCompta";
+import { lienComptaCoproActif, statutsFactures, ORIGINE_TRAVAIL, ORIGINE_DEPENSE } from "@/lib/coproprieteCompta";
+import { filtreCoutsTravaux, dateCoutTravail } from "@/lib/coproprieteCalculs";
 import { comptesDesUnites } from "@/lib/copropriete";
 import { exigerAccesCopro, simple } from "../acces";
 import FinancesClient from "./FinancesClient";
@@ -14,7 +15,9 @@ export default async function FinancesCopro(props) {
   const periode = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date()).slice(0, 7);
   const [a, m] = periode.split("-").map(Number);
   const debutHistorique = new Date(Date.UTC(a, m - 12, 1));
-  const [budgets, unites, comptes, cotisations, paiements, batiments, duCeMois] = await Promise.all([
+  // Dépenses et factures des bons de travail des derniers exercices (onglet Dépenses)
+  const depuisDepenses = new Date(Date.UTC(a - 7, 0, 1));
+  const [budgets, unites, comptes, cotisations, paiements, batiments, duCeMois, depenses, travauxFactures] = await Promise.all([
     prisma.budgetCopro.findMany({ orderBy: { annee: "desc" } }),
     prisma.uniteCopro.findMany({ select: { id: true, numero: true, quotePart: true, batimentId: true, batiment: { select: { nom: true } }, proprietes: { where: { dateFin: null }, select: { coproprietaire: { select: { id: true, nom: true, telephone: true } } } } } }),
     comptesDesUnites(),
@@ -28,14 +31,29 @@ export default async function FinancesCopro(props) {
     prisma.batimentCopro.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
     // Ce qui est facturé à chaque unité pour le mois courant (cotisation, stationnement…)
     prisma.chargeCopro.groupBy({ by: ["uniteId"], where: { periode }, _sum: { montant: true } }),
+    prisma.depenseCopro.findMany({ where: { date: { gte: depuisDepenses } }, orderBy: { date: "desc" } }),
+    prisma.travailCopro.findMany({
+      where: filtreCoutsTravaux({ gte: depuisDepenses }),
+      select: { id: true, numero: true, titre: true, statut: true, categorie: true, poste: true, fondsPrevoyance: true, coutReel: true, numeroFacture: true, dateFacture: true, dateFin: true, creeLe: true, batimentId: true, unite: { select: { batimentId: true } }, fournisseur: { select: { nom: true } } },
+    }),
   ]);
+  // Bâtiment du bon : le sien, sinon celui de son unité
+  const travaux = travauxFactures.map(({ unite, fournisseur, ...t }) => ({ ...t, batimentId: t.batimentId || unite?.batimentId || null, fournisseur: fournisseur?.nom || null, date: dateCoutTravail(t) }));
   unites.sort((a, b) => (a.batiment?.nom || "").localeCompare(b.batiment?.nom || "", "fr") || a.numero.localeCompare(b.numero, "fr", { numeric: true }));
   const compta = await lienComptaCoproActif();
+  // Reliée à la comptabilité : fournisseurs et état des factures aux comptes à payer
+  const [fournisseurs, statuts, statutsTravaux] = compta
+    ? await Promise.all([
+      prisma.fournisseur.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
+      statutsFactures(ORIGINE_DEPENSE, depenses.map((d) => d.id)),
+      statutsFactures(ORIGINE_TRAVAIL, travaux.map((t) => t.id)),
+    ])
+    : [null, {}, {}];
   const duMois = Object.fromEntries(duCeMois.map((c) => [c.uniteId, Math.round((c._sum.montant || 0) * 100) / 100]));
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode, depenses, travaux, fournisseurs, statuts, statutsTravaux })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

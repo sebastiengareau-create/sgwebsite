@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -141,6 +141,49 @@ test("Poste de la facture d'un bon de travail", () => {
   assert.equal(posteTravail({ categorie: "TOITURE", fondsPrevoyance: true, poste: "HONORAIRES" }), "HONORAIRES", "le poste choisi passe avant tout");
   assert.equal(posteTravail({ poste: "INCONNU" }), "REPARATIONS", "un code inconnu est ignoré");
   assert.equal(new Set(POSTES_COPRO.map((p) => p.numero)).size, POSTES_COPRO.length, "un compte par poste");
+});
+
+test("Dépenses de l'exercice comparées au budget", () => {
+  const jour = (x) => new Date(`${x}T12:00:00Z`);
+  const budgets = [
+    { batimentId: "B1", annee: 2026, moisDebut: 1, chargesCourantes: 10000, fondsPrevoyance: 2000, fondsAutoAssurance: 500 },
+    { batimentId: "B2", annee: 2026, moisDebut: 1, chargesCourantes: 4000, fondsPrevoyance: 800, fondsAutoAssurance: 0 },
+    { batimentId: "B1", annee: 2025, moisDebut: 1, chargesCourantes: 9000, fondsPrevoyance: 1500, fondsAutoAssurance: 500 },
+  ];
+  const depenses = [
+    { batimentId: "B1", date: jour("2026-01-10"), poste: "ASSURANCES", montant: 6000 },
+    { batimentId: "B1", date: jour("2026-03-01"), poste: "ENERGIE", montant: 500 },
+    { batimentId: "B2", date: jour("2026-02-01"), poste: "ENERGIE", montant: 300 },
+    { batimentId: null, date: jour("2026-04-01"), poste: "HONORAIRES", montant: 1000 }, // commune
+    { batimentId: "B1", date: jour("2025-12-31"), poste: "ENERGIE", montant: 999 }, // exercice précédent
+  ];
+  const travaux = [
+    { batimentId: "B1", date: jour("2026-05-01"), categorie: "TOITURE", fondsPrevoyance: true, coutReel: 1500 },
+    { batimentId: "B1", date: jour("2026-06-01"), categorie: "PLOMBERIE", coutReel: 2500 },
+  ];
+  const b1 = bilanExercice({ budgets, depenses, travaux, annee: 2026, batimentId: "B1", seul: false });
+  assert.equal(b1.debut, "2026-01");
+  assert.equal(b1.fin, "2027-01");
+  assert.equal(b1.budget.charges, 10000);
+  assert.equal(b1.courantes, 9000, "assurance + électricité + plomberie");
+  assert.equal(b1.prevoyance, 1500, "bon payé par le fonds de prévoyance");
+  assert.equal(b1.total, 10500);
+  assert.equal(b1.communes, 1000, "la dépense commune n'est pas dans le budget du bâtiment");
+  assert.deepEqual(b1.parPoste.map((p) => p.code), ["ASSURANCES", "REPARATIONS", "PREVOYANCE", "ENERGIE"]);
+  const tous = bilanExercice({ budgets, depenses, travaux, annee: 2026 });
+  assert.equal(tous.budget.charges, 14000, "budgets de tous les bâtiments");
+  assert.equal(tous.total, 11800);
+  assert.equal(tous.communes, 0);
+  // Exercice d'avril à mars
+  const decale = bilanExercice({ budgets: [{ batimentId: null, annee: 2025, moisDebut: 4, chargesCourantes: 5000 }], depenses, travaux: [], annee: 2025 });
+  assert.equal(decale.debut, "2025-04");
+  assert.equal(decale.fin, "2026-04");
+  assert.equal(decale.total, 999 + 6000 + 500 + 300, "décembre 2025 à mars 2026");
+  assert.equal(bilanExercice({ budgets: [], depenses, travaux, annee: 2024 }).budget.existe, false);
+  assert.deepEqual(usageBudget(9000, 10000), { pourcent: 90, etat: "ATTENTION" });
+  assert.deepEqual(usageBudget(5000, 10000), { pourcent: 50, etat: "OK" });
+  assert.equal(usageBudget(10500, 10000).etat, "DEPASSE");
+  assert.deepEqual(usageBudget(100, 0), { pourcent: null, etat: null });
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
