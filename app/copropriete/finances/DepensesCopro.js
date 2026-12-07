@@ -123,7 +123,7 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
       <Section titre={`Budget et réel — exercice ${exercice}`}>
         {!b.budget.existe && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 10px" }}>Aucun budget pour cet exercice{batimentId ? ` (${nomBatiment[batimentId]})` : ""} : ajoute-le dans l'onglet Budget pour suivre l'écart.</p>}
         <Jauge titre="Charges courantes" depense={b.courantes} budget={b.budget.charges} note="Dépenses d'opération et bons de travail, hors fonds de prévoyance." />
-        <Jauge titre="Fonds de prévoyance" depense={b.prevoyance} budget={b.budget.prevoyance} note="Travaux payés par le fonds, comparés à la contribution de l'exercice (le solde accumulé du fonds n'est pas compté ici)." />
+        <Jauge titre="Fonds de prévoyance" depense={b.prevoyance} budget={b.budget.prevoyance} note="Travaux payés par le fonds, comparés à la contribution de l'exercice. Le solde accumulé du fonds : onglet Fonds de prévoyance." />
         {b.communes > 0 && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>Dépenses communes à toute la copropriété (sans bâtiment) : {argent(b.communes)} — dans « Toute la copropriété ».</p>}
       </Section>
 

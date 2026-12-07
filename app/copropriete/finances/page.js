@@ -17,7 +17,7 @@ export default async function FinancesCopro(props) {
   const debutHistorique = new Date(Date.UTC(a, m - 12, 1));
   // Dépenses et factures des bons de travail des derniers exercices (onglet Dépenses)
   const depuisDepenses = new Date(Date.UTC(a - 7, 0, 1));
-  const [budgets, unites, comptes, cotisations, paiements, batiments, duCeMois, depenses, travauxFactures] = await Promise.all([
+  const [budgets, unites, comptes, cotisations, paiements, batiments, duCeMois, depenses, travauxFactures, mouvementsFonds, cotisationsFonds] = await Promise.all([
     prisma.budgetCopro.findMany({ orderBy: { annee: "desc" } }),
     prisma.uniteCopro.findMany({ select: { id: true, numero: true, quotePart: true, batimentId: true, batiment: { select: { nom: true } }, proprietes: { where: { dateFin: null }, select: { coproprietaire: { select: { id: true, nom: true, telephone: true } } } } } }),
     comptesDesUnites(),
@@ -36,7 +36,22 @@ export default async function FinancesCopro(props) {
       where: filtreCoutsTravaux({ gte: depuisDepenses }),
       select: { id: true, numero: true, titre: true, statut: true, categorie: true, poste: true, fondsPrevoyance: true, coutReel: true, numeroFacture: true, dateFacture: true, dateFin: true, creeLe: true, batimentId: true, unite: { select: { batimentId: true } }, fournisseur: { select: { nom: true } } },
     }),
+    // Fonds de prévoyance (onglet Prévoyance) : mouvements inscrits et
+    // cotisations facturées, additionnées par unité et par mois
+    prisma.mouvementFondsCopro.findMany({ orderBy: { date: "desc" } }),
+    prisma.chargeCopro.groupBy({ by: ["uniteId", "periode"], where: { type: "COTISATION", periode: { not: null } }, _sum: { montant: true } }),
   ]);
+  // Cotisations par bâtiment et par mois (le bâtiment de chaque unité)
+  const batimentDe = Object.fromEntries(unites.map((u) => [u.id, u.batimentId || null]));
+  const parCle = {};
+  for (const c of cotisationsFonds) {
+    const cle = `${batimentDe[c.uniteId] || ""}|${c.periode}`;
+    parCle[cle] = (parCle[cle] || 0) + (c._sum.montant || 0);
+  }
+  const cotisationsMois = Object.entries(parCle).map(([cle, montant]) => {
+    const [b, p] = cle.split("|");
+    return { batimentId: b || null, periode: p, montant: Math.round(montant * 100) / 100 };
+  });
   // Bâtiment du bon : le sien, sinon celui de son unité
   const travaux = travauxFactures.map(({ unite, fournisseur, ...t }) => ({ ...t, batimentId: t.batimentId || unite?.batimentId || null, fournisseur: fournisseur?.nom || null, date: dateCoutTravail(t) }));
   unites.sort((a, b) => (a.batiment?.nom || "").localeCompare(b.batiment?.nom || "", "fr") || a.numero.localeCompare(b.numero, "fr", { numeric: true }));
@@ -53,7 +68,7 @@ export default async function FinancesCopro(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode, depenses, travaux, fournisseurs, statuts, statutsTravaux })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode, depenses, travaux, fournisseurs, statuts, statutsTravaux, mouvementsFonds, cotisationsMois })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

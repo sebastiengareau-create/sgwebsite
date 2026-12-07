@@ -59,8 +59,9 @@ export function Champ({ label, children }) {
 
 export function Onglets({ options, valeur, onChange }) {
   return (
-    // Grille de cases égales : 2 × 2 pour quatre choix sur cellulaire, jamais une case seule en bas
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${options.length > 3 ? 120 : 90}px, 1fr))`, gap: 4, marginBottom: 14, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, padding: 4 }}>
+    // Grille de cases égales : 2 × 2 pour quatre choix sur cellulaire, 3 + 2
+    // pour cinq ou six, jamais une case seule en bas
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${options.length > 4 ? 96 : options.length > 3 ? 120 : 90}px, 1fr))`, gap: 4, marginBottom: 14, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, padding: 4 }}>
       {options.map((o) => {
         const actif = valeur === o.code;
         return (
@@ -69,7 +70,7 @@ export function Onglets({ options, valeur, onChange }) {
             onClick={() => onChange(o.code)}
             className="onglet" aria-pressed={actif}
             style={{
-              fontSize: 13, fontWeight: 700, padding: "8px 10px", borderRadius: 9, border: "none", cursor: "pointer", whiteSpace: "nowrap",
+              fontSize: 13, fontWeight: 700, padding: "8px 10px", borderRadius: 9, border: "none", cursor: "pointer", whiteSpace: options.length > 4 ? "normal" : "nowrap", lineHeight: 1.25,
               background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)",
             }}
           >

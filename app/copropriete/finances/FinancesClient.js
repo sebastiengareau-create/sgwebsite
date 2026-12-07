@@ -5,6 +5,7 @@ import Link from "next/link";
 import BandeauCopro from "@/app/copropriete/BandeauCopro";
 import ComptesARecevoir from "./ComptesARecevoir";
 import DepensesCopro from "./DepensesCopro";
+import FondsPrevoyance from "./FondsPrevoyance";
 import { BoutonPlein } from "../../components/StyleSection";
 import {
   argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
@@ -18,6 +19,7 @@ const ONGLETS = [
   { code: "COTISATIONS", label: "Cotisations" },
   { code: "SOLDES", label: "Comptes à recevoir" },
   { code: "DEPENSES", label: "Dépenses" },
+  { code: "PREVOYANCE", label: "Fonds de prévoyance" },
 ];
 
 const champsBudget = [
@@ -30,7 +32,7 @@ const champsBudget = [
   { nom: "notes", label: "Notes", type: "long", lignes: 2 },
 ];
 
-export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false, depenses = [], travaux = [], fournisseurs = null, statuts = {}, statutsTravaux = {} }) {
+export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false, depenses = [], travaux = [], fournisseurs = null, statuts = {}, statutsTravaux = {}, mouvementsFonds = [], cotisationsMois = [] }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "BUDGET");
   return (
     <div className="conteneur-page">
@@ -45,6 +47,7 @@ export default function FinancesClient({ budgets, unites, comptes, cotisations, 
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
       {onglet === "BUDGET" && <Budgets budgets={budgets} unites={unites} batiments={batiments} />}
       {onglet === "COTISATIONS" && <Cotisations budgets={budgets} unites={unites} batiments={batiments} cotisations={cotisations} />}
+      {onglet === "PREVOYANCE" && <FondsPrevoyance budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} mouvements={mouvementsFonds} cotisations={cotisationsMois} />}
       {onglet === "DEPENSES" && <DepensesCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} fournisseurs={fournisseurs} statuts={statuts} statutsTravaux={statutsTravaux} />}
       {onglet === "SOLDES" && <ComptesARecevoir unites={unites} comptes={comptes} paiements={paiements} duMois={duMois} periode={periode} courriel={courriel} />}
     </div>

@@ -2147,6 +2147,7 @@ model BatimentCopro {
   documents         DocumentCopro[]
   budgets           BudgetCopro[]
   depenses          DepenseCopro[]
+  mouvementsFonds   MouvementFondsCopro[]
   photo             PhotoBatiment? // photo du bâtiment (lib/photoBatiment.js)
   creeLe            DateTime         @default(now())
 }
@@ -2309,6 +2310,25 @@ model DepenseCopro {
 
   @@index([date])
   @@index([batimentId])
+}
+
+// Mouvement du fonds de prévoyance inscrit à la main (Charges → Prévoyance) :
+// solde de départ (le suivi repart du plus récent), intérêts, cotisation
+// spéciale versée au fonds, ajustement. Les contributions des cotisations et
+// les travaux payés par le fonds se calculent seuls (soldeFondsPrevoyance,
+// lib/coproprieteCalculs.js). Sans bâtiment : le fonds de la copropriété entière
+model MouvementFondsCopro {
+  id          String         @id @default(cuid())
+  batimentId  String?
+  batiment    BatimentCopro? @relation(fields: [batimentId], references: [id], onDelete: Cascade)
+  date        DateTime
+  type        String // voir TYPES_MOUVEMENT_FONDS
+  montant     Float // solde (départ) ou montant ajouté, négatif pour un ajustement à la baisse
+  description String?
+  creePar     String?
+  creeLe      DateTime       @default(now())
+
+  @@index([batimentId, date])
 }
 
 // Ce qui est facturé à une unité : cotisation mensuelle, cotisation
