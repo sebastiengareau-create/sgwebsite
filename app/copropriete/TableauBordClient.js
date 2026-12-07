@@ -248,7 +248,7 @@ const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", mont
 function Automatisations({ auto }) {
   const lignes = [
     [auto.cotisationsAuto, "Cotisations générées toutes seules le 1er du mois"],
-    [auto.rappelRetard && auto.courriel, `Rappel par courriel aux copropriétaires en retard (${auto.joursRappel} j après l'échéance)`],
+    [auto.rappelRetard && auto.courriel, `Avis de retard par courriel aux copropriétaires (${auto.joursRappel} j après l'échéance)`],
     [auto.avisGestion, "Avis aux gestionnaires dans la cloche"],
   ];
   return (

@@ -48,7 +48,7 @@ export default async function FicheUnite(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <UniteClient {...simple({ unite, batiments, coproprietaires, memos, facade })} />
+      <UniteClient {...simple({ unite, batiments, coproprietaires, memos, facade })} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

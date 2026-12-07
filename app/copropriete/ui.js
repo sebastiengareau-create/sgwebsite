@@ -91,6 +91,24 @@ export function BoutonTexte({ onClick, children, couleur = "var(--accent)", disa
   return <button type="button" onClick={onClick} disabled={disabled} style={{ ...boutonLien, color: couleur, fontWeight: 700 }}>{children}</button>;
 }
 
+// Bouton d'envoi par courriel (reçu, relevé, avis de retard) : POST à url,
+// réponse { envoyes, sansCourriel } ou { erreur } ; le résultat remplace le
+// bouton. confirmation : question posée avant l'envoi
+export function EnvoiCourriel({ url, children = "✉️ Envoyer", confirmation, onFait, taille = 12.5 }) {
+  const [etat, setEtat] = useState("");
+  async function envoyer() {
+    if (confirmation && !window.confirm(confirmation)) return;
+    setEtat("…");
+    const res = await fetch(url, { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok && !d.envoyes) { setEtat(d.erreur || "Envoi impossible."); return; }
+    setEtat(`Envoyé (${d.envoyes})${d.sansCourriel?.length ? ` · sans courriel : ${d.sansCourriel.join(", ")}` : ""}`);
+    onFait?.(d);
+  }
+  if (etat && etat !== "…") return <span role="status" style={{ fontSize: taille - 0.5, fontWeight: 700, color: etat.startsWith("Envoyé") ? "var(--success)" : "var(--danger)" }}>{etat}</span>;
+  return <button type="button" onClick={envoyer} disabled={etat === "…"} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontSize: taille, fontFamily: "inherit", padding: 0 }}>{etat === "…" ? "Envoi…" : children}</button>;
+}
+
 // Pastille de statut / priorité d'une liste { code, label, couleur }
 export function PastilleCode({ liste, code }) {
   const x = trouver(liste, code);

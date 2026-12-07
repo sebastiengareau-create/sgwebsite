@@ -257,6 +257,28 @@ on décide quand et à qui une modification s'applique.
   `lib/coproprieteDocuments.js`), aussi au compte de l'unité et dans le
   relevé du portail du copropriétaire (`/api/portail-copro/<jeton>/recus/<id>`,
   ses unités actuelles seulement),
+  **relevé de compte** et **avis de retard** de chaque unité, en PDF ou
+  envoyés par courriel aux propriétaires en un clic, depuis les comptes à
+  recevoir et la fiche de l'unité (`releveComptePdf`, `avisRetardPdf`,
+  `lib/pdfCopro.js` ; `envoyerReleveCompte`, `envoyerAvisRetard`,
+  `lib/coproprieteDocuments.js` ; `/api/copropriete/unites/<id>/releve`
+  et `/avis-retard`) — relevé des 12 derniers mois avec le solde reporté,
+  avis des charges échues impayées (`chargesEnRetard`, les plus anciennes
+  payées d'abord, vérifié par `npm run test:copropriete`), délai de
+  paiement et mention réglés dans Automatisations ; l'avis envoyé est rangé
+  dans les documents de l'unité (visible au portail), « avis envoyé le … »
+  sur la ligne du compte, et « En retard » propose d'envoyer l'avis d'un
+  coup à toutes les unités en retard qui ne l'ont pas encore eu,
+  **automatisations** (`/copropriete/automatisations`,
+  `lib/coproprieteAuto.js`, réglage `copro_automatisations`, une
+  vérification par jour de 8 h à 18 h, « Vérifier maintenant »), chacune à
+  activer : cotisations du mois générées toutes seules le 1er (une fois
+  par mois ; un bâtiment sans budget est repris le jour où son budget est
+  adopté), avis de retard par courriel N jours après l'échéance (un seul
+  par retard, un avis envoyé à la main compte), et avis aux gestionnaires
+  dans la cloche (type `COPRO_A_SURVEILLER`, actif par défaut : unité en
+  retard de plus de 30 jours, budget à adopter, entretien en retard ou
+  dans 14 jours — chaque situation une seule fois),
   **dépenses du syndicat** (Charges → Dépenses, `DepensesCopro.js`,
   `DepenseCopro`, `/api/copropriete/depenses`) : assurances, électricité,
   déneigement, ménage, gestion… au poste (`POSTES_COPRO`) et au bâtiment

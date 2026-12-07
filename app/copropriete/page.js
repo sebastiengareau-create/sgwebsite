@@ -1,6 +1,7 @@
 import { rappelsDus, rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import { comptesDesUnites } from "@/lib/copropriete";
+import { etatAutomatisationsCopro } from "@/lib/coproprieteAuto";
 import EnTete from "../components/EnTete";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { exigerAccesCopro, simple } from "./acces";
@@ -35,14 +36,14 @@ export default async function TableauBordCopro() {
     prisma.chargeCopro.findMany({ where: { periode, type: "COTISATION" }, select: { uniteId: true }, distinct: ["uniteId"] }),
     prisma.paiementCopro.aggregate({ where: { date: { gte: new Date(Date.UTC(a, m - 1, 1)), lt: new Date(Date.UTC(a, m, 1)) } }, _sum: { montant: true } }),
   ]);
-  const [rappelsMemos, rappelsFen] = await Promise.all([rappelsDus("COPRO", session), rappelsFenetres("COPRO", session)]);
+  const [rappelsMemos, rappelsFen, auto] = await Promise.all([rappelsDus("COPRO", session), rappelsFenetres("COPRO", session), etatAutomatisationsCopro()]);
   const duCeMois = Object.fromEntries(chargesDuMois.map((c) => [c.uniteId, c._sum.montant || 0]));
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, cotisationsCeMois: cotisationsDuMois.map((c) => c.uniteId), periode, rappelsMemos, rappelsFen })}
+        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, cotisationsCeMois: cotisationsDuMois.map((c) => c.uniteId), periode, rappelsMemos, rappelsFen, auto })}
         percuCeMois={paiementsDuMois._sum.montant || 0}
         // Rue illustrée : ciel du moment au Québec, salutation par le prénom
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}

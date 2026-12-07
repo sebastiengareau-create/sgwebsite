@@ -41,6 +41,10 @@ export default async function FinancesCopro(props) {
     prisma.mouvementFondsCopro.findMany({ orderBy: { date: "desc" } }),
     prisma.chargeCopro.groupBy({ by: ["uniteId", "periode"], where: { type: "COTISATION", periode: { not: null } }, _sum: { montant: true } }),
   ]);
+  // Dernier avis de retard de chaque unité (rangé dans ses documents,
+  // lib/coproprieteDocuments.js) : « avis envoyé le … » aux comptes à recevoir
+  const avis = await prisma.documentCopro.groupBy({ by: ["uniteId"], where: { uniteId: { not: null }, titre: { startsWith: "Avis de retard" } }, _max: { date: true } });
+  const derniersAvis = Object.fromEntries(avis.map((x) => [x.uniteId, x._max.date]));
   // Cotisations par bâtiment et par mois (le bâtiment de chaque unité)
   const batimentDe = Object.fromEntries(unites.map((u) => [u.id, u.batimentId || null]));
   const parCle = {};
@@ -68,7 +72,7 @@ export default async function FinancesCopro(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode, depenses, travaux, fournisseurs, statuts, statutsTravaux, mouvementsFonds, cotisationsMois })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
+      <FinancesClient {...simple({ budgets, unites, comptes, cotisations, paiements, batiments, duMois, periode, depenses, travaux, fournisseurs, statuts, statutsTravaux, mouvementsFonds, cotisationsMois, derniersAvis })} ongletInitial={searchParams?.onglet} compta={compta} courriel={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

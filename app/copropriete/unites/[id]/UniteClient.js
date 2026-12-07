@@ -15,10 +15,10 @@ import { champsUnite } from "../UnitesClient";
 import FormulaireDocument from "../../documents/FormulaireDocument";
 import { Occupants, PastilleMobilite } from "../../occupants";
 import {
-  Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi,
+  Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, EnvoiCourriel,
 } from "../../ui";
 
-export default function UniteClient({ unite, batiments, coproprietaires, memos, facade = null }) {
+export default function UniteClient({ unite, batiments, coproprietaires, memos, facade = null, courriel = false }) {
   const type = trouver(TYPES_UNITE, unite.type);
   const solde = soldeUnite(unite);
   // Retard comme dans Charges → Comptes à recevoir (dû le 1er, en retard dès le lendemain)
@@ -51,7 +51,7 @@ export default function UniteClient({ unite, batiments, coproprietaires, memos, 
       <Occupants unites={[unite]} />
       {memos && <FilMemos {...memos} libelle={`${unite.batiment ? `${unite.batiment.nom} · ` : ""}Unité ${unite.numero}`} />}
       <Espaces unite={unite} />
-      <Compte unite={unite} ajout={ajoutCompte} setAjout={setAjoutCompte} />
+      <Compte unite={unite} compte={compte} courriel={courriel} ajout={ajoutCompte} setAjout={setAjoutCompte} />
       <Historique unite={unite} />
       <Documents unite={unite} />
     </div>
@@ -247,10 +247,18 @@ const champsCharge = [
   { nom: "description", label: "Description", pleineLargeur: true },
 ];
 
-function Compte({ unite, ajout, setAjout }) {
+function Compte({ unite, compte, courriel, ajout, setAjout }) {
+  const router = useRouter();
   const [tout, setTout] = useState(false);
   const releve = releveUnite(unite);
   const affiche = tout ? releve : releve.slice(-12);
+  // Relevé et avis de retard (lib/coproprieteDocuments.js) : le PDF, ou
+  // envoyé par courriel aux propriétaires actuels
+  const retard = compte.enRetard > 0.005;
+  const envoi = courriel && unite.proprietes.some((p) => !p.dateFin);
+  const dernierAvis = unite.documents.filter((d) => d.titre.startsWith("Avis de retard")).map((d) => d.date || d.creeLe).sort().pop();
+  const dejaAvise = retard && dernierAvis && compte.depuis && new Date(dernierAvis) >= new Date(compte.depuis);
+  const lienDoc = { fontWeight: 700, color: "var(--accent)", textDecoration: "none" };
   return (
     <Section id="compte" titre="Compte de l'unité" droite={
       <span style={{ display: "flex", gap: 12 }}>
@@ -258,6 +266,17 @@ function Compte({ unite, ajout, setAjout }) {
         <BoutonTexte onClick={() => setAjout(ajout === "charge" ? null : "charge")}>+ Charge</BoutonTexte>
       </span>
     }>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 16px", fontSize: 13, margin: "0 0 12px" }}>
+        <a href={`/api/copropriete/unites/${unite.id}/releve`} target="_blank" rel="noreferrer" style={lienDoc}>📄 Relevé de compte</a>
+        {envoi && <EnvoiCourriel url={`/api/copropriete/unites/${unite.id}/releve`} taille={13}>✉️ Envoyer le relevé</EnvoiCourriel>}
+        {retard && <a href={`/api/copropriete/unites/${unite.id}/avis-retard`} target="_blank" rel="noreferrer" style={{ ...lienDoc, color: "var(--danger)" }}>⚠️ Avis de retard</a>}
+        {retard && envoi && (
+          <EnvoiCourriel url={`/api/copropriete/unites/${unite.id}/avis-retard`} taille={13} onFait={() => router.refresh()} confirmation={`Envoyer l'avis de retard (${argent(compte.enRetard)}) par courriel aux propriétaires de l'unité ? Il sera aussi rangé dans ses documents.`}>
+            {dejaAvise ? "✉️ Renvoyer l'avis" : "✉️ Envoyer l'avis"}
+          </EnvoiCourriel>
+        )}
+        {dejaAvise && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>avis envoyé le {dateLisible(dernierAvis)}</span>}
+      </div>
       {ajout === "paiement" && <Formulaire key="p" champs={champsPaiement} initial={{ date: aujourdhui(), montant: soldeUnite(unite) > 0 ? String(soldeUnite(unite)).replace(".", ",") : "" }} url="/api/copropriete/paiements" extra={{ uniteId: unite.id }} bouton="Enregistrer le paiement" onFini={() => setAjout(null)} />}
       {ajout === "charge" && <Formulaire key="c" champs={champsCharge} initial={{ date: aujourdhui() }} url="/api/copropriete/charges" extra={{ uniteId: unite.id }} bouton="Ajouter la charge" onFini={() => setAjout(null)} />}
       {releve.length === 0 ? <Vide>Aucune charge ni paiement. Les cotisations mensuelles se génèrent dans Charges.</Vide> : (

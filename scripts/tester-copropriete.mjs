@@ -2,7 +2,8 @@
 // rue illustrée : répartition d'une cotisation entre les fonds selon le
 // budget (lib/coproprieteCompta.js), état de chaque unité et bâtiments mis
 // en immeubles (lib/coproprieteVisuel.js), unité nommée avec son bâtiment
-// quote-part détenue par bâtiment et liste « À faire » du tableau de bord
+// quote-part détenue par bâtiment, liste « À faire » du tableau de bord,
+// charges en retard de l'avis de retard et relevé de compte
 // (lib/coproprieteCalculs.js).
 //
 //   node scripts/tester-copropriete.mjs
@@ -21,7 +22,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro, chargesEnRetard, releveDepuis } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -328,6 +329,31 @@ test("À faire : du plus urgent au moins pressé, rien quand tout va bien", () =
 
   // Tout va bien : rien
   assert.deepEqual(aFaireCopro({ groupes: [{ batimentId: null, qp: 100, budget: { annee: 2026 }, nbUnites: 4, cotisationsInscrites: true }], periode: "2026-12", aujourdhui: auj }), []);
+});
+
+test("Avis de retard : les charges échues impayées, les plus anciennes payées d'abord", () => {
+  const le = new Date("2026-12-07T15:00:00Z");
+  const charges = [
+    { id: "oct", date: "2026-10-01T12:00:00Z", type: "COTISATION", description: "Charges communes — octobre 2026", montant: 450 },
+    { id: "nov", date: "2026-11-01T12:00:00Z", type: "COTISATION", description: "Charges communes — novembre 2026", montant: 450 },
+    { id: "dec", date: "2026-12-01T12:00:00Z", type: "COTISATION", description: "Charges communes — décembre 2026", montant: 450 },
+    { id: "jan", date: "2027-01-01T12:00:00Z", type: "COTISATION", description: "Charges communes — janvier 2027", montant: 450 },
+  ];
+  // 600 $ payés : octobre couvert, 150 $ de novembre
+  const lignes = chargesEnRetard({ charges, paiements: [{ montant: 600 }] }, le);
+  assert.deepEqual(lignes.map((l) => [l.id, l.reste]), [["nov", 300], ["dec", 450]]);
+  assert.equal(lignes.reduce((s, l) => s + l.reste, 0), etatCompteUnite({ charges, paiements: [{ montant: 600 }] }, le).enRetard, "même total que le compte");
+  assert.deepEqual(chargesEnRetard({ charges, paiements: [{ montant: 1350 }] }, le), [], "tout ce qui est échu est payé");
+  assert.deepEqual(chargesEnRetard({ charges: charges.slice(0, 1), paiements: [] }, new Date("2026-10-01T15:00:00Z")), [], "dû aujourd'hui : pas encore en retard");
+  // Crédit à part (montant négatif) : couvre aussi les plus anciennes
+  const avecCredit = chargesEnRetard({ charges: [...charges, { id: "credit", date: "2026-11-15T12:00:00Z", type: "AUTRE", montant: -100 }], paiements: [{ montant: 600 }] }, le);
+  assert.deepEqual(avecCredit.map((l) => [l.id, l.reste]), [["nov", 200], ["dec", 450]]);
+
+  // Relevé depuis une date : le solde reporté de ce qui précède
+  const { reporte, lignes: depuisNov } = releveDepuis({ charges, paiements: [{ id: "p", date: "2026-10-15T12:00:00Z", montant: 600 }] }, "2026-11-01");
+  assert.equal(reporte, -150, "octobre payé, 150 $ d'avance");
+  assert.equal(depuisNov.length, 3);
+  assert.equal(depuisNov[depuisNov.length - 1].solde, 1200);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

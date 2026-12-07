@@ -12,7 +12,7 @@ import ChampArgent, { lireMontant } from "@/app/components/ChampArgent";
 import {
   MODES_PAIEMENT, argent, libelle, dateLisible, periodeLisible, nomsProprietaires, categorieCompte, JOURS_RETARD_GRAVE,
 } from "@/lib/coproprieteCalculs";
-import { Section, Vide, BoutonSupprimer, Erreur, Statistique, champStyle, useApi, aujourdhui } from "../ui";
+import { Section, Vide, BoutonSupprimer, Erreur, Statistique, EnvoiCourriel, champStyle, useApi, aujourdhui } from "../ui";
 
 const lien = { color: "var(--accent)" };
 const arrondi2 = (x) => Math.round(x * 100) / 100;
@@ -27,8 +27,12 @@ const FILTRES = [
 // Nom du ou des propriétaires, sinon l'unité
 const quiPaie = (u) => nomsProprietaires(u) || `l'unité ${u.numero}`;
 
-export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode, courriel = false }) {
+export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode, courriel = false, derniersAvis = {} }) {
   const [filtre, setFiltre] = useState("DUS");
+  // Avis de retard envoyés depuis l'ouverture de la page (un par unité)
+  const [avisEnvoyes, setAvisEnvoyes] = useState({});
+  const avisDe = (id) => avisEnvoyes[id] || derniersAvis[id] || null;
+  const noterAvis = (id) => setAvisEnvoyes((a) => ({ ...a, [id]: new Date().toISOString() }));
   const [recherche, setRecherche] = useState("");
   // Paiements inscrits depuis l'ouverture de la page : la ligne reste
   // affichée (avec son reçu) même si le compte n'entre plus dans le filtre
@@ -55,6 +59,9 @@ export default function ComptesARecevoir({ unites, comptes, paiements, duMois = 
       ? b.compte.joursRetard - a.compte.joursRetard || b.compte.enRetard - a.compte.enRetard
       : (a.batiment?.nom || "").localeCompare(b.batiment?.nom || "", "fr") || a.numero.localeCompare(b.numero, "fr", { numeric: true }));
   const groupes = filtre === "RETARD" ? [[null, visibles]] : parBatiment(visibles);
+
+  // Unités en retard qui n'ont pas encore eu d'avis pour ce retard (envoi groupé)
+  const sansAvis = enRetard.filter((l) => l.proprietes.length > 0 && !avisAJour(avisDe(l.id), l.compte));
 
   return (
     <>
@@ -84,6 +91,8 @@ export default function ComptesARecevoir({ unites, comptes, paiements, duMois = 
         Une cotisation est payable le 1er de son mois : elle est « à recevoir » jusque-là, puis en retard dès le lendemain. « 💵 Payé » inscrit aujourd'hui un paiement du solde du compte ; « Partiel » inscrit un autre montant à la date voulue, et le reste demeure au compte de l'unité. Les paiements couvrent d'abord les montants les plus anciens.
       </p>
 
+      {filtre === "RETARD" && courriel && enRetard.length > 0 && <AvisGroupes lignes={sansAvis} onAvis={noterAvis} />}
+
       <div className="carte" style={{ marginBottom: 14 }}>
         {visibles.length === 0 ? (
           <Vide>{terme ? "Aucune unité ne correspond à la recherche." : filtre === "RETARD" ? "Aucun retard. 🎉" : filtre === "DUS" ? "Rien à encaisser : tous les comptes sont à jour. 🎉" : "Aucune unité."}</Vide>
@@ -100,7 +109,7 @@ export default function ComptesARecevoir({ unites, comptes, paiements, duMois = 
                 {nom && <div style={{ fontSize: 11.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: 700, padding: "12px 2px 2px" }}>{nom}</div>}
                 {liste.map((l) => (
                   <LigneCompte
-                    key={l.id} l={l} avecBatiment={filtre === "RETARD"} fait={faits[l.id]} courriel={courriel}
+                    key={l.id} l={l} avecBatiment={filtre === "RETARD"} fait={faits[l.id]} courriel={courriel} dernierAvis={avisDe(l.id)} onAvis={() => noterAvis(l.id)}
                     onFait={(r) => setFaits((f) => ({ ...f, [l.id]: r }))}
                     onFermer={() => setFaits((f) => { const n = { ...f }; delete n[l.id]; return n; })}
                   />
@@ -144,7 +153,7 @@ function EtatCompte({ compte }) {
   return <span style={{ color: "var(--success)", fontWeight: 700 }}>À jour</span>;
 }
 
-function LigneCompte({ l, avecBatiment, fait, courriel, onFait, onFermer }) {
+function LigneCompte({ l, avecBatiment, fait, courriel, dernierAvis, onAvis, onFait, onFermer }) {
   const [partiel, setPartiel] = useState(false);
   const solde = l.compte.solde;
   const telephones = [...new Set(l.proprietes.map((p) => p.coproprietaire.telephone).filter(Boolean))];
@@ -158,6 +167,7 @@ function LigneCompte({ l, avecBatiment, fait, courriel, onFait, onFermer }) {
           ))}
         </span>
         {l.compte.enRetard > 0.005 && telephones.map((t) => <a key={t} href={`tel:${t}`} style={{ ...lien, display: "block", fontSize: 12.5, whiteSpace: "nowrap" }}>{t}</a>)}
+        <DocumentsCompte l={l} courriel={courriel} dernierAvis={dernierAvis} onAvis={onAvis} />
       </span>
       <span className="loyer">
         <span style={{ fontWeight: 700 }}>{l.mois > 0 ? argent(l.mois) : "—"}</span>
@@ -172,6 +182,65 @@ function LigneCompte({ l, avecBatiment, fait, courriel, onFait, onFermer }) {
             : <PaiementInscrit {...fait} courriel={courriel} onFermer={onFermer} />}
         </div>
       )}
+    </div>
+  );
+}
+
+// Un avis de retard couvre-t-il le retard actuel ? (envoyé depuis
+// l'échéance de la plus ancienne charge impayée)
+const avisAJour = (date, compte) => Boolean(date && compte.depuis && new Date(date) >= new Date(compte.depuis));
+
+// Relevé de compte et avis de retard de l'unité : PDF à ouvrir, ou envoyé
+// par courriel à ses propriétaires (lib/coproprieteDocuments.js)
+function DocumentsCompte({ l, courriel, dernierAvis, onAvis }) {
+  const retard = l.compte.enRetard > 0.005;
+  const envoi = courriel && l.proprietes.length > 0;
+  const dejaAvise = retard && avisAJour(dernierAvis, l.compte);
+  const lienDoc = { ...lien, fontWeight: 700, textDecoration: "none" };
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "2px 12px", fontSize: 12, marginTop: 4 }}>
+      <a href={`/api/copropriete/unites/${l.id}/releve`} target="_blank" rel="noreferrer" style={lienDoc}>📄 Relevé</a>
+      {envoi && <EnvoiCourriel url={`/api/copropriete/unites/${l.id}/releve`} taille={12}>✉️ Envoyer le relevé</EnvoiCourriel>}
+      {retard && <a href={`/api/copropriete/unites/${l.id}/avis-retard`} target="_blank" rel="noreferrer" style={{ ...lienDoc, color: "var(--danger)" }}>⚠️ Avis de retard</a>}
+      {retard && envoi && (
+        <EnvoiCourriel url={`/api/copropriete/unites/${l.id}/avis-retard`} taille={12} onFait={onAvis} confirmation={`Envoyer l'avis de retard (${argent(l.compte.enRetard)}) par courriel à ${quiPaie(l)} ? Il sera aussi rangé dans les documents de l'unité.`}>
+          {dejaAvise ? "✉️ Renvoyer l'avis" : "✉️ Envoyer l'avis"}
+        </EnvoiCourriel>
+      )}
+      {dejaAvise && <span style={{ color: "var(--text-muted)" }}>avis envoyé le {dateLisible(dernierAvis)}</span>}
+    </span>
+  );
+}
+
+// Avis de retard à toutes les unités en retard qui n'en ont pas encore eu
+// pour ce retard, un à la fois (limite du service de courriel)
+function AvisGroupes({ lignes, onAvis }) {
+  const [etat, setEtat] = useState(null); // { fait, total, envoyes, echecs: [] }
+  async function envoyer() {
+    if (!window.confirm(`Envoyer l'avis de retard par courriel aux propriétaires de ${lignes.length} unité${lignes.length > 1 ? "s" : ""} ? Chaque avis sera aussi rangé dans les documents de son unité.`)) return;
+    const suivi = { fait: 0, total: lignes.length, envoyes: 0, echecs: [] };
+    setEtat({ ...suivi });
+    for (const l of lignes) {
+      const res = await fetch(`/api/copropriete/unites/${l.id}/avis-retard`, { method: "POST" }).catch(() => null);
+      const d = res ? await res.json().catch(() => ({})) : {};
+      if (d.envoyes) { suivi.envoyes += 1; onAvis(l.id); } else suivi.echecs.push(`Unité ${l.numero} : ${d.erreur || "envoi impossible"}`);
+      suivi.fait += 1;
+      setEtat({ ...suivi, echecs: [...suivi.echecs] });
+    }
+  }
+  const enCours = etat && etat.fait < etat.total;
+  // Monté tant que le filtre « En retard » est choisi : le résultat reste
+  // affiché une fois tous les avis partis
+  if (!etat && lignes.length === 0) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "10px 12px", marginBottom: 12, borderRadius: 12, border: "1px solid var(--danger)", background: "var(--danger-fond, #fdecea)" }}>
+      <span style={{ flex: "1 1 240px", fontSize: 13 }}>
+        {!etat ? <><strong>{lignes.length} unité{lignes.length > 1 ? "s" : ""}</strong> en retard sans avis pour ce retard.</>
+          : enCours ? <>Envoi des avis… {etat.fait} sur {etat.total}</>
+          : <><strong style={{ color: "var(--success)" }}>{etat.envoyes} avis envoyé{etat.envoyes > 1 ? "s" : ""}</strong>{etat.echecs.length > 0 && <> · {etat.echecs.length} à relancer autrement</>}</>}
+        {etat?.echecs?.length > 0 && !enCours && <span style={{ display: "block", fontSize: 12, color: "var(--danger)" }}>{etat.echecs.join(" · ")}</span>}
+      </span>
+      {!etat && <button type="button" onClick={envoyer} className="bouton-3d" style={{ padding: "7px 12px", borderRadius: 9, fontSize: 13, fontWeight: 700 }}>✉️ Envoyer l'avis de retard aux {lignes.length}</button>}
     </div>
   );
 }
@@ -252,24 +321,10 @@ function PaiementInscrit({ id, montant, reste, courriel, onFermer }) {
     <div role="status" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, padding: "8px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--success) 10%, transparent)" }}>
       <span style={{ flex: 1, minWidth: 0 }}>✓ Paiement de <strong>{argent(montant)}</strong> inscrit — {phraseReste(reste, true)}.</span>
       {id && <a href={`/api/copropriete/paiements/${id}/recu`} target="_blank" rel="noreferrer" style={{ ...lien, fontWeight: 700 }}>🧾 Reçu</a>}
-      {id && courriel && <EnvoyerRecu id={id} />}
+      {id && courriel && <EnvoiCourriel url={`/api/copropriete/paiements/${id}/recu`}>✉️ Envoyer le reçu</EnvoiCourriel>}
       <button type="button" onClick={onFermer} aria-label="Fermer" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>✕</button>
     </div>
   );
-}
-
-// Reçu envoyé par courriel aux propriétaires de l'unité
-function EnvoyerRecu({ id }) {
-  const [etat, setEtat] = useState("");
-  async function envoyer() {
-    setEtat("…");
-    const res = await fetch(`/api/copropriete/paiements/${id}/recu`, { method: "POST" });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok && !d.envoyes) { setEtat(d.erreur || "Envoi impossible."); return; }
-    setEtat(`Envoyé (${d.envoyes})${d.sansCourriel?.length ? ` · sans courriel : ${d.sansCourriel.join(", ")}` : ""}`);
-  }
-  if (etat && etat !== "…") return <span style={{ fontSize: 12, fontWeight: 700, color: etat.startsWith("Envoyé") ? "var(--success)" : "var(--danger)" }}>{etat}</span>;
-  return <button type="button" onClick={envoyer} disabled={etat === "…"} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit", padding: 0 }}>{etat === "…" ? "Envoi…" : "✉️ Envoyer le reçu"}</button>;
 }
 
 // Paiements reçus des 12 derniers mois, groupés par mois : le plus récent
