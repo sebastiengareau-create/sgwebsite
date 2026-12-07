@@ -2,7 +2,8 @@
 // rue illustrée : répartition d'une cotisation entre les fonds selon le
 // budget (lib/coproprieteCompta.js), état de chaque unité et bâtiments mis
 // en immeubles (lib/coproprieteVisuel.js), unité nommée avec son bâtiment
-// et quote-part détenue par bâtiment (lib/coproprieteCalculs.js).
+// quote-part détenue par bâtiment et liste « À faire » du tableau de bord
+// (lib/coproprieteCalculs.js).
 //
 //   node scripts/tester-copropriete.mjs
 //
@@ -20,7 +21,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro } = await import("../lib/coproprieteCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -283,6 +284,50 @@ test("Solde accumulé des fonds de prévoyance et d'autoassurance", () => {
   assert.equal(bilan.autoAssurance, 6000);
   assert.equal(bilan.prevoyance, 700);
   assert.equal(bilan.courantes, 0, "rien aux charges courantes");
+});
+
+test("À faire : du plus urgent au moins pressé, rien quand tout va bien", () => {
+  const auj = new Date("2026-12-07T15:00:00Z");
+  const jours = (n) => new Date(auj.getTime() + n * 86400000).toISOString();
+  const groupes = [
+    { batimentId: "A", nom: "Les Jardins", qp: 100, budget: { annee: 2026 }, nbUnites: 13, cotisationsInscrites: true },
+    { batimentId: "B", nom: "Le Pavillon", qp: 98, budget: null, nbUnites: 6, cotisationsInscrites: false },
+  ];
+  const items = aFaireCopro({
+    groupes, periode: "2026-12", aujourdhui: auj,
+    comptes: [
+      { uniteId: "u1", libelle: "Unité 101 · Le Pavillon", enRetard: 450, joursRetard: 36, grave: true },
+      { uniteId: "u2", libelle: "Unité 203 · Les Jardins", enRetard: 300, joursRetard: 6, grave: false },
+      { uniteId: "u3", libelle: "Unité 301 · Les Jardins", enRetard: 0, joursRetard: 0, grave: false },
+    ],
+    sansProprietaire: [{ id: "u9", libelle: "Unité 302 · Le Pavillon" }],
+    demandes: [
+      { id: "d1", numero: "D-001", titre: "Fuite au plafond", priorite: "URGENTE", statut: "ACCEPTEE" },
+      { id: "d2", numero: "D-002", titre: "Ampoule du hall", priorite: "NORMALE", statut: "NOUVELLE" },
+      { id: "d3", numero: "D-003", titre: "Porte de garage", priorite: "NORMALE", statut: "EN_COURS" },
+    ],
+    entretiens: [
+      { id: "e1", titre: "Inspection des gicleurs", prochaineDate: jours(-3), obligatoire: true },
+      { id: "e2", titre: "Ramonage", prochaineDate: jours(10), obligatoire: false },
+      { id: "e3", titre: "Toiture", prochaineDate: jours(60), obligatoire: false },
+    ],
+  });
+  const cles = items.map((i) => i.cle);
+  assert.deepEqual(cles, ["qp:B", "budget", "retard:u1", "demande:d1", "entretien:e1", "retard:u2", "sans-proprio", "demande:d2", "entretien:e2"]);
+  assert.ok(items.every((i, k) => k === 0 || items[k - 1].niveau <= i.niveau), "trié par niveau");
+  assert.equal(items.find((i) => i.cle === "budget").lieu, "Le Pavillon", "le bâtiment sans budget est nommé");
+  assert.ok(!cles.includes("cotisations"), "pas de cotisations à générer sans budget, ni là où elles sont inscrites");
+  assert.ok(!cles.includes("demande:d3"), "une demande normale déjà en cours n'y est pas");
+  assert.equal(items.find((i) => i.cle === "retard:u1").niveau, 0, "plus d'un mois de retard : urgent");
+
+  // Cotisations du mois pas encore générées
+  const sansCotisations = aFaireCopro({ groupes: [{ batimentId: null, nom: null, qp: 100, budget: { annee: 2026 }, nbUnites: 4, cotisationsInscrites: false }], periode: "2026-12", aujourdhui: auj });
+  assert.equal(sansCotisations.length, 1);
+  assert.equal(sansCotisations[0].quoi, "Cotisations de décembre à générer");
+  assert.equal(sansCotisations[0].lieu, null, "un immeuble seul ne nomme pas de bâtiment");
+
+  // Tout va bien : rien
+  assert.deepEqual(aFaireCopro({ groupes: [{ batimentId: null, qp: 100, budget: { annee: 2026 }, nbUnites: 4, cotisationsInscrites: true }], periode: "2026-12", aujourdhui: auj }), []);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

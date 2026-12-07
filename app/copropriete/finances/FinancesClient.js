@@ -11,7 +11,7 @@ import {
   argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
 } from "@/lib/coproprieteCalculs";
 import {
-  NavCopro, Section, Formulaire, Onglets, BoutonTexte, BoutonSupprimer, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, Erreur, champStyle,
+  NavCopro, Section, Formulaire, Onglets, ChoixPuces, BoutonTexte, BoutonSupprimer, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, Erreur, champStyle,
 } from "../ui";
 
 const ONGLETS = [
@@ -68,7 +68,7 @@ function Budgets({ budgets, unites, batiments }) {
       {groupes.length > 1 && (
         <>
           <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 8px" }}>Chaque bâtiment a son budget, réparti entre ses unités selon leurs quotes-parts (100 % par bâtiment).</p>
-          <Onglets options={groupes.map((g) => ({ code: g.batimentId || "", label: `🏢 ${g.nom || "Sans bâtiment"}` }))} valeur={groupe.batimentId || ""} onChange={(v) => setGroupeId(v || null)} />
+          <ChoixPuces label="Bâtiment" options={groupes.map((g) => ({ code: g.batimentId || "", label: `🏢 ${g.nom || "Sans bâtiment"}` }))} valeur={groupe.batimentId || ""} onChange={(v) => setGroupeId(v || null)} />
         </>
       )}
       <BudgetsDuGroupe

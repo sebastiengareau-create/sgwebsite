@@ -300,8 +300,26 @@ on décide quand et à qui une modification s'applique.
   propriétaire ; `lib/coproprieteVisuel.js` — le retard est celui des
   comptes à recevoir, `etatCompteUnite` par `comptesDesUnites`, partout :
   tableau de bord, Unités, fiche du bâtiment et de l'unité), cotisations du mois encaissées,
-  conseil du mois du syndicat et cartes des bâtiments (photo, vue de la rue
-  ou façade illustrée, aussi dans Unités → Bâtiments), couleurs bleues de la
+  conseil du mois du syndicat, liste **À faire** (`aFaireCopro`,
+  `lib/coproprieteCalculs.js`, vérifié par `npm run test:copropriete` ;
+  composant commun avec l'Immobilier, `app/components/ListeAFaire.js` :
+  rappels des mémos, quotes-parts à corriger, budget à adopter, cotisations
+  du mois à générer, unités en retard — urgentes passé 30 jours —, unités
+  sans propriétaire, demandes urgentes ou nouvelles, entretiens en retard
+  ou dans 14 jours), puis les panneaux en **deux colonnes au bureau**
+  (`.colonnes-tableau`) : comptes à recevoir, demandes, travaux, entretiens,
+  bâtiments en lignes compactes (une case par unité), budget, documents,
+  automatisations ; cartes des bâtiments (photo, vue de la rue ou façade
+  illustrée) dans Unités → Bâtiments ; **menu** de la Copropriété en
+  icônes sur tuile, libellé dessous (`LIENS_COPRO`, `app/copropriete/ui.js`)
+  et choix du troisième niveau en pastilles avec leur nombre
+  (`ChoixPuces`) ; **Unités** en **plan par étages** par bâtiment (une case
+  par unité colorée selon son état, `app/copropriete/PlanUnites.js`, commun
+  avec la fiche du bâtiment) ou en tableau compact, vue retenue sur
+  l'appareil ; **fiche d'une unité** avec son en-tête illustré (la façade
+  de son bâtiment sous le ciel du moment, sa fenêtre marquée d'un 📍,
+  propriétaires, état du compte, puces, « 💵 Encaisser » qui ouvre le
+  paiement et « Nouvelle demande ») ; couleurs bleues de la
   marque Copropriété (`BandeauCopro.js`) — liens, boutons et choix aussi en
   bleu dans tous ses écrans et au portail du copropriétaire, au lieu de
   l'ambre (`app/copropriete/layout.js`, `.module-copro` et

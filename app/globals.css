@@ -230,11 +230,14 @@ a { color: inherit; }
 @media (min-width: 700px) {
   .nav-section { display: grid; grid-template-columns: repeat(3, 1fr); overflow-x: visible; }
   .nav-section > a { white-space: normal; }
+  /* Copropriété : icône sur tuile et libellé dessous, deux rangées égales
+     sur une tablette (4 colonnes pour 7 ou 8 écrans), une rangée au bureau */
   .nav-copro { grid-template-columns: repeat(4, 1fr); }
 }
+.nav-copro > a { min-width: 76px; }
 @media (min-width: 1000px) {
-  .nav-copro { grid-template-columns: repeat(7, 1fr); }
-  .nav-copro > a { padding-left: 6px !important; padding-right: 6px !important; }
+  .nav-copro { grid-template-columns: repeat(var(--n, 7), 1fr); }
+  .nav-copro > a { padding-left: 4px !important; padding-right: 4px !important; }
 }
 
 /* Ligne d'un bail dans Immobilier → Loyers du mois : sur un téléphone, des
@@ -878,6 +881,11 @@ html[data-theme="light"] {
    l'accent de l'appli (liens, « Modifier », soulignés des tableaux, boutons
    3D comme « 💵 Payé ») dans le bleu de la marque plutôt qu'en ambre. Le
    contenu de la page seulement : la barre du haut garde ses couleurs. */
+/* Tableau de bord : les panneaux se répartissent sur deux colonnes au
+   bureau (de haut en bas, puis la colonne suivante), une au téléphone */
+.colonnes-tableau { columns: 2 330px; column-gap: 16px; }
+.colonnes-tableau > * { break-inside: avoid; display: inline-block; width: 100%; box-sizing: border-box; vertical-align: top; }
+
 .module-copro .conteneur-page,
 .portail-copropriete {
   --accent: var(--copro);

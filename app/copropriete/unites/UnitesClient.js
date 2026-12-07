@@ -1,7 +1,7 @@
 "use client";
 
 import { avecRappels } from "@/lib/memosCalculs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BandeauCopro from "@/app/copropriete/BandeauCopro";
@@ -11,12 +11,13 @@ import PhotoBatiment from "../../components/PhotoBatiment";
 import { adresseComplete } from "@/lib/photoBatiment";
 import { adresseComplete as adresseLisible } from "@/lib/adresse";
 import { FacadeIllustree } from "../../components/RueIllustree";
+import { PlanEtages, LegendePlan, COULEURS_PLAN } from "../PlanUnites";
 import { etatUnite, ETATS_UNITE, batimentsPourRue } from "@/lib/coproprieteVisuel";
 import {
   TYPES_UNITE, TYPES_ESPACE, MODES_ESPACE, argent, pourcent, libelle, trouver, nomsProprietaires, nomUnite, libelleUnite, seulGroupe,
 } from "@/lib/coproprieteCalculs";
 import {
-  NavCopro, Section, Formulaire, Onglets, Recherche, CarteListe, Vide, BoutonTexte, BoutonSupprimer, Tableau, cellule, celluleDroite, valeursDe, champsAdresse,
+  NavCopro, Section, Formulaire, Onglets, ChoixPuces, Recherche, Vide, BoutonTexte, BoutonSupprimer, Tableau, cellule, celluleDroite, valeursDe, champsAdresse,
 } from "../ui";
 
 // Fiche de l'unité, par blocs (ChampsFormulaire : groupe)
@@ -65,17 +66,27 @@ export default function UnitesClient({ unites, batiments, espaces, soldes, retar
       <BandeauCopro icone="🏠" titre="Unités" sousTitre="Parties privatives, quotes-parts, stationnements, rangements et bâtiments." />
       <NavCopro actif="/copropriete/unites" />
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-      {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} retards={retards} />}
+      {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} retards={retards} demandesDe={demandesDe} rappelsFen={rappelsFen} />}
       {onglet === "ESPACES" && <ListeEspaces espaces={espaces} batiments={batiments} unites={unites} />}
       {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} retards={retards} demandesDe={demandesDe} visuel={visuel} rappelsFen={rappelsFen} />}
     </div>
   );
 }
 
-function ListeUnites({ unites, batiments, soldes, retards = {} }) {
+// Vue de la liste des unités, retenue sur cet appareil
+const VUES_UNITES = [{ code: "PLAN", label: "🗺️ Plan par étages" }, { code: "TABLEAU", label: "☰ Tableau" }];
+const CLE_VUE = "copro-vue-unites";
+
+function ListeUnites({ unites, batiments, soldes, retards = {}, demandesDe = {}, rappelsFen = {} }) {
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [recherche, setRecherche] = useState("");
+  const [vue, setVue] = useState("PLAN");
+  useEffect(() => {
+    const retenue = window.localStorage.getItem(CLE_VUE);
+    if (VUES_UNITES.some((v) => v.code === retenue)) setVue(retenue);
+  }, []);
+  const choisirVue = (v) => { setVue(v); window.localStorage.setItem(CLE_VUE, v); };
   const q = recherche.trim().toLowerCase();
   const affichees = unites.filter((u) => !q || correspondRecherche(q, u.numero, nomsProprietaires(u), u.batiment?.nom, ...u.occupants.flatMap((o) => [o.nom, o.clesMagnetiques]), ...u.proprietes.map((p) => p.coproprietaire.clesMagnetiques)));
   // Quotes-parts : 100 % dans chaque bâtiment
@@ -84,6 +95,8 @@ function ListeUnites({ unites, batiments, soldes, retards = {} }) {
   const groupesQp = Object.keys(qpDe);
   const ecarts = groupesQp.filter(ecartDe);
   const ecart = ecarts.length > 0;
+  // État de chaque unité, comme sur la rue illustrée et le plan du bâtiment
+  const etats = Object.fromEntries(unites.map((u) => [u.id, etatUnite({ enRetard: retards[u.id] || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length })]));
 
   return (
     <>
@@ -97,50 +110,62 @@ function ListeUnites({ unites, batiments, soldes, retards = {} }) {
       </div>
       {formulaire && <Formulaire champs={champsUnite(batiments)} url="/api/copropriete/unites" bouton="Ajouter l'unité" onFini={(d) => router.push(`/copropriete/unites/${d.id}`)} />}
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Numéro, propriétaire, locataire, clé magnétique…" />
+      <ChoixPuces label="Vue" options={VUES_UNITES} valeur={vue} onChange={choisirVue} />
+      <LegendePlan etats={Object.fromEntries(affichees.map((u) => [u.id, etats[u.id]]))} />
       {groupesParBatiment(affichees, batiments).map((g) => (
-        <div key={g.cle} style={{ marginBottom: 14 }}>
+        <div key={g.cle} className="carte" style={{ marginBottom: 14 }}>
           {g.titre && (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, margin: "4px 2px 8px" }}>
-              <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-muted)" }}>
-                🏢 {g.titre} · {g.unites.length}
-                <span style={{ marginLeft: 8, textTransform: "none", letterSpacing: 0, fontWeight: ecartDe(g.cle) ? 800 : 600, color: ecartDe(g.cle) ? "var(--danger)" : "var(--text-muted)" }}>
-                  quotes-parts {pourcent(qpDe[g.cle] || 0)}{ecartDe(g.cle) && " (devrait faire 100 %)"}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", margin: "0 0 10px" }}>
+              <span style={{ fontSize: 15, fontWeight: 800 }}>
+                🏢 {g.id ? <Link href={`/copropriete/batiments/${g.id}`} style={{ color: "inherit", textDecoration: "none" }}>{g.titre}</Link> : g.titre}
+                <span style={{ marginLeft: 8, fontSize: 12.5, fontWeight: ecartDe(g.cle) ? 800 : 500, color: ecartDe(g.cle) ? "var(--danger)" : "var(--text-muted)" }}>
+                  {g.unites.length} unité{g.unites.length > 1 ? "s" : ""} · quotes-parts {pourcent(qpDe[g.cle] || 0)}{ecartDe(g.cle) && " (devrait faire 100 %)"}
                 </span>
               </span>
-              {g.id && <Link href={`/copropriete/batiments/${g.id}`} style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>Plan par étages</Link>}
+              {g.id && <Link href={`/copropriete/batiments/${g.id}`} style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>Fiche du bâtiment</Link>}
             </div>
           )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {g.unites.map((u) => {
-              const type = trouver(TYPES_UNITE, u.type);
-              const solde = Math.round((soldes[u.id] || 0) * 100) / 100;
-              // En retard (rouge) comme dans Comptes à recevoir ; un solde pas encore échu reste neutre
-              const retard = (retards[u.id] || 0) > 0.005;
-              const locataires = u.occupants.filter((o) => o.type === "LOCATAIRE");
-              return (
-                <CarteListe
-                  key={u.id} href={`/copropriete/unites/${u.id}`}
-                  couleur={retard ? "var(--danger)" : solde > 0.005 ? "var(--avertissement)" : u.proprietes.length === 0 ? "var(--avertissement)" : "var(--success)"}
-                  titre={<>{type?.icone} Unité {u.numero}{[...u.proprietes.map((p) => p.coproprietaire), ...u.occupants].some((x) => x.mobiliteReduite) && <span title="Mobilité réduite : aide pour évacuer"> ♿</span>}</>}
-                  sousTitre={[
-                    nomsProprietaires(u) || "Aucun propriétaire inscrit",
-                    locataires.length > 0 && `louée à ${locataires.map((o) => o.nom).join(", ")}`,
-                    u.etage && `étage ${u.etage}`,
-                    u._count.espaces > 0 && `${u._count.espaces} espace${u._count.espaces > 1 ? "s" : ""}`,
-                  ].filter(Boolean).join(" · ")}
-                  droite={<>
-                    <div style={{ fontSize: 15, fontWeight: 800 }}>{pourcent(u.quotePart)}</div>
-                    <div style={{ color: "var(--text-muted)" }}>quote-part</div>
-                    {Math.abs(solde) > 0.005 && <div style={{ fontWeight: 700, color: solde > 0 ? (retard ? "var(--danger)" : "var(--text)") : "var(--success)" }}>{solde > 0 ? `${retard ? "En retard" : "Doit"} ${argent(solde)}` : `Crédit ${argent(-solde)}`}</div>}
-                  </>}
-                />
-              );
-            })}
-          </div>
+          {vue === "PLAN" ? (
+            <PlanEtages unites={g.unites} etats={etats} soldes={soldes} rappelsFen={rappelsFen} />
+          ) : (
+            <TableauUnites unites={g.unites} etats={etats} soldes={soldes} retards={retards} />
+          )}
         </div>
       ))}
       {affichees.length === 0 && <Vide>Aucune unité.</Vide>}
     </>
+  );
+}
+
+// Vue compacte : une ligne par unité
+function TableauUnites({ unites, etats, soldes, retards }) {
+  return (
+    <Tableau entetes={["Unité", "Propriétaire", "Étage", "Quote-part", "Solde"]} alignDroite={[3, 4]}>
+      {unites.map((u) => {
+        const type = trouver(TYPES_UNITE, u.type);
+        const solde = Math.round((soldes[u.id] || 0) * 100) / 100;
+        const retard = (retards[u.id] || 0) > 0.005;
+        const locataires = u.occupants.filter((o) => o.type === "LOCATAIRE");
+        return (
+          <tr key={u.id}>
+            <td style={{ ...cellule, whiteSpace: "nowrap", borderLeft: `3px solid ${COULEURS_PLAN[etats[u.id]] || "var(--border)"}` }}>
+              <Link href={`/copropriete/unites/${u.id}`} style={{ fontWeight: 800, color: "var(--text)", textDecoration: "none" }}>{u.type !== "LOGEMENT" && `${type?.icone || ""} `}{u.numero}</Link>
+              {[...u.proprietes.map((p) => p.coproprietaire), ...u.occupants].some((x) => x.mobiliteReduite) && <span title="Mobilité réduite : aide pour évacuer"> ♿</span>}
+            </td>
+            <td style={cellule}>
+              {nomsProprietaires(u) || <span style={{ color: "var(--avertissement)", fontWeight: 700 }}>Aucun propriétaire</span>}
+              {locataires.length > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>louée à {locataires.map((o) => o.nom).join(", ")}</span>}
+            </td>
+            <td style={{ ...cellule, color: "var(--text-muted)" }}>{u.etage || "—"}</td>
+            <td style={celluleDroite}>{pourcent(u.quotePart)}</td>
+            <td style={{ ...celluleDroite, fontWeight: 700, color: solde > 0.005 ? (retard ? "var(--danger)" : "var(--text)") : solde < -0.005 ? "var(--success)" : "var(--text-muted)" }}>
+              {Math.abs(solde) > 0.005 ? (solde > 0 ? argent(solde) : `Crédit ${argent(-solde)}`) : "—"}
+              {retard && <span style={{ display: "block", fontSize: 11, fontWeight: 700 }}>en retard</span>}
+            </td>
+          </tr>
+        );
+      })}
+    </Tableau>
   );
 }
 

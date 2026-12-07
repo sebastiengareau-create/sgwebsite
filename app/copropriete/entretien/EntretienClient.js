@@ -11,7 +11,7 @@ import {
 } from "@/lib/coproprieteCalculs";
 import { champsDemande, champsTravail, champsEntretien } from "./champs";
 import {
-  NavCopro, Section, Formulaire, Onglets, Recherche, CarteListe, PastilleCode, Vide, BoutonTexte, BoutonSupprimer, valeursDe, aujourdhui, useApi, Erreur, Statistique,
+  NavCopro, Section, Formulaire, Onglets, ChoixPuces, Recherche, CarteListe, PastilleCode, Vide, BoutonTexte, BoutonSupprimer, valeursDe, aujourdhui, useApi, Erreur, Statistique,
 } from "../ui";
 
 const ONGLETS = [
@@ -64,7 +64,14 @@ function Demandes({ demandes, unites, batiments, coproprietaires, uniteInitiale,
           url="/api/copropriete/demandes" bouton="Enregistrer la demande" onFini={(d) => router.push(`/copropriete/demandes/${d.id}`)}
         />
       )}
-      <Onglets options={[{ code: "OUVERTES", label: "À traiter" }, { code: "FERMEES", label: "Fermées" }, { code: "TOUTES", label: "Toutes" }]} valeur={filtre} onChange={setFiltre} />
+      <ChoixPuces
+        label="Demandes" valeur={filtre} onChange={setFiltre}
+        options={[
+          { code: "OUVERTES", label: "À traiter", nombre: demandes.filter(ouvertes).length },
+          { code: "FERMEES", label: "Fermées", nombre: demandes.filter((d) => !ouvertes(d)).length },
+          { code: "TOUTES", label: "Toutes", nombre: demandes.length },
+        ]}
+      />
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Numéro, problème, unité, demandeur…" />
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {affichees.map((d) => (
@@ -121,7 +128,14 @@ function Travaux({ travaux, unites, batiments, fournisseurs }) {
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Nouveau bon de travail"}</BoutonPlein>
       </div>
       {formulaire && <Formulaire champs={champsTravail({ unites, batiments, fournisseurs })} url="/api/copropriete/travaux" bouton="Créer le bon de travail" onFini={(d) => router.push(`/copropriete/travaux/${d.id}`)} />}
-      <Onglets options={[{ code: "OUVERTS", label: "Ouverts" }, { code: "FERMES", label: "Terminés / annulés" }, { code: "TOUS", label: "Tous" }]} valeur={filtre} onChange={setFiltre} />
+      <ChoixPuces
+        label="Bons de travail" valeur={filtre} onChange={setFiltre}
+        options={[
+          { code: "OUVERTS", label: "Ouverts", nombre: travaux.filter(ouvert).length },
+          { code: "FERMES", label: "Terminés / annulés", nombre: travaux.filter((t) => !ouvert(t)).length },
+          { code: "TOUS", label: "Tous", nombre: travaux.length },
+        ]}
+      />
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Numéro, travaux, fournisseur, unité…" />
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {affiches.map((t) => (
@@ -193,7 +207,7 @@ function Preventif({ entretiens, batiments, fournisseurs }) {
           <div style={{ marginTop: 10 }}><BoutonSupprimer url={`/api/copropriete/entretiens/${edition.id}`} confirmation={`Supprimer « ${edition.titre} » du calendrier ? Ses bons de travail restent.`} onFini={() => setEdition(null)}>Supprimer</BoutonSupprimer></div>
         </Section>
       )}
-      <Onglets options={[{ code: "CALENDRIER", label: "Calendrier" }, { code: "LISTE", label: "Tous les entretiens" }]} valeur={vue} onChange={setVue} />
+      <ChoixPuces label="Vue" options={[{ code: "CALENDRIER", label: "📅 Calendrier" }, { code: "LISTE", label: "Tous les entretiens", nombre: actifs.length }]} valeur={vue} onChange={setVue} />
       {actifs.length === 0 && <Vide>Aucun entretien planifié. Commence par les inspections obligatoires (⚖️) dans les suggestions.</Vide>}
       {vue === "CALENDRIER" && cles.map((cle) => (
         <Section key={cle} titre={cle === "0000-00" ? "⚠️ En retard" : new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${cle}-15T12:00:00Z`))}>

@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { comptesDesUnites } from "@/lib/copropriete";
 import EnTete from "../components/EnTete";
 import { momentQuebec } from "@/lib/immobilierVisuel";
-import { vueRueDisponible } from "@/lib/photoBatimentServeur";
 import { exigerAccesCopro, simple } from "./acces";
 import TableauBordClient from "./TableauBordClient";
 
@@ -12,7 +11,7 @@ export default async function TableauBordCopro() {
   // Mois en cours (heure du Québec) : cotisations du mois et paiements reçus
   const periode = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date()).slice(0, 7);
   const [a, m] = periode.split("-").map(Number);
-  const [unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, chargesDuMois, paiementsDuMois, vueRue] = await Promise.all([
+  const [unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, chargesDuMois, cotisationsDuMois, paiementsDuMois] = await Promise.all([
     prisma.uniteCopro.findMany({ select: { id: true, numero: true, type: true, quotePart: true, etage: true, batimentId: true, proprietes: { where: { dateFin: null }, select: { id: true, coproprietaire: { select: { nom: true } } } } } }),
     prisma.coproprietaireCopro.count(),
     prisma.demandeCopro.findMany({
@@ -32,8 +31,9 @@ export default async function TableauBordCopro() {
     comptesDesUnites(),
     prisma.batimentCopro.findMany({ select: { id: true, nom: true, adresse: true, nbEtages: true, photo: { select: { ajouteeLe: true } } }, orderBy: { nom: "asc" } }),
     prisma.chargeCopro.groupBy({ by: ["uniteId"], where: { periode }, _sum: { montant: true } }),
+    // Unités dont la cotisation du mois est déjà générée (liste « À faire »)
+    prisma.chargeCopro.findMany({ where: { periode, type: "COTISATION" }, select: { uniteId: true }, distinct: ["uniteId"] }),
     prisma.paiementCopro.aggregate({ where: { date: { gte: new Date(Date.UTC(a, m - 1, 1)), lt: new Date(Date.UTC(a, m, 1)) } }, _sum: { montant: true } }),
-    vueRueDisponible(),
   ]);
   const [rappelsMemos, rappelsFen] = await Promise.all([rappelsDus("COPRO", session), rappelsFenetres("COPRO", session)]);
   const duCeMois = Object.fromEntries(chargesDuMois.map((c) => [c.uniteId, c._sum.montant || 0]));
@@ -42,7 +42,7 @@ export default async function TableauBordCopro() {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, periode, vueRue, rappelsMemos, rappelsFen })}
+        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, cotisationsCeMois: cotisationsDuMois.map((c) => c.uniteId), periode, rappelsMemos, rappelsFen })}
         percuCeMois={paiementsDuMois._sum.montant || 0}
         // Rue illustrée : ciel du moment au Québec, salutation par le prénom
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}

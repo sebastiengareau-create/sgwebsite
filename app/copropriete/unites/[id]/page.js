@@ -1,6 +1,8 @@
 import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { comptesDesUnites } from "@/lib/copropriete";
+import { momentQuebec } from "@/lib/immobilierVisuel";
 import EnTete from "../../../components/EnTete";
 import { exigerAccesCopro, simple } from "../../acces";
 import UniteClient from "./UniteClient";
@@ -12,7 +14,7 @@ export default async function FicheUnite(props) {
     prisma.uniteCopro.findUnique({
       where: { id },
       include: {
-        batiment: { select: { id: true, nom: true } },
+        batiment: { select: { id: true, nom: true, nbEtages: true, adresse: true } },
         proprietes: { include: { coproprietaire: { select: { id: true, nom: true, courriel: true, telephone: true, mobiliteReduite: true, besoinsParticuliers: true, clesMagnetiques: true } } }, orderBy: [{ dateFin: { sort: "desc", nulls: "first" } }, { dateDebut: "desc" }] },
         occupants: { orderBy: [{ dateFin: { sort: "desc", nulls: "first" } }, { dateDebut: "desc" }] },
         espaces: { orderBy: [{ type: "asc" }, { numero: "asc" }] },
@@ -31,11 +33,22 @@ export default async function FicheUnite(props) {
     ...unite.proprietes.filter((p) => !p.dateFin).map((p) => ({ type: "COPROPRIETAIRE", cibleId: p.coproprietaireId })),
     ...unite.occupants.filter((o) => !o.dateFin && o.type !== "PROPRIETAIRE").map((o) => ({ type: "OCCUPANT", cibleId: o.id })),
   ];
-  const memos = await donneesFil("COPRO", { type: "UNITE", id }, session, { suggeres });
+  // En-tête : la façade de son bâtiment, une fenêtre par unité de la couleur
+  // de son état, la sienne marquée d'un 📍 (lib/coproprieteVisuel.js)
+  const [memos, voisines, demandesOuvertes] = await Promise.all([
+    donneesFil("COPRO", { type: "UNITE", id }, session, { suggeres }),
+    prisma.uniteCopro.findMany({ where: { batimentId: unite.batimentId }, select: { id: true, numero: true, type: true, etage: true, batimentId: true, _count: { select: { proprietes: { where: { dateFin: null } } } } } }),
+    prisma.demandeCopro.groupBy({ by: ["uniteId"], where: { statut: { in: ["NOUVELLE", "ACCEPTEE", "EN_COURS"] }, uniteId: { not: null }, unite: { batimentId: unite.batimentId } }, _count: true }),
+  ]);
+  const comptes = await comptesDesUnites({ uniteId: { in: voisines.map((u) => u.id) } });
+  const facade = {
+    unites: voisines.map((u) => ({ ...u, proprietaires: u._count.proprietes, enRetard: comptes[u.id]?.enRetard || 0, demandes: demandesOuvertes.find((d) => d.uniteId === u.id)?._count || 0 })),
+    visuel: momentQuebec(),
+  };
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <UniteClient {...simple({ unite, batiments, coproprietaires, memos })} />
+      <UniteClient {...simple({ unite, batiments, coproprietaires, memos, facade })} />
     </div>
   );
 }

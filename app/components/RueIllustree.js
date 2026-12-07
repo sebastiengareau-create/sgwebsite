@@ -195,7 +195,10 @@ function Vitrine({ x, y, l, h, etat, info, ciel, auvent, rappel }) {
   );
 }
 
-export function Arbre({ x, sol, saison, alea, neige }) {
+// Le feuillage bouge un peu d'un arbre à l'autre, tiré de sa position : même
+// dessin au serveur et au navigateur (alea, ancien flux partagé, est ignoré —
+// React peut dessiner un composant deux fois et décaler un flux partagé)
+export function Arbre({ x, sol, saison, neige }) {
   const tronc = "#6b4a35";
   if (saison === "hiver") {
     return (
@@ -208,7 +211,7 @@ export function Arbre({ x, sol, saison, alea, neige }) {
     );
   }
   const f = FEUILLAGES[saison] || FEUILLAGES.ete;
-  const d = (alea() - 0.5) * 4;
+  const d = (graine(`arbre-${x}`)() - 0.5) * 4;
   return (
     <g>
       <rect x={x - 2.5} y={sol - 26} width={5} height={26} fill={tronc} />
@@ -421,7 +424,10 @@ function Immeuble({ im, p, x, sol, ciel, saison, infos, href, onOuvrir }) {
 // Décor commun : immeubles lointains, sol, arbres et lampadaires de part et
 // d'autre (dessinés hors du cadre : ils remplissent les côtés quand la rue
 // est plus étroite que l'écran)
-function Decor({ de, a, sol, ciel, saison, alea }) {
+// cle : graine du décor, propre à la scène (jamais un flux partagé avec
+// d'autres composants : le dessin doit être le même au serveur et au navigateur)
+function Decor({ de, a, sol, ciel, saison, cle }) {
+  const alea = graine(cle);
   const loin = [];
   const fenetresLoin = [];
   for (let x = de; x < a;) {
@@ -457,11 +463,11 @@ const defs = (
 );
 
 // Arbres et lampadaires à intervalles, de `de` à `a`, en sautant les immeubles
-function Plantations({ points, sol, ciel, saison, alea }) {
+function Plantations({ points, sol, ciel, saison }) {
   const neige = NEIGE[ciel.moment];
   return points.map((x, i) => (i % 3 === 1
     ? <Lampadaire key={x} x={x} sol={sol} ciel={ciel} />
-    : <Arbre key={x} x={x} sol={sol} saison={saison} alea={alea} neige={neige} />));
+    : <Arbre key={x} x={x} sol={sol} saison={saison} neige={neige} />));
 }
 
 const styleSvg = (largeur, hauteur, max, min) => ({ display: "block", width: "100%", aspectRatio: `${largeur} / ${hauteur}`, maxHeight: max, minHeight: min, overflow: "visible" });
@@ -471,7 +477,6 @@ const styleSvg = (largeur, hauteur, max, min) => ({ display: "block", width: "10
 export function RueIllustree({ immeubles, infos, moment, saison, hrefDe, max = 6, hauteurMax = 230, hauteurMin = 120 }) {
   const router = useRouter();
   const ciel = cielDe(moment, saison);
-  const alea = graine(immeubles.map((i) => i.id).join());
   const blocs = [];
   let x = 40;
   for (const im of immeubles.slice(0, max)) {
@@ -491,8 +496,8 @@ export function RueIllustree({ immeubles, infos, moment, saison, hrefDe, max = 6
   return (
     <svg viewBox={`0 0 ${largeur} ${hauteur}`} preserveAspectRatio="xMidYMax meet" style={styleSvg(largeur, hauteur, hauteurMax, hauteurMin)} role="group" aria-label="Ta rue : chaque fenêtre est un logement">
       {defs}
-      <Decor de={-2400} a={largeur + 2400} sol={sol} ciel={ciel} saison={saison} alea={alea} />
-      <Plantations points={points} sol={sol} ciel={ciel} saison={saison} alea={alea} />
+      <Decor de={-2400} a={largeur + 2400} sol={sol} ciel={ciel} saison={saison} cle={immeubles.map((i) => i.id).join()} />
+      <Plantations points={points} sol={sol} ciel={ciel} saison={saison} />
       {blocs.map((b) => <Immeuble key={b.im.id} im={b.im} p={b.p} x={b.x} sol={sol} ciel={ciel} saison={saison} infos={infos} href={hrefDe ? hrefDe(b.im) : null} onOuvrir={(h) => router.push(h)} />)}
     </svg>
   );
@@ -501,7 +506,6 @@ export function RueIllustree({ immeubles, infos, moment, saison, hrefDe, max = 6
 // Un seul immeuble, dans son ciel (cartes et vignettes) ; sans lien
 export function FacadeIllustree({ immeuble, infos, moment, saison, hauteur = 150, arrondi = 0 }) {
   const ciel = cielDe(moment, saison);
-  const alea = graine(`${immeuble.id}-decor`);
   const p = plan(immeuble);
   const largeur = p.largeur + 80;
   const sol = p.hauteur + 26;
@@ -510,8 +514,8 @@ export function FacadeIllustree({ immeuble, infos, moment, saison, hauteur = 150
     <div style={{ position: "relative", height: hauteur, overflow: "hidden", background: ciel.fond, borderRadius: arrondi }}>
       <svg viewBox={`0 0 ${largeur} ${h}`} preserveAspectRatio="xMidYMax meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }} aria-hidden="true">
         {defs}
-        <Decor de={-1600} a={largeur + 1600} sol={sol} ciel={ciel} saison={saison} alea={alea} />
-        <Plantations points={[18, largeur - 18, -60, largeur + 60, -140, largeur + 140, -220, largeur + 220]} sol={sol} ciel={ciel} saison={saison} alea={alea} />
+        <Decor de={-1600} a={largeur + 1600} sol={sol} ciel={ciel} saison={saison} cle={`${immeuble.id}-decor`} />
+        <Plantations points={[18, largeur - 18, -60, largeur + 60, -140, largeur + 140, -220, largeur + 220]} sol={sol} ciel={ciel} saison={saison} />
         <g style={{ pointerEvents: "none" }}>
           <Immeuble im={immeuble} p={p} x={40} sol={sol} ciel={ciel} saison={saison} infos={infos} href={undefined} />
         </g>

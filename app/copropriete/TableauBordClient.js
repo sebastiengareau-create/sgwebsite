@@ -1,18 +1,18 @@
 "use client";
 
-import { avecRappels } from "@/lib/memosCalculs";
-import RappelsMemos from "../components/RappelsMemos";
+import { aFaireMemos, avecRappels } from "@/lib/memosCalculs";
 import Link from "next/link";
 import {
-  argent, pourcent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible, libelleUnite,
+  argent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible, libelleUnite, aFaireCopro,
   PRIORITES, STATUTS_DEMANDE, STATUTS_TRAVAIL, CATEGORIES_DOCUMENTS, TYPES_ENTRETIEN,
 } from "@/lib/coproprieteCalculs";
 import { CONSEILS_MOIS_COPRO, ETATS_UNITE, etatUnite, batimentsPourRue } from "@/lib/coproprieteVisuel";
-import { TEINTES } from "../components/StyleSection";
+import { TEINTES, Icone, TitrePanneau, stylePanneau } from "../components/StyleSection";
+import ListeAFaire from "../components/ListeAFaire";
 import TuileVive from "../components/TuileVive";
 import HeroRue, { ConseilDuMois, majuscule } from "../components/HeroRue";
-import { LegendeEtats, CarreEtat, ImageImmeuble } from "../immobilier/CartesImmeubles";
-import { NavCopro, Section, PastilleCode, Vide, aujourdhui } from "./ui";
+import { LegendeEtats, CarreEtat } from "../immobilier/CartesImmeubles";
+import { NavCopro, PastilleCode, Vide, aujourdhui } from "./ui";
 
 // Bleu de la marque Copropriété
 const TEINTE_COPRO = { couleur: "var(--copro)", fond: "var(--copro-fond)" };
@@ -20,30 +20,31 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, periode, vueRue, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {} }) {
-  const sansProprietaire = unites.filter((u) => u.proprietes.length === 0).length;
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, cotisationsCeMois = [], periode, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {}, auto = null }) {
   // Comptes des unités (etatCompteUnite) : même solde et même retard que
   // Charges → Comptes à recevoir
   const aRecevoir = Object.entries(comptes).filter(([, c]) => c.solde > 0.005).map(([uniteId, c]) => ({ uniteId, ...c }));
   const totalARecevoir = aRecevoir.reduce((s, x) => s + x.solde, 0);
   // Quotes-parts et budget de chaque bâtiment (100 % par bâtiment, un budget chacun)
   const seul = seulGroupe(unites);
+  const moisCourant = periode || aujourdhui().slice(0, 7);
   // « Unité 301 · Le Pavillon du Canal » : le même numéro revient dans chaque bâtiment
   const nomBatiment = Object.fromEntries(batiments.map((b) => [b.id, b.nom]));
   const uniteDe = Object.fromEntries(unites.map((u) => [u.id, { numero: u.numero, batiment: { nom: nomBatiment[u.batimentId] } }]));
   const nomUniteDe = (id, options) => libelleUnite(uniteDe[id], !seul, options);
+  const avecCotisation = new Set(cotisationsCeMois);
   const groupes = groupesRepartition(unites, batiments).map((g) => ({
-    ...g, qp: g.unites.reduce((s, u) => s + (u.quotePart || 0), 0), budget: budgetDuGroupe(budgets, aujourdhui().slice(0, 7), g.batimentId, seul),
+    ...g, qp: g.unites.reduce((s, u) => s + (u.quotePart || 0), 0), budget: budgetDuGroupe(budgets, moisCourant, g.batimentId, seul),
+    nbUnites: g.unites.length, cotisationsInscrites: g.unites.some((u) => avecCotisation.has(u.id)),
   }));
-  const ecartsQp = groupes.filter((g) => Math.abs(g.qp - 100) > 0.001);
-  const sansBudget = groupes.filter((g) => !g.budget);
   const enVigueur = groupes.filter((g) => g.budget);
   // Un seul groupe : son budget, affiché en détail ; plusieurs : un total par bâtiment
-  const budget = groupes.length <= 1 ? (groupes[0] ? groupes[0].budget : budgetPourPeriode(budgets, aujourdhui().slice(0, 7))) : null;
+  const budget = groupes.length <= 1 ? (groupes[0] ? groupes[0].budget : budgetPourPeriode(budgets, moisCourant)) : null;
   const totalAnnuel = groupes.length <= 1 ? (budget ? totalBudget(budget) : 0) : enVigueur.reduce((s, g) => s + totalBudget(g.budget), 0);
   const aVenir = entretiens.map((e) => ({ ...e, etat: etatEcheance(e.prochaineDate) })).filter((e) => e.etat.code !== "PLUS_TARD");
   const enRetard = aVenir.filter((e) => e.etat.code === "RETARD").length;
   const demandesTriees = [...demandes].sort((a, b) => rangPriorite(a.priorite) - rangPriorite(b.priorite) || new Date(b.creeLe) - new Date(a.creeLe));
+  const proprietairesDe = (u) => u.proprietes.map((p) => p.coproprietaire?.nom).filter(Boolean).join(", ");
 
   // Rue illustrée : un immeuble par bâtiment, une fenêtre par unité
   const demandesDe = {};
@@ -51,8 +52,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
   const infos = {};
   for (const u of unites) {
     const etat = etatUnite({ enRetard: comptes[u.id]?.enRetard || 0, demandes: demandesDe[u.id] || 0, proprietaires: u.proprietes.length });
-    const noms = u.proprietes.map((p) => p.coproprietaire?.nom).filter(Boolean).join(", ");
-    infos[u.id] = { etat, texte: [`Unité ${u.numero}`, noms, ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") };
+    infos[u.id] = { etat, texte: [`Unité ${u.numero}`, proprietairesDe(u), ETATS_UNITE[etat].toLowerCase()].filter(Boolean).join(" · ") };
   }
   // Pastille 🔔 sur la fenêtre d'une unité avec un rappel de mémo ouvert
   Object.assign(infos, avecRappels(infos, rappelsFen));
@@ -60,7 +60,21 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
   const enRetardUnites = Object.values(infos).filter((i) => i.etat === "RETARD").length;
   const attendu = Object.values(duCeMois).reduce((t, x) => t + x, 0);
   const encaisse = attendu > 0 ? Math.min(1, percuCeMois / attendu) : 0;
-  const mois = periodeLisible(periode || aujourdhui().slice(0, 7)).split(" ")[0];
+  const mois = periodeLisible(moisCourant).split(" ")[0];
+
+  // Tout ce qui demande une action (lib/coproprieteCalculs.js, aFaireCopro),
+  // après les rappels des mémos dus (lib/memosCalculs.js)
+  const unitesParId = Object.fromEntries(unites.map((u) => [u.id, u]));
+  const aFaire = [
+    ...aFaireMemos(rappelsMemos, { module: "COPRO" }),
+    ...aFaireCopro({
+      groupes, periode: moisCourant, cotisationsAuto: Boolean(auto?.cotisationsAuto),
+      comptes: Object.entries(comptes).map(([uniteId, c]) => ({ uniteId, ...c, libelle: nomUniteDe(uniteId), proprietaires: unitesParId[uniteId] ? proprietairesDe(unitesParId[uniteId]) : "" })),
+      sansProprietaire: unites.filter((u) => u.proprietes.length === 0 && (u.type === "LOGEMENT" || u.type === "COMMERCIAL")).map((u) => ({ id: u.id, libelle: nomUniteDe(u.id) })),
+      demandes: demandes.map((d) => ({ ...d, lieu: d.uniteId ? nomUniteDe(d.uniteId) : d.emplacement || "Parties communes" })),
+      entretiens,
+    }),
+  ].sort((a, b) => a.niveau - b.niveau);
 
   return (
     <div className="conteneur-page">
@@ -92,14 +106,8 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
 
       <ConseilDuMois conseil={visuel ? CONSEILS_MOIS_COPRO[visuel.mois - 1] : null} etiquette={`En ${mois}, au syndicat`} couleur="var(--copro)" fond="var(--copro-fond)" />
 
-      {ecartsQp.map((g) => (
-        <Alerte key={g.batimentId || "copro"}>Les quotes-parts {groupes.length > 1 ? `de ${g.nom || "des unités sans bâtiment"} ` : ""}totalisent {pourcent(g.qp)} au lieu de 100 %{groupes.length > 1 ? " (100 % par bâtiment)" : ""} — vérifie-les dans <Link href={g.batimentId && groupes.length > 1 ? `/copropriete/batiments/${g.batimentId}` : "/copropriete/unites"} style={{ color: "var(--accent)" }}>{g.nom && groupes.length > 1 ? g.nom : "Unités"}</Link> (déclaration de copropriété).</Alerte>
-      ))}
-      {sansProprietaire > 0 && <Alerte>{sansProprietaire} unité{sansProprietaire > 1 ? "s n'ont" : " n'a"} aucun propriétaire inscrit.</Alerte>}
-      {(groupes.length === 0 ? !budget : sansBudget.length > 0) && <Alerte>Aucun budget ne couvre le mois en cours{groupes.length > 1 ? ` pour ${sansBudget.map((g) => g.nom || "Sans bâtiment").join(", ")}` : ""} : ajoute-le dans <Link href="/copropriete/finances" style={{ color: "var(--accent)" }}>Charges</Link> pour générer les cotisations.</Alerte>}
-      <RappelsMemos module="COPRO" memos={rappelsMemos} />
-      {unites.length === 0 && (
-        <Section titre="Pour commencer">
+      {unites.length === 0 ? (
+        <Panneau icone="drapeau" teinte={TEINTE_COPRO} titre="Pour commencer">
           <ol style={{ fontSize: 13.5, margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
             <li>Ajoute le ou les bâtiments, puis les <Link href="/copropriete/unites" style={{ color: "var(--accent)" }}>unités</Link> avec leur quote-part (déclaration de copropriété).</li>
             <li>Inscris les <Link href="/copropriete/coproprietaires" style={{ color: "var(--accent)" }}>copropriétaires</Link> et relie-les à leurs unités.</li>
@@ -107,66 +115,85 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
             <li>Planifie l'entretien préventif et les inspections, et dépose les documents du syndicat.</li>
             <li>Active le portail de chaque copropriétaire : il y verra ses documents et pourra faire ses demandes.</li>
           </ol>
-        </Section>
+        </Panneau>
+      ) : (
+        <ListeAFaire items={aFaire} sujets="cotisations, budget, demandes, entretien, rappels" couleurLien="var(--accent)" />
       )}
 
-      {rue.length > 0 && (
-        <Section titre={rue.length > 1 ? "Mes bâtiments" : "Mon immeuble"} droite={<Link href="/copropriete/unites?onglet=BATIMENTS" style={{ fontSize: 12, color: "var(--accent)" }}>Bâtiments</Link>}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))", gap: 12, marginTop: 10 }}>
-            {rue.map((b) => <CarteBatiment key={b.id} batiment={b} infos={infos} visuel={visuel} vueRue={vueRue} duCeMois={duCeMois} demandesDe={demandesDe} />)}
-          </div>
-        </Section>
-      )}
-
-      <Section titre="Demandes à traiter" droite={<Link href="/copropriete/entretien" style={{ fontSize: 12, color: "var(--accent)" }}>Tout voir</Link>}>
-        {demandesTriees.length === 0 ? <Vide>Aucune demande ouverte.</Vide> : demandesTriees.slice(0, 8).map((d) => (
-          <Link key={d.id} href={`/copropriete/demandes/${d.id}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
-            <span style={{ minWidth: 0 }}>
-              <strong>{d.numero}</strong> {d.titre}
-              <span style={{ color: "var(--text-muted)", fontSize: 12 }}> · {d.uniteId ? nomUniteDe(d.uniteId, { mot: "unité" }) : d.emplacement || "parties communes"}{d.source === "PORTAIL" && " · 🌐 portail"}</span>
-            </span>
-            <span style={{ display: "flex", gap: 4, flexShrink: 0 }}><PastilleCode liste={PRIORITES} code={d.priorite} /><PastilleCode liste={STATUTS_DEMANDE} code={d.statut} /></span>
-          </Link>
-        ))}
-      </Section>
-
-      <Section titre="Travaux en cours" droite={<Link href="/copropriete/entretien?onglet=TRAVAUX" style={{ fontSize: 12, color: "var(--accent)" }}>Tout voir</Link>}>
-        {travaux.length === 0 ? <Vide>Aucun bon de travail ouvert.</Vide> : travaux.slice(0, 8).map((t) => (
-          <Link key={t.id} href={`/copropriete/travaux/${t.id}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
-            <span style={{ minWidth: 0 }}>
-              <strong>{t.numero}</strong> {t.titre}
-              <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{t.fournisseur && ` · ${t.fournisseur.nom}`}{t.datePrevue && ` · ${dateLisible(t.datePrevue)}`}</span>
-            </span>
-            <PastilleCode liste={STATUTS_TRAVAIL} code={t.statut} />
-          </Link>
-        ))}
-      </Section>
-
-      <Section titre="Entretiens et inspections — 30 prochains jours" droite={<Link href="/copropriete/entretien?onglet=PREVENTIF" style={{ fontSize: 12, color: "var(--accent)" }}>Calendrier</Link>}>
-        {aVenir.length === 0 ? <Vide>Rien d'échu ni de prévu d'ici 30 jours.</Vide> : aVenir.map((e) => (
-          <div key={e.id} className="ligne-info">
-            <span>{trouver(TYPES_ENTRETIEN, e.type)?.icone} {e.titre}{e.obligatoire && " ⚖️"}</span>
-            <span style={{ color: e.etat.couleur, fontWeight: 700 }}>{dateLisible(e.prochaineDate)} · {e.etat.label}</span>
-          </div>
-        ))}
-      </Section>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-        <Section titre="Comptes à recevoir" droite={<Link href="/copropriete/finances?onglet=SOLDES" style={{ fontSize: 12, color: "var(--accent)" }}>Tout voir</Link>}>
-          {aRecevoir.length === 0 ? <Vide>Toutes les unités sont à jour.</Vide> : [...aRecevoir].sort((a, b) => b.enRetard - a.enRetard || b.solde - a.solde).slice(0, 8).map((c) => {
+      {/* Deux colonnes au bureau (les panneaux se répartissent d'eux-mêmes), une au téléphone */}
+      <div className="colonnes-tableau">
+        <Panneau
+          icone="alerte" teinte={enRetardUnites > 0 ? TEINTES.rouge : aRecevoir.length ? TEINTES.ambre : TEINTES.vert} titre="Comptes à recevoir"
+          sousTitre={aRecevoir.length ? `${argent(totalARecevoir)} au total${enRetardUnites ? ` · ${enRetardUnites} en retard` : ""}` : "Toutes les unités sont à jour"}
+          droite={<LienPanneau href="/copropriete/finances?onglet=SOLDES">Tout voir</LienPanneau>}
+        >
+          {aRecevoir.length === 0 ? <Vide>Rien à recevoir.</Vide> : [...aRecevoir].sort((a, b) => b.enRetard - a.enRetard || b.solde - a.solde).slice(0, 6).map((c) => {
             const retard = c.enRetard > 0.005;
             return (
-              <Link key={c.uniteId} href={`/copropriete/unites/${c.uniteId}`} className="ligne-info" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
-                <span style={{ minWidth: 0 }}>{nomUniteDe(c.uniteId)}</span>
-                <span style={{ textAlign: "right", flexShrink: 0 }}>
-                  <span style={{ color: retard ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{argent(c.solde)}</span>
-                  <span style={{ display: "block", fontSize: 11.5, color: "var(--text-muted)" }}>{retard ? `en retard · ${c.joursRetard} j` : "pas encore échu"}</span>
+              <Link key={c.uniteId} href={`/copropriete/unites/${c.uniteId}`} style={ligneLien}>
+                <span style={{ minWidth: 0, flex: 1 }}>
+                  <span style={{ display: "block", fontWeight: 700 }}>{nomUniteDe(c.uniteId)}</span>
+                  <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{[unitesParId[c.uniteId] && proprietairesDe(unitesParId[c.uniteId]), retard ? `en retard · ${c.joursRetard} j` : "pas encore échu"].filter(Boolean).join(" · ")}</span>
                 </span>
+                <span style={{ fontWeight: 800, color: retard ? "var(--danger)" : "var(--text)", flexShrink: 0 }}>{argent(c.solde)}</span>
               </Link>
             );
           })}
-        </Section>
-        <Section titre={budget ? `Budget ${budget.annee}` : groupes.length > 1 ? "Budgets des bâtiments" : "Budget"}>
+        </Panneau>
+
+        <Panneau
+          icone="outils" teinte={demandes.some((d) => d.priorite === "URGENTE") ? TEINTES.rouge : TEINTE_COPRO} titre="Demandes à traiter"
+          sousTitre={demandes.length ? `${demandes.length} ouverte${s(demandes.length)}` : "Aucune demande ouverte"}
+          droite={<LienPanneau href="/copropriete/entretien">Tout voir</LienPanneau>}
+        >
+          {demandesTriees.length === 0 ? <Vide>Aucune demande ouverte.</Vide> : demandesTriees.slice(0, 6).map((d) => (
+            <Link key={d.id} href={`/copropriete/demandes/${d.id}`} style={{ ...ligneLien, alignItems: "flex-start" }}>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: "block", fontWeight: 700 }}>{d.numero} — {d.titre}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", margin: "1px 0 5px" }}>{d.uniteId ? nomUniteDe(d.uniteId) : d.emplacement || "Parties communes"}{d.source === "PORTAIL" && " · 🌐 portail"}</span>
+                <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}><PastilleCode liste={PRIORITES} code={d.priorite} /><PastilleCode liste={STATUTS_DEMANDE} code={d.statut} /></span>
+              </span>
+            </Link>
+          ))}
+        </Panneau>
+
+        <Panneau
+          icone="presse" teinte={TEINTES.bleu} titre="Travaux en cours" sousTitre={travaux.length ? `${travaux.length} bon${s(travaux.length)} de travail ouvert${s(travaux.length)}` : "Aucun bon de travail ouvert"}
+          droite={<LienPanneau href="/copropriete/entretien?onglet=TRAVAUX">Tout voir</LienPanneau>}
+        >
+          {travaux.length === 0 ? <Vide>Aucun bon de travail ouvert.</Vide> : travaux.slice(0, 6).map((t) => (
+            <Link key={t.id} href={`/copropriete/travaux/${t.id}`} style={ligneLien}>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: "block", fontWeight: 700 }}>{t.numero} — {t.titre}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{[t.fournisseur?.nom, t.datePrevue && dateLisible(t.datePrevue)].filter(Boolean).join(" · ") || "à planifier"}</span>
+              </span>
+              <PastilleCode liste={STATUTS_TRAVAIL} code={t.statut} />
+            </Link>
+          ))}
+        </Panneau>
+
+        <Panneau
+          icone="calendrier" teinte={enRetard > 0 ? TEINTES.rouge : TEINTES.bleu} titre="Entretiens et inspections" sousTitre="Échus et prévus d'ici 30 jours"
+          droite={<LienPanneau href="/copropriete/entretien?onglet=PREVENTIF">Calendrier</LienPanneau>}
+        >
+          {aVenir.length === 0 ? <Vide>Rien d'échu ni de prévu d'ici 30 jours.</Vide> : aVenir.map((e) => (
+            <div key={e.id} style={{ ...ligneLien, cursor: "default" }}>
+              <span style={{ minWidth: 0, flex: 1 }}>{trouver(TYPES_ENTRETIEN, e.type)?.icone} {e.titre}{e.obligatoire && " ⚖️"}</span>
+              <span style={{ color: e.etat.couleur, fontWeight: 700, fontSize: 12.5, flexShrink: 0, textAlign: "right" }}>{dateLisible(e.prochaineDate)}<span style={{ display: "block", fontWeight: 600 }}>{e.etat.label}</span></span>
+            </div>
+          ))}
+        </Panneau>
+
+        {rue.length > 0 && (
+          <Panneau
+            icone="immeuble" teinte={TEINTE_COPRO} titre={rue.length > 1 ? "Mes bâtiments" : "Mon immeuble"} sousTitre={`${unites.length} unité${s(unites.length)} · ${nbCoproprietaires} copropriétaire${s(nbCoproprietaires)}`}
+            droite={<LienPanneau href="/copropriete/unites?onglet=BATIMENTS">Bâtiments</LienPanneau>}
+          >
+            {rue.map((b) => <LigneBatiment key={b.id} batiment={b} infos={infos} duCeMois={duCeMois} demandesDe={demandesDe} />)}
+          </Panneau>
+        )}
+
+        <Panneau icone="calculatrice" teinte={TEINTES.vert} titre={budget ? `Budget ${budget.annee}` : groupes.length > 1 ? "Budgets des bâtiments" : "Budget"} sousTitre={totalAnnuel > 0 ? `${argent(totalAnnuel)} par année` : "Aucun budget en vigueur"} droite={<LienPanneau href="/copropriete/finances">Charges</LienPanneau>}>
           {groupes.length > 1 ? (
             <>
               {groupes.map((g) => (
@@ -182,25 +209,61 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
               <div className="ligne-info" style={{ fontWeight: 700 }}><span>Total annuel</span><span>{argent(totalBudget(budget))}</span></div>
             </>
           ) : <Vide>Aucun budget en vigueur.</Vide>}
-        </Section>
-        <Section titre="Derniers documents" droite={<Link href="/copropriete/documents" style={{ fontSize: 12, color: "var(--accent)" }}>Tous</Link>}>
+        </Panneau>
+
+        <Panneau icone="document" teinte={TEINTES.neutre} titre="Derniers documents" sousTitre="Déposés au dossier du syndicat" droite={<LienPanneau href="/copropriete/documents">Tous</LienPanneau>}>
           {documents.length === 0 ? <Vide>Aucun document déposé.</Vide> : documents.map((d) => (
-            <a key={d.id} href={`/api/copropriete/documents/${d.id}`} target="_blank" rel="noreferrer" className="ligne-info" style={{ textDecoration: "none", color: "inherit" }}>
-              <span>{trouver(CATEGORIES_DOCUMENTS, d.categorie)?.icone} {d.titre}</span>
-              <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{libelle(CATEGORIES_DOCUMENTS, d.categorie).split(" ")[0]}</span>
+            <a key={d.id} href={`/api/copropriete/documents/${d.id}`} target="_blank" rel="noreferrer" style={ligneLien}>
+              <span style={{ minWidth: 0, flex: 1 }}>{trouver(CATEGORIES_DOCUMENTS, d.categorie)?.icone} {d.titre}</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 12, flexShrink: 0 }}>{libelle(CATEGORIES_DOCUMENTS, d.categorie).split(" ")[0]}</span>
             </a>
           ))}
-        </Section>
+        </Panneau>
+
+        {auto && <Automatisations auto={auto} />}
       </div>
     </div>
   );
 }
 
-function Alerte({ children }) {
+const ligneLien = { display: "flex", alignItems: "center", gap: 10, padding: "9px 2px", borderTop: "1px solid var(--border)", textDecoration: "none", color: "inherit", fontSize: 13.5 };
+
+function LienPanneau({ href, children }) {
+  return <Link href={href} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent)", textDecoration: "none", whiteSpace: "nowrap" }}>{children}</Link>;
+}
+
+// Panneau blanc avec sa tuile d'icône (comme les tableaux de bord des autres sections)
+function Panneau({ icone, teinte, titre, sousTitre, droite, children }) {
   return (
-    <div style={{ background: "var(--danger-fond)", border: "1px solid var(--danger)", color: "var(--text)", borderRadius: 12, padding: "10px 14px", fontSize: 13, marginBottom: 12 }}>
-      ⚠️ {children}
+    <div style={stylePanneau}>
+      <TitrePanneau icone={icone} teinte={teinte} titre={titre} sousTitre={sousTitre} droite={droite} />
+      {children}
     </div>
+  );
+}
+
+const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(d));
+
+// État des automatisations (lib/coproprieteAuto.js)
+function Automatisations({ auto }) {
+  const lignes = [
+    [auto.cotisationsAuto, "Cotisations générées toutes seules le 1er du mois"],
+    [auto.rappelRetard && auto.courriel, `Rappel par courriel aux copropriétaires en retard (${auto.joursRappel} j après l'échéance)`],
+    [auto.avisGestion, "Avis aux gestionnaires dans la cloche"],
+  ];
+  return (
+    <Panneau
+      icone="reglages" teinte={TEINTES.neutre} titre="Automatisations"
+      sousTitre={auto.dernier ? `Dernière vérification : ${dateHeure(auto.dernier)}` : "Une vérification par jour, entre 8 h et 18 h"}
+      droite={<LienPanneau href="/copropriete/automatisations">Régler</LienPanneau>}
+    >
+      {lignes.map(([actif, texte]) => (
+        <div key={texte} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "4px 0", color: actif ? "var(--text)" : "var(--text-muted)" }}>
+          <Icone nom={actif ? "crochet" : "bloque"} taille={16} couleur={actif ? "var(--success)" : "var(--text-muted)"} />
+          <span>{texte}{actif ? "" : " — inactif"}</span>
+        </div>
+      ))}
+    </Panneau>
   );
 }
 
@@ -233,38 +296,26 @@ function HeroCopro({ visuel, rue, infos, mois, attendu, percu, encaisse, nbUnite
 // Fiche d'un bâtiment et son plan par étages ; les unités sans bâtiment : la liste des unités
 const hrefBatiment = (b) => (b.id === "sans-batiment" ? "/copropriete/unites" : `/copropriete/batiments/${b.id}`);
 
-// Carte d'un bâtiment : photo (ou façade illustrée), une case par unité,
-// cotisations du mois, demandes ouvertes
-function CarteBatiment({ batiment: b, infos, visuel, vueRue, duCeMois, demandesDe }) {
+// Ligne d'un bâtiment : une case par unité de la couleur de son état,
+// unités à jour, demandes ouvertes et cotisations du mois (la façade est
+// déjà dessinée dans la rue en tête)
+function LigneBatiment({ batiment: b, infos, duCeMois, demandesDe }) {
   const unites = b.logements.filter((u) => u.type === "LOGEMENT" || u.type === "COMMERCIAL");
   const aJour = unites.filter((u) => infos[u.id]?.etat !== "RETARD").length;
   const cotisations = b.logements.reduce((t, u) => t + (duCeMois[u.id] || 0), 0);
   const demandes = b.logements.reduce((t, u) => t + (demandesDe[u.id] || 0), 0);
-  const reel = b.id !== "sans-batiment";
   return (
-    <Link href={hrefBatiment(b)} className="carte-immeuble" style={{ display: "flex", flexDirection: "column", textDecoration: "none", color: "inherit", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, overflow: "hidden", minWidth: 0 }}>
-      <div style={{ position: "relative" }}>
-        <ImageImmeuble
-          immeuble={b} infos={infos} moment={visuel?.moment || "jour"} saison={visuel?.saison || "ete"} vueRue={reel && vueRue} hauteur={140}
-          urlApi={reel ? `/api/copropriete/batiments/${b.id}/photo` : undefined}
-        />
-        <span style={{ position: "absolute", left: 10, top: 10, fontSize: 11.5, fontWeight: 800, padding: "4px 9px", borderRadius: 999, background: "rgba(255,255,255,0.92)", color: "#14305c", boxShadow: "0 1px 4px rgba(0,0,0,0.18)" }}>🏢 {unites.length} unité{s(unites.length)}</span>
-      </div>
-      <div style={{ padding: "11px 13px 13px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.nom}</div>
-          {b.adresse && <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.adresse}</div>}
-        </div>
+    <Link href={hrefBatiment(b)} style={{ ...ligneLien, alignItems: "flex-start" }}>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span style={{ display: "block", fontWeight: 700 }}>{b.nom}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", margin: "1px 0 6px" }}>{[b.adresse, `${aJour} / ${unites.length} à jour`, demandes ? `🛠️ ${demandes}` : null].filter(Boolean).join(" · ")}</span>
         {unites.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} aria-label="État des unités">
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }} aria-label="État des unités">
             {unites.map((u) => <CarreEtat key={u.id} etat={infos[u.id]?.etat || "SANS"} titre={infos[u.id]?.texte} taille={12} />)}
-          </div>
+          </span>
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12.5, marginTop: "auto", flexWrap: "wrap" }}>
-          <span style={{ color: "var(--text-muted)" }}>{aJour} / {unites.length} à jour{demandes ? ` · 🛠️ ${demandes}` : ""}</span>
-          <span style={{ fontWeight: 800, fontSize: 14 }}>{argent(cotisations)}<span style={{ fontWeight: 500, fontSize: 11.5, color: "var(--text-muted)" }}> ce mois</span></span>
-        </div>
-      </div>
+      </span>
+      <span style={{ fontWeight: 800, fontSize: 14, flexShrink: 0, textAlign: "right" }}>{argent(cotisations)}<span style={{ display: "block", fontWeight: 500, fontSize: 11.5, color: "var(--text-muted)" }}>ce mois</span></span>
     </Link>
   );
 }

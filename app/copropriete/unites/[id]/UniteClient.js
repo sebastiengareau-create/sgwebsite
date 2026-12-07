@@ -1,6 +1,8 @@
 "use client";
 
 import FilMemos from "@/app/components/FilMemos";
+import HeroRue from "@/app/components/HeroRue";
+import { etatUnite, ETATS_UNITE, batimentsPourRue } from "@/lib/coproprieteVisuel";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -16,39 +18,94 @@ import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi,
 } from "../../ui";
 
-export default function UniteClient({ unite, batiments, coproprietaires, memos }) {
+export default function UniteClient({ unite, batiments, coproprietaires, memos, facade = null }) {
   const type = trouver(TYPES_UNITE, unite.type);
   const solde = soldeUnite(unite);
   // Retard comme dans Charges → Comptes à recevoir (dû le 1er, en retard dès le lendemain)
   const compte = etatCompteUnite(unite);
   // Quelqu'un dans l'unité a besoin d'aide pour évacuer
   const mobilite = [...unite.proprietes.filter((p) => !p.dateFin).map((p) => p.coproprietaire), ...unite.occupants.filter((o) => !o.dateFin)].some((x) => x.mobiliteReduite);
+  // Formulaire ouvert dans le compte : « paiement » | « charge » (le bouton Encaisser de l'en-tête l'ouvre)
+  const [ajoutCompte, setAjoutCompte] = useState(null);
+  const encaisser = () => {
+    setAjoutCompte("paiement");
+    requestAnimationFrame(() => document.getElementById("compte")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   return (
     <div className="conteneur-page">
       <Retour href="/copropriete/unites">Unités</Retour>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 21, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          {type?.icone} Unité {unite.numero}
-          {unite.batiment && <Link href={`/copropriete/batiments/${unite.batiment.id}`} style={{ fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none" }}>· {unite.batiment.nom}</Link>}
-          {mobilite && <PastilleMobilite />}
-        </h1>
-        <span style={{ fontSize: 13, fontWeight: 700, color: compte.enRetard > 0.005 ? "var(--danger)" : solde > 0.005 ? "var(--text)" : "var(--success)" }}>
-          {compte.enRetard > 0.005
-            ? `En retard : ${argent(compte.enRetard)} · ${compte.joursRetard} j${solde - compte.enRetard > 0.005 ? ` (solde ${argent(solde)})` : ""}`
-            : solde > 0.005 ? `À recevoir : ${argent(solde)}` : solde < -0.005 ? `Crédit : ${argent(-solde)}` : "Compte à jour"}
-        </span>
-      </div>
+      {facade?.visuel ? (
+        <EnTeteUnite unite={unite} type={type} compte={compte} solde={solde} mobilite={mobilite} facade={facade} onEncaisser={encaisser} />
+      ) : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
+          <h1 style={{ fontSize: 21, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            {type?.icone} Unité {unite.numero}
+            {unite.batiment && <Link href={`/copropriete/batiments/${unite.batiment.id}`} style={{ fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none" }}>· {unite.batiment.nom}</Link>}
+            {mobilite && <PastilleMobilite />}
+          </h1>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>{phraseCompte(compte, solde)}</span>
+        </div>
+      )}
       <Fiche unite={unite} batiments={batiments} />
       <Proprietaires unite={unite} coproprietaires={coproprietaires} />
       <Occupants unites={[unite]} />
       {memos && <FilMemos {...memos} libelle={`${unite.batiment ? `${unite.batiment.nom} · ` : ""}Unité ${unite.numero}`} />}
       <Espaces unite={unite} />
-      <Compte unite={unite} />
+      <Compte unite={unite} ajout={ajoutCompte} setAjout={setAjoutCompte} />
       <Historique unite={unite} />
       <Documents unite={unite} />
     </div>
   );
 }
+
+// État du compte en une phrase : en retard, à recevoir, crédit ou à jour
+function phraseCompte(compte, solde) {
+  if (compte.enRetard > 0.005) return `${argent(compte.enRetard)} en retard depuis ${compte.joursRetard} jour${compte.joursRetard > 1 ? "s" : ""}${solde - compte.enRetard > 0.005 ? ` (solde ${argent(solde)})` : ""}`;
+  if (solde > 0.005) return `${argent(solde)} à recevoir, pas encore échu`;
+  if (solde < -0.005) return `Crédit de ${argent(-solde)} au compte`;
+  return "Compte à jour";
+}
+
+// En-tête illustré : la façade de son bâtiment sous le ciel du moment, une
+// fenêtre par unité de la couleur de son état, la sienne marquée d'un 📍 ;
+// propriétaires, état du compte, puces et boutons Encaisser, Demande
+function EnTeteUnite({ unite, type, compte, solde, mobilite, facade, onEncaisser }) {
+  const batiments = unite.batiment ? [unite.batiment] : [];
+  const immeubles = batimentsPourRue(batiments, facade.unites, "L'immeuble");
+  const infos = {};
+  for (const u of facade.unites) {
+    const etat = etatUnite({ enRetard: u.enRetard, demandes: u.demandes, proprietaires: u.proprietaires });
+    infos[u.id] = { etat, texte: `Unité ${u.numero} · ${ETATS_UNITE[etat].toLowerCase()}`, vous: u.id === unite.id };
+  }
+  const proprietaires = unite.proprietes.filter((p) => !p.dateFin).map((p) => p.coproprietaire.nom);
+  const locataires = unite.occupants.filter((o) => !o.dateFin && o.type === "LOCATAIRE").map((o) => o.nom);
+  const ouvertes = unite.demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte).length;
+  const retard = compte.enRetard > 0.005;
+  return (
+    <div style={{ margin: "10px 0 14px" }}>
+      <HeroRue
+        visuel={facade.visuel} badge={`${type?.icone || "🏠"} ${unite.batiment ? unite.batiment.nom.toUpperCase() : "UNITÉ"}`}
+        titre={<>Unité {unite.numero}{mobilite && <span title="Mobilité réduite : aide pour évacuer" style={{ fontSize: 20 }}> ♿</span>}</>}
+        phrase={`${proprietaires.join(", ") || "Aucun propriétaire inscrit"}${locataires.length ? ` · louée à ${locataires.join(", ")}` : ""} — ${phraseCompte(compte, solde)}`}
+        puces={[
+          `📐 Quote-part ${pourcent(unite.quotePart)}`,
+          ...(unite.etage ? [`🏢 Étage ${unite.etage}`] : []),
+          ...(unite.superficie ? [`📏 ${Math.round(unite.superficie).toLocaleString("fr-CA")} pi²`] : []),
+          ...(unite.espaces.length ? [`🅿️ ${unite.espaces.length} espace${unite.espaces.length > 1 ? "s" : ""}`] : []),
+          ...(ouvertes ? [`🛠️ ${ouvertes} demande${ouvertes > 1 ? "s" : ""} ouverte${ouvertes > 1 ? "s" : ""}`] : []),
+        ]}
+        immeubles={immeubles} infos={infos} hrefDe={(b) => (b.id === "sans-batiment" ? null : `/copropriete/batiments/${b.id}`)}
+      >
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+          <button type="button" onClick={onEncaisser} style={{ ...boutonHero, background: retard ? "#fff" : "rgba(255,255,255,0.92)", color: retard ? "#b3261e" : "#14305c" }}>💵 Encaisser{solde > 0.005 ? ` ${argent(solde)}` : ""}</button>
+          <Link href={`/copropriete/entretien?unite=${unite.id}&nouvelle=1`} style={{ ...boutonHero, background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.35)" }}>🛠️ Nouvelle demande</Link>
+        </div>
+      </HeroRue>
+    </div>
+  );
+}
+
+const boutonHero = { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 999, border: "none", fontSize: 13, fontWeight: 800, cursor: "pointer", textDecoration: "none", fontFamily: "inherit", textShadow: "none", boxShadow: "0 2px 8px rgba(10,5,30,0.18)" };
 
 function Fiche({ unite, batiments }) {
   const router = useRouter();
@@ -190,13 +247,12 @@ const champsCharge = [
   { nom: "description", label: "Description", pleineLargeur: true },
 ];
 
-function Compte({ unite }) {
-  const [ajout, setAjout] = useState(null);
+function Compte({ unite, ajout, setAjout }) {
   const [tout, setTout] = useState(false);
   const releve = releveUnite(unite);
   const affiche = tout ? releve : releve.slice(-12);
   return (
-    <Section titre="Compte de l'unité" droite={
+    <Section id="compte" titre="Compte de l'unité" droite={
       <span style={{ display: "flex", gap: 12 }}>
         <BoutonTexte onClick={() => setAjout(ajout === "paiement" ? null : "paiement")}>+ Paiement</BoutonTexte>
         <BoutonTexte onClick={() => setAjout(ajout === "charge" ? null : "charge")}>+ Charge</BoutonTexte>

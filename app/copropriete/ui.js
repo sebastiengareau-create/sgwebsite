@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TitreSection } from "../components/ui";
-import { Pastille } from "../components/StyleSection";
+import { Pastille, Icone } from "../components/StyleSection";
 import { champStyle, labelStyle, boutonPrincipal, boutonLien, grille2, Champ, Erreur, useApi } from "../elevage/ui";
 import { trouver, taille } from "@/lib/coproprieteCalculs";
 import ChampArgent from "../components/ChampArgent";
@@ -20,37 +20,48 @@ import { PROVINCE_DEFAUT, decouperAdresse, normaliserCodePostal, provinceDuCodeP
 export { champStyle, labelStyle, boutonPrincipal, boutonLien, grille2, Champ, Erreur, useApi };
 export { Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui } from "../elevage/ui";
 
-// Menu de la copropriété : une rangée qui défile au doigt sur un téléphone,
-// 4 colonnes sur une tablette, une seule rangée de 7 dès 1000 px
+// Menu de la copropriété : chaque écran avec son icône sur une tuile, le
+// libellé dessous — tous de la même forme. Une rangée qui défile au doigt sur
+// un téléphone, deux rangées égales sur une tablette, une seule dès 1000 px
 // (.nav-section .nav-copro, app/globals.css)
+export const LIENS_COPRO = [
+  { href: "/copropriete", label: "Accueil", icone: "grille" },
+  { href: "/copropriete/unites", label: "Unités", icone: "maison" },
+  { href: "/copropriete/coproprietaires", label: "Copropriétaires", icone: "utilisateurs" },
+  { href: "/copropriete/finances", label: "Charges", icone: "banque" },
+  { href: "/copropriete/entretien", label: "Entretien", icone: "outils" },
+  { href: "/copropriete/documents", label: "Documents", icone: "document" },
+  { href: "/copropriete/memos", label: "Mémos", icone: "bulle" },
+];
+
 export function NavCopro({ actif }) {
   const nav = useRef(null);
   useEffect(() => {
     const el = nav.current?.querySelector("[aria-current=page]");
     if (el && nav.current.scrollWidth > nav.current.clientWidth) nav.current.scrollLeft = el.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
   }, [actif]);
-  const liens = [
-    { href: "/copropriete", label: "📊 Tableau de bord" },
-    { href: "/copropriete/unites", label: "🏠 Unités" },
-    { href: "/copropriete/coproprietaires", label: "👥 Copropriétaires" },
-    { href: "/copropriete/finances", label: "💰 Charges" },
-    { href: "/copropriete/entretien", label: "🛠️ Entretien" },
-    { href: "/copropriete/documents", label: "📁 Documents" },
-    { href: "/copropriete/memos", label: "📌 Mémos" },
-  ];
   return (
-    <nav ref={nav} className="nav-section nav-copro" aria-label="Copropriété">
-      {liens.map((l) => {
+    <nav ref={nav} className="nav-section nav-copro" aria-label="Copropriété" style={{ "--n": LIENS_COPRO.length }}>
+      {LIENS_COPRO.map((l) => {
         const estActif = l.href === actif;
         return (
           <Link
             key={l.href} href={l.href} aria-current={estActif ? "page" : undefined}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
-              fontSize: 13.5, fontWeight: 700, padding: "10px 12px", borderRadius: 10, textDecoration: "none",
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, textAlign: "center",
+              fontSize: 12.5, fontWeight: 700, lineHeight: 1.15, padding: "9px 8px 8px", borderRadius: 11, textDecoration: "none", minWidth: 0,
               background: estActif ? "linear-gradient(120deg, #1d4d98, var(--copro-fort))" : "transparent", color: estActif ? "#fff" : "var(--text-muted)",
             }}
           >
+            <span
+              style={{
+                width: 30, height: 30, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                background: estActif ? "rgba(255,255,255,0.2)" : "linear-gradient(145deg, rgba(255,255,255,0.3), rgba(255,255,255,0) 58%), var(--copro-fort)",
+                boxShadow: estActif ? "inset 0 0 0 1px rgba(255,255,255,0.25)" : "0 3px 8px color-mix(in srgb, var(--copro-fort) 28%, transparent)",
+              }}
+            >
+              <Icone nom={l.icone} taille={17} couleur="#fff" />
+            </span>
             {l.label}
           </Link>
         );

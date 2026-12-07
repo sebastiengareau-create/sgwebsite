@@ -1,7 +1,6 @@
 "use client";
 
 import { aFaireMemos, avecRappels } from "@/lib/memosCalculs";
-import { useState } from "react";
 import Link from "next/link";
 import { Icone, TEINTES } from "../components/StyleSection";
 import {
@@ -11,6 +10,7 @@ import {
 import { NavImmo, Panneau, Vide, PastilleEtat, nomLogement, lien, TableauRendement } from "./ui";
 import LoyersParMois from "./LoyersParMois";
 import TuileVive from "../components/TuileVive";
+import ListeAFaire from "../components/ListeAFaire";
 import HeroRue, { ConseilDuMois, majuscule } from "../components/HeroRue";
 import { CarteImmeuble, GrilleImmeubles, LegendeEtats, infosLogements } from "./CartesImmeubles";
 import { CONSEILS_MOIS } from "@/lib/immobilierVisuel";
@@ -18,13 +18,6 @@ import { CONSEILS_MOIS } from "@/lib/immobilierVisuel";
 // Violet de la marque Immobilier
 const TEINTE_IMMO = { couleur: "var(--immo)", fond: "var(--immo-fond)" };
 
-// Niveaux de la liste « À faire » (aSurveillerBail, lib/immobilierCalculs.js)
-const NIVEAUX = [
-  { couleur: "var(--danger)", label: "Urgent" },
-  { couleur: "var(--avertissement)", label: "À faire" },
-  { couleur: "var(--bleu)", label: "À prévoir" },
-];
-const A_FAIRE_VISIBLES = 8;
 
 export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [], rappelsFen = {} }) {
   const logements = immeubles.flatMap((i) => i.logements.map((l) => ({ ...l, immeuble: i })));
@@ -109,7 +102,7 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
 
       <ConseilDuMois conseil={CONSEILS_MOIS[visuel.mois - 1]} etiquette={`En ${moisLisible}, chez les proprios`} />
 
-      <AFaire items={aFaire} />
+      <ListeAFaire items={aFaire} sujets="baux, loyers, réparations, entretien, assurances, rappels" />
 
       {immeubles.length > 0 && (
         <Panneau
@@ -231,37 +224,6 @@ function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, 
     });
   }
   return items.sort((a, b) => a.niveau - b.niveau);
-}
-
-function AFaire({ items }) {
-  const [tout, setTout] = useState(false);
-  const urgents = items.filter((i) => i.niveau === 0).length;
-  const affiches = tout ? items : items.slice(0, A_FAIRE_VISIBLES);
-  return (
-    <Panneau
-      icone={items.length ? "liste" : "crochet"} teinte={urgents ? TEINTES.rouge : items.length ? TEINTES.ambre : TEINTES.vert} titre="À faire"
-      sousTitre={items.length === 0 ? "Rien ne demande d'action pour le moment" : `${items.length} élément${items.length > 1 ? "s" : ""}${urgents ? ` · ${urgents} urgent${urgents > 1 ? "s" : ""}` : ""} — baux, loyers, réparations, entretien, assurances, rappels`}
-    >
-      {affiches.map((i) => {
-        const n = NIVEAUX[i.niveau];
-        return (
-          <Link key={i.cle} href={i.href} style={ligneLien}>
-            <span title={n.label} aria-label={n.label} style={{ width: 9, height: 9, borderRadius: 999, background: n.couleur, flexShrink: 0 }} />
-            <span style={{ minWidth: 0, flex: 1 }}>
-              <span style={{ display: "block", fontWeight: 700 }}>{i.quoi}</span>
-              <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{[i.lieu, i.detail].filter(Boolean).join(" · ")}</span>
-            </span>
-            <Icone nom="chevron" taille={16} couleur="var(--text-muted)" />
-          </Link>
-        );
-      })}
-      {items.length > A_FAIRE_VISIBLES && (
-        <button type="button" onClick={() => setTout((x) => !x)} style={{ background: "none", border: "none", padding: "10px 0 0", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)" }}>
-          {tout ? "Moins" : `Tout voir (${items.length})`}
-        </button>
-      )}
-    </Panneau>
-  );
 }
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(d));
