@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../../components/EnTete";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { bailOfficielDe } from "@/lib/immobilier";
 import { exigerAccesImmo, simple } from "../../../acces";
 import { locateurDuBail } from "../locateur";

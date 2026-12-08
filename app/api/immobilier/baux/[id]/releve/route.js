@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionImmo, refus, erreur, bailComplet, reponseFichier } from "@/lib/immobilier";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { releveCompte } from "@/lib/pdfImmobilier";
 import { envoyerReleve } from "@/lib/immobilierCourriel";
 

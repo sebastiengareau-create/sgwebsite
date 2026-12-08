@@ -1,7 +1,7 @@
 import { sessionImmo, refus, erreur } from "@/lib/immobilier";
 import { donneesImpot, csvImpot } from "@/lib/immobilierImpot";
 import { etatRevenusPdf } from "@/lib/pdfImmobilier";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 
 // Revenus de location d'une année pour le comptable : ?annee=2026&format=pdf
 // (une page par immeuble, lignes du T776) ou format=csv (le détail)

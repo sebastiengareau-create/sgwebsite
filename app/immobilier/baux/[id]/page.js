@@ -2,7 +2,7 @@ import { donneesFil } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { bailOfficielDe, bienvenueImmeuble, lireModelesImmo } from "@/lib/immobilier";
 import { locateurDuBail } from "./locateur";
 import { facadeImmeubles } from "@/lib/immobilierFacade";

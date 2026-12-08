@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { locataireParJeton, bauxDuLocataire, filtreDocumentsLocataire, filtreReparationsLocataire } from "@/lib/immobilier";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { SECTEURS } from "@/lib/marque";

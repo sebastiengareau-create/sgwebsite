@@ -537,7 +537,12 @@ on décide quand et à qui une modification s'applique.
   un ou deux locateurs avec adresse, app., ville, province, code postal —
   le n° civique et la rue en sont tirés pour les cases du bail —,
   téléphones, courriel, et le représentant — reprise des informations de
-  l'entreprise tant qu'elle est vide) ; adresse actuelle du locataire
+  l'entreprise tant qu'elle est vide ; une fois enregistrée, son nom, son adresse,
+  ses coordonnées et le représentant qui signe servent aussi à tout ce que
+  l'Immobilier produit — lettres, avis, reçus, relevés, relevé 31,
+  courriels, signatures, portail des locataires, annonces et affiches
+  (`infosLocateur`, `entrepriseDuLocateur`) ; le logo reste celui de
+  l'entreprise) ; adresse actuelle du locataire
   (adresse, app., ville, province, code postal, dans sa fiche) ; stationnement extérieur et
   intérieur du bail (places et emplacements) cochés à la section B
   (document `BAIL_FORMULAIRE`, offert pour tout bail de

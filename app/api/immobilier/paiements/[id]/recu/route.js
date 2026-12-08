@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { sessionImmo, refus, erreur, bailComplet, reponseFichier } from "@/lib/immobilier";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { recuLoyer } from "@/lib/pdfImmobilier";
 
 // Reçu de loyer d'un paiement, généré à la demande (PDF)

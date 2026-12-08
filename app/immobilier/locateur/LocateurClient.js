@@ -37,7 +37,7 @@ export default function LocateurClient({ locateur, maSignature, nomSession }) {
   return (
     <div className="conteneur-page">
       <RetourArriere href="/immobilier" />
-      <BandeauImmo icone="🧑‍💼" titre="Locateur" sousTitre="Qui loue les logements : les lignes de la section A du bail." />
+      <BandeauImmo icone="🧑‍💼" titre="Locateur" sousTitre="Qui loue les logements : section A du bail, et le nom, l'adresse et les coordonnées de tout ce que l'Immobilier produit — lettres, avis, reçus, relevés, courriels, portail des locataires, annonces." />
       <NavImmo actif="/immobilier/locateur" />
       {!locateur.enregistre && (
         <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>Reprise des informations de l'entreprise (Administrateur) : vérifie, complète et enregistre.</p>

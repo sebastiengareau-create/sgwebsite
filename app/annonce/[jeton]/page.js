@@ -1,4 +1,4 @@
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { annoncePublique } from "@/lib/relocation";
 import { sessionImmo } from "@/lib/immobilier";
 import { momentQuebec } from "@/lib/immobilierVisuel";

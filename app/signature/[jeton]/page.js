@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
+import { lignesEnteteEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { signatureParJeton, modeReponse, reglementAAttester, lireMaSignature } from "@/lib/signatureImmo";
 import { sessionImmo } from "@/lib/immobilier";
 import { adresseLogement, ajouterMois } from "@/lib/immobilierCalculs";

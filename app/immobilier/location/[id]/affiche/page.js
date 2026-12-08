@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { exigerAccesImmo } from "../../../acces";
 import { lienAnnonce } from "@/lib/relocation";
 import { adresseDeLaRequete } from "@/lib/adressePublique";

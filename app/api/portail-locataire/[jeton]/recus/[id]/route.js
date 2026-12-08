@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { locataireParJeton, bailComplet, reponseFichier, erreur } from "@/lib/immobilier";
-import { obtenirInfosEntreprise } from "@/lib/config";
+import { infosLocateur as obtenirInfosEntreprise } from "@/lib/locateurImmo";
 import { recuLoyer } from "@/lib/pdfImmobilier";
 
 // Reçu d'un paiement fait sur un des baux de ce locataire
