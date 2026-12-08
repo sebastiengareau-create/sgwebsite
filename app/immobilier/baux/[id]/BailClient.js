@@ -7,8 +7,9 @@ import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
 import {
   STATUTS_BAIL, REPONSES_AVIS, MODES_PAIEMENT, CHAUFFAGES, ANIMAUX, FUMEUR, argent, libelle, dateLisible, dureeMois, etatFinBail, fenetreAvis, hausseLisible,
-  datesRenouvellement, servicesLisibles, soldeBail, releveBail, dateCourte, etatCompte, etatRetard,
+  datesRenouvellement, servicesLisibles, soldeBail, releveBail, dateCourte, etatCompte, etatRetard, nomsLocataires,
 } from "@/lib/immobilierCalculs";
+import EnTeteFiche, { phraseCompte, actionsContact } from "../../EnTeteFiche";
 import { champStyle, BoutonEnvoyer } from "../../ui";
 import { remplirModeleImmo, valeursModele, aCompleter } from "@/lib/modelesImmo";
 import BailOfficiel from "./BailOfficiel";
@@ -17,18 +18,46 @@ import {
   ChampsFormulaire, boutonPrincipal, FormulaireBail, FormulaireDocument, ListeDocuments, champsPaiement, champsCharge, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos, bienvenue, contactEntreprise, modeles = [], entrepriseModeles = {} }) {
+export default function BailClient({ bail, locataires, suivant, precedent, courriel, officiel, locateur, memos, bienvenue, contactEntreprise, modeles = [], entrepriseModeles = {}, facade, encaisser = false }) {
   // Envoi par courriel possible : configuré, et au moins un locataire a un courriel
   const envoi = courriel && bail.locataires.some((l) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.courriel || ""));
   const compte = etatCompte(bail);
   const etat = etatFinBail(bail);
+  // « + Paiement » du compte, ouvert aussi par « Encaisser » de l'en-tête
+  // (et ?encaisser=1, depuis la fiche du logement ou du locataire)
+  const [ajout, setAjout] = useState(encaisser ? "PAIEMENT" : null);
+  function encaisserMaintenant() {
+    setAjout("PAIEMENT");
+    setTimeout(() => document.getElementById("compte")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
+  const actif = bail.statut === "ACTIF";
   return (
     <div className="conteneur-page">
       <Retour href={`/immobilier/logements/${bail.logement.id}`}>{bail.logement.immeuble.nom} · {nomLogement(bail.logement)}</Retour>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 6px", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 21, margin: 0 }}>✍️ Bail — {bail.locataires.map((l) => l.nom).join(", ")}</h1>
-        <span style={{ fontSize: 13 }}><Solde compte={compte} /></span>
-      </div>
+      {facade ? (
+        <EnTeteFiche
+          facade={facade} vous={[bail.logement.id]}
+          badge={`📜 BAIL · ${libelle(STATUTS_BAIL, bail.statut).toUpperCase()}`}
+          titre={`${bail.logement.immeuble.nom} · ${nomLogement(bail.logement)}`}
+          phrase={`${nomsLocataires(bail) || "Aucun locataire"} — ${phraseCompte(compte)}`}
+          puces={[
+            `💲 ${argent(bail.loyer)} par mois, le ${bail.jourPaiement}`,
+            bail.dateFin ? `📅 Du ${dateLisible(bail.dateDebut)} au ${dateLisible(bail.dateFin)}` : `📅 Depuis le ${dateLisible(bail.dateDebut)}, durée indéterminée`,
+            bail.modePaiement && `🏦 ${libelle(MODES_PAIEMENT, bail.modePaiement)}`,
+            actif && bail.nouveauLoyer != null && `📈 Nouveau loyer proposé ${argent(bail.nouveauLoyer)}`,
+          ].filter(Boolean)}
+          actions={[
+            { label: `💵 Encaisser${compte.solde > 0.005 ? ` ${argent(compte.solde)}` : ""}`, onClick: encaisserMaintenant, alerte: compte.enRetard > 0.005 },
+            { label: "📄 Relevé", href: `/api/immobilier/baux/${bail.id}/releve`, externe: true },
+            ...actionsContact(bail.locataires),
+          ]}
+        />
+      ) : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 6px", flexWrap: "wrap" }}>
+          <h1 style={{ fontSize: 21, margin: 0 }}>✍️ Bail — {bail.locataires.map((l) => l.nom).join(", ")}</h1>
+          <span style={{ fontSize: 13 }}><Solde compte={compte} /></span>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
         <PastilleCode liste={STATUTS_BAIL} code={bail.statut} />
         {bail.statut === "ACTIF" && <PastilleEtat etat={etat} />}
@@ -40,7 +69,7 @@ export default function BailClient({ bail, locataires, suivant, precedent, courr
       {memos && <FilMemos {...memos} libelle={`Bail · ${nomLogement(bail.logement)}`} cocher />}
       {officiel?.residentiel && <BailOfficiel bail={bail} officiel={officiel} locateur={locateur} />}
       {bail.statut === "ACTIF" && <Renouvellement bail={bail} etat={etat} />}
-      <Compte bail={bail} envoi={envoi} />
+      <Compte bail={bail} envoi={envoi} ajout={ajout} setAjout={setAjout} />
       <EtatsLieux bail={bail} />
       <GenerateurDocuments bail={bail} envoi={envoi} bienvenue={bienvenue} contactEntreprise={contactEntreprise} modeles={modeles} entreprise={entrepriseModeles} />
       <Documents bail={bail} envoi={envoi} />
@@ -182,13 +211,12 @@ function Renouvellement({ bail, etat }) {
   );
 }
 
-function Compte({ bail, envoi }) {
-  const [ajout, setAjout] = useState(null); // "PAIEMENT" | "CHARGE"
+function Compte({ bail, envoi, ajout, setAjout }) { // ajout : "PAIEMENT" | "CHARGE" | null
   const lignes = releveBail(bail);
   const solde = soldeBail(bail);
   const basculer = (x) => setAjout((v) => (v === x ? null : x));
   return (
-    <Section titre="Compte" droite={<span style={{ display: "flex", gap: 12 }}><BoutonTexte onClick={() => basculer("PAIEMENT")}>+ Paiement</BoutonTexte><BoutonTexte onClick={() => basculer("CHARGE")}>+ Frais</BoutonTexte></span>}>
+    <Section id="compte" titre="Compte" droite={<span style={{ display: "flex", gap: 12 }}><BoutonTexte onClick={() => basculer("PAIEMENT")}>+ Paiement</BoutonTexte><BoutonTexte onClick={() => basculer("CHARGE")}>+ Frais</BoutonTexte></span>}>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
         <a href={`/api/immobilier/baux/${bail.id}/releve`} target="_blank" rel="noreferrer" style={{ ...lien, fontSize: 12, fontWeight: 700 }}>📄 Relevé de compte (PDF)</a>
         {envoi && <BoutonEnvoyer url={`/api/immobilier/baux/${bail.id}/releve`} confirmation="Envoyer le relevé de compte des 12 derniers mois par courriel aux locataires ?">✉️ Envoyer le relevé par courriel</BoutonEnvoyer>}

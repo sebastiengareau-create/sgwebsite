@@ -5,6 +5,7 @@ import { comptesDesBaux, lienPortailLocataire, bailOfficielDe } from "@/lib/immo
 import { adresseDeLaRequete } from "@/lib/adressePublique";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { donneesFil } from "@/lib/memos";
+import { facadeImmeubles } from "@/lib/immobilierFacade";
 import LocataireClient from "./LocataireClient";
 
 const CHAMPS_DOC_BAIL = { id: true, titre: true, genre: true, typeMime: true, signeLe: true, signatures: { select: { statut: true } } };
@@ -40,11 +41,16 @@ export default async function FicheLocataire(props) {
     const b = locataire.baux.find((x) => x.id === bailId);
     b.document = doc ? { id: doc.id, titre: doc.titre, genre: doc.genre, typeMime: doc.typeMime, signeLe: doc.signeLe, reconduit: Boolean(doc.reconduit), signatures: (doc.signatures || []).map((x) => ({ statut: x.statut })) } : null;
   }
-  const memos = await donneesFil("IMMO", { type: "LOCATAIRE", id }, session);
+  // En-tête illustré : l'immeuble de ses baux en cours (sinon du dernier)
+  const enCours = locataire.baux.filter((b) => b.statut === "ACTIF");
+  const [memos, facade] = await Promise.all([
+    donneesFil("IMMO", { type: "LOCATAIRE", id }, session),
+    facadeImmeubles((enCours.length ? enCours : locataire.baux.slice(0, 1)).map((b) => b.logement.immeuble.id)),
+  ]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LocataireClient {...simple({ locataire, comptes, memos })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail, await adresseDeLaRequete()) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
+      <LocataireClient {...simple({ locataire, comptes, memos, facade })} lien={locataire.jetonPortail ? lienPortailLocataire(locataire.jetonPortail, await adresseDeLaRequete()) : null} courrielConfigure={Boolean(process.env.RESEND_API_KEY)} />
     </div>
   );
 }

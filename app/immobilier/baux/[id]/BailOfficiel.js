@@ -14,7 +14,7 @@ import Link from "next/link";
 import { TEINTES } from "../../../components/StyleSection";
 import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, URL_FORMULAIRE_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
 import { dateLisible, nomsLocataires } from "@/lib/immobilierCalculs";
-import { Section, BoutonTexte, Erreur, champStyle, labelStyle, boutonPrincipal, aujourdhui, lien } from "../../ui";
+import { TEINTE_IMMO, Section, BoutonTexte, Erreur, champStyle, labelStyle, boutonPrincipal, aujourdhui, lien } from "../../ui";
 
 // Copie dans le presse-papiers, même sans l'API moderne (page en http)
 async function copier(texte) {
@@ -128,7 +128,7 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
   }
 
   return (
-    <Section titre={TITRE} icone="presse" teinte={TEINTES.ambre} sousTitre="Le formulaire obligatoire, rempli et signé sur la plateforme du TAL">
+    <Section titre={TITRE} icone="presse" teinte={TEINTE_IMMO} sousTitre="Le formulaire obligatoire, rempli et signé sur la plateforme du TAL">
       <div style={etape}>
         <PlateformeTal bail={bail} />
         <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>2</span> Recopier les renseignements du bail</p>

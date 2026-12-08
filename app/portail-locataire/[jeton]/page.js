@@ -4,6 +4,7 @@ import { locataireParJeton, bauxDuLocataire, filtreDocumentsLocataire, filtreRep
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { SECTEURS } from "@/lib/marque";
 import { StylePortail } from "../../components/EnTetePortail";
+import { paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
 import PortailLocataireClient from "./PortailLocataireClient";
 
 // Portail d'un locataire (module Immobilier) : page publique, protégée par
@@ -13,6 +14,8 @@ export const metadata = { robots: { index: false, follow: false } };
 
 export default async function PortailLocataire(props) {
   const { jeton } = await props.params;
+  // Retour de la page de paiement de Stripe : ?paiement=reussi | annule
+  const { paiement } = (await props.searchParams) || {};
   const entreprise = await obtenirInfosEntreprise();
   const l = await locataireParJeton(jeton);
   if (!l) {
@@ -90,6 +93,8 @@ export default async function PortailLocataire(props) {
         locataire={{ id: l.id, nom: l.nom }}
         entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
         visuel={momentQuebec()}
+        paiementEnLigne={(await paiementEnLigneActif()) ? { modeTest: modeTestStripe() } : null}
+        retourPaiement={["reussi", "annule"].includes(paiement) ? paiement : null}
         {...JSON.parse(JSON.stringify({ baux, documents, reparations, aSigner, releves31, immeubles }))}
       />
     </StylePortail>

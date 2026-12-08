@@ -144,3 +144,35 @@ export function CarteImmeuble({ immeuble: i, infos, comptes, moment, saison, vue
 export function GrilleImmeubles({ children }) {
   return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))", gap: 12 }}>{children}</div>;
 }
+
+// Ligne compacte d'un immeuble (tableau de bord, la façade étant déjà dans la
+// rue en tête) : une case par logement de la couleur de son état, loués,
+// réparations ouvertes, loyers du mois et retard
+export function LigneImmeuble({ immeuble: i, infos, comptes, reparations }) {
+  const type = trouver(TYPES_IMMEUBLE, i.type);
+  const unites = i.logements.filter((l) => HABITABLES.includes(l.type));
+  const baux = i.logements.map(bailActuel).filter(Boolean);
+  const loyers = baux.reduce((s, b) => s + b.loyer, 0);
+  const retard = baux.reduce((s, b) => s + (comptes[b.id]?.enRetard || 0), 0);
+  const loues = unites.filter((l) => bailActuel(l)).length;
+  return (
+    <Link href={`/immobilier/immeubles/${i.id}`} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 2px", borderTop: "1px solid var(--border)", textDecoration: "none", color: "inherit", fontSize: 13.5 }}>
+      <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1.1, flexShrink: 0 }}>{type?.icone || "🏢"}</span>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span style={{ display: "block", fontWeight: 700 }}>{i.nom}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", margin: "1px 0 6px" }}>
+          {[unites.length ? `${loues} / ${unites.length} loué${loues > 1 ? "s" : ""}` : "Aucun logement", reparations ? `🛠️ ${reparations}` : null, i.ville].filter(Boolean).join(" · ")}
+        </span>
+        {unites.length > 0 && (
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }} aria-label="État des logements">
+            {unites.map((l) => <CarreEtat key={l.id} etat={infos[l.id]?.etat || "VACANT"} titre={infos[l.id]?.texte} taille={12} />)}
+          </span>
+        )}
+      </span>
+      <span style={{ fontWeight: 800, fontSize: 14, flexShrink: 0, textAlign: "right" }}>
+        {argent(loyers)}
+        <span style={{ display: "block", fontWeight: 500, fontSize: 11.5, color: retard > 0.005 ? "var(--danger)" : "var(--text-muted)" }}>{retard > 0.005 ? `${argent(retard)} en retard` : "par mois"}</span>
+      </span>
+    </Link>
+  );
+}

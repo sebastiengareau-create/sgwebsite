@@ -102,7 +102,7 @@ export default function EntretienClient({ entretiens, immeubles, immeubleInitial
         </Section>
       )}
 
-      {visibles.length > 0 && <Onglets options={[{ code: "CALENDRIER", label: `Calendrier${enRetard ? ` (${enRetard} en retard)` : ""}` }, { code: "LISTE", label: "Tous les entretiens" }]} valeur={vue} onChange={setVue} />}
+      {visibles.length > 0 && <Onglets options={[{ code: "CALENDRIER", label: `Calendrier${enRetard ? ` (${enRetard} en retard)` : ""}` }, { code: "LISTE", label: "Tous les entretiens", nombre: actifs.length }]} valeur={vue} onChange={setVue} />}
       {immeubles.length > 0 && visibles.length === 0 && !formulaire && (
         <Vide>Aucun entretien planifié. « Nouvel entretien » propose les essentiels d'un immeuble locatif : avertisseurs de fumée, ramonage, chauffe-eau, gouttières, toiture, balcons.</Vide>
       )}

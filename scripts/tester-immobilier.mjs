@@ -1,6 +1,9 @@
 // Vérifie les calculs des retards et de « À faire » de l'immobilier
-// (lib/immobilierCalculs.js, lib/bailTal.js) : loyer à recevoir ou en retard, imputation des
-// paiements et des crédits, seuil de trois semaines du TAL, délais d'avis.
+// (lib/immobilierCalculs.js, lib/bailTal.js) : loyer à recevoir ou en retard,
+// imputation des paiements et des crédits, seuil de trois semaines du TAL,
+// délais d'avis ; la saison des renouvellements et le bail suivant ; la
+// relocation (lib/relocationCalculs.js) : logements à relouer, annonce
+// préremplie, demandes des candidats.
 //
 //   node scripts/tester-immobilier.mjs
 //
@@ -20,7 +23,11 @@ const {
   periodeTal, pourcentageBase, excedentHausse, calculHausseTal, loyersImmeuble, haussesImmeuble, debutHausse,
   etatRevenusLocation, ligneT776, aSurveillerEntretien, prochaineApres, ENTRETIENS_SUGGERES_IMMO, CATEGORIES_REPARATION,
   posteReparation, POSTES_REPARATION, POSTES_IMMO,
+  etapeRenouvellement, saisonRenouvellements, loyerSuggere, limiteRefusTal, datesRenouvellement, bailActuel, bailSuivant,
 } = await import("../lib/immobilierCalculs.js");
+const {
+  logementsALouer, annonceParDefaut, validerDemande, ordreCandidats, resumeCandidats, datesNouveauBail, disponibiliteLisible, faitsAnnonce,
+} = await import("../lib/relocationCalculs.js");
 const { piecesParDefaut, piecesPourSortie, comparerAEntree, dommagesDepuisEntree, avancement, normaliserPieces } = await import("../lib/etatsLieuxCalculs.js");
 const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL } = await import("../lib/bailTal.js");
 const { donneesFormulaire, separerAdresse, casesDate, bailFormulaire } = await import("../lib/pdfBailFormulaire.js");
@@ -623,6 +630,160 @@ test("Statut d'une réparation ou d'un bon de travail qui suit tout seul", () =>
   assert.equal(statutApresFacture({ statut: "NOUVELLE" }, false, I, maintenant), "EN_COURS", "facture d'acompte : en cours");
   assert.equal(statutApresFacture({ statut: "TERMINE" }, false, C, maintenant), "TERMINE");
   assert.equal(statutApresFacture({ statut: "ANNULEE" }, true, I, maintenant), "ANNULEE");
+});
+
+// ---------- Saison des renouvellements (Baux → Renouvellements) ----------
+
+const bailSaison = (x = {}) => ({ statut: "ACTIF", dateDebut: "2026-07-01T12:00:00Z", dateFin: "2027-06-30T12:00:00Z", loyer: 1000, ...x });
+const le = (d) => new Date(`${d}T15:00:00Z`);
+
+test("Étape du renouvellement : à préparer, à envoyer, hors saison", () => {
+  assert.equal(etapeRenouvellement(bailSaison(), le("2026-12-08")).code, "A_PREPARER", "période d'avis (1er janvier) dans 24 jours");
+  assert.equal(etapeRenouvellement(bailSaison({ dateFin: "2027-12-31T12:00:00Z" }), le("2026-12-08")), null, "période dans plus de 120 jours : hors saison");
+  assert.equal(etapeRenouvellement(bailSaison({ dateFin: null }), le("2026-12-08")), null, "durée indéterminée");
+  assert.equal(etapeRenouvellement(bailSaison({ statut: "TERMINE" }), le("2026-12-08")), null);
+  const e = etapeRenouvellement(bailSaison(), le("2027-02-01"));
+  assert.equal(e.code, "A_ENVOYER");
+  assert.equal(e.renouvelable, false);
+  assert.equal(etapeRenouvellement(bailSaison(), le("2027-04-15")).code, "RECONDUIT", "fenêtre passée sans avis");
+});
+
+test("Étape du renouvellement : réponse attendue, réputé accepté, réponses", () => {
+  const envoye = bailSaison({ avisEnvoyeLe: "2027-01-10T12:00:00Z", nouveauLoyer: 1030 });
+  const attente = etapeRenouvellement(envoye, le("2027-02-01"));
+  assert.equal(attente.code, "EN_ATTENTE");
+  assert.equal(attente.finReponse.toISOString().slice(0, 10), "2027-02-15", "un mois de réponse + 5 jours de livraison");
+  assert.equal(attente.loyerSuivant, 1030);
+  const repute = etapeRenouvellement(envoye, le("2027-02-20"));
+  assert.equal(repute.code, "REPUTE", "le silence vaut acceptation");
+  assert.equal(repute.loyerSuivant, 1030);
+  const refus = etapeRenouvellement({ ...envoye, reponseAvis: "REFUSE", reponseAvisLe: "2027-01-20T12:00:00Z" }, le("2027-02-01"));
+  assert.equal(refus.code, "REFUSE");
+  assert.equal(refus.loyerSuivant, 1000, "refus : loyer actuel tant que le TAL n'a pas fixé le loyer");
+  assert.equal(refus.limiteRefus.toISOString().slice(0, 10), "2027-02-20", "un mois depuis le refus pour aller au TAL");
+  assert.equal(limiteRefusTal({ ...envoye, reponseAvis: "ACCEPTE" }), null);
+  assert.equal(limiteRefusTal({ ...envoye, reponseAvis: "REFUSE" }).toISOString().slice(0, 10), "2027-03-15", "sans date de refus : fin du délai de réponse + un mois");
+  // Dans les 30 jours avant la fin : à renouveler, sauf si le locataire quitte
+  assert.equal(etapeRenouvellement({ ...envoye, reponseAvis: "ACCEPTE" }, le("2027-06-10")).renouvelable, true);
+  assert.equal(etapeRenouvellement({ ...envoye, reponseAvis: "QUITTE" }, le("2027-06-10")).renouvelable, false);
+  assert.equal(etapeRenouvellement(envoye, le("2027-06-10")).code, "REPUTE");
+  assert.equal(etapeRenouvellement(envoye, le("2027-06-10")).renouvelable, true, "réputé accepté : renouvelable au nouveau loyer");
+});
+
+test("Saison : baux classés par étape, loyer suggéré, bail suivant", () => {
+  const baux = [
+    bailSaison({ id: "b1" }),
+    bailSaison({ id: "b2", avisEnvoyeLe: "2026-11-20T12:00:00Z", dateFin: "2027-04-30T12:00:00Z", nouveauLoyer: 1040 }),
+    bailSaison({ id: "b3", dateFin: "2027-12-31T12:00:00Z" }),
+    bailSaison({ id: "b4", dateFin: "2027-05-31T12:00:00Z" }),
+  ];
+  const s = saisonRenouvellements(baux, le("2026-12-08"));
+  assert.deepEqual(s.lignes.map((l) => l.bail.id), ["b4", "b1", "b2"], "à préparer (par date de fin), puis réponse attendue ; b3 hors saison");
+  assert.deepEqual(s.parEtape, { A_PREPARER: 2, EN_ATTENTE: 1 });
+  assert.equal(s.renouvelables, 0);
+  const sugg = loyerSuggere(bailSaison({ dateFin: "2027-03-31T12:00:00Z" }), {}, le("2026-12-08"));
+  assert.equal(sugg.periode, 2026, "hausse au 1er avril 2027 : période 2026 du TAL");
+  assert.equal(sugg.montant, 1031, "3,1 % de 1 000 $");
+  assert.equal(loyerSuggere(bailSaison(), {}, le("2026-12-08")).montant, undefined, "pourcentage 2027 pas encore publié");
+  assert.equal(loyerSuggere(bailSaison(), { 2027: 2.5 }, le("2026-12-08")).montant, 1025, "pourcentage inscrit dans l'appli");
+  const suivant = datesRenouvellement(bailSaison());
+  assert.equal(suivant.dateDebut.toISOString().slice(0, 10), "2027-07-01");
+  assert.equal(suivant.dateFin.toISOString().slice(0, 10), "2028-06-30");
+});
+
+// ---------- Relocation (À louer) ----------
+
+test("Bail actuel et bail suivant d'un logement reloué", () => {
+  const ancien = { id: "a", statut: "ACTIF", dateDebut: "2025-07-01T12:00:00Z", dateFin: "2026-12-31T12:00:00Z", reponseAvis: "QUITTE" };
+  const nouveau = { id: "n", statut: "ACTIF", dateDebut: "2027-01-01T12:00:00Z", dateFin: "2027-12-31T12:00:00Z" };
+  const logement = { baux: [nouveau, ancien] };
+  assert.equal(bailActuel(logement, le("2026-12-08")).id, "a", "le bail en vigueur, pas le prochain");
+  assert.equal(bailSuivant(logement, le("2026-12-08")).id, "n");
+  assert.equal(bailActuel(logement, le("2027-01-02")).id, "n", "le bail suivant a commencé");
+  assert.equal(bailSuivant(logement, le("2027-01-02")), null);
+  assert.equal(bailActuel({ baux: [nouveau] }, le("2026-12-08")).id, "n", "seul bail : même s'il n'a pas commencé");
+  assert.equal(bailActuel({ baux: [{ ...ancien, statut: "TERMINE" }] }), null);
+});
+
+test("Logements à relouer : vacants, locataire qui part, sans annonce en cours", () => {
+  const l = (id, x = {}) => ({ id, type: "LOGEMENT", baux: [], annonces: [], ...x });
+  const actif = (x = {}) => ({ id: `b-${Math.random()}`, statut: "ACTIF", dateDebut: "2026-07-01T12:00:00Z", dateFin: "2027-06-30T12:00:00Z", ...x });
+  const liste = logementsALouer([
+    l("vacant"),
+    l("quitte", { baux: [actif({ reponseAvis: "QUITTE" })] }),
+    l("reste", { baux: [actif()] }),
+    l("depart", { baux: [actif({ terminaisonLe: "2027-01-31T12:00:00Z" })] }),
+    l("annonce", { annonces: [{ statut: "PUBLIEE" }] }),
+    l("ancienne", { annonces: [{ statut: "LOUEE" }, { statut: "RETIREE" }] }),
+    l("stat", { type: "STATIONNEMENT" }),
+    l("reloue", { baux: [actif({ reponseAvis: "QUITTE" }), actif({ dateDebut: "2027-07-01T12:00:00Z", dateFin: "2028-06-30T12:00:00Z" })] }),
+  ], le("2026-12-08"));
+  assert.deepEqual(liste.map((x) => x.logement.id), ["vacant", "ancienne", "depart", "quitte"], "les plus tôt libres d'abord ; ni annonce en cours, ni stationnement, ni bail suivant signé");
+  assert.equal(liste[0].raison, "VACANT");
+  assert.equal(liste[2].libreLe.toISOString().slice(0, 10), "2027-02-01", "libre le lendemain du départ");
+  assert.equal(liste[3].libreLe.toISOString().slice(0, 10), "2027-07-01", "libre le lendemain de la fin du bail");
+});
+
+test("Annonce préremplie et dates du bail du candidat retenu", () => {
+  const d = annonceParDefaut(
+    { type: "LOGEMENT", pieces: "4 ½", loyerVise: null },
+    { immeuble: { nom: "Édifice", ville: "Chambly" }, dernierBail: { loyer: 1010, nouveauLoyer: 1050, services: "CHAUFFAGE", animaux: "INTERDITS", stationnementExterieur: 1 }, libreLe: new Date("2027-07-01T12:00:00Z") },
+    le("2026-12-08"),
+  );
+  assert.equal(d.titre, "4 ½ à louer — Chambly");
+  assert.equal(d.loyer, 1050, "nouveau loyer proposé au dernier bail");
+  assert.equal(d.services, "CHAUFFAGE");
+  assert.equal(d.stationnement, "1 place");
+  assert.equal(annonceParDefaut({ type: "LOGEMENT", loyerVise: 1225 }, { dernierBail: { loyer: 1150 } }).loyer, 1225, "le loyer visé passe en premier");
+  assert.equal(annonceParDefaut({ type: "COMMERCIAL", numero: "A" }, {}).titre, "Local commercial à louer");
+  const dates = datesNouveauBail({ disponibleLe: "2027-07-01T12:00:00Z", dureeMois: 12 }, le("2026-12-08"));
+  assert.equal(dates.dateDebut.toISOString().slice(0, 10), "2027-07-01");
+  assert.equal(dates.dateFin.toISOString().slice(0, 10), "2028-06-30");
+  const passe = datesNouveauBail({ disponibleLe: "2026-11-01T12:00:00Z", dureeMois: 6 }, le("2026-12-08"));
+  assert.equal(passe.dateDebut.toISOString().slice(0, 10), "2026-12-08", "disponibilité passée : aujourd'hui");
+  assert.equal(passe.dateFin.toISOString().slice(0, 10), "2027-06-07");
+  assert.equal(disponibiliteLisible("2027-07-01T12:00:00Z", le("2026-12-08")), "Libre le 1er juillet 2027");
+  assert.equal(disponibiliteLisible("2026-12-01T12:00:00Z", le("2026-12-08")), "Libre dès maintenant");
+  const faits = faitsAnnonce({ dureeMois: 12, animaux: "INTERDITS", stationnement: "1 place" }, { pieces: "4 ½", etage: "2", superficie: 850 }).map((f) => f.texte);
+  assert.deepEqual(faits, ["4 ½", "850 pi²", "2e étage", "Stationnement : 1 place", "Animaux : interdits", "Bail de 12 mois"]);
+});
+
+test("Demande d'un candidat : validation, consentement au crédit, robots", () => {
+  const maintenant = le("2026-12-08");
+  const ok = validerDemande({ nom: "  Émilie   Gauthier ", courriel: "Emilie@Example.com", occupants: "2", emmenagementLe: "2027-01-01", message: "Bonjour" }, maintenant);
+  assert.equal(ok.data.nom, "Émilie Gauthier");
+  assert.equal(ok.data.courriel, "emilie@example.com");
+  assert.equal(ok.data.occupants, 2);
+  assert.equal(ok.data.emmenagementLe.toISOString().slice(0, 10), "2027-01-01");
+  assert.equal(ok.data.dateNaissance, null, "pas de date de naissance sans consentement");
+  assert.equal(validerDemande({ nom: "Luc", dateNaissance: "1990-01-01", telephone: "450 555-0101" }).data.dateNaissance, null, "date de naissance ignorée sans consentement");
+  assert.ok(validerDemande({ nom: "Luc" }).erreur, "un courriel ou un téléphone");
+  assert.ok(validerDemande({ nom: "L", courriel: "l@x.ca" }).erreur, "nom");
+  assert.ok(validerDemande({ nom: "Luc", courriel: "pas-un-courriel" }).erreur);
+  assert.ok(validerDemande({ nom: "Luc", telephone: "555-01" }).erreur, "10 chiffres");
+  assert.ok(validerDemande({ nom: "Luc", courriel: "l@x.ca", occupants: "0" }).erreur);
+  assert.ok(validerDemande({ nom: "Luc", courriel: "l@x.ca", emmenagementLe: "2027-02-30" }).erreur, "date impossible");
+  assert.ok(validerDemande({ nom: "Luc", courriel: "l@x.ca", consentementCredit: true }, maintenant).erreur, "consentement : date de naissance demandée");
+  assert.ok(validerDemande({ nom: "Luc", courriel: "l@x.ca", consentementCredit: true, dateNaissance: "2015-01-01" }, maintenant).erreur, "18 ans au moins");
+  assert.equal(validerDemande({ nom: "Luc", courriel: "l@x.ca", consentementCredit: true, dateNaissance: "1990-05-04" }, maintenant).data.dateNaissance.toISOString().slice(0, 10), "1990-05-04");
+  assert.deepEqual(validerDemande({ nom: "Robot", courriel: "r@x.ca", site: "http://spam" }), { robot: true }, "case piège remplie");
+  assert.equal(validerDemande({ nom: "Luc", courriel: "l@x.ca", message: "x".repeat(5000) }).data.message.length, 2000);
+});
+
+test("Demandes dans l'ordre de travail et leur résumé", () => {
+  const c = [
+    { id: "r", statut: "REFUSE", creeLe: "2026-12-01" },
+    { id: "v2", statut: "VISITE", visiteLe: "2026-12-12T23:00:00Z", creeLe: "2026-12-02" },
+    { id: "n2", statut: "NOUVEAU", creeLe: "2026-12-05" },
+    { id: "v1", statut: "VISITE", visiteLe: "2026-12-10T23:00:00Z", creeLe: "2026-12-03" },
+    { id: "n1", statut: "NOUVEAU", creeLe: "2026-12-04" },
+    { id: "d", statut: "DESISTE", creeLe: "2026-12-01" },
+  ];
+  assert.deepEqual(ordreCandidats(c).map((x) => x.id), ["n1", "n2", "v1", "v2", "r", "d"]);
+  const r = resumeCandidats(c);
+  assert.equal(r.total, 6);
+  assert.equal(r.aTraiter, 2);
+  assert.equal(r.visites, 2);
 });
 
 await Promise.all(asynchrones);

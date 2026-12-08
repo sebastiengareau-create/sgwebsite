@@ -4,7 +4,8 @@ import EnTete from "../../../components/EnTete";
 import { comptesDesBaux, soldesDe } from "@/lib/immobilier";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { donneesFil } from "@/lib/memos";
-import { nomLogement } from "@/lib/immobilierCalculs";
+import { facadeImmeubles } from "@/lib/immobilierFacade";
+import { nomLogement, bailActuel } from "@/lib/immobilierCalculs";
 import LogementClient from "./LogementClient";
 
 export default async function FicheLogement(props) {
@@ -25,13 +26,16 @@ export default async function FicheLogement(props) {
   ]);
   if (!logement) notFound();
   // Locataires du bail en cours : à joindre depuis la fiche
-  const enCours = logement.baux.find((b) => b.statut === "ACTIF");
-  const memos = await donneesFil("IMMO", { type: "LOGEMENT", id }, session, { suggeres: (enCours?.locataires || []).map((l) => ({ type: "LOCATAIRE", cibleId: l.id })) });
+  const enCours = bailActuel(logement);
+  const [memos, facade] = await Promise.all([
+    donneesFil("IMMO", { type: "LOGEMENT", id }, session, { suggeres: (enCours?.locataires || []).map((l) => ({ type: "LOCATAIRE", cibleId: l.id })) }),
+    facadeImmeubles([logement.immeuble.id]),
+  ]);
   memos.libelle = `${logement.immeuble.nom} · ${nomLogement(logement)}`;
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LogementClient {...simple({ logement, locataires, soldes: soldesDe(comptes), comptes, memos })} />
+      <LogementClient {...simple({ logement, locataires, soldes: soldesDe(comptes), comptes, memos, facade })} />
     </div>
   );
 }

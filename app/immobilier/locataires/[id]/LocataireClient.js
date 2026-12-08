@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
 import FilMemos from "@/app/components/FilMemos";
-import { STATUTS_BAIL, argent, dateLisible, etatFinBail, additionnerComptes } from "@/lib/immobilierCalculs";
+import { STATUTS_BAIL, STATUTS_REPARATION, argent, dateLisible, etatFinBail, additionnerComptes, trouver } from "@/lib/immobilierCalculs";
+import EnTeteFiche, { phraseCompte, actionsContact } from "../../EnTeteFiche";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, valeursDe, champsLocataire, FormulaireDocument, ListeDocuments, ListeReparations,
   Solde, nomLogement, lien as styleLien, useApi, Erreur, LigneMouvement, LiensSignes,
@@ -16,18 +17,42 @@ function TitreBloc({ children, premier }) {
   return <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-muted)", margin: premier ? "0 0 6px" : "12px 0 6px", paddingTop: premier ? 0 : 10, borderTop: premier ? "none" : "1px solid var(--border)" }}>{children}</div>;
 }
 
-export default function LocataireClient({ locataire, comptes, memos, lien, courrielConfigure }) {
+export default function LocataireClient({ locataire, comptes, memos, lien, courrielConfigure, facade }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
   const [ajoutDoc, setAjoutDoc] = useState(false);
   const compte = additionnerComptes(locataire.baux.map((b) => comptes[b.id]));
+  const enCours = locataire.baux.filter((b) => b.statut === "ACTIF");
+  // Bail à encaisser : celui qui a un solde, sinon le bail en cours
+  const aEncaisser = locataire.baux.find((b) => (comptes[b.id]?.solde || 0) > 0.005) || enCours[0];
+  const ouvertes = locataire.reparations.filter((r) => trouver(STATUTS_REPARATION, r.statut)?.ouverte).length;
+  const anciens = locataire.baux.length - enCours.length;
+  const lieu = enCours.map((b) => `${nomLogement(b.logement)}, ${b.logement.immeuble.nom}`).join(" et ");
   return (
     <div className="conteneur-page">
       <Retour href="/immobilier/locataires">Locataires</Retour>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 21, margin: 0 }}>🧑 {locataire.nom}</h1>
-        <span style={{ fontSize: 13 }}><Solde compte={compte} /></span>
-      </div>
+      {facade?.immeubles.length ? (
+        <EnTeteFiche
+          facade={facade} vous={enCours.map((b) => b.logement.id)}
+          badge="🧑 LOCATAIRE" titre={locataire.nom}
+          phrase={`${lieu ? `Habite le ${lieu}` : "Aucun bail en cours"} — ${phraseCompte(compte)}`}
+          puces={[
+            ...enCours.map((b) => `📜 ${argent(b.loyer)} par mois${b.dateFin ? ` jusqu'au ${dateLisible(b.dateFin)}` : ""}`),
+            anciens > 0 && `🗂️ ${anciens > 1 ? `${anciens} anciens baux` : "1 ancien bail"}`,
+            ouvertes > 0 && `🛠️ ${ouvertes} demande${ouvertes > 1 ? "s" : ""} ouverte${ouvertes > 1 ? "s" : ""}`,
+            lien && "🔑 Espace locataire actif",
+          ].filter(Boolean)}
+          actions={[
+            aEncaisser && { label: `💵 Encaisser${compte.solde > 0.005 ? ` ${argent(compte.solde)}` : ""}`, href: `/immobilier/baux/${aEncaisser.id}?encaisser=1#compte`, alerte: compte.enRetard > 0.005 },
+            ...actionsContact([locataire]),
+          ].filter(Boolean)}
+        />
+      ) : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
+          <h1 style={{ fontSize: 21, margin: 0 }}>🧑 {locataire.nom}</h1>
+          <span style={{ fontSize: 13 }}><Solde compte={compte} /></span>
+        </div>
+      )}
 
       <Section titre="Coordonnées" droite={<BoutonTexte onClick={() => setEdition((v) => !v)}>{edition ? "Annuler" : "Modifier"}</BoutonTexte>}>
         {edition ? (

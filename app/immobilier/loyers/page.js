@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import { comptesDesBaux, soldesDe } from "@/lib/immobilier";
+import { relancesDesBaux } from "@/lib/immobilierLoyers";
 import { periodeCourante } from "@/lib/immobilierCalculs";
 import { exigerAccesImmo, simple } from "../acces";
 import LoyersClient from "./LoyersClient";
 
 const LOGEMENT = { select: { id: true, numero: true, type: true, immeuble: { select: { id: true, nom: true } } } };
-const LOCATAIRES = { select: { id: true, nom: true, telephone: true } };
+const LOCATAIRES = { select: { id: true, nom: true, telephone: true, courriel: true } };
 
 // 1er jour du mois, 11 mois avant le mois courant « 2026-11 » → 1er décembre 2025
 function debutHistorique(courante) {
@@ -26,7 +27,7 @@ export default async function LoyersImmo(props) {
     // Baux qui couvrent ce mois (en cours, ou terminés en cours de mois)
     prisma.bailImmo.findMany({
       where: { dateDebut: { lte: finMois }, OR: [{ dateFin: null }, { dateFin: { gte: debutMois } }] },
-      select: { id: true, loyer: true, statut: true, dateDebut: true, dateFin: true, jourPaiement: true, logement: LOGEMENT, locataires: LOCATAIRES },
+      select: { id: true, loyer: true, statut: true, dateDebut: true, dateFin: true, jourPaiement: true, modePaiement: true, chequesPostdates: true, logement: LOGEMENT, locataires: LOCATAIRES },
     }),
     prisma.chargeImmo.findMany({ where: { periode, type: "LOYER" }, select: { id: true, bailId: true, montant: true } }),
     comptesDesBaux(),
@@ -39,11 +40,15 @@ export default async function LoyersImmo(props) {
   ]);
   // Baux avec un montant en retard — échéance passée (même terminés)
   const idsDus = Object.entries(comptes).filter(([, c]) => c.enRetard > 0.005).map(([id]) => id);
-  const dus = await prisma.bailImmo.findMany({ where: { id: { in: idsDus } }, select: { id: true, loyer: true, statut: true, logement: LOGEMENT, locataires: LOCATAIRES } });
+  const [dus, relances] = await Promise.all([
+    prisma.bailImmo.findMany({ where: { id: { in: idsDus } }, select: { id: true, loyer: true, statut: true, modePaiement: true, chequesPostdates: true, logement: LOGEMENT, locataires: LOCATAIRES } }),
+    // Rappels et mises en demeure depuis le début de chaque retard
+    relancesDesBaux(comptes),
+  ]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LoyersClient courriel={Boolean(process.env.RESEND_API_KEY)} {...simple({ periode, courante, baux, charges, soldes: soldesDe(comptes), comptes, paiements, dus, onglet: params?.onglet || "MOIS" })} />
+      <LoyersClient courriel={Boolean(process.env.RESEND_API_KEY)} {...simple({ periode, courante, baux, charges, soldes: soldesDe(comptes), comptes, paiements, dus, relances, onglet: params?.onglet || "MOIS" })} />
     </div>
   );
 }

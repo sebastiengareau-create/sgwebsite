@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
-import { BoutonPlein } from "../../components/StyleSection";
+import { BoutonPlein, Avatar } from "../../components/StyleSection";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent, additionnerComptes } from "@/lib/immobilierCalculs";
 import { NavImmo, Formulaire, Recherche, CarteListe, Vide, Onglets, champsLocataire, nomLogement, Solde } from "../ui";
 
-const ONGLETS = [{ code: "ACTUELS", label: "Locataires actuels" }, { code: "ANCIENS", label: "Anciens" }, { code: "TOUS", label: "Tous" }];
+const ONGLETS = [{ code: "ACTUELS", label: "Actuels" }, { code: "ANCIENS", label: "Anciens" }, { code: "TOUS", label: "Tous" }];
 
 export default function LocatairesClient({ locataires, comptes }) {
   const router = useRouter();
@@ -32,14 +32,16 @@ export default function LocatairesClient({ locataires, comptes }) {
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Nouveau locataire"}</BoutonPlein>
       </div>
       {formulaire && <Formulaire champs={champsLocataire} url="/api/immobilier/locataires" bouton="Ajouter le locataire" onFini={(d) => router.push(`/immobilier/locataires/${d.id}`)} />}
-      <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
+      <Onglets options={ONGLETS.map((o) => ({ ...o, nombre: avecEtat.filter((l) => o.code === "TOUS" || (o.code === "ACTUELS" ? l.actifs.length > 0 || l.baux.length === 0 : l.actifs.length === 0 && l.baux.length > 0)).length }))} valeur={onglet} onChange={setOnglet} />
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Nom, téléphone, immeuble…" />
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {/* Deux colonnes au bureau */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 380px), 1fr))", gap: 10 }}>
         {affiches.map((l) => (
           <CarteListe
             key={l.id} href={`/immobilier/locataires/${l.id}`}
             couleur={l.compte.enRetard > 0.005 ? "var(--danger)" : l.actifs.length > 0 ? "var(--success)" : "var(--border)"}
             titre={l.nom}
+            image={<Avatar nom={l.nom} taille={40} alerte={l.compte.enRetard > 0.005} titreAlerte={l.compte.enRetard > 0.005 ? `${argent(l.compte.enRetard)} en retard` : undefined} />}
             sousTitre={[
               l.actifs.map((b) => `${b.logement.immeuble.nom} · ${nomLogement(b.logement)}`).join(" ; ") || (l.baux.length ? "Ancien locataire" : "Aucun bail"),
               l.telephone,

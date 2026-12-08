@@ -662,13 +662,15 @@ model PhotoPneus {
 model PaiementEnLigne {
   id                String    @id @default(cuid())
   sessionId         String    @unique // session Stripe Checkout (cs_…)
-  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON" | "COPRO_UNITE"
+  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON" | "COPRO_UNITE" | "IMMO_BAIL"
   factureId         String?
   soumissionId      String?
   bonId             String? // dépôt sur le bon (travaux approuvés d'une inspection)
   inspectionId      String?
   uniteCoproId      String? // COPRO_UNITE : solde de l'unité payé au portail du copropriétaire
   paiementCoproId   String? // paiement inscrit au compte de l'unité (PaiementCopro)
+  bailImmoId        String? // IMMO_BAIL : solde du bail payé à l'espace locataire
+  paiementImmoId    String? // paiement inscrit au compte du bail (PaiementImmo)
   montant           Float
   statut            String    @default("OUVERT") // "OUVERT" | "PAYE" | "A_TRAITER" | "EXPIRE"
   paymentIntentId   String?
@@ -683,6 +685,7 @@ model PaiementEnLigne {
   @@index([soumissionId])
   @@index([bonId])
   @@index([uniteCoproId])
+  @@index([bailImmoId])
   @@index([statut])
 }
 
@@ -2663,9 +2666,81 @@ model LogementImmo {
   baux             BailImmo[]
   reparations      ReparationImmo[]
   documents        DocumentImmo[]
+  annonces         AnnonceImmo[]
   creeLe           DateTime         @default(now())
 
   @@unique([immeubleId, numero])
+}
+
+// Relocation d'un logement (Immobilier → Location, lib/relocation.js) :
+// l'annonce publiée à une adresse publique (/annonce/<jeton>), les demandes
+// des candidats reçues par sa page, puis le bail créé au candidat retenu.
+model AnnonceImmo {
+  id            String             @id @default(cuid())
+  logementId    String
+  logement      LogementImmo       @relation(fields: [logementId], references: [id], onDelete: Cascade)
+  statut        String             @default("BROUILLON") // "BROUILLON" | "PUBLIEE" | "LOUEE" | "RETIREE"
+  jeton         String             @unique // adresse publique de l'annonce
+  titre         String
+  description   String?
+  loyer         Float
+  disponibleLe  DateTime?
+  dureeMois     Int                @default(12)
+  services      String? // codes de SERVICES_BAIL séparés par des virgules
+  animaux       String? // ANIMAUX
+  fumeur        String? // FUMEUR
+  stationnement String?
+  visites       String? // quand et comment visiter (texte affiché)
+  publieeLe     DateTime?
+  bailId        String? // bail créé au candidat retenu
+  creePar       String?
+  photos        PhotoAnnonceImmo[]
+  candidats     CandidatImmo[]
+  creeLe        DateTime           @default(now())
+  majLe         DateTime           @updatedAt
+
+  @@index([logementId])
+  @@index([statut])
+}
+
+model PhotoAnnonceImmo {
+  id        String      @id @default(cuid())
+  annonceId String
+  annonce   AnnonceImmo @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  url       String // image compressée (data URL)
+  ordre     Int         @default(0)
+  creeLe    DateTime    @default(now())
+
+  @@index([annonceId])
+}
+
+// Demande d'un candidat reçue par la page publique de l'annonce. Seulement ce
+// qui sert à choisir un locataire (ni NAS, ni dépôt) ; date de naissance
+// seulement s'il consent à la vérification de crédit.
+model CandidatImmo {
+  id                 String      @id @default(cuid())
+  annonceId          String
+  annonce            AnnonceImmo @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  nom                String
+  courriel           String?
+  telephone          String?
+  adresseActuelle    String?
+  locateurActuel     String? // propriétaire actuel, pour une référence
+  occupants          Int?
+  animaux            String?
+  emmenagementLe     DateTime?
+  message            String?
+  consentementCredit Boolean     @default(false)
+  dateNaissance      DateTime? // seulement avec le consentement
+  statut             String      @default("NOUVEAU") // "NOUVEAU" | "VISITE" | "RETENU" | "REFUSE" | "DESISTE"
+  visiteLe           DateTime?
+  note               String? // note interne
+  ip                 String?
+  locataireId        String? // locataire créé quand il est retenu
+  creeLe             DateTime    @default(now())
+  majLe              DateTime    @updatedAt
+
+  @@index([annonceId])
 }
 
 model LocataireImmo {

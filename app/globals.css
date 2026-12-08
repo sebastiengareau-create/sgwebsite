@@ -235,10 +235,29 @@ a { color: inherit; }
   .nav-copro { grid-template-columns: repeat(4, 1fr); }
 }
 .nav-copro > a { min-width: 76px; }
+/* Immobilier : même forme, 13 écrans — cinq colonnes sur une tablette,
+   deux rangées de sept au bureau */
+.nav-immo > a { min-width: 76px; }
+@media (min-width: 700px) { .nav-immo { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 1000px) {
+  .nav-immo { grid-template-columns: repeat(7, 1fr); }
+  .nav-immo > a { padding-left: 4px !important; padding-right: 4px !important; }
+}
 @media (min-width: 1000px) {
   .nav-copro { grid-template-columns: repeat(var(--n, 7), 1fr); }
   .nav-copro > a { padding-left: 4px !important; padding-right: 4px !important; }
 }
+
+/* Immobilier → Loyers du mois : barre de l'encaissement en lot, collée au
+   bas de l'écran tant que des comptes sont cochés */
+.barre-lot {
+  position: sticky; bottom: 12px; z-index: 20; margin-top: 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 14px; font-size: 14px;
+  background: linear-gradient(120deg, #3d2470, var(--immo-fort)); color: #fff;
+  box-shadow: 0 10px 28px rgba(40, 20, 80, 0.35);
+}
+.module-immo .conteneur-page .barre-lot .bouton-3d { background: #fff; color: var(--immo-fort); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); }
 
 /* Ligne d'un bail dans Immobilier → Loyers du mois : sur un téléphone, des
    rangées (qui · loyer, le compte, puis « Payé » et « Partiel »), sans
@@ -905,6 +924,28 @@ html[data-theme="light"] {
 }
 .module-copro .conteneur-page .bouton-3d:active {
   box-shadow: 0 0 0 color-mix(in srgb, var(--copro-fort) 55%, #000), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+/* Immobilier (app/immobilier/layout.js) et portail du locataire : même
+   chose dans le violet de la marque Immobilier */
+.module-immo .conteneur-page,
+.portail-immobilier {
+  --accent: var(--immo);
+  --accent-clair: color-mix(in srgb, var(--immo-fort) 72%, #fff);
+  --accent-ombre: var(--immo);
+}
+.module-immo .conteneur-page {
+  --marque: var(--immo-fort);
+  --fond-marque: linear-gradient(120deg, color-mix(in srgb, var(--immo-fort) 80%, #000), var(--immo-fort));
+}
+.module-immo .conteneur-page .bouton-3d,
+.portail-immobilier .bouton-3d {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--immo-fort) 78%, #fff), var(--immo-fort));
+  color: #fff;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--immo-fort) 55%, #000), 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+.module-immo .conteneur-page .bouton-3d:active,
+.portail-immobilier .bouton-3d:active {
+  box-shadow: 0 0 0 color-mix(in srgb, var(--immo-fort) 55%, #000), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 .immeuble-rue { cursor: pointer; transition: transform 0.2s ease, filter 0.2s ease; transform-box: fill-box; transform-origin: 50% 100%; outline: none; }
 .immeuble-rue:hover, .immeuble-rue:focus-visible { filter: brightness(1.1) saturate(1.12); transform: translateY(-3px); }

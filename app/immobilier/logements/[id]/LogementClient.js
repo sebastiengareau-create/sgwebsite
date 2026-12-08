@@ -5,27 +5,62 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LigneInfo } from "../../../components/ui";
-import { TYPES_LOGEMENT, STATUTS_BAIL, argent, libelle, trouver, dateLisible, bailActuel, nomsLocataires, etatFinBail, servicesLisibles } from "@/lib/immobilierCalculs";
+import EnTeteFiche, { phraseCompte, actionsContact } from "../../EnTeteFiche";
+import { TYPES_LOGEMENT, STATUTS_BAIL, STATUTS_REPARATION, argent, libelle, trouver, dateLisible, bailActuel, bailSuivant, nomsLocataires, etatFinBail, servicesLisibles } from "@/lib/immobilierCalculs";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, valeursDe, champsLogement, FormulaireBail, FormulaireReparation,
   FormulaireDocument, ListeDocuments, ListeReparations, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function LogementClient({ logement, locataires, soldes, comptes, memos }) {
+export default function LogementClient({ logement, locataires, soldes, comptes, memos, facade }) {
   const bail = bailActuel(logement);
+  const suivant = bailSuivant(logement);
+  // Locataire qui part (réponse « Quitte » ou date de départ) : à relouer
+  const part = bail && !suivant && (bail.reponseAvis === "QUITTE" || bail.terminaisonLe);
   const type = trouver(TYPES_LOGEMENT, logement.type);
+  const [reparation, setReparation] = useState(false);
+  const compte = bail && comptes[bail.id];
+  const solde = compte?.solde ?? 0;
+  const ouvertes = logement.reparations.filter((r) => trouver(STATUTS_REPARATION, r.statut)?.ouverte).length;
+  function nouvelleReparation() {
+    setReparation(true);
+    setTimeout(() => document.getElementById("reparations")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
   return (
     <div className="conteneur-page">
       <Retour href={`/immobilier/immeubles/${logement.immeuble.id}`}>{logement.immeuble.nom}</Retour>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, margin: "10px 0 14px", flexWrap: "wrap" }}>
-        <h1 style={{ fontSize: 21, margin: 0 }}>{type?.icone} {nomLogement(logement)}{logement.pieces && <span style={{ fontWeight: 400, color: "var(--text-muted)" }}> · {logement.pieces}</span>}</h1>
-        <span style={{ fontSize: 13, fontWeight: 700, color: bail ? "var(--success)" : "var(--accent)" }}>{bail ? `Loué · ${argent(bail.loyer)} / mois` : "Vacant"}</span>
-      </div>
+      <EnTeteFiche
+        facade={facade} vous={[logement.id]}
+        badge={`${type?.icone || "🏠"} ${logement.immeuble.nom.toUpperCase()}`}
+        titre={<>{nomLogement(logement)}{logement.pieces && <span style={{ fontWeight: 500, fontSize: 18, opacity: 0.85 }}> · {logement.pieces}</span>}</>}
+        phrase={bail
+          ? `${nomsLocataires(bail) || "Bail sans locataire"} · ${argent(bail.loyer)} par mois — ${phraseCompte(compte)}`
+          : `Vacant${logement.loyerVise ? ` · affiché à ${argent(logement.loyerVise)} par mois` : ""}`}
+        puces={[
+          logement.etage && `🏢 Étage ${logement.etage}`,
+          logement.superficie && `📏 ${String(logement.superficie).replace(".", ",")} pi²`,
+          bail && (bail.dateFin ? `📅 Bail jusqu'au ${dateLisible(bail.dateFin)}` : "📅 Bail à durée indéterminée"),
+          ouvertes > 0 && `🛠️ ${ouvertes} réparation${ouvertes > 1 ? "s" : ""} ouverte${ouvertes > 1 ? "s" : ""}`,
+          part && "📦 Le locataire part",
+          suivant && `🔑 ${nomsLocataires(suivant) || "Prochain locataire"} dès le ${dateLisible(suivant.dateDebut)}`,
+        ].filter(Boolean)}
+        actions={bail ? [
+          { label: `💵 Encaisser${solde > 0.005 ? ` ${argent(solde)}` : ""}`, href: `/immobilier/baux/${bail.id}?encaisser=1#compte`, alerte: compte?.enRetard > 0.005 },
+          { label: "📜 Bail", href: `/immobilier/baux/${bail.id}` },
+          ...actionsContact(bail.locataires),
+          part && { label: "📌 Relouer", href: `/immobilier/location?logement=${logement.id}` },
+          suivant && { label: "🔑 Bail suivant", href: `/immobilier/baux/${suivant.id}` },
+          { label: "🛠️ Réparation", onClick: nouvelleReparation },
+        ].filter(Boolean) : [
+          { label: "📌 Louer ce logement", href: `/immobilier/location?logement=${logement.id}` },
+          { label: "🛠️ Réparation", onClick: nouvelleReparation },
+        ]}
+      />
       <BailActuel logement={logement} bail={bail} locataires={locataires} soldes={soldes} comptes={comptes} />
       {memos && <FilMemos {...memos} />}
       <Fiche logement={logement} />
       <Historique logement={logement} bail={bail} soldes={soldes} comptes={comptes} />
-      <Reparations logement={logement} locataires={locataires} bail={bail} />
+      <Reparations logement={logement} locataires={locataires} bail={bail} ajout={reparation} setAjout={setReparation} />
       <Documents logement={logement} bail={bail} />
     </div>
   );
@@ -88,14 +123,18 @@ function Fiche({ logement }) {
 function Historique({ logement, bail, soldes, comptes }) {
   const anciens = logement.baux.filter((b) => b.id !== bail?.id);
   if (anciens.length === 0) return null;
+  // Bail suivant d'un logement reloué (signé, pas encore commencé) : « À venir »
+  const aVenir = (b) => b.statut === "ACTIF" && bail && new Date(b.dateDebut) > new Date(bail.dateDebut);
   return (
-    <Section titre="Baux précédents">
+    <Section titre={anciens.some(aVenir) ? "Bail suivant et baux précédents" : "Baux précédents"}>
       {anciens.map((b) => (
         <Link key={b.id} href={`/immobilier/baux/${b.id}`} className="ligne-info ligne-pastilles" style={{ textDecoration: "none", color: "inherit", gap: 8 }}>
           <span style={{ minWidth: 0 }}>{nomsLocataires(b)} <span style={{ color: "var(--text-muted)", fontSize: 12 }}>· {dateLisible(b.dateDebut)} → {b.dateFin ? dateLisible(b.dateFin) : "—"} · {argent(b.loyer)}</span></span>
           <span style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
             {Math.abs(soldes[b.id] || 0) > 0.005 && <Solde solde={soldes[b.id]} compte={comptes[b.id]} />}
-            <PastilleCode liste={STATUTS_BAIL} code={b.statut} />
+            {aVenir(b)
+              ? <PastilleEtat etat={{ label: "🔑 À venir", couleur: "#7c5cc4" }} />
+              : <PastilleCode liste={STATUTS_BAIL} code={b.statut} />}
           </span>
         </Link>
       ))}
@@ -103,10 +142,9 @@ function Historique({ logement, bail, soldes, comptes }) {
   );
 }
 
-function Reparations({ logement, locataires, bail }) {
-  const [ajout, setAjout] = useState(false);
+function Reparations({ logement, locataires, bail, ajout, setAjout }) {
   return (
-    <Section titre="Réparations" droite={<BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Réparation"}</BoutonTexte>}>
+    <Section id="reparations" titre="Réparations" droite={<BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Réparation"}</BoutonTexte>}>
       {ajout && <FormulaireReparation immeubles={[]} locataires={bail ? bail.locataires : locataires} fixe={{ immeubleId: logement.immeuble.id, logementId: logement.id }} />}
       <ListeReparations reparations={logement.reparations} lieu="aucun" vide="Aucune réparation pour ce logement." />
     </Section>

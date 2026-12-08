@@ -12,7 +12,10 @@ import { RueIllustree } from "@/app/components/RueIllustree";
 import CaseSignature from "@/app/components/CaseSignature";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 
-function Bloc({ icone = "liste", teinte = TEINTES.ambre, titre, sousTitre, droite, children, style }) {
+// Violet de la marque Immobilier
+const TEINTE_IMMO = { couleur: "var(--immo)", fond: "var(--immo-fond)" };
+
+function Bloc({ icone = "liste", teinte = TEINTE_IMMO, titre, sousTitre, droite, children, style }) {
   return (
     <div style={{ ...stylePanneau, ...style }}>
       <TitrePanneau icone={icone} teinte={teinte} titre={titre} sousTitre={sousTitre} droite={droite} />
@@ -45,7 +48,9 @@ const jour = (n) => (n === 1 ? "1er" : String(n));
 // Moment précis (signature, demande) : la journée au Québec
 const jourQc = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [], immeubles = [], visuel }) {
+export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [], immeubles = [], visuel, paiementEnLigne = null, retourPaiement = null }) {
+  // Après un paiement réussi, plus de bouton tant que Stripe n'a pas confirmé
+  const enLigne = retourPaiement === "reussi" ? null : paiementEnLigne;
   const [onglet, setOnglet] = useState("LOGEMENT");
   const actifs = baux.filter((b) => b.statut === "ACTIF");
   // Anciens baux : seulement s'il y reste un solde
@@ -73,6 +78,15 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
           badge="🏠 ESPACE LOCATAIRE" phrase={phrase} puces={puces}
           scene={immeubles.length > 0 && <RueIllustree immeubles={immeubles} infos={infos} moment={visuel.moment} saison={visuel.saison} hauteurMax={210} />}
         />
+
+        {retourPaiement === "reussi" && (
+          <BandeauPaiement couleur="var(--success)" titre="Paiement reçu — merci !">
+            Votre paiement est en cours de confirmation : il paraîtra à votre compte dans quelques instants, et votre reçu vous sera envoyé par courriel.
+          </BandeauPaiement>
+        )}
+        {retourPaiement === "annule" && (
+          <BandeauPaiement couleur="var(--text-muted)" titre="Paiement annulé">Rien n'a été débité. Vous pouvez réessayer quand vous voulez.</BandeauPaiement>
+        )}
 
         <div className="grille-trois" style={{ marginBottom: 20 }}>
           <CarteChiffre
@@ -104,8 +118,8 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
         {onglet === "LOGEMENT" && (
           <>
             {actifs.length === 0 && <Bloc icone="maison" teinte={TEINTES.bleu} titre="Mon logement"><Vide>Aucun bail en cours à votre nom.</Vide></Bloc>}
-            {actifs.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} />)}
-            {anciens.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} ancien />)}
+            {actifs.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} />)}
+            {anciens.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} ancien />)}
           </>
         )}
         {onglet === "DOCUMENTS" && <><Releves31 releves31={releves31} jeton={jeton} /><Documents documents={documents} jeton={jeton} aucunAutre={releves31.length > 0} /></>}
@@ -182,7 +196,7 @@ function ReponseAvis({ bail, jeton, nomLocataire }) {
   );
 }
 
-function Bail({ bail, jeton, ancien }) {
+function Bail({ bail, jeton, ancien, enLigne }) {
   const [tout, setTout] = useState(false);
   const solde = soldeBail(bail);
   const releve = releveBail(bail).reverse();
@@ -199,6 +213,7 @@ function Bail({ bail, jeton, ancien }) {
       sousTitre={adresseLogement(bail.logement)}
       droite={<Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>}
     >
+      {enLigne && solde >= 0.5 && <PayerEnLigne jeton={jeton} bail={bail} solde={solde} modeTest={enLigne.modeTest} />}
       {!ancien && (
         <>
           <Ligne premiere label="Loyer" valeur={`${argent(bail.loyer)} par mois, payable le ${jour(bail.jourPaiement)}`} />
@@ -298,10 +313,10 @@ function Reparations({ reparations, actifs, jeton, locataireId }) {
       ) : (
         <button type="button" onClick={() => { setFormulaire(true); setConfirmation(""); }} className="bouton-3d" style={{ ...boutonPrincipal, marginBottom: 16 }}>+ Demander une réparation</button>
       ))}
-      {reparations.length === 0 && <Bloc icone="outils" teinte={TEINTES.ambre} titre="Réparations"><Vide>Aucune demande pour le moment.</Vide></Bloc>}
+      {reparations.length === 0 && <Bloc icone="outils" teinte={TEINTE_IMMO} titre="Réparations"><Vide>Aucune demande pour le moment.</Vide></Bloc>}
       {reparations.map((r) => (
         <Bloc
-          key={r.id} icone="outils" teinte={TEINTES.ambre} titre={r.titre}
+          key={r.id} icone="outils" teinte={TEINTE_IMMO} titre={r.titre}
           sousTitre={[r.numero, r.logement ? nomLogement(r.logement) : "parties communes", r.locataireId === locataireId ? `demandée le ${dateLisible(r.creeLe)}` : `inscrite le ${dateLisible(r.creeLe)}`].join(" · ")}
         >
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
@@ -367,7 +382,7 @@ function NouvelleDemande({ actifs, jeton, onFini, onAnnuler }) {
   }
   return (
     <div style={{ ...stylePanneau, border: "1.5px solid var(--marque)" }}>
-      <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Nouvelle demande de réparation" sousTitre="Décrivez le problème : le propriétaire vous répondra ici." />
+      <TitrePanneau icone="outils" teinte={TEINTE_IMMO} titre="Nouvelle demande de réparation" sousTitre="Décrivez le problème : le propriétaire vous répondra ici." />
       <ChampsFormulaire champs={champs} valeurs={valeurs} maj={maj} />
       <label style={labelStyle}>Photos (jusqu'à 6)</label>
       <input type="file" accept="image/*,.pdf" multiple onChange={(e) => setFichiers([...(e.target.files || [])].slice(0, 6))} style={{ fontSize: 13, marginBottom: 10 }} />
@@ -377,6 +392,45 @@ function NouvelleDemande({ actifs, jeton, onFini, onAnnuler }) {
         <button type="button" onClick={envoyer} disabled={enCours} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto" }}>{enCours ? "Envoi…" : "Envoyer la demande"}</button>
         <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onAnnuler}>Annuler</BoutonAction>
       </div>
+    </div>
+  );
+}
+
+function BandeauPaiement({ couleur, titre, children }) {
+  return (
+    <div role="status" style={{ border: `1px solid ${couleur}`, borderLeft: `5px solid ${couleur}`, borderRadius: 14, padding: "12px 14px", marginBottom: 16, background: "var(--surface)" }}>
+      <div style={{ fontWeight: 800, fontSize: 15, color: couleur, marginBottom: 2 }}>{titre}</div>
+      <div style={{ fontSize: 13.5 }}>{children}</div>
+    </div>
+  );
+}
+
+// « Payer en ligne » : le solde du bail par carte, sur la page de paiement de
+// Stripe (aucune donnée de carte ne passe par l'appli)
+function PayerEnLigne({ jeton, bail, solde, modeTest }) {
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState("");
+  async function payer() {
+    setErreur("");
+    setEnCours(true);
+    const res = await fetch(`/api/portail-locataire/${jeton}/payer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bailId: bail.id }) }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    if (!res?.ok || !data?.url) {
+      setEnCours(false);
+      return setErreur(data?.erreur || "Le paiement n'a pas pu être ouvert. Vérifiez votre connexion et réessayez.");
+    }
+    window.location.href = data.url;
+  }
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px", padding: "10px 12px", margin: "0 0 10px", borderRadius: 12, background: "var(--surface-alt)", border: "1px solid var(--border)" }}>
+      <span style={{ flex: "1 1 200px", fontSize: 13.5 }}>
+        Payez votre solde de <strong>{argent(solde)}</strong> par carte, en toute sécurité.
+        {modeTest && <span style={{ display: "block", fontSize: 12, color: "var(--avertissement)" }}>Mode test : aucune carte réelle n'est débitée.</span>}
+      </span>
+      <button type="button" onClick={payer} disabled={enCours} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 16px", fontSize: 14 }}>
+        {enCours ? "Ouverture…" : `💳 Payer ${argent(solde)} en ligne`}
+      </button>
+      {erreur && <span role="alert" style={{ flexBasis: "100%", fontSize: 13, color: "var(--danger)" }}>{erreur}</span>}
     </div>
   );
 }

@@ -7,7 +7,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { TEINTES, TitrePanneau, stylePanneau } from "../components/StyleSection";
+import { TEINTES, TitrePanneau, stylePanneau, Icone } from "../components/StyleSection";
+
+// Violet de la marque Immobilier, pour les tuiles d'icône des panneaux
+export const TEINTE_IMMO = { couleur: "var(--immo)", fond: "var(--immo-fond)" };
 import {
   Formulaire, ChampsFormulaire, BoutonTexte, BoutonSupprimer, PastilleCode, Vide, Recherche, CarteListe, ListeFichiers, EnvoiFichiers,
   Retour, valeursDe, champStyle, labelStyle, boutonPrincipal, grille2, Champ, Erreur, useApi, Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui,
@@ -37,21 +40,21 @@ const ICONES_SECTIONS = [
   [/loyer|compte|paiement|dépense/i, "banque", TEINTES.vert],
   [/renouvel|fin du bail/i, "echange", TEINTES.bleu],
   [/document|générer/i, "document", TEINTES.bleu],
-  [/bail|baux/i, "presse", TEINTES.ambre],
-  [/états? des lieux/i, "camera", TEINTES.ambre],
-  [/réparation|entretien/i, "outils", TEINTES.ambre],
+  [/bail|baux/i, "presse", TEINTE_IMMO],
+  [/états? des lieux/i, "camera", TEINTE_IMMO],
+  [/réparation|entretien/i, "outils", TEINTE_IMMO],
   [/photo/i, "camera", TEINTES.neutre],
   [/courriel/i, "courriel", TEINTES.bleu],
   [/portail/i, "globe", TEINTES.bleu],
-  [/coordonnées|locataire/i, "personne", TEINTES.ambre],
-  [/logement|immeuble|fiche/i, "immeuble", TEINTES.ambre],
+  [/coordonnées|locataire/i, "personne", TEINTE_IMMO],
+  [/logement|immeuble|fiche/i, "immeuble", TEINTE_IMMO],
   [/catégorie/i, "graphique", TEINTES.vert],
   [/modifier/i, "crayon", TEINTES.neutre],
 ];
 function iconeDeTitre(titre) {
   const t = typeof titre === "string" ? titre : "";
   const trouve = ICONES_SECTIONS.find(([re]) => re.test(t));
-  return trouve ? { icone: trouve[1], teinte: trouve[2] } : { icone: "liste", teinte: TEINTES.ambre };
+  return trouve ? { icone: trouve[1], teinte: trouve[2] } : { icone: "liste", teinte: TEINTE_IMMO };
 }
 
 // Section d'un écran de l'immobilier : panneau blanc, tuile d'icône (choisie
@@ -131,39 +134,54 @@ export function RetourArriere({ href = "/immobilier", children = "Retour" }) {
   return <a href={href} onClick={retour} style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none", display: "inline-block", marginBottom: 8 }}>← {children}</a>;
 }
 
-// Menu de l'immobilier : une rangée qui défile au doigt sur un téléphone (le
-// contenu reste en haut de l'écran), 3 × 3 dès la tablette (.nav-section,
-// app/globals.css). Sur téléphone, l'écran ouvert est ramené en vue.
+// Menu de l'immobilier : chaque écran avec son icône sur une tuile, le
+// libellé dessous (comme la Copropriété). Une rangée qui défile au doigt sur
+// un téléphone (l'écran ouvert ramené en vue), trois rangées sur une
+// tablette, deux dès 1000 px (.nav-section .nav-immo, app/globals.css)
+export const LIENS_IMMO = [
+  { href: "/immobilier", label: "Accueil", icone: "grille" },
+  { href: "/immobilier/immeubles", label: "Immeubles", icone: "immeuble" },
+  { href: "/immobilier/locataires", label: "Locataires", icone: "utilisateurs" },
+  { href: "/immobilier/baux", label: "Baux", icone: "presse" },
+  { href: "/immobilier/loyers", label: "Loyers", icone: "banque" },
+  { href: "/immobilier/location", label: "À louer", icone: "epingle" },
+  { href: "/immobilier/reparations", label: "Réparations", icone: "outils" },
+  { href: "/immobilier/entretien", label: "Entretien", icone: "calendrier" },
+  { href: "/immobilier/depenses", label: "Dépenses", icone: "tendance" },
+  { href: "/immobilier/releve-31", label: "Relevé 31", icone: "calculatrice" },
+  { href: "/immobilier/documents", label: "Documents", icone: "document" },
+  { href: "/immobilier/memos", label: "Mémos", icone: "bulle" },
+  { href: "/immobilier/automatisations", label: "Automatisations", icone: "reglages" },
+];
+
 export function NavImmo({ actif }) {
   const nav = useRef(null);
   useEffect(() => {
     const el = nav.current?.querySelector("[aria-current=page]");
     if (el && nav.current.scrollWidth > nav.current.clientWidth) nav.current.scrollLeft = el.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
   }, [actif]);
-  const liens = [
-    { href: "/immobilier", label: "📊 Tableau de bord" },
-    { href: "/immobilier/immeubles", label: "🏘️ Immeubles" },
-    { href: "/immobilier/locataires", label: "👥 Locataires" },
-    { href: "/immobilier/loyers", label: "💵 Loyers" },
-    { href: "/immobilier/reparations", label: "🛠️ Réparations" },
-    { href: "/immobilier/depenses", label: "📈 Dépenses" },
-    { href: "/immobilier/releve-31", label: "🧾 Relevé 31" },
-    { href: "/immobilier/documents", label: "📁 Documents" },
-    { href: "/immobilier/memos", label: "📌 Mémos" },
-  ];
   return (
-    <nav ref={nav} className="nav-section" aria-label="Immobilier">
-      {liens.map((l) => {
+    <nav ref={nav} className="nav-section nav-immo" aria-label="Immobilier">
+      {LIENS_IMMO.map((l) => {
         const estActif = l.href === actif;
         return (
           <Link
             key={l.href} href={l.href} aria-current={estActif ? "page" : undefined}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
-              fontSize: 13.5, fontWeight: 700, padding: "10px 12px", borderRadius: 10, textDecoration: "none",
-              background: estActif ? "linear-gradient(120deg, #5b3aa6, var(--immo-fort))" : "transparent", color: estActif ? "#fff" : "var(--text-muted)",
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, textAlign: "center",
+              fontSize: 12.5, fontWeight: 700, lineHeight: 1.15, padding: "9px 6px 8px", borderRadius: 11, textDecoration: "none", minWidth: 0,
+              background: estActif ? "linear-gradient(120deg, #4a2c8a, var(--immo-fort))" : "transparent", color: estActif ? "#fff" : "var(--text-muted)",
             }}
           >
+            <span
+              style={{
+                width: 30, height: 30, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                background: estActif ? "rgba(255,255,255,0.2)" : "linear-gradient(145deg, rgba(255,255,255,0.3), rgba(255,255,255,0) 58%), var(--immo-fort)",
+                boxShadow: estActif ? "inset 0 0 0 1px rgba(255,255,255,0.25)" : "0 3px 8px color-mix(in srgb, var(--immo-fort) 28%, transparent)",
+              }}
+            >
+              <Icone nom={l.icone} taille={17} couleur="#fff" />
+            </span>
             {l.label}
           </Link>
         );
@@ -187,7 +205,7 @@ export function Interrupteur({ actif, libelle, onClick, disabled, couleur = "var
 }
 
 // Panneau avec sa tuile d'icône (style des autres sections : Élevage, Paramètres…)
-export function Panneau({ titre, icone = "liste", teinte = TEINTES.ambre, sousTitre, droite, children, id, style }) {
+export function Panneau({ titre, icone = "liste", teinte = TEINTE_IMMO, sousTitre, droite, children, id, style }) {
   return (
     <div id={id} style={{ ...stylePanneau, ...style }}>
       <TitrePanneau icone={icone} teinte={teinte} titre={titre} sousTitre={sousTitre} droite={droite} />

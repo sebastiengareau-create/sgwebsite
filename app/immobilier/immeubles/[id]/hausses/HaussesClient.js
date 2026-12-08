@@ -7,7 +7,7 @@ import {
   argent, dateLisible, nomLogement, nomsLocataires, etatFinBail, haussesImmeuble, loyersImmeuble, pourcentageBase, periodeTalLisible, hausseLisible,
   POURCENTAGE_IMMOBILISATIONS_TAL,
 } from "@/lib/immobilierCalculs";
-import { Retour, Panneau, Vide, Erreur, PastilleEtat, champStyle, labelStyle, boutonPrincipal, lien, useApi } from "../../../ui";
+import { TEINTE_IMMO, Retour, Panneau, Vide, Erreur, PastilleEtat, champStyle, labelStyle, boutonPrincipal, lien, useApi } from "../../../ui";
 import ChampArgent from "@/app/components/ChampArgent";
 
 // « 1 234,56 » → 1234.56 ; vide ou invalide → null
@@ -77,7 +77,7 @@ export default function HaussesClient({ immeuble, parAnnee, travaux: travauxProp
         {periodes.length === 0 ? <Vide>Aucun bail résidentiel en cours dans cet immeuble.</Vide> : periodes.map((p) => <LignePourcentage key={p} periode={p} valeur={taux[p] ?? ""} onChange={(v) => setTaux((t) => ({ ...t, [p]: v }))} />)}
       </Panneau>
 
-      <Panneau icone="banque" teinte={TEINTES.ambre} titre="Taxes et assurances de l'immeuble" sousTitre="Montants annuels — tirés des dépenses inscrites ; corrige-les avec les comptes de taxes et la police d'assurance">
+      <Panneau icone="banque" teinte={TEINTE_IMMO} titre="Taxes et assurances de l'immeuble" sousTitre="Montants annuels — tirés des dépenses inscrites ; corrige-les avec les comptes de taxes et la police d'assurance">
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, marginBottom: 10 }}>
           <label htmlFor="annee-avis">Avis envoyés en</label>
           <select id="annee-avis" value={annee} onChange={(e) => changerAnnee(Number(e.target.value))} style={{ ...champStyle, width: "auto", marginBottom: 0 }}>
@@ -120,7 +120,7 @@ export default function HaussesClient({ immeuble, parAnnee, travaux: travauxProp
         </button>
       </Panneau>
 
-      <Panneau icone="tendance" teinte={TEINTES.ambre} titre="Hausse proposée" sousTitre="Coche les baux à qui envoyer un avis de modification">
+      <Panneau icone="tendance" teinte={TEINTE_IMMO} titre="Hausse proposée" sousTitre="Coche les baux à qui envoyer un avis de modification">
         {sansLoyer.length > 0 && (
           <p style={{ fontSize: 12.5, color: "var(--avertissement)", fontWeight: 700, margin: "0 0 8px" }}>
             {sansLoyer.map((l) => nomLogement(l)).join(", ")} : vacant sans loyer demandé, ne compte pas dans le partage des taxes, assurances et travaux. Inscris son loyer demandé dans sa fiche pour une part juste.

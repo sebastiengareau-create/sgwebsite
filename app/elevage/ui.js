@@ -74,7 +74,7 @@ export function Onglets({ options, valeur, onChange }) {
               background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)",
             }}
           >
-            {o.label}
+            {o.label}{o.nombre != null && <span style={{ opacity: 0.75, fontWeight: 600 }}> {o.nombre}</span>}
           </button>
         );
       })}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES, BoutonContour } from "../../components/StyleSection";
 import { JOURS_RETARD_TAL } from "@/lib/immobilierCalculs";
-import { NavImmo, Panneau, Interrupteur, useApi, Erreur, champStyle, lien, RetourArriere } from "../ui";
+import { TEINTE_IMMO, NavImmo, Panneau, Interrupteur, useApi, Erreur, champStyle, lien, RetourArriere } from "../ui";
 import MesAutomatisations from "./MesAutomatisations";
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
@@ -13,7 +13,7 @@ const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", t
 const liste = { fontSize: 13, margin: "0 0 0 18px", padding: 0, lineHeight: 1.65, color: "var(--text)" };
 const note = { fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" };
 
-export default function AutomatisationsClient({ regles, journal, attente, reglages, dernier, courriel, notifications }) {
+export default function AutomatisationsClient({ regles, journal, attente, reglages, dernier, courriel, notifications, nbReguliers = null }) {
   const { appeler, enCours, erreur } = useApi();
   const [jours, setJours] = useState(String(reglages.joursRappel));
   const [resultat, setResultat] = useState(dernier);
@@ -46,7 +46,19 @@ export default function AutomatisationsClient({ regles, journal, attente, reglag
       </Panneau>
 
       <Panneau
-        icone="courriel" teinte={TEINTES.ambre} titre="Rappel aux locataires en retard"
+        icone="banque" teinte={TEINTES.vert} titre="Inscrire les prélèvements et chèques postdatés"
+        sousTitre={`${reglages.paiementsAuto ? "Actif" : "Inactif — chaque paiement s'inscrit à la main dans Loyers"}${nbReguliers == null ? "" : nbReguliers === 0 ? " · aucun bail payé ainsi pour le moment" : ` · ${nbReguliers > 1 ? `${nbReguliers} baux payés` : "1 bail payé"} ainsi`}`}
+        droite={<Interrupteur actif={reglages.paiementsAuto} libelle="Inscrire les paiements réguliers tout seuls" onClick={() => basculer("paiementsAuto")} disabled={enCours} />}
+      >
+        <ul style={liste}>
+          <li>Pour un bail payé par <strong>prélèvement préautorisé</strong> ou par <strong>chèques postdatés</strong> (mode de paiement inscrit au bail, section D), le paiement du loyer du mois s'inscrit tout seul le jour de l'échéance — pour le loyer, ou le solde du compte s'il est plus petit.</li>
+          <li>Les loyers doivent être inscrits (à la main, ou tout seuls le 1er ci-dessus). Une seule fois par bail et par mois.</li>
+          <li>Un prélèvement refusé ou un chèque sans provision : retire le paiement dans le compte du bail (« × Retirer ») ; il n'est pas remis le lendemain.</li>
+        </ul>
+      </Panneau>
+
+      <Panneau
+        icone="courriel" teinte={TEINTE_IMMO} titre="Rappel aux locataires en retard"
         sousTitre={!courriel ? "L'envoi de courriel n'est pas configuré pour cette installation" : reglages.rappelRetard ? `Actif — ${reglages.joursRappel} jour${reglages.joursRappel > 1 ? "s" : ""} après l'échéance` : "Inactif"}
         droite={<Interrupteur actif={reglages.rappelRetard} libelle="Envoyer les rappels de retard" onClick={() => basculer("rappelRetard")} disabled={enCours || (!courriel && !reglages.rappelRetard)} />}
       >

@@ -41,7 +41,7 @@ export default function ReparationsClient({ reparations, immeubles, locataires }
         <Link href="/immobilier/entretien" style={{ fontSize: 13.5, fontWeight: 700, color: "var(--accent)" }}>🗓️ Entretien préventif</Link>
       </div>
       {formulaire && (immeubles.length === 0 ? <Vide>Ajoute d'abord un immeuble.</Vide> : <FormulaireReparation immeubles={immeubles} locataires={locataires} />)}
-      <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
+      <Onglets options={ONGLETS.map((o) => ({ ...o, nombre: o.code === "OUVERTES" ? ouvertes.length : o.code === "TERMINEES" ? reparations.length - ouvertes.length : reparations.length }))} valeur={onglet} onChange={setOnglet} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {immeubles.length > 1 && (
           <select value={immeuble} onChange={(e) => setImmeuble(e.target.value)} style={{ padding: "11px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, marginBottom: 12 }}>

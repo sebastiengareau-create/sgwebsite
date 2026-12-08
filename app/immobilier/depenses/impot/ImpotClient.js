@@ -5,7 +5,7 @@ import Link from "next/link";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES, Icone } from "../../../components/StyleSection";
 import { argent, dateLisible } from "@/lib/immobilierCalculs";
-import { NavImmo, Panneau, Statistique, champStyle, lien, RetourArriere } from "../../ui";
+import { TEINTE_IMMO, NavImmo, Panneau, Statistique, champStyle, lien, RetourArriere } from "../../ui";
 
 // Même allure que BoutonContour (StyleSection), mais un vrai lien : le PDF et le CSV viennent d'une route d'API
 const boutonLien = {
@@ -80,7 +80,7 @@ export default function ImpotClient({ etat, annee, courante }) {
 
       {etat.immeubles.length === 0 && <Panneau icone="immeuble" titre="Aucun immeuble">Ajoute d'abord tes <Link href="/immobilier/immeubles" style={lien}>immeubles</Link>.</Panneau>}
       {etat.immeubles.map((e) => (
-        <Panneau key={e.immeuble.id} icone="immeuble" teinte={TEINTES.ambre} titre={e.immeuble.nom} sousTitre={[e.immeuble.adresse, `${e.immeuble.unites} unité${e.immeuble.unites > 1 ? "s" : ""} locative${e.immeuble.unites > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}>
+        <Panneau key={e.immeuble.id} icone="immeuble" teinte={TEINTE_IMMO} titre={e.immeuble.nom} sousTitre={[e.immeuble.adresse, `${e.immeuble.unites} unité${e.immeuble.unites > 1 ? "s" : ""} locative${e.immeuble.unites > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}>
           <Etat e={e} />
         </Panneau>
       ))}

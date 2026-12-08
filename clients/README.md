@@ -649,7 +649,100 @@ on décide quand et à qui une modification s'applique.
   une part pour le syndicat dans `copro_comptabilite`), sinon relié ni aux
   clients ni aux autres modules ; parc de démonstration à charger ou
   retirer dans Administrateur, `lib/immobilierDemo.js` — le logement 201 y
-  a un nouveau locataire, pour montrer le bail officiel à préparer).
+  a un nouveau locataire, pour montrer le bail officiel à préparer, et le
+  202 une annonce en ligne avec ses photos et quatre demandes).
+  **Écrans de l'Immobilier** : violet de la marque partout au lieu de
+  l'ambre — liens, boutons, onglets, filtres, tuiles des panneaux
+  (`app/immobilier/layout.js`, `.module-immo` dans globals.css,
+  `TEINTE_IMMO`, `app/immobilier/ui.js` ; la bande du haut garde les
+  couleurs de l'installation) ; **menu** en icônes sur tuile, libellé
+  dessous (`LIENS_IMMO`), avec Baux et À louer ; onglets et filtres en
+  pastilles avec leur nombre ; aide de chaque écran repliée sous
+  « Comment ça marche ? » ; tableau de bord en **deux colonnes au bureau**
+  (`.colonnes-tableau`) ; **en-tête illustré des fiches** du logement, du
+  bail et du locataire (`EnTeteFiche.js`, `facadeImmeubles`,
+  `lib/immobilierFacade.js`) — la façade de l'immeuble sous le ciel du
+  moment, la fenêtre de la fiche marquée d'un 📍, phrase, puces et
+  boutons d'action (Encaisser, Appeler, Texto, Relouer…) ; avatars des
+  locataires, pastille rouge s'ils sont en retard.
+  **Loyers** (`/immobilier/loyers`) : onglets Loyers du mois, Retards et
+  Paiements reçus ; loyers du mois en cartes avec les filtres À encaisser,
+  En retard, À jour, Tous et la recherche ; **encaisser en lot** — cases à
+  cocher, puis « 💵 Payés aujourd'hui » inscrit chaque loyer coché au mode
+  habituel de son bail (`inscrirePaiementsLot`, `lib/immobilierLoyers.js`,
+  `/api/immobilier/paiements/lot`) ; **retards en un clic** : « Relancer »
+  sur chaque bail en retard — **rappel** par courriel ou en PDF, ou
+  **mise en demeure** (`/api/immobilier/baux/<id>/rappel`, documents
+  `RAPPEL_RETARD` et `MISE_EN_DEMEURE` rangés au bail) —, « ✉️ Rappel le … »
+  sur la carte (`relancesDesBaux`, depuis le début du retard) et « Rappel
+  aux N comptes sans relance » d'un coup (`envoyerRappelsSansRelance`,
+  `/api/immobilier/releves-comptes` avec `{ rappel: true }`) ; mode
+  « Carte de crédit (en ligne) » (`CARTE`, `MODES_PAIEMENT`).
+  **Paiements réguliers inscrits tout seuls** (Automatisations,
+  `paiementsAuto`, `lib/immobilierAuto.js`, inactif par défaut) : le jour de
+  l'échéance, le loyer d'un bail en prélèvement préautorisé ou en chèques
+  postdatés est inscrit payé (une fois par bail et par mois, note « à
+  retirer si le paiement est refusé »).
+  **Loyer payé en ligne** à l'espace locataire (module Paiement en ligne,
+  Stripe) : « 💳 Payer … en ligne » du solde du bail (`payerBailImmo`, type
+  `IMMO_BAIL`, `PaiementEnLigne.bailImmoId` / `paiementImmoId`,
+  `/api/portail-locataire/<jeton>/payer`) ; le paiement s'inscrit tout
+  seul au compte du bail (mode Carte, référence Stripe) avec son reçu, et
+  aux livres si l'Immobilier est relié à la comptabilité.
+  **Baux et saison des renouvellements** (`/immobilier/baux`,
+  `BauxClient.js` ; serveur `lib/immobilierRenouvellements.js`,
+  `/api/immobilier/renouvellements` ; calculs `etapeRenouvellement`,
+  `saisonRenouvellements`, `loyerSuggere`, `datesRenouvellement`,
+  `limiteRefusTal`, `lib/immobilierCalculs.js`, vérifiés par
+  `npm run test:immobilier`) : tous les baux dont la période d'avis s'ouvre
+  d'ici 120 jours, par étape (`ETAPES_RENOUVELLEMENT` : période d'avis à
+  venir, avis à envoyer, réponse attendue, sans réponse — réputé accepté
+  après le délai d'un mois —, accepte, refuse — date limite pour demander
+  au TAL de fixer le loyer —, quitte, reconduit) ; en lot : nouveaux loyers
+  (suggérés au pourcentage de base du TAL), avis de modification préparés
+  en PDF, envoyés par courriel ou à faire signer, réponses inscrites, puis
+  baux suivants créés (même durée, au lendemain de la fin) ; un locataire
+  qui quitte mène à À louer ; onglet « Tous les baux » en cours.
+  **À louer** (relocation, `/immobilier/location`, serveur
+  `lib/relocation.js`, calculs `lib/relocationCalculs.js` vérifiés par
+  `npm run test:immobilier`, tables `AnnonceImmo`, `PhotoAnnonceImmo` et
+  `CandidatImmo`) : les **logements à relouer** — vacants, ou dont le
+  locataire quitte (réponse « Quitte » à l'avis) ou a un avis de
+  terminaison, libres le lendemain de la fin du bail —, sauf ceux qui ont
+  déjà une annonce ou un bail suivant (`logementsALouer`) ; « 📝 Créer
+  l'annonce » la prépare d'après le logement et son dernier bail
+  (`annonceParDefaut` : titre, loyer visé sinon nouveau loyer sinon loyer
+  actuel, services, animaux, fumeur, stationnement) ; aussi « 📌 Relouer »
+  sur la fiche du logement. **Fiche de l'annonce**
+  (`/immobilier/location/<id>`) : texte, loyer, disponibilité, durée,
+  services, visites, jusqu'à 8 photos (la première en vedette), aperçu,
+  publier, retirer, remettre en ligne ; **partage** — lien secret, code QR,
+  courriel, texto et **affiche « À LOUER » à imprimer** avec photo, faits,
+  code QR et téléphone (`/immobilier/location/<id>/affiche`). **Page
+  publique** `/annonce/<jeton>` (jamais indexée, fermée dès que l'annonce
+  est louée ou retirée) aux couleurs de l'Immobilier : la rue avec le
+  logement marqué d'un 📍, galerie de photos, loyer et ce qu'il comprend,
+  visites, et **formulaire de demande** (coordonnées, adresse et locateur
+  actuels, occupants, animaux, date d'emménagement, message ; vérification
+  de crédit seulement avec le consentement du candidat, qui donne alors sa
+  date de naissance — ni NAS ni dépôt demandés ; `validerDemande`, piège à
+  robots, 5 demandes par heure par adresse IP, une par courriel et par
+  annonce). Chaque demande arrive dans la cloche (type `IMMO_CANDIDAT`) et
+  dans « À faire » du tableau de bord ; le candidat reçoit un accusé de
+  réception. **Demandes** sur la fiche : à l'étude, retenu, écartés ;
+  visite à une date et une heure, confirmée par courriel d'un clic ; note,
+  refusé, désisté ; **Retenir** crée le locataire (repris s'il existe déjà
+  par son courriel) et le bail — dates, loyer et jour de paiement à
+  confirmer, services, animaux et fumeur de l'annonce, loyer le plus bas
+  des 12 derniers mois pour la section G (`retenirCandidat`) — puis
+  l'annonce passe « Louée » ; refusé si un bail en cours du logement finit
+  après le début du nouveau. Une fois loué ou retiré, « Effacer » retire
+  les demandes non retenues (Loi 25). **Bail suivant** : un logement peut
+  avoir le bail en cours et celui du prochain locataire
+  (`bailActuel`, `bailSuivant`, `lib/immobilierCalculs.js`) — fiche du
+  logement « 🔑 X dès le … », Baux « reloué » ; l'ancien bail passe
+  Terminé tout seul quand le suivant a commencé (`terminerBauxRemplaces`,
+  vérification du jour des automatisations).
   **Mémos internes de l'Immobilier et de la Copropriété** (`lib/memos.js`,
   calculs dans `lib/memosCalculs.js`, vérifiés par `npm run test:memos`) :
   fil de notes datées des administrateurs (`MemoGestion`, `LienMemo`) —

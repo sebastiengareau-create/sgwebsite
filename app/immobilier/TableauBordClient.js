@@ -4,25 +4,23 @@ import { aFaireMemos, avecRappels } from "@/lib/memosCalculs";
 import Link from "next/link";
 import { Icone, TEINTES } from "../components/StyleSection";
 import {
-  argent, dateLisible, trouver, periodeLisible, bailActuel, nomsLocataires, etatExpiration, rendement, tauxOccupation, loyerDuMois, echeanceReleve31,
-  aSurveillerBail, aSurveillerEntretien, etatRetard, libelle, CATEGORIES_DOCUMENTS, TYPES_IMMEUBLE, STATUTS_REPARATION,
+  argent, dateLisible, trouver, periodeLisible, bailActuel, bailSuivant, nomsLocataires, etatExpiration, rendement, tauxOccupation, loyerDuMois, echeanceReleve31,
+  aSurveillerBail, aSurveillerEntretien, etatRetard, libelle, CATEGORIES_DOCUMENTS, TYPES_IMMEUBLE, STATUTS_REPARATION, PRIORITES,
+  saisonRenouvellements, ETAPES_RENOUVELLEMENT,
 } from "@/lib/immobilierCalculs";
-import { NavImmo, Panneau, Vide, PastilleEtat, nomLogement, lien, TableauRendement } from "./ui";
+import { NavImmo, Panneau, Vide, PastilleEtat, nomLogement, lien, TableauRendement, TEINTE_IMMO } from "./ui";
 import LoyersParMois from "./LoyersParMois";
 import TuileVive from "../components/TuileVive";
 import ListeAFaire from "../components/ListeAFaire";
 import HeroRue, { ConseilDuMois, majuscule } from "../components/HeroRue";
-import { CarteImmeuble, GrilleImmeubles, LegendeEtats, infosLogements } from "./CartesImmeubles";
+import { LigneImmeuble, LegendeEtats, infosLogements } from "./CartesImmeubles";
 import { CONSEILS_MOIS } from "@/lib/immobilierVisuel";
 
-// Violet de la marque Immobilier
-const TEINTE_IMMO = { couleur: "var(--immo)", fond: "var(--immo-fond)" };
-
-
-export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [], rappelsFen = {} }) {
+export default function TableauBordClient({ releve31, courriel, visuel, vueRue, immeubles, comptes, reparations, documents, bauxFactures, nbLocataires, donnees, periode, serie, reglagesAuto, dernierAuto, entretiens = [], bauxOfficiels = {}, rappelsMemos = [], rappelsFen = {}, annoncesEnLigne = [] }) {
   const logements = immeubles.flatMap((i) => i.logements.map((l) => ({ ...l, immeuble: i })));
   const vacants = logements.filter((l) => !bailActuel(l));
-  const baux = logements.filter((l) => bailActuel(l)).map((l) => ({ ...bailActuel(l), logement: l, compte: comptes[bailActuel(l).id], bailOfficiel: bauxOfficiels[bailActuel(l).id] }));
+  // suivant : bail suivant d'un logement reloué avant le départ du locataire
+  const baux = logements.filter((l) => bailActuel(l)).map((l) => ({ ...bailActuel(l), logement: l, compte: comptes[bailActuel(l).id], bailOfficiel: bauxOfficiels[bailActuel(l).id], suivant: bailSuivant(l) }));
   const revenuMensuel = baux.reduce((s, b) => s + b.loyer, 0);
   const manqueAGagner = vacants.reduce((s, l) => s + (l.loyerVise || 0), 0);
 
@@ -40,7 +38,7 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
   const aFacturer = baux.filter((b) => loyerDuMois(b, periode) > 0 && !bauxFactures.includes(b.id));
   const urgentes = reparations.filter((r) => r.priorite === "URGENTE");
 
-  const aFaire = listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto: reglagesAuto.loyersAuto, rappelsMemos });
+  const aFaire = listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto: reglagesAuto.loyersAuto, rappelsMemos, annoncesEnLigne });
 
   const { lignes, total } = rendement({ immeubles, ...donnees });
   const annee = periode.slice(0, 4);
@@ -105,29 +103,22 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
       <ListeAFaire items={aFaire} sujets="baux, loyers, réparations, entretien, assurances, rappels" />
 
       {immeubles.length > 0 && (
-        <Panneau
-          icone="immeuble" teinte={TEINTE_IMMO} titre="Mes immeubles"
-          sousTitre={`${argent(revenuMensuel)} de loyers par mois · ${nbLocataires} locataire${nbLocataires > 1 ? "s" : ""}`}
-          droite={<Link href="/immobilier/immeubles" style={{ fontSize: 12.5, fontWeight: 700, ...lien }}>Tous</Link>}
-        >
-          <GrilleImmeubles>
-            {immeubles.map((i) => (
-              <CarteImmeuble
-                key={i.id} immeuble={i} infos={infos} comptes={comptes} moment={visuel.moment} saison={visuel.saison} vueRue={vueRue}
-                net={netDe[i.id]} annee={annee} reparations={reparationsDe[i.id]}
-              />
-            ))}
-          </GrilleImmeubles>
-        </Panneau>
-      )}
-
-      {immeubles.length > 0 && (
         <Panneau icone="graphique" teinte={TEINTES.bleu} titre="Loyers des 12 derniers mois" sousTitre="Loyers inscrits pour chaque mois et paiements reçus pendant le mois">
           <LoyersParMois mois={serie} />
         </Panneau>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", columnGap: 16, alignItems: "start" }}>
+      {/* Deux colonnes au bureau (les panneaux se répartissent d'eux-mêmes), une au téléphone */}
+      <div className="colonnes-tableau">
+        {immeubles.length > 0 && (
+          <Panneau
+            icone="immeuble" teinte={TEINTE_IMMO} titre="Mes immeubles"
+            sousTitre={`${argent(revenuMensuel)} de loyers par mois · ${nbLocataires} locataire${nbLocataires > 1 ? "s" : ""}`}
+            droite={<Link href="/immobilier/immeubles" style={{ fontSize: 12.5, fontWeight: 700, ...lien }}>Tous</Link>}
+          >
+            {immeubles.map((i) => <LigneImmeuble key={i.id} immeuble={i} infos={infos} comptes={comptes} reparations={reparationsDe[i.id]} />)}
+          </Panneau>
+        )}
         <Panneau
           icone="alerte" teinte={bauxEnRetard.length > 0 ? TEINTES.rouge : TEINTES.vert} titre="Loyers en retard"
           sousTitre={enRetard.length ? `${argent(totalRetard)} au total` : "Échéance passée et impayée"}
@@ -149,20 +140,23 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
             </>
           )}
         </Panneau>
+        <Renouvellements baux={baux} />
         <Panneau
           id="vacants" icone="maison" teinte={vacants.length > 0 ? TEINTES.ambre : TEINTES.vert} titre="Logements vacants"
           sousTitre={vacants.length ? `Manque à gagner : ${argent(manqueAGagner)} par mois` : "Tout est loué"}
         >
           {vacants.length === 0 ? <Vide>Aucun logement vacant.</Vide> : vacants.map((l) => (
-            <Link key={l.id} href={`/immobilier/logements/${l.id}`} style={ligneLien}>
-              <span style={{ minWidth: 0, flex: 1 }}>
+            <div key={l.id} style={ligneLien}>
+              <Link href={`/immobilier/logements/${l.id}`} style={{ minWidth: 0, flex: 1, textDecoration: "none", color: "inherit" }}>
                 <span style={{ display: "block", fontWeight: 700 }}>{nomLogement(l)}</span>
-                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{l.immeuble.nom}</span>
-              </span>
-              <span style={{ color: "var(--text-muted)", fontSize: 13, flexShrink: 0 }}>{l.loyerVise ? `${argent(l.loyerVise)} / mois` : "loyer à fixer"}</span>
-            </Link>
+                <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{l.immeuble.nom} · {l.loyerVise ? `${argent(l.loyerVise)} / mois` : "loyer à fixer"}</span>
+              </Link>
+              <Link href={`/immobilier/location?logement=${l.id}`} style={{ fontSize: 12.5, fontWeight: 700, flexShrink: 0, ...lien }}>📌 Louer</Link>
+            </div>
           ))}
         </Panneau>
+        <ReparationsAFaire reparations={reparations} />
+        <Automatisations reglages={reglagesAuto} dernier={dernierAuto} courriel={courriel} />
       </div>
 
       <Panneau icone="tendance" teinte={TEINTES.vert} titre={`Rendement ${annee}`} sousTitre="Loyers perçus moins dépenses et réparations" droite={<Link href="/immobilier/depenses" style={{ fontSize: 12.5, fontWeight: 700, ...lien }}>Dépenses</Link>}>
@@ -178,8 +172,6 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
           </div>
         )}
       </Panneau>
-
-      <Automatisations reglages={reglagesAuto} dernier={dernierAuto} courriel={courriel} />
     </div>
   );
 }
@@ -187,9 +179,17 @@ export default function TableauBordClient({ releve31, courriel, visuel, vueRue, 
 const ligneLien = { display: "flex", alignItems: "center", gap: 10, padding: "9px 2px", borderTop: "1px solid var(--border)", textDecoration: "none", color: "inherit", fontSize: 13.5 };
 
 // Tout ce qui demande une action, du plus urgent au moins pressé
-function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto, rappelsMemos = [] }) {
+function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, entretiens, loyersAuto, rappelsMemos = [], annoncesEnLigne = [] }) {
   // Rappels des mémos internes dus aujourd'hui ou en retard (lib/memosCalculs.js)
   const items = aFaireMemos(rappelsMemos, { module: "IMMO" });
+  // Nouvelles demandes de location (À louer, lib/relocation.js)
+  for (const a of annoncesEnLigne) {
+    const n = a.candidats.length;
+    items.push({
+      cle: `annonce:${a.id}`, niveau: 1, href: `/immobilier/location/${a.id}#demandes`, quoi: `📌 ${n} nouvelle${n > 1 ? "s" : ""} demande${n > 1 ? "s" : ""} de location`,
+      lieu: `${a.logement.immeuble.nom} · ${nomLogement(a.logement)}`, detail: `${a.titre} — la plus ancienne reçue le ${dateLisible(a.candidats.reduce((m, c) => (new Date(c.creeLe) < new Date(m) ? c.creeLe : m), a.candidats[0].creeLe))}`,
+    });
+  }
   if (aFacturer.length > 0) {
     items.push({
       cle: "loyers", niveau: 1, href: "/immobilier/loyers", quoi: `Loyers de ${periodeLisible(periode)} à inscrire`,
@@ -228,10 +228,78 @@ function listeAFaire({ baux, aFacturer, periode, releve31, urgentes, documents, 
 
 const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(d));
 
+// Saison des renouvellements en bref (Baux → Renouvellements) : ce qui
+// demande une action, du plus pressé au moins pressé
+const QUOI_FAIRE = {
+  A_ENVOYER: (l) => `Avis à envoyer — reste ${l.etat.reste} j`,
+  REPUTE: () => "Sans réponse : inscrire « Accepte »",
+  EN_ATTENTE: (l) => `Réponse attendue d'ici le ${dateLisible(l.finReponse)}`,
+  QUITTE: (l) => `Quitte le ${dateLisible(l.bail.dateFin)} : à relouer`,
+  REFUSE: (l) => `Refus : demande au TAL d'ici le ${dateLisible(l.limiteRefus)}`,
+};
+function Renouvellements({ baux }) {
+  const { lignes, parEtape, renouvelables } = saisonRenouvellements(baux);
+  // Un départ déjà reloué (bail suivant signé) ne demande plus rien
+  const rang = (l) => (l.renouvelable && l.code !== "QUITTE" ? 0 : l.code === "QUITTE" && l.bail.suivant ? 9 : { A_ENVOYER: 1, REPUTE: 2, REFUSE: 3, QUITTE: 4, EN_ATTENTE: 5 }[l.code] ?? 9);
+  const actions = lignes.filter((l) => rang(l) < 9).sort((a, b) => rang(a) - rang(b));
+  const aPreparer = parEtape.A_PREPARER || 0;
+  return (
+    <Panneau
+      icone="echange" teinte={actions.length ? TEINTES.ambre : TEINTES.bleu} titre="Renouvellements"
+      sousTitre={lignes.length ? `${lignes.length} ${lignes.length > 1 ? "baux" : "bail"} dans la saison${renouvelables ? ` · ${renouvelables} à renouveler` : ""}` : "Aucune fin de bail d'ici 4 mois"}
+      droite={<Link href="/immobilier/baux" style={{ fontSize: 12.5, fontWeight: 700, ...lien }}>Saison</Link>}
+    >
+      {actions.length === 0 && <Vide>{aPreparer ? `La période d'avis s'ouvre bientôt pour ${aPreparer} ${aPreparer > 1 ? "baux" : "bail"} : les nouveaux loyers peuvent s'inscrire d'avance.` : "Rien à faire pour le moment."}</Vide>}
+      {actions.slice(0, 6).map((l) => {
+        const e = ETAPES_RENOUVELLEMENT.find((x) => x.code === l.code);
+        const texte = l.renouvelable && l.code !== "QUITTE" ? `À renouveler : bail suivant à ${argent(l.loyerSuivant)}` : QUOI_FAIRE[l.code](l);
+        return (
+          <Link key={l.bail.id} href={l.code === "QUITTE" ? `/immobilier/location?logement=${l.bail.logement.id}` : "/immobilier/baux"} style={{ ...ligneLien, alignItems: "flex-start" }}>
+            <span style={{ width: 9, height: 9, borderRadius: 99, background: e?.couleur, flexShrink: 0, marginTop: 5 }} aria-hidden="true" />
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <span style={{ display: "block", fontWeight: 700 }}>{nomsLocataires(l.bail) || nomLogement(l.bail.logement)}</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{l.bail.logement.immeuble.nom} · {nomLogement(l.bail.logement)} · {texte}</span>
+            </span>
+          </Link>
+        );
+      })}
+      {actions.length > 6 && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>et {actions.length - 6} autres dans la saison.</p>}
+      {actions.length > 0 && aPreparer > 0 && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>Période d'avis à venir : {aPreparer} {aPreparer > 1 ? "baux" : "bail"}.</p>}
+    </Panneau>
+  );
+}
+
+// Réparations ouvertes, les urgentes d'abord
+function ReparationsAFaire({ reparations }) {
+  const rang = (r) => trouver(PRIORITES, r.priorite)?.rang ?? 2;
+  const liste = [...reparations].sort((a, b) => rang(a) - rang(b) || new Date(a.creeLe) - new Date(b.creeLe));
+  return (
+    <Panneau
+      icone="outils" teinte={liste.some((r) => r.priorite === "URGENTE") ? TEINTES.rouge : TEINTE_IMMO} titre="Réparations à faire"
+      sousTitre={liste.length ? `${liste.length} ouverte${liste.length > 1 ? "s" : ""}` : "Aucune réparation ouverte"}
+      droite={<Link href="/immobilier/reparations" style={{ fontSize: 12.5, fontWeight: 700, ...lien }}>Toutes</Link>}
+    >
+      {liste.length === 0 ? <Vide>Rien à réparer pour le moment.</Vide> : liste.slice(0, 5).map((r) => (
+        <Link key={r.id} href={`/immobilier/reparations/${r.id}`} style={{ ...ligneLien, alignItems: "flex-start" }}>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "block", fontWeight: 700 }}>{r.priorite === "URGENTE" && <span style={{ color: "var(--danger)" }}>⚠ </span>}{r.titre}</span>
+            <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>
+              {[r.immeuble?.nom, r.logement ? nomLogement(r.logement) : null, libelle(STATUTS_REPARATION, r.statut), r.datePrevue ? `prévue le ${dateLisible(r.datePrevue)}` : null, r.entrepreneur].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          {r.priorite && r.priorite !== "NORMALE" && <PastilleEtat etat={trouver(PRIORITES, r.priorite)} />}
+        </Link>
+      ))}
+      {liste.length > 5 && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>et {liste.length - 5} autres.</p>}
+    </Panneau>
+  );
+}
+
 // État des automatisations (lib/immobilierAuto.js)
 function Automatisations({ reglages, dernier, courriel }) {
   const lignes = [
     [reglages.loyersAuto, "Loyers inscrits tout seuls le 1er du mois"],
+    [reglages.paiementsAuto, "Prélèvements et chèques postdatés inscrits le jour de l'échéance"],
     [reglages.rappelRetard && courriel, `Rappel par courriel aux locataires en retard (${reglages.joursRappel} j après l'échéance)`],
     [reglages.avisProprio, "Avis au propriétaire (cloche et téléphone)"],
   ];

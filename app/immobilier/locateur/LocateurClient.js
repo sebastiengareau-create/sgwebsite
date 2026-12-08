@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { TEINTES } from "../../components/StyleSection";
-import { NavImmo, Panneau, ChampsFormulaire, Erreur, boutonPrincipal, useApi, RetourArriere, champsAdresse } from "../ui";
+import { TEINTE_IMMO, NavImmo, Panneau, ChampsFormulaire, Erreur, boutonPrincipal, useApi, RetourArriere, champsAdresse } from "../ui";
 
 // Par blocs, comme la fiche du locataire (ChampsFormulaire : groupe)
 const champs = (n) => [
@@ -42,7 +42,7 @@ export default function LocateurClient({ locateur, maSignature, nomSession }) {
       {!locateur.enregistre && (
         <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>Reprise des informations de l'entreprise (Administrateur) : vérifie, complète et enregistre.</p>
       )}
-      <Panneau icone="personne" teinte={TEINTES.ambre} titre="Locateur" sousTitre="Le propriétaire, tel qu'il signe le bail">
+      <Panneau icone="personne" teinte={TEINTE_IMMO} titre="Locateur" sousTitre="Le propriétaire, tel qu'il signe le bail">
         <ChampsFormulaire champs={champs(0)} valeurs={l1} maj={maj(setL1)} />
       </Panneau>
       <Panneau
