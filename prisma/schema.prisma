@@ -1266,6 +1266,14 @@ model EntreeTempsInterne {
   // plutôt que poinçonné par l'employé : qui et quand
   ajoutePar      String?
   ajouteLe       DateTime?
+  // Poinçon long ou sur deux jours accepté par le gérant (Productivité par
+  // employés, « C'est correct » ou « Corriger ») : l'intervalle accepté, qui
+  // et quand. Ne revient plus dans les poinçons oubliés tant qu'il y tient
+  // (lib/poinconsOublies.js).
+  accepteDebut   DateTime?
+  accepteFin     DateTime?
+  acceptePar     String?
+  accepteLe      DateTime?
 
   @@index([employeId])
   @@index([tacheInterneId])
@@ -1788,6 +1796,14 @@ model EntreeTemps {
   probleme   Probleme  @relation(fields: [problemeId], references: [id], onDelete: Cascade)
   debut      DateTime
   fin        DateTime? // null = poinçon actif (en cours)
+  // Poinçon long ou sur deux jours accepté par le gérant (Productivité par
+  // employés, « C'est correct » ou « Corriger ») : l'intervalle accepté, qui
+  // et quand. Ne revient plus dans les poinçons oubliés tant qu'il y tient
+  // (lib/poinconsOublies.js).
+  accepteDebut DateTime?
+  accepteFin   DateTime?
+  acceptePar   String?
+  accepteLe    DateTime?
 
   @@index([employeId])
   @@index([problemeId])

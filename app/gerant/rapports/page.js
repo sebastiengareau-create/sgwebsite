@@ -32,7 +32,7 @@ export default async function RapportJournalier(props) {
   // app/bons/[id]/page.js) — s'il n'était pas inclus ici, ses heures
   // facturées seraient bel et bien enregistrées mais absentes du rapport et
   // du revenu total de l'équipe.
-  // Poinçons oubliés (lib/productivite.js) : tous les poinçons encore ouverts,
+  // Poinçons oubliés (lib/poinconsOublies.js) : tous les poinçons encore ouverts,
   // plus ceux fermés des derniers jours — peu importe la date affichée, pour
   // qu'ils soient corrigés avant de fausser la paie et les rapports. Un bon
   // facturé est figé : ses poinçons ne peuvent plus se corriger ici.

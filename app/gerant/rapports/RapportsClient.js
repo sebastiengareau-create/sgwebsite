@@ -316,6 +316,7 @@ function LigneTacheInterne({ e, coutHoraire, onModifie }) {
             {duree !== null && ` · coût ${argent((duree * coutHoraire))}`}
             {e.ajouteLe && <span title={`Ajouté à la main par ${e.ajoutePar || "?"}`}> · ✍️ ajouté à la main</span>}
             {e.modifieLe && <span title={`Ajusté par ${e.modifiePar || "?"}`}> · ✏️ ajusté</span>}
+            <MentionAccepte e={e} />
           </div>
         </div>
         <span style={{ display: "flex", gap: 6, alignItems: "center", whiteSpace: "nowrap" }}>
@@ -343,11 +344,20 @@ function LigneTacheInterne({ e, coutHoraire, onModifie }) {
   );
 }
 
+// Poinçon long ou sur deux jours accepté par le gérant (« C'est correct » ou
+// « Corriger » des poinçons oubliés) : qui et quand, en info-bulle
+function MentionAccepte({ e }) {
+  if (!e.accepteLe) return null;
+  return <span title={`Accepté par ${e.acceptePar || "?"} le ${fmtDateHeure(e.accepteLe)}`}> · ✓ vérifié</span>;
+}
+
 const fmtDateHeure = (d) => new Date(d).toLocaleString("fr-CA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-// Poinçons oubliés (lib/productivite.js) : encore ouverts depuis trop
+// Poinçons oubliés (lib/poinconsOublies.js) : encore ouverts depuis trop
 // longtemps, ou qui débordent sur un autre jour. Le gérant entre la vraie
-// heure de fin directement ici.
+// heure de fin directement ici (« Corriger »), ou garde le poinçon tel quel
+// s'il est correct (« C'est correct » : longue job, soirée de travail) —
+// dans les deux cas, il ne revient plus.
 function PoinconsOublies({ poincons }) {
   const router = useRouter();
   if (!poincons || poincons.length === 0) return null;
@@ -363,7 +373,7 @@ function PoinconsOublies({ poincons }) {
         </span>
       </div>
       <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 10 }}>
-        Encore ouvert trop longtemps ou terminé un autre jour. Corrige l'heure de fin pour que la paie et les rapports soient justes.
+        Encore ouvert trop longtemps ou terminé un autre jour. Corrige l'heure de fin pour que la paie et les rapports soient justes — ou, si le temps est vrai, garde-le tel quel avec « C'est correct ».
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {poincons.map((p) => <LignePoinconOublie key={`${p.type}-${p.id}`} p={p} onCorrige={() => router.refresh()} />)}
@@ -378,13 +388,15 @@ function LignePoinconOublie({ p, onCorrige }) {
   const [erreur, setErreur] = useState("");
   const duree = ((p.fin ? new Date(p.fin) : new Date()) - new Date(p.debut)) / 3600000;
 
-  async function corriger() {
+  // accepter : « C'est correct », le poinçon reste tel quel ; sinon la
+  // vraie heure de fin
+  async function envoyer(accepter) {
     setEnCours(true);
     setErreur("");
     const res = await fetch("/api/poincons-oublies", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: p.type, id: p.id, fin }),
+      body: JSON.stringify(accepter ? { type: p.type, id: p.id, accepter: true } : { type: p.type, id: p.id, fin }),
     });
     setEnCours(false);
     if (!res.ok) {
@@ -413,10 +425,22 @@ function LignePoinconOublie({ p, onCorrige }) {
           type="datetime-local" value={fin} onChange={(e) => setFin(e.target.value)}
           style={{ flex: 1, minWidth: 0, padding: "5px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 12 }}
         />
-        <button onClick={corriger} disabled={enCours || !fin} style={{ ...boutonJour, padding: "6px 10px", color: "var(--text)" }}>
+        <button onClick={() => envoyer(false)} disabled={enCours || !fin} style={{ ...boutonJour, padding: "6px 10px", color: "var(--text)" }}>
           {enCours ? "…" : "Corriger"}
         </button>
+        <button
+          onClick={() => envoyer(true)} disabled={enCours}
+          title={p.fin ? "Le poinçon est correct : le garder tel quel" : "Il y travaille encore : garder le poinçon ouvert jusqu'à ce soir"}
+          style={{ ...boutonJour, padding: "6px 10px", color: "var(--success)", border: "1px solid var(--success)" }}
+        >
+          {enCours ? "…" : "✓ C'est correct"}
+        </button>
       </div>
+      {!p.fin && (
+        <div style={{ color: "var(--text-muted)", fontSize: 10.5, marginTop: 3 }}>
+          « C'est correct » le laisse ouvert : s'il l'est encore demain, il reviendra ici.
+        </div>
+      )}
       {erreur && <div style={{ color: "var(--danger)", fontSize: 11, marginTop: 4 }}>{erreur}</div>}
     </div>
   );
@@ -662,6 +686,7 @@ export default function RapportsClient({ dateStr, parMecanicien, heuresAttendues
                           <div><strong style={{ color: "var(--text-muted)" }}>{numeroTache(e)}.</strong> {e.probleme.description}</div>
                           <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
                             #{e.probleme.bon.numero} · {e.probleme.bon.client.nom} · {heureDebut}–{heureFin}
+                            <MentionAccepte e={e} />
                           </div>
                         </div>
                         <span style={{ fontWeight: 600, alignSelf: "center", whiteSpace: "nowrap", color: e.fin ? "var(--text)" : "var(--success)" }}>

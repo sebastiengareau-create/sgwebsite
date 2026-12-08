@@ -24,6 +24,7 @@ const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehic
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
+const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
@@ -930,6 +931,46 @@ test("facture comptoir : main-d'œuvre au coûtant horaire des Paramètres", () 
   assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4000", factureQte: 1 / 3 }, 95), 31.67);
   assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4000" }, "80"), 80);
   assert.equal(coutLigneMainOeuvre({ categorieRevenu: "4050", factureQte: 1, facturePrixUnitaire: 150 }, 95), null);
+});
+
+
+// ---------- Poinçons oubliés acceptés (lib/poinconsOublies.js) ----------
+test("poinçons oubliés : suspects, puis acceptés tels quels ou corrigés", () => {
+  // Heures d'hiver au Québec : UTC − 5
+  const q = (jourHeure) => new Date(`${jourHeure}:00-05:00`);
+  const maintenant = q("2026-12-08T17:30");
+  const court = { debut: q("2026-12-08T08:00"), fin: q("2026-12-08T16:00") };
+  const long = { debut: q("2026-12-07T07:00"), fin: q("2026-12-07T18:30") }; // 11 h 30
+  const deuxJours = { debut: q("2026-12-07T15:00"), fin: q("2026-12-08T09:00") };
+  const ouvert = { debut: q("2026-12-08T07:00"), fin: null }; // 10 h 30 à 17 h 30
+  assert.equal(estPoinconSuspect(court, maintenant), false);
+  assert.equal(estPoinconSuspect(long, maintenant), true);
+  assert.equal(estPoinconSuspect(deuxJours, maintenant), true);
+  assert.equal(estPoinconSuspect(ouvert, maintenant), true);
+
+  // « C'est correct » sur un poinçon terminé : accepté tel quel
+  const longAccepte = { ...long, ...intervalleAccepte(long, maintenant) };
+  assert.equal(estPoinconAccepte(longAccepte, maintenant), true);
+  assert.equal(estPoinconSuspect(longAccepte, maintenant), false);
+  // … mais allongé ensuite (fin plus tard ou début plus tôt), il revient
+  assert.equal(estPoinconSuspect({ ...longAccepte, fin: q("2026-12-07T20:00") }, maintenant), true);
+  assert.equal(estPoinconSuspect({ ...longAccepte, debut: q("2026-12-07T06:00") }, maintenant), true);
+  // raccourci, il reste accepté
+  assert.equal(estPoinconSuspect({ ...longAccepte, fin: q("2026-12-07T18:00") }, maintenant), false);
+
+  // « C'est correct » sur un poinçon encore ouvert : jusqu'à la fin de la journée
+  const ouvertAccepte = { ...ouvert, ...intervalleAccepte(ouvert, maintenant) };
+  assert.equal(estPoinconSuspect(ouvertAccepte, maintenant), false);
+  assert.equal(estPoinconSuspect(ouvertAccepte, q("2026-12-08T23:30")), false);
+  assert.equal(estPoinconSuspect({ ...ouvertAccepte, fin: q("2026-12-08T19:00") }, maintenant), false); // arrêté ce soir
+  assert.equal(estPoinconSuspect(ouvertAccepte, q("2026-12-09T08:00")), true); // encore ouvert le lendemain
+  assert.equal(estPoinconSuspect({ ...ouvertAccepte, fin: q("2026-12-09T01:00") }, q("2026-12-09T08:00")), true);
+
+  // « Corriger » avec une fin encore longue (soirée de travail) : ne revient plus
+  const corrige = { ...deuxJours, fin: q("2026-12-08T01:00"), accepteDebut: deuxJours.debut, accepteFin: q("2026-12-08T01:00") };
+  assert.equal(estPoinconSuspect(corrige, maintenant), false);
+  // sans acceptation, rien ne change
+  assert.equal(estPoinconAccepte(long, maintenant), false);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

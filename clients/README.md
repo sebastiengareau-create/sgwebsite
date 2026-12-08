@@ -145,7 +145,14 @@ on décide quand et à qui une modification s'applique.
   poinçonne, pâle s'il est absent), un clic montre sa carte ; phrase et
   puces (présents, au travail, heures sur les bons, rapporté — la marge en
   dollars, ou la perte —, marge en %, poinçons oubliés), jauge de la présence de l'équipe ; barre du jour
-  (veille, date, lendemain, Rentabilité par période), quatre chiffres
+  (veille, date, lendemain, Rentabilité par période) ; **poinçons
+  oubliés** (plus de 10 h, ou sur deux jours, des 7 derniers jours — et
+  tous ceux encore ouverts ; `lib/poinconsOublies.js`, vérifié par
+  `npm run test:garage`) : « Corriger » avec la vraie fin, ou « ✓ C'est
+  correct » pour le garder tel quel (longue job, soirée de travail ; un
+  poinçon encore ouvert, jusqu'au soir) — dans les deux cas il est accepté
+  (`accepteDebut`, `accepteFin`, qui et quand ; « ✓ vérifié » sur la carte
+  de l'employé) et ne revient plus, sauf s'il est allongé ensuite ; quatre chiffres
   (revenu, coût, marge, présence de l'équipe), puis une carte par employé,
   les présents d'abord : avatar à la couleur de son rôle, **journée
   répartie** (sur les bons, tâches internes, non poinçonné), coût, revenu
