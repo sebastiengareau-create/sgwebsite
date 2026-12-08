@@ -7,7 +7,7 @@ import { BoutonPlein } from "../../components/StyleSection";
 import {
   ENTRETIENS_SUGGERES_IMMO, TYPES_ENTRETIEN, CATEGORIES_REPARATION, argent, dateLisible, dateCourte, trouver, libelle, etatEcheance, frequenceLisible,
 } from "@/lib/immobilierCalculs";
-import { NavImmo, Section, Formulaire, Onglets, Vide, BoutonTexte, BoutonSupprimer, PastilleEtat, valeursDe, champStyle, labelStyle, useApi, Erreur, lien, aujourdhui, RetourArriere } from "../ui";
+import { NavImmo, Section, Formulaire, Onglets, Vide, BoutonTexte, BoutonSupprimer, PastilleEtat, valeursDe, champStyle, labelStyle, useApi, Erreur, lien, aujourdhui } from "../ui";
 import ChampArgent from "@/app/components/ChampArgent";
 
 // Les essentiels d'un plex, ajoutés d'un coup à un immeuble
@@ -55,9 +55,8 @@ export default function EntretienClient({ entretiens, immeubles, immeubleInitial
 
   return (
     <div className="conteneur-page">
-      <RetourArriere href="/immobilier/reparations" />
       <BandeauImmo icone="🗓️" titre="Entretien préventif" sousTitre="Ramonage, avertisseurs, gouttières… ce qui revient chaque année dans tes immeubles." />
-      <NavImmo actif="/immobilier/reparations" />
+      <NavImmo actif="/immobilier/entretien" />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
         {immeubles.length > 0 && <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => { setFormulaire((v) => !v); setSuggestion(null); }}>{formulaire ? "Annuler" : "Nouvel entretien"}</BoutonPlein>}
@@ -67,7 +66,6 @@ export default function EntretienClient({ entretiens, immeubles, immeubleInitial
             {immeubles.map((i) => <option key={i.id} value={i.id}>{i.nom}</option>)}
           </select>
         )}
-        <Link href="/immobilier/reparations" style={{ fontSize: 13.5, fontWeight: 700, ...lien }}>🛠️ Réparations</Link>
       </div>
 
       {immeubles.length === 0 && <Vide>Ajoute d'abord tes <Link href="/immobilier/immeubles" style={lien}>immeubles</Link>.</Vide>}
