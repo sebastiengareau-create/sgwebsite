@@ -78,7 +78,7 @@ function tempsEcoule(debutISO) {
   return `${h}:${m}:${sec}`;
 }
 
-export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, employes, postesRevenu, comptesTresorerie, tauxHoraireClient, coutHoraireMecanicien, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", sitesPieces, fournisseurs, peutCommander, peutModifier, peutEnvoyer, peutPoinconner, estGerant, moi, clientsChoix = [], creditClient = 0, moduleInspection = false, grillesInspection = [], aRevoirInspection = [], pneus = null, paiementEnLigne = false, visuel = null }) {
+export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, employes, postesRevenu, comptesTresorerie, tauxHoraireClient, coutHoraireMecanicien, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", sitesPieces, fournisseurs, peutCommander, peutModifier, peutEnvoyer, peutPoinconner, estGerant, peutArreterChrono = false, moi, clientsChoix = [], creditClient = 0, moduleInspection = false, grillesInspection = [], aRevoirInspection = [], pneus = null, paiementEnLigne = false, visuel = null }) {
   const router = useRouter();
   useEffect(() => preparerRecherchePieces(inventaire), [inventaire]);
   // Fenêtre « Rechercher des pièces » : null (fermée) ou la pièce de départ
@@ -519,6 +519,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
             comptoir={comptoir}
             piecesEnHaut={piecesEnHaut}
             estGerant={estGerant}
+            peutArreterChrono={peutArreterChrono}
             moi={moi}
             verrouille={factureExiste}
             peutSupprimer={peutModifier && !factureExiste && (comptoir ? pr.id !== ligneDesPieces?.id : tachesAffichees.length > 1)}
@@ -1081,7 +1082,7 @@ export default function BonDetailClient({ nomEntreprise = "", bon, inventaire, e
   );
 }
 
-function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutCommander, employes, postesRevenu, peutModifier, peutPoinconner, comptoir = false, piecesEnHaut = CLIENT.piecesEnHautDuBon, estGerant, moi, verrouille, peutSupprimer, onSupprimer, onMonter = null, onDescendre = null, deplacable = false, onRechercherPieces, onRafraichir }) {
+function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutCommander, employes, postesRevenu, peutModifier, peutPoinconner, comptoir = false, piecesEnHaut = CLIENT.piecesEnHautDuBon, estGerant, peutArreterChrono = false, moi, verrouille, peutSupprimer, onSupprimer, onMonter = null, onDescendre = null, deplacable = false, onRechercherPieces, onRafraichir }) {
   const [erreurPhoto, setErreurPhoto] = useState("");
   const [envoiPhoto, setEnvoiPhoto] = useState(false);
   const [suppressionPhoto, setSuppressionPhoto] = useState(null); // id de la photo en cours de suppression
@@ -1167,6 +1168,20 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       window.alert(data.erreur || "Impossible d'annuler ce chrono.");
+    }
+    onRafraichir();
+  }
+
+  // Niveau 4 : arrête le chrono en cours d'un employé (réglage
+  // arretChronoNiveau4 du profil), la fin à l'heure du clic
+  async function arreterChronoEmploye(entree) {
+    if (!window.confirm(`Arrêter le chrono de ${entree.employe?.nom || "cet employé"} sur cette tâche maintenant ?`)) return;
+    setEnCours(true);
+    const res = await fetch(`/api/entrees-temps/${entree.id}/arreter`, { method: "POST" });
+    setEnCours(false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      window.alert(data.erreur || "Impossible d'arrêter ce chrono.");
     }
     onRafraichir();
   }
@@ -1465,6 +1480,11 @@ function LigneTache({ probleme, index, bonId, inventaire, fournisseurs, peutComm
                 {l.active ? (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                     <LiveTimer debut={l.active.debut} />
+                    {!verrouille && peutArreterChrono && !(peutPoinconner && l.employe.id === moi) && (
+                      <button onClick={() => arreterChronoEmploye(l.active)} disabled={enCours} title={`Arrêter le chrono de ${l.employe.nom}`} style={{ ...boutonTexte, color: "var(--danger)", fontWeight: 700 }}>
+                        ⏹ Arrêter
+                      </button>
+                    )}
                     {/* Chrono oublié sur un bon déjà facturé : ses heures ne sont
                         pas sur la facture, on peut seulement l'annuler */}
                     {verrouille && peutModifier && (

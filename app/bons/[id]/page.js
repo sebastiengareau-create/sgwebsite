@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { peutGererJobsDeplacement } from "@/lib/envois";
-import { obtenirSession, estGerantOuDev, aAccesSection, ROLES_VALIDES } from "@/lib/auth";
+import { obtenirSession, estGerantOuDev, estNiveauMaxOuDev, aAccesSection, ROLES_VALIDES } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { lireParametres } from "@/lib/parametres";
@@ -202,6 +202,7 @@ export default async function DetailBonPage(props) {
         peutEnvoyer={peutEnvoyer}
         peutPoinconner={peutPoinconner}
         estGerant={estGerantOuDev(session)}
+        peutArreterChrono={!!CLIENT.arretChronoNiveau4 && estNiveauMaxOuDev(session)}
         moi={session.id}
         clientsChoix={clientsChoix}
         creditClient={creditClient}
