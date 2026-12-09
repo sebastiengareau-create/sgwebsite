@@ -5,7 +5,7 @@
 // quote-part détenue par bâtiment, liste « À faire » du tableau de bord,
 // charges en retard de l'avis de retard et relevé de compte
 // (lib/coproprieteCalculs.js), voix, quorum et majorités des assemblées
-// (lib/assembleesCalculs.js).
+// (lib/assembleesCalculs.js), participation et vote à distance.
 //
 //   node scripts/tester-copropriete.mjs
 //
@@ -25,7 +25,9 @@ const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../li
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
 const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro, chargesEnRetard, releveDepuis } = await import("../lib/coproprieteCalculs.js");
 
-const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat } = await import("../lib/assembleesCalculs.js");
+const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat, presencesEffectives, votesEffectifs, etatDistance, peutVoterADistance } = await import("../lib/assembleesCalculs.js");
+const { echeanceCarnet, anneeRemplacement, etatRemplacement, planRemplacements, aFaireCarnet } = await import("../lib/carnetCalculs.js");
+const { validerReglagesInterac, validerDeclaration, doublonDeclaration } = await import("../lib/interacCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -435,6 +437,107 @@ test("Assemblée : fenêtre de l'avis de convocation et liste À faire", () => {
   assert.equal(aFaireAssemblee(a("2027-03-20"), { nbPoints: 5, maintenant: le })[0].quoi, "Avis de convocation à envoyer");
   assert.equal(aFaireAssemblee(a("2027-02-20", "CONVOQUEE"), { nbPoints: 5, maintenant: le })[0].cle, "pv");
   assert.deepEqual(aFaireAssemblee(a("2027-02-20", "TENUE"), { maintenant: le }), []);
+});
+
+test("Assemblée à distance : présence, votes effectifs et qui peut voter", () => {
+  const le = new Date("2027-03-20T23:30:00Z"); // 19 h 30 au Québec, le jour même
+  const a = { date: "2027-03-20T12:00:00Z", statut: "CONVOQUEE", voteDistance: true };
+  assert.equal(etatDistance(a, le).ouvert, true);
+  assert.equal(etatDistance({ ...a, voteDistance: false }, le).ouvert, false);
+  assert.equal(etatDistance({ ...a, statut: "TENUE" }, le).ouvert, false);
+  assert.match(etatDistance(a, new Date("2027-03-19T15:00:00Z")).raison, /jour de l'assemblée/);
+  assert.equal(etatDistance(a, new Date("2027-03-21T15:00:00Z")).ouvert, false, "le lendemain");
+
+  // Le registre de la salle l'emporte ; l'inscription à distance complète
+  const reg = presencesEffectives({ u1: { presence: "PRESENT" }, u2: { presence: "PROCURATION", mandataire: "Paul" }, u3: { presence: "ABSENT" } }, [{ uniteId: "u1" }, { uniteId: "u2" }, { uniteId: "u3" }, { uniteId: "u4" }]);
+  assert.equal(reg.u1.presence, "PRESENT");
+  assert.equal(reg.u2.presence, "PROCURATION");
+  assert.equal(reg.u3.presence, "DISTANCE");
+  assert.equal(reg.u4.presence, "DISTANCE");
+
+  // Présent à distance : réputé présent, compté au quorum et dans les votes
+  const unites = [{ id: "u1", quotePart: 30 }, { id: "u2", quotePart: 30 }, { id: "u3", quotePart: 40 }];
+  const liste = electeurs(unites, { u3: { presence: "DISTANCE" } }, { u2: { enRetard: 500, joursRetard: 120 } });
+  const q = quorum(liste);
+  assert.equal(q.distance, 1);
+  assert.equal(q.atteint, false, "40 % seulement");
+  const liste2 = electeurs(unites, { u1: { presence: "PRESENT" }, u2: { presence: "DISTANCE" }, u3: { presence: "DISTANCE" } }, { u2: { enRetard: 500, joursRetard: 120 } });
+  assert.equal(quorum(liste2).atteint, true);
+
+  // Le vote à distance remplace celui de la salle pour la même unité
+  assert.deepEqual(votesEffectifs({ u1: "POUR", u3: "POUR" }, [{ uniteId: "u3", choix: "CONTRE" }, { uniteId: "u2", choix: "PEUT-ÊTRE" }]), { u1: "POUR", u3: "CONTRE" });
+  const r = resultatVote({ majorite: "SIMPLE", votes: votesEffectifs({ u1: "POUR" }, [{ uniteId: "u3", choix: "CONTRE" }]) }, liste2);
+  assert.equal(r.adopte, false, "30 pour, 40 contre");
+
+  const point = { vote: true, voteOuvert: true };
+  const e = (id) => liste2.find((x) => x.uniteId === id);
+  assert.equal(peutVoterADistance(a, point, e("u3"), le).ok, true);
+  assert.match(peutVoterADistance(a, point, e("u1"), le).raison, /en salle/);
+  assert.match(peutVoterADistance(a, point, e("u2"), le).raison, /retard/, "privé de vote (art. 1094)");
+  assert.match(peutVoterADistance(a, { ...point, voteOuvert: false }, e("u3"), le).raison, /pas ouvert/);
+  assert.match(peutVoterADistance(a, point, electeurs(unites, { u3: { presence: "PROCURATION", mandataire: "Lise" } })[2], le).raison, /Lise/);
+  assert.match(peutVoterADistance(a, point, electeurs(unites, {})[2], le).raison, /Je participe/);
+});
+
+test("Carnet d'entretien (Loi 16) : échéances, remplacements et À faire", () => {
+  const le = new Date("2026-12-09T15:00:00Z");
+  // Pas de carnet : à obtenir d'ici le 15 août 2028, rien à faire avant la dernière année
+  assert.equal(echeanceCarnet(null, le).etat, "A_FAIRE");
+  assert.deepEqual(aFaireCarnet(null, { maintenant: le }), []);
+  assert.equal(aFaireCarnet(null, { maintenant: new Date("2027-12-01T12:00:00Z") })[0].niveau, 1);
+  assert.equal(echeanceCarnet(null, new Date("2028-08-16T15:00:00Z")).etat, "EN_RETARD");
+  // Mise à jour tous les 5 ans
+  assert.equal(echeanceCarnet({ dateCarnet: "2024-05-01" }, le).etat, "OK");
+  assert.equal(echeanceCarnet({ dateCarnet: "2024-05-01" }, le).limite.toISOString().slice(0, 10), "2029-05-01");
+  assert.equal(echeanceCarnet({ dateCarnet: "2022-03-01" }, le).etat, "BIENTOT");
+  assert.equal(echeanceCarnet({ dateCarnet: "2021-01-01" }, le).etat, "EN_RETARD");
+
+  // Remplacement : l'année du carnet, sinon installation + durée de vie
+  assert.equal(anneeRemplacement({ anneeInstallation: 2004, dureeVie: 25 }), 2029);
+  assert.equal(anneeRemplacement({ anneeInstallation: 2004, dureeVie: 25, anneeRemplacement: 2031 }), 2031);
+  assert.equal(anneeRemplacement({ dureeVie: 25 }), null);
+  assert.equal(etatRemplacement({ anneeInstallation: 2010, dureeVie: 12 }, 2026).niveau, "DEPASSE");
+  assert.equal(etatRemplacement({ anneeRemplacement: 2028 }, 2026).niveau, "BIENTOT");
+  assert.equal(etatRemplacement({ anneeRemplacement: 2040 }, 2026).niveau, "OK");
+  assert.equal(etatRemplacement({}, 2026).niveau, "INCONNU");
+
+  const composantes = [
+    { nom: "Chauffe-eau", anneeInstallation: 2010, dureeVie: 12, coutRemplacement: 4000 },
+    { nom: "Toiture", anneeRemplacement: 2029, coutRemplacement: 85000 },
+    { nom: "Fenêtres", anneeRemplacement: 2034 },
+    { nom: "Ascenseur", anneeRemplacement: 2050, coutRemplacement: 200000 },
+  ];
+  const plan = planRemplacements(composantes, 2026, 10);
+  assert.deepEqual(plan.annees.map((x) => x.annee), [2026, 2029, 2034], "les dépassés comptent cette année, 2050 hors horizon");
+  assert.equal(plan.total, 89000);
+  assert.equal(plan.sansCout, 1);
+
+  const items = aFaireCarnet({ dateCarnet: "2021-01-01", composantes: [...composantes, { nom: "Balcons", etat: "MAUVAIS" }] }, { nom: "Bâtiment A", maintenant: le });
+  assert.deepEqual(items.map((x) => x.cle), ["carnet", "remplacements", "mauvais"]);
+  assert.equal(items[0].niveau, 0);
+  assert.match(items[0].quoi, /Bâtiment A/);
+});
+
+test("Virement Interac : réglages, déclaration au portail et doublons", () => {
+  assert.match(validerReglagesInterac({ actif: true }).erreur, /courriel/);
+  assert.match(validerReglagesInterac({ courriel: "pas-un-courriel" }).erreur, /valide/);
+  assert.deepEqual(validerReglagesInterac({ actif: true, courriel: " Paiements@Syndicat.ca " }).reglages, { actif: true, courriel: "paiements@syndicat.ca", beneficiaire: "", instructions: "" });
+
+  const le = new Date("2026-12-09T15:00:00Z");
+  const ok = validerDeclaration({ montant: "1 250,50 $", dateEnvoi: "2026-12-08", reference: " CA1MRx ", message: "" }, { maintenant: le });
+  assert.equal(ok.data.montant, 1250.5);
+  assert.equal(ok.data.reference, "CA1MRx");
+  assert.equal(ok.data.message, null);
+  assert.match(validerDeclaration({ montant: "0", dateEnvoi: "2026-12-08" }, { maintenant: le }).erreur, /montant/);
+  assert.match(validerDeclaration({ montant: "50000", dateEnvoi: "2026-12-08" }, { maintenant: le }).erreur, /dépasse/);
+  assert.match(validerDeclaration({ montant: "100", dateEnvoi: "2026-12-20" }, { maintenant: le }).erreur, /avenir/);
+  assert.match(validerDeclaration({ montant: "100", dateEnvoi: "2026-08-01" }, { maintenant: le }).erreur, /60 jours/);
+  assert.match(validerDeclaration({ montant: "100" }, { maintenant: le }).erreur, /date/);
+
+  const existantes = [{ statut: "EN_ATTENTE", montant: 1250.5, dateEnvoi: new Date("2026-12-07T12:00:00Z") }, { statut: "REFUSEE", montant: 300, dateEnvoi: new Date("2026-12-08T12:00:00Z") }];
+  assert.ok(doublonDeclaration(ok.data, existantes), "même montant, deux jours d'écart");
+  assert.equal(doublonDeclaration({ montant: 300, dateEnvoi: new Date("2026-12-08T12:00:00Z") }, existantes), null, "un refus peut être redéclaré");
+  assert.equal(doublonDeclaration({ montant: 1250.5, dateEnvoi: new Date("2026-11-20T12:00:00Z") }, existantes), null, "le mois suivant");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

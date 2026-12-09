@@ -6,6 +6,7 @@ import { SECTEURS } from "@/lib/marque";
 import { StylePortail } from "../../components/EnTetePortail";
 import { paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
 import PortailLocataireClient from "./PortailLocataireClient";
+import { interacDuPortail, declarationsDuPortail } from "@/lib/interac";
 
 // Portail d'un locataire (module Immobilier) : page publique, protégée par
 // le lien secret qui lui est propre (Immobilier → sa fiche → Portail).
@@ -94,6 +95,9 @@ export default async function PortailLocataire(props) {
         entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
         visuel={momentQuebec()}
         paiementEnLigne={(await paiementEnLigneActif()) ? { modeTest: modeTestStripe() } : null}
+        // Virement Interac déclaré à l'espace locataire (lib/interac.js)
+        interac={await interacDuPortail("IMMO")}
+        declarationsInterac={JSON.parse(JSON.stringify(await declarationsDuPortail({ locataireId: l.id })))}
         retourPaiement={["reussi", "annule"].includes(paiement) ? paiement : null}
         {...JSON.parse(JSON.stringify({ baux, documents, reparations, aSigner, releves31, immeubles }))}
       />

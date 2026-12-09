@@ -37,14 +37,19 @@ export default async function TableauBordCopro() {
     prisma.chargeCopro.findMany({ where: { periode, type: "COTISATION" }, select: { uniteId: true }, distinct: ["uniteId"] }),
     prisma.paiementCopro.aggregate({ where: { date: { gte: new Date(Date.UTC(a, m - 1, 1)), lt: new Date(Date.UTC(a, m, 1)) } }, _sum: { montant: true } }),
   ]);
-  const [rappelsMemos, rappelsFen, auto, assemblees] = await Promise.all([rappelsDus("COPRO", session), rappelsFenetres("COPRO", session), etatAutomatisationsCopro(), assembleesOuvertes()]);
+  const [rappelsMemos, rappelsFen, auto, assemblees, carnetsBruts] = await Promise.all([
+    rappelsDus("COPRO", session), rappelsFenetres("COPRO", session), etatAutomatisationsCopro(), assembleesOuvertes(),
+    prisma.carnetCopro.findMany({ select: { batimentId: true, dateCarnet: true, composantes: { select: { nom: true, etat: true, anneeInstallation: true, dureeVie: true, anneeRemplacement: true } } } }),
+  ]);
+  // Carnet d'entretien de la Loi 16 de chaque bâtiment (« À faire »)
+  const carnets = (batiments.length ? batiments : [null]).map((b) => ({ batimentId: b?.id || null, nom: batiments.length > 1 ? b?.nom : null, carnet: carnetsBruts.find((c) => (c.batimentId || null) === (b?.id || null)) || null }));
   const duCeMois = Object.fromEntries(chargesDuMois.map((c) => [c.uniteId, c._sum.montant || 0]));
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, cotisationsCeMois: cotisationsDuMois.map((c) => c.uniteId), periode, rappelsMemos, rappelsFen, auto, assemblees })}
+        {...simple({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes, batiments, duCeMois, cotisationsCeMois: cotisationsDuMois.map((c) => c.uniteId), periode, rappelsMemos, rappelsFen, auto, assemblees, carnets })}
         percuCeMois={paiementsDuMois._sum.montant || 0}
         // Rue illustrée : ciel du moment au Québec, salutation par le prénom
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}

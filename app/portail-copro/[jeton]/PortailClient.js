@@ -10,6 +10,9 @@ import { Onglets, PastilleCode, ChampsFormulaire, Erreur, boutonPrincipal, label
 import EnTetePortail from "@/app/components/EnTetePortail";
 import { RueIllustree } from "@/app/components/RueIllustree";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
+import { joursAvant } from "@/lib/assembleesCalculs";
+import AssembleesPortail from "./AssembleesPortail";
+import PayerInterac from "@/app/components/PayerInterac";
 
 // Panneau titré avec icône (le portail a ses propres panneaux : les
 // composants du module Copropriété, eux, servent aussi aux pages de l'équipe)
@@ -42,8 +45,13 @@ const ONGLETS = [
   { code: "DEMANDES", label: "Demandes" },
 ];
 
-export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], visuel, paiementEnLigne = null, retourPaiement = null }) {
-  const [onglet, setOnglet] = useState("ACCUEIL");
+export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], assemblees = [], visuel, paiementEnLigne = null, retourPaiement = null, interac = null, declarationsInterac = [] }) {
+  const [declarations, setDeclarations] = useState(declarationsInterac);
+  const interacProps = interac ? { interac, declarations, setDeclarations } : null;
+  // Le jour d'une assemblée à distance, le portail s'ouvre sur les assemblées
+  const aujourdhui = assemblees.find((a) => a.voteDistance && joursAvant(a) === 0 && a.statut !== "TENUE");
+  const [onglet, setOnglet] = useState(aujourdhui ? "ASSEMBLEES" : "ACCUEIL");
+  const onglets = assemblees.length ? [...ONGLETS, { code: "ASSEMBLEES", label: aujourdhui ? "🗳️ Assemblée aujourd'hui" : "Assemblées" }] : ONGLETS;
   const avis = documents.filter((d) => d.categorie === "AVIS").slice(0, 3);
   const soldeTotal = proprietes.reduce((t, p) => t + soldeUnite(p.unite), 0);
   const ouvertes = demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte).length;
@@ -55,6 +63,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
     soldeTotal > 0.005 ? `💳 ${argent(soldeTotal)} à payer` : "✅ Compte à jour",
     ...(ouvertes ? [`🛠️ ${ouvertes} demande${ouvertes > 1 ? "s" : ""} en cours`] : []),
     ...(avis.length ? [`📣 ${avis.length} avis récent${avis.length > 1 ? "s" : ""}`] : []),
+    ...(assemblees.length ? [`🗳️ ${aujourdhui ? "Assemblée aujourd'hui" : `Assemblée ${joursAvant(assemblees[0]) <= 1 ? "demain" : `dans ${joursAvant(assemblees[0])} jours`}`}`] : []),
   ];
   return (
       <div className="portail-page">
@@ -84,10 +93,11 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
           <CarteChiffre titre="Documents" montant={String(documents.length)} teinte="var(--bleu)" note={avis.length > 0 ? `${avis.length} avis récent${avis.length > 1 ? "s" : ""}` : "Règlements, procès-verbaux…"} onClick={() => setOnglet("DOCUMENTS")} />
         </div>
 
-        <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} paiementEnLigne={retourPaiement === "reussi" ? null : paiementEnLigne} />}
+        <Onglets options={onglets} valeur={onglet} onChange={setOnglet} />
+        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} paiementEnLigne={retourPaiement === "reussi" ? null : paiementEnLigne} interac={interacProps} />}
         {onglet === "DOCUMENTS" && <Documents documents={documents} jeton={jeton} />}
         {onglet === "DEMANDES" && <Demandes demandes={demandes} proprietes={proprietes} jeton={jeton} />}
+        {onglet === "ASSEMBLEES" && <AssembleesPortail jeton={jeton} assemblees={assemblees} />}
         <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 12, color: "var(--text-muted)", textAlign: "center", margin: "24px 0 8px" }}>
           <Icone nom="cadenas" taille={14} couleur="var(--text-muted)" /> Ce lien vous est personnel : ne le partagez pas.
         </p>
@@ -95,7 +105,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
   );
 }
 
-function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne }) {
+function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne, interac }) {
   const ouvertes = demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte);
   return (
     <>
@@ -105,7 +115,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne })
         </Bloc>
       )}
       {proprietes.length === 0 && <Bloc icone="immeuble" teinte={TEINTES.bleu} titre="Mes unités"><Vide>Aucune unité n'est inscrite à votre nom en ce moment.</Vide></Bloc>}
-      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} paiementEnLigne={paiementEnLigne} />)}
+      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} paiementEnLigne={paiementEnLigne} interac={interac} />)}
       {ouvertes.length > 0 && (
         <Bloc
           icone="outils" teinte={TEINTES.ambre} titre="Demandes en cours"
@@ -123,7 +133,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne })
   );
 }
 
-function Unite({ p, jeton, paiementEnLigne }) {
+function Unite({ p, jeton, paiementEnLigne, interac }) {
   const [tout, setTout] = useState(false);
   const u = p.unite;
   const solde = soldeUnite(u);
@@ -139,6 +149,12 @@ function Unite({ p, jeton, paiementEnLigne }) {
       droite={<Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>}
     >
       {paiementEnLigne && solde >= 0.5 && <PayerEnLigne jeton={jeton} unite={u} solde={solde} modeTest={paiementEnLigne.modeTest} />}
+      {interac && (solde > 0.005 || interac.declarations.some((d) => d.uniteId === u.id)) && (
+        <PayerInterac
+          interac={interac.interac} url={`/api/portail-copro/${jeton}/interac`} cible={{ uniteId: u.id }} solde={solde}
+          declarations={interac.declarations.filter((d) => d.uniteId === u.id)} onDeclarations={interac.setDeclarations}
+        />
+      )}
       <Ligne premiere label="Quote-part" valeur={<>{pourcent(u.quotePart)}{p.partDetenue < 100 && ` (vous en détenez ${pourcent(p.partDetenue, 2)})`}</>} />
       {u.batiment && <Ligne label="Bâtiment" valeur={u.batiment.nom} />}
       {u.espaces.map((e) => (

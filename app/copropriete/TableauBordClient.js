@@ -1,6 +1,7 @@
 "use client";
 
 import { aFaireMemos, avecRappels } from "@/lib/memosCalculs";
+import { aFaireCarnet } from "@/lib/carnetCalculs";
 import Link from "next/link";
 import {
   argent, dateLisible, etatEcheance, budgetPourPeriode, budgetDuGroupe, groupesRepartition, seulGroupe, totalBudget, libelle, trouver, periodeLisible, libelleUnite, aFaireCopro,
@@ -21,7 +22,7 @@ const s = (n) => (n > 1 ? "s" : "");
 
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, cotisationsCeMois = [], periode, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {}, auto = null, assemblees = [] }) {
+export default function TableauBordClient({ unites, nbCoproprietaires, demandes, travaux, entretiens, budgets, documents, comptes = {}, batiments = [], duCeMois = {}, cotisationsCeMois = [], periode, percuCeMois = 0, visuel, rappelsMemos = [], rappelsFen = {}, auto = null, assemblees = [], carnets = [] }) {
   // Comptes des unités (etatCompteUnite) : même solde et même retard que
   // Charges → Comptes à recevoir
   const aRecevoir = Object.entries(comptes).filter(([, c]) => c.solde > 0.005).map(([uniteId, c]) => ({ uniteId, ...c }));
@@ -76,6 +77,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
       entretiens,
     }),
     // Assemblées : ordre du jour, avis de convocation, procès-verbal (lib/assembleesCalculs.js)
+    ...(carnets || []).flatMap((c) => aFaireCarnet(c.carnet, { nom: c.nom, maintenant: new Date() }).map((x) => ({ cle: `carnet:${c.batimentId || "copro"}:${x.cle}`, niveau: x.niveau, href: `/copropriete/carnet${c.batimentId ? `?batiment=${c.batimentId}` : ""}`, quoi: x.quoi, detail: x.detail }))),
     ...assemblees.flatMap((a) => a.aFaire.map((x) => ({ cle: `assemblee:${a.id}:${x.cle}`, niveau: x.niveau, href: `/copropriete/assemblees/${a.id}`, quoi: x.quoi, lieu: a.titre, detail: x.detail }))),
   ].sort((a, b) => a.niveau - b.niveau);
 

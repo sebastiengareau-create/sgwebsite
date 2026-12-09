@@ -1,5 +1,6 @@
 import { sessionCopro, refus, erreur, reponseFichier } from "@/lib/copropriete";
 import { convocation, envoyerConvocation, marquerConvoquee } from "@/lib/assemblees";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 
 // Avis de convocation (avec l'ordre du jour et la procuration), en PDF
 export async function GET(request, props) {
@@ -23,7 +24,7 @@ export async function POST(request, props) {
     if (r.erreur) return erreur(r.erreur, r.status);
     return Response.json(r);
   }
-  const r = await envoyerConvocation(id, { creePar: session.nom });
+  const r = await envoyerConvocation(id, { creePar: session.nom, base: await adresseDeLaRequete() });
   if (r.erreur) return erreur(r.erreur, r.status);
   return Response.json({ ok: true, ...r }, { status: r.envoyes ? 200 : 502 });
 }

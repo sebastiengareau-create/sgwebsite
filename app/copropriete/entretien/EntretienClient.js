@@ -18,10 +18,14 @@ const ONGLETS = [
   { code: "DEMANDES", label: "Demandes" },
   { code: "TRAVAUX", label: "Bons de travail" },
   { code: "PREVENTIF", label: "Préventif" },
+  { code: "CARNET", label: "📘 Carnet (Loi 16)" },
 ];
 
 export default function EntretienClient(props) {
-  const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === props.ongletInitial) ? props.ongletInitial : "DEMANDES");
+  const router = useRouter();
+  const [onglet, setOngletLocal] = useState(ONGLETS.some((o) => o.code === props.ongletInitial && o.code !== "CARNET") ? props.ongletInitial : "DEMANDES");
+  // Le carnet d'entretien a sa page (/copropriete/carnet)
+  const setOnglet = (code) => (code === "CARNET" ? router.push("/copropriete/carnet") : setOngletLocal(code));
   return (
     <div className="conteneur-page">
       <BandeauCopro icone="🛠️" titre="Entretien et réparations" sousTitre="Demandes des copropriétaires, bons de travail aux fournisseurs, entretien préventif et inspections." />

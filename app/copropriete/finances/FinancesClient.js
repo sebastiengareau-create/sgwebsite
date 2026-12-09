@@ -32,7 +32,7 @@ const champsBudget = [
   { nom: "notes", label: "Notes", type: "long", lignes: 2 },
 ];
 
-export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false, depenses = [], travaux = [], fournisseurs = null, statuts = {}, statutsTravaux = {}, mouvementsFonds = [], cotisationsMois = [], derniersAvis = {} }) {
+export default function FinancesClient({ budgets, unites, comptes, cotisations, paiements, batiments = [], duMois = {}, periode, ongletInitial, compta, courriel = false, depenses = [], travaux = [], fournisseurs = null, statuts = {}, statutsTravaux = {}, mouvementsFonds = [], cotisationsMois = [], derniersAvis = {}, interac = null, interacActif = false }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "BUDGET");
   return (
     <div className="conteneur-page">
@@ -49,7 +49,7 @@ export default function FinancesClient({ budgets, unites, comptes, cotisations, 
       {onglet === "COTISATIONS" && <Cotisations budgets={budgets} unites={unites} batiments={batiments} cotisations={cotisations} />}
       {onglet === "FONDS" && <FondsCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} mouvements={mouvementsFonds} cotisations={cotisationsMois} />}
       {onglet === "DEPENSES" && <DepensesCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} fournisseurs={fournisseurs} statuts={statuts} statutsTravaux={statutsTravaux} mouvementsFonds={mouvementsFonds} cotisationsMois={cotisationsMois} />}
-      {onglet === "SOLDES" && <ComptesARecevoir unites={unites} comptes={comptes} paiements={paiements} duMois={duMois} periode={periode} courriel={courriel} derniersAvis={derniersAvis} />}
+      {onglet === "SOLDES" && <ComptesARecevoir unites={unites} comptes={comptes} paiements={paiements} duMois={duMois} periode={periode} courriel={courriel} derniersAvis={derniersAvis} interac={interac} interacActif={interacActif} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import BandeauImmo from "@/app/immobilier/BandeauImmo";
 import { argent, dateLisible, libelle, periodeLisible, nomsLocataires, loyerDuMois, MODES_PAIEMENT, JOURS_RETARD_TAL } from "@/lib/immobilierCalculs";
 import { NavImmo, Section, Onglets, Vide, Tableau, cellule, celluleDroite, useApi, Erreur, Statistique, Solde, nomLogement, lien, aujourdhui, champStyle, BoutonEnvoyer } from "../ui";
 import { ChoixPuces } from "../../copropriete/ui";
+import DeclarationsInterac from "@/app/components/DeclarationsInterac";
 
 // Les 12 derniers mois et le suivant
 function moisProposes(courante) {
@@ -26,7 +27,7 @@ const FILTRES = [
 const modeDuBail = (b) => (b.chequesPostdates ? "CHEQUE" : MODES_PAIEMENT.some((m) => m.code === b.modePaiement) ? b.modePaiement : "VIREMENT");
 const sansAccents = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-export default function LoyersClient({ courriel, periode, courante, baux, charges, soldes, comptes, paiements, dus, relances = {}, onglet: ongletInit }) {
+export default function LoyersClient({ courriel, periode, courante, baux, charges, soldes, comptes, paiements, dus, relances = {}, onglet: ongletInit, interac = null, interacActif = false }) {
   const [onglet, setOnglet] = useState(ongletInit);
   const nbRetards = dus.filter((b) => comptes[b.id]?.enRetard > 0.005).length;
   const onglets = [
@@ -38,6 +39,7 @@ export default function LoyersClient({ courriel, periode, courante, baux, charge
     <div className="conteneur-page">
       <BandeauImmo icone="💵" titre="Loyers" sousTitre="Loyers du mois, paiements reçus et retards." />
       <NavImmo actif="/immobilier/loyers" />
+      <DeclarationsInterac donnees={interac} actif={interacActif} lienReglages="/immobilier/automatisations#interac" />
       <Onglets options={onglets} valeur={onglet} onChange={setOnglet} />
       {onglet === "MOIS" && <Mois periode={periode} courante={courante} baux={baux} charges={charges} soldes={soldes} comptes={comptes} paiements={paiements} courriel={courriel} />}
       {onglet === "RETARDS" && <Retards dus={dus} comptes={comptes} courriel={courriel} relances={relances} />}

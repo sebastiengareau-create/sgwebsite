@@ -2171,6 +2171,7 @@ model BatimentCopro {
   depenses          DepenseCopro[]
   mouvementsFonds   MouvementFondsCopro[]
   assemblees        AssembleeCopro[]
+  carnets           CarnetCopro[]
   photo             PhotoBatiment? // photo du bâtiment (lib/photoBatiment.js)
   creeLe            DateTime         @default(now())
 }
@@ -2383,8 +2384,29 @@ model AssembleeCopro {
   creePar      String?
   creeLe       DateTime              @default(now())
   points       PointAssembleeCopro[]
+  // Vote à distance (art. 1090 C.c.Q.) : les copropriétaires participent et
+  // votent depuis leur portail le jour de l'assemblée (lib/assemblees.js)
+  voteDistance   Boolean                      @default(false)
+  lienVisio      String? // lien de la réunion (Zoom, Teams, Meet…), montré au portail
+  participations ParticipationDistanceCopro[]
 
   @@index([date])
+}
+
+// Unité qui participe à distance à une assemblée (depuis le portail du
+// copropriétaire) : réputée présente. Une ligne par unité ; une présence en
+// salle ou par procuration inscrite au registre l'emporte.
+model ParticipationDistanceCopro {
+  id               String         @id @default(cuid())
+  assembleeId      String
+  assemblee        AssembleeCopro @relation(fields: [assembleeId], references: [id], onDelete: Cascade)
+  uniteId          String
+  coproprietaireId String?
+  nom              String // qui s'est inscrit
+  ip               String?
+  creeLe           DateTime       @default(now())
+
+  @@unique([assembleeId, uniteId])
 }
 
 // Point de l'ordre du jour : d'information, ou à voter selon une majorité
@@ -2398,10 +2420,30 @@ model PointAssembleeCopro {
   description String? // proposition soumise au vote, ou présentation
   vote        Boolean        @default(false)
   majorite    String         @default("SIMPLE")
-  votes       Json? // { [uniteId]: "POUR" | "CONTRE" | "ABSTENTION" }
+  votes       Json? // { [uniteId]: "POUR" | "CONTRE" | "ABSTENTION" } — votes en salle
   decision    String? // texte au procès-verbal (résolution, discussion)
+  voteOuvert    Boolean             @default(false) // vote à distance ouvert pendant la séance
+  votesDistance VoteDistanceCopro[]
 
   @@index([assembleeId, ordre])
+}
+
+// Vote d'une unité exprimé à distance (portail du copropriétaire) : une
+// ligne par unité et par point, remplacée tant que le vote est ouvert. Il
+// l'emporte sur un vote inscrit en salle pour la même unité.
+model VoteDistanceCopro {
+  id               String              @id @default(cuid())
+  pointId          String
+  point            PointAssembleeCopro @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  uniteId          String
+  choix            String // "POUR" | "CONTRE" | "ABSTENTION"
+  coproprietaireId String?
+  nom              String // qui a voté
+  ip               String?
+  creeLe           DateTime            @default(now())
+  modifieLe        DateTime            @updatedAt
+
+  @@unique([pointId, uniteId])
 }
 
 // Ce qui est facturé à une unité : cotisation mensuelle, cotisation
@@ -2470,6 +2512,53 @@ model DemandeCopro {
   @@index([coproprietaireId])
 }
 
+// Carnet d'entretien de la Loi 16 (art. 1070.2 C.c.Q.) : un par bâtiment, ou
+// un pour toute la copropriété (batimentId vide). Le carnet est préparé par
+// un professionnel (ingénieur, architecte, technologue, évaluateur agréé) ;
+// l'appli en tient les composantes, l'historique des travaux et les
+// échéances (lib/carnetEntretien.js, calculs dans lib/carnetCalculs.js)
+model CarnetCopro {
+  id            String            @id @default(cuid())
+  batimentId    String?
+  batiment      BatimentCopro?    @relation(fields: [batimentId], references: [id], onDelete: Cascade)
+  professionnel String? // qui a préparé le carnet
+  ordre         String? // OIQ, OAQ, OTPQ, OEAQ…
+  numeroMembre  String?
+  firme         String?
+  dateCarnet    DateTime? // date du carnet ou de sa dernière mise à jour par le professionnel
+  documentId    String? // le carnet du professionnel rangé dans Documents (DocumentCopro)
+  notes         String?
+  composantes   ComposanteCopro[]
+  creeLe        DateTime          @default(now())
+  modifieLe     DateTime          @updatedAt
+
+  @@index([batimentId])
+}
+
+// Composante des parties communes inscrite au carnet d'entretien : son état,
+// l'entretien qu'elle demande, sa durée de vie et son remplacement prévu
+model ComposanteCopro {
+  id                 String         @id @default(cuid())
+  carnetId           String
+  carnet             CarnetCopro    @relation(fields: [carnetId], references: [id], onDelete: Cascade)
+  nom                String
+  categorie          String         @default("AUTRE") // CATEGORIES_COMPOSANTES, lib/carnetCalculs.js
+  emplacement        String?
+  anneeInstallation  Int?
+  dureeVie           Int? // en années
+  anneeRemplacement  Int? // prévue par le professionnel (sinon installation + durée de vie)
+  coutRemplacement   Float?
+  etat               String         @default("BON") // "BON" | "ACCEPTABLE" | "A_SURVEILLER" | "MAUVAIS"
+  entretienRequis    String? // nature de l'entretien et fréquence, selon le carnet
+  derniereInspection DateTime?
+  notes              String?
+  ordre              Int            @default(0)
+  travaux            TravailCopro[]
+  creeLe             DateTime       @default(now())
+
+  @@index([carnetId])
+}
+
 // Bon de travail : réparation ou entretien confié à un fournisseur
 model TravailCopro {
   id              String              @id @default(cuid())
@@ -2483,6 +2572,8 @@ model TravailCopro {
   demande         DemandeCopro?       @relation(fields: [demandeId], references: [id], onDelete: SetNull)
   entretienId     String? // entretien préventif / inspection qui l'a fait naître
   entretien       EntretienCopro?     @relation(fields: [entretienId], references: [id], onDelete: SetNull)
+  composanteId    String? // composante du carnet d'entretien touchée par les travaux
+  composante      ComposanteCopro?    @relation(fields: [composanteId], references: [id], onDelete: SetNull)
   batimentId      String?
   batiment        BatimentCopro?      @relation(fields: [batimentId], references: [id], onDelete: SetNull)
   uniteId         String?
@@ -3461,4 +3552,34 @@ model CleAcces {
   utiliseeLe   DateTime?
 
   @@index([userId])
+}
+
+// Virement Interac déclaré par un copropriétaire ou un locataire à son portail
+// (lib/interac.js) : « J'ai envoyé le virement ». Le gestionnaire le confirme
+// quand l'argent est déposé — le paiement s'inscrit alors au compte de
+// l'unité ou du bail, avec son reçu — ou le refuse avec un motif.
+model DeclarationInterac {
+  id               String    @id @default(cuid())
+  module           String // "COPRO" | "IMMO"
+  uniteId          String? // COPRO : unité de copropriété
+  coproprietaireId String?
+  bailId           String? // IMMO : bail
+  locataireId      String?
+  nom              String // qui l'a déclaré
+  courriel         String?
+  montant          Float
+  dateEnvoi        DateTime
+  reference        String? // numéro de référence du virement
+  message          String?
+  statut           String    @default("EN_ATTENTE") // "EN_ATTENTE" | "CONFIRMEE" | "REFUSEE"
+  paiementId       String? // PaiementCopro ou PaiementImmo inscrit à la confirmation
+  motif            String? // refus
+  traitePar        String?
+  traiteLe         DateTime?
+  ip               String?
+  creeLe           DateTime  @default(now())
+
+  @@index([module, statut])
+  @@index([uniteId])
+  @@index([bailId])
 }

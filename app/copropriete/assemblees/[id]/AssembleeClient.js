@@ -15,7 +15,7 @@ import { TEINTES } from "../../../components/StyleSection";
 import { Panneau, Alerte } from "../../../immobilier/ui";
 import {
   TYPES_ASSEMBLEE, STATUTS_ASSEMBLEE, PRESENCES, CHOIX_VOTE, MAJORITES, A_JOINDRE_ANNUELLE, DELAI_MIN, DELAI_MAX, JOURS_PRIVE_VOTE,
-  dateAssemblee, joursAvant, fenetreConvocation, electeurs, quorum, resultatVote, aFaireAssemblee,
+  dateAssemblee, joursAvant, fenetreConvocation, electeurs, quorum, resultatVote, aFaireAssemblee, etatDistance,
 } from "@/lib/assembleesCalculs";
 import { libelle, trouver, dateLisible } from "@/lib/coproprieteCalculs";
 import { NavCopro, Retour, Erreur, useApi, champStyle, labelStyle, Vide } from "../../ui";
@@ -29,7 +29,8 @@ const lien = { color: "var(--accent)", fontWeight: 700, textDecoration: "none" }
 const petitBouton = { padding: "8px 13px", borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", border: "none", background: "var(--fond-marque, var(--accent))", color: "#fff" };
 const boutonDiscret = { ...petitBouton, background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" };
 const note = { fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0", lineHeight: 1.5 };
-const COULEURS_PRESENCE = { PRESENT: "var(--success)", PROCURATION: "var(--bleu)", ABSENT: "#8A8F98" };
+const COULEURS_PRESENCE = { PRESENT: "var(--success)", DISTANCE: "#7a5cc4", PROCURATION: "var(--bleu)", ABSENT: "#8A8F98" };
+const heureCourte = (d) => new Intl.DateTimeFormat("fr-CA", { hour: "2-digit", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(d));
 const COULEURS_VOTE = Object.fromEntries(CHOIX_VOTE.map((c) => [c.code, c.couleur]));
 
 export default function AssembleeClient({ a, points, unites, comptes, batiments, courriel }) {
@@ -117,8 +118,9 @@ export default function AssembleeClient({ a, points, unites, comptes, batiments,
       {onglet === "SEANCE" && (
         <>
           <Quorum q={q} reste={reste} a={a} />
+          {a.voteDistance && <SeanceDistance a={a} points={points} reste={reste} />}
           <Registre liste={liste} presences={presences} majPresence={majPresence} reste={reste} a={a} api={api} base={base} setPresences={setPresences} />
-          <Deliberations points={points} liste={liste} q={q} api={api} base={base} />
+          <Deliberations points={points} liste={liste} q={q} api={api} base={base} a={a} reste={reste} />
         </>
       )}
       {onglet === "PV" && <ProcesVerbal a={a} points={points} liste={liste} q={q} api={api} base={base} reste={reste} />}
@@ -249,7 +251,7 @@ function FormPoint({ point, api, url, methode, onFini }) {
 function Renseignements({ a, batiments, unites, api, base }) {
   const router = useRouter();
   const [edition, setEdition] = useState(false);
-  const [v, setV] = useState({ titre: a.titre, type: a.type, date: a.date.slice(0, 10), heure: a.heure || "", lieu: a.lieu || "", batimentId: a.batimentId || "" });
+  const [v, setV] = useState({ titre: a.titre, type: a.type, date: a.date.slice(0, 10), heure: a.heure || "", lieu: a.lieu || "", batimentId: a.batimentId || "", voteDistance: Boolean(a.voteDistance), lienVisio: a.lienVisio || "" });
   const maj = (k) => (e) => setV({ ...v, [k]: e.target.value });
   async function enregistrer(e) {
     e.preventDefault();
@@ -263,6 +265,7 @@ function Renseignements({ a, batiments, unites, api, base }) {
     ["Type", libelle(TYPES_ASSEMBLEE, a.type)],
     ["Date", majuscule(dateAssemblee(a))],
     ["Lieu", a.lieu || "À préciser"],
+    ["À distance", a.voteDistance ? `Oui — participation et vote au portail${a.lienVisio ? ", avec la réunion en ligne" : ""}` : "Non"],
     ["Convoqués", `${a.batiment ? `Bâtiment ${a.batiment.nom}` : "Toute la copropriété"} — ${unites.length} unité${s(unites.length)}`],
     ["Statut", libelle(STATUTS_ASSEMBLEE, a.statut)],
   ];
@@ -280,6 +283,11 @@ function Renseignements({ a, batiments, unites, api, base }) {
             <div><label style={labelStyle} htmlFor="r-date">Date</label><input id="r-date" type="date" style={champStyle} value={v.date} onChange={maj("date")} required /></div>
             <div><label style={labelStyle} htmlFor="r-heure">Heure</label><input id="r-heure" type="time" style={champStyle} value={v.heure} onChange={maj("heure")} /></div>
             <div style={{ gridColumn: "1 / -1" }}><label style={labelStyle} htmlFor="r-lieu">Lieu</label><input id="r-lieu" style={champStyle} value={v.lieu} onChange={maj("lieu")} maxLength={300} /></div>
+            <label style={{ gridColumn: "1 / -1", display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5, margin: "2px 0 10px", cursor: "pointer" }}>
+              <input type="checkbox" checked={v.voteDistance} onChange={(e) => setV({ ...v, voteDistance: e.target.checked })} style={{ marginTop: 3 }} />
+              <span><strong>Participation et vote à distance</strong> (art. 1090 C.c.Q.) — le jour de l'assemblée, chaque copropriétaire s'inscrit et vote depuis son espace copropriétaire ; tu ouvres le vote de chaque point pendant la séance. Vérifie que ta déclaration de copropriété ne l'interdit pas.</span>
+            </label>
+            {v.voteDistance && <div style={{ gridColumn: "1 / -1" }}><label style={labelStyle} htmlFor="r-visio">Lien de la réunion en ligne (facultatif : Zoom, Teams, Meet…)</label><input id="r-visio" type="url" placeholder="https://" style={champStyle} value={v.lienVisio} onChange={maj("lienVisio")} maxLength={500} /></div>}
             {batiments.length > 1 && (
               <div style={{ gridColumn: "1 / -1" }}><label style={labelStyle} htmlFor="r-bat">Copropriétaires convoqués</label>
                 <select id="r-bat" style={champStyle} value={v.batimentId} onChange={maj("batimentId")}>
@@ -403,6 +411,7 @@ function Quorum({ q, reste, a }) {
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--text-muted)", marginTop: 3 }}><span>0 %</span><span>50 %</span><span>100 %</span></div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
         <Puce c="var(--success)">{q.presents} présent{s(q.presents)}</Puce>
+        {q.distance > 0 && <Puce c={COULEURS_PRESENCE.DISTANCE}>{q.distance} à distance</Puce>}
         <Puce c="var(--bleu)">{q.procurations} procuration{s(q.procurations)}</Puce>
         {q.prives > 0 && <Puce c="var(--danger)">{q.prives} sans droit de vote</Puce>}
       </div>
@@ -412,16 +421,42 @@ function Quorum({ q, reste, a }) {
   );
 }
 
+// Séance à distance : où en est la participation, et la page relue toute
+// seule pendant la séance pour voir arriver les inscriptions et les votes
+function SeanceDistance({ a, points, reste }) {
+  const router = useRouter();
+  const etat = etatDistance(a);
+  const inscrits = Object.keys(a.distance || {}).length;
+  const ouverts = points.filter((p) => p.voteOuvert);
+  useEffect(() => {
+    if (!etat.ouvert) return undefined;
+    const t = setInterval(() => router.refresh(), 8000);
+    return () => clearInterval(t);
+  }, [etat.ouvert, router]);
+  return (
+    <Panneau icone="globe" teinte={{ couleur: COULEURS_PRESENCE.DISTANCE, fond: "color-mix(in srgb, #7a5cc4 14%, var(--surface))" }} titre="Participation à distance"
+      sousTitre={etat.ouvert ? `${inscrits} unité${s(inscrits)} inscrite${s(inscrits)} à distance · ${ouverts.length ? `vote ouvert : ${ouverts.map((p) => p.titre).join(", ")}` : "aucun vote ouvert"}` : etat.raison}>
+      <p style={{ ...note, marginTop: 0 }}>
+        Le jour de l'assemblée, chaque copropriétaire choisit « Je participe à distance » dans son espace copropriétaire (le lien est dans le courriel de l'avis de convocation) : il est compté présent.
+        Pendant la séance, ouvre le vote de chaque point avec « 🌐 Ouvrir le vote à distance », puis ferme-le avant d'annoncer le résultat. Le vote exprimé à distance l'emporte pour son unité ; il est noté avec le nom de la personne et l'heure.
+        {etat.ouvert && " Cette page se met à jour toute seule."}
+      </p>
+      {a.lienVisio && <a href={a.lienVisio} target="_blank" rel="noreferrer" style={{ ...lien, display: "inline-block", marginTop: 8 }}>🎥 Ouvrir la réunion en ligne</a>}
+      {reste > 0 && !a.convoqueeLe && <p style={note}>Envoie l'avis de convocation par courriel : chacun y reçoit le lien de son espace copropriétaire.</p>}
+    </Panneau>
+  );
+}
+
 function Puce({ c, children }) {
   return <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: `color-mix(in srgb, ${c} 13%, var(--surface))`, border: `1px solid color-mix(in srgb, ${c} 38%, transparent)` }}>{children}</span>;
 }
 
-function Registre({ liste, presences, majPresence, api, base, setPresences }) {
+function Registre({ liste, presences, majPresence, api, base, setPresences, a }) {
   const [filtre, setFiltre] = useState("");
   const f = filtre.trim().toLowerCase();
   const affiches = f ? liste.filter((e) => `${e.libelle} ${e.proprietaires.map((x) => x.nom).join(" ")} ${e.mandataire}`.toLowerCase().includes(f)) : liste;
   function tousAbsents() {
-    if (!window.confirm("Remettre tout le registre à « Absent » ? Les procurations notées seront effacées.")) return;
+    if (!window.confirm("Remettre tout le registre à « Absent » ? Les procurations notées et les inscriptions à distance seront effacées.")) return;
     setPresences({});
     api.appeler(base, "PATCH", { presences: {} });
   }
@@ -437,6 +472,11 @@ function Registre({ liste, presences, majPresence, api, base, setPresences }) {
               {e.libelle} <span style={{ color: "var(--text-muted)", fontWeight: 600, fontSize: 12 }}>· {pc(e.voix)} des voix</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{e.proprietaires.map((x) => x.nom).join(", ") || "Aucun propriétaire inscrit"}</div>
+            {a.distance?.[e.uniteId] && (
+              <div style={{ fontSize: 12, marginTop: 2, color: COULEURS_PRESENCE.DISTANCE, fontWeight: 700 }}>
+                🌐 Inscrit à distance par {a.distance[e.uniteId].nom} à {heureCourte(a.distance[e.uniteId].le)}{e.presence !== "DISTANCE" ? " (le registre de la salle l'emporte)" : ""}
+              </div>
+            )}
             {e.retardGrave && (
               <div style={{ fontSize: 12, marginTop: 3, color: e.prive ? "var(--danger)" : "var(--success)", fontWeight: 700 }}>
                 ⚠️ {e.joursRetard} jours de retard (plus de {JOURS_PRIVE_VOTE}) — {e.prive ? "sans droit de vote" : "vote rétabli"}
@@ -460,30 +500,35 @@ function Registre({ liste, presences, majPresence, api, base, setPresences }) {
   );
 }
 
-function Deliberations({ points, liste, q, api, base }) {
+function Deliberations({ points, liste, q, api, base, a, reste }) {
   return (
     <Panneau icone="balance" teinte={TEINTE_COPRO} titre="Délibérations" sousTitre="Votes et décisions de chaque point, repris au procès-verbal">
       {!q.atteint && <Alerte couleur="var(--avertissement)" fond="color-mix(in srgb, var(--avertissement) 10%, var(--surface))">Quorum non atteint : l'assemblée ne peut pas délibérer valablement. Elle est ajournée à une autre date (voir la déclaration de copropriété).</Alerte>}
       {points.length === 0 && <Vide>Aucun point à l'ordre du jour.</Vide>}
-      {points.map((p, i) => <PointSeance key={p.id} p={p} i={i} liste={liste} api={api} base={base} />)}
+      {points.map((p, i) => <PointSeance key={p.id} p={p} i={i} liste={liste} api={api} base={base} distanceOuverte={a.voteDistance && a.statut === "CONVOQUEE" && reste === 0} />)}
     </Panneau>
   );
 }
 
-function PointSeance({ p, i, liste, api, base }) {
+function PointSeance({ p, i, liste, api, base, distanceOuverte }) {
   const url = `${base}/points/${p.id}`;
-  const [votes, setVotes] = useState(p.votes || {});
-  useEffect(() => setVotes(p.votes || {}), [p.votes]);
+  // Votes de la salle (modifiés ici) ; ceux exprimés à distance l'emportent
+  // pour leur unité et ne se modifient pas d'ici
+  const [votes, setVotes] = useState(p.votesSalle || {});
+  useEffect(() => setVotes(p.votesSalle || {}), [p.votesSalle]);
+  const distance = p.distance || {};
+  const effectifs = { ...votes, ...Object.fromEntries(Object.entries(distance).map(([u, v]) => [u, v.choix])) };
   const [detail, setDetail] = useState(false);
   const votants = liste.filter((e) => e.votant);
-  const r = p.vote ? resultatVote({ ...p, votes }, liste) : null;
+  const r = p.vote ? resultatVote({ ...p, votes: effectifs }, liste) : null;
   const aVote = r && r.pour + r.contre + r.abstention > 0;
+  const nbDistance = Object.keys(distance).length;
 
-  function enregistrer(nouveaux) {
+  function enregistrer(nouveaux, extra = {}) {
     setVotes(nouveaux);
-    api.appeler(url, "PATCH", { votes: nouveaux });
+    api.appeler(url, "PATCH", { votes: nouveaux, ...extra });
   }
-  const tous = (choix) => enregistrer({ ...votes, ...Object.fromEntries(votants.map((e) => [e.uniteId, choix])) });
+  const tous = (choix) => enregistrer({ ...votes, ...Object.fromEntries(votants.filter((e) => !distance[e.uniteId]).map((e) => [e.uniteId, choix])) });
 
   return (
     <div style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
@@ -500,6 +545,8 @@ function PointSeance({ p, i, liste, api, base }) {
             {aVote ? (
               <span style={{ fontWeight: 800, fontSize: 13.5, color: r.adopte ? "var(--success)" : "var(--danger)" }}>{r.adopte ? "✓ Adoptée" : "✕ Rejetée"}</span>
             ) : <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text-muted)" }}>Aucun vote inscrit</span>}
+            {p.voteOuvert && <span style={{ fontSize: 12, fontWeight: 800, color: COULEURS_PRESENCE.DISTANCE }}>🌐 Vote à distance ouvert</span>}
+            {nbDistance > 0 && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{nbDistance} vote{s(nbDistance)} à distance</span>}
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
               Il faut {r.seuilTexte}{r.regle.nombre ? ` — ${r.nombrePour} sur ${r.nombreTotal} en nombre` : ""}
             </span>
@@ -507,7 +554,16 @@ function PointSeance({ p, i, liste, api, base }) {
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             <button type="button" style={boutonDiscret} disabled={!votants.length} onClick={() => tous("POUR")}>Tous pour</button>
             <button type="button" style={boutonDiscret} disabled={!votants.length} onClick={() => tous("CONTRE")}>Tous contre</button>
-            {aVote && <button type="button" style={{ ...boutonDiscret, color: "var(--text-muted)" }} onClick={() => window.confirm("Effacer les votes de ce point ?") && enregistrer({})}>Effacer</button>}
+            {aVote && <button type="button" style={{ ...boutonDiscret, color: "var(--text-muted)" }} onClick={() => window.confirm(`Effacer les votes de ce point${nbDistance ? `, y compris les ${nbDistance} vote${s(nbDistance)} exprimé${s(nbDistance)} à distance` : ""} ?`) && enregistrer({}, { effacerDistance: true })}>Effacer</button>}
+            {distanceOuverte && (
+              <button
+                type="button" disabled={api.enCours}
+                style={p.voteOuvert ? { ...petitBouton, background: "var(--danger)" } : { ...petitBouton, background: COULEURS_PRESENCE.DISTANCE }}
+                onClick={() => api.appeler(url, "PATCH", { voteOuvert: !p.voteOuvert })}
+              >
+                {p.voteOuvert ? "⏹ Fermer le vote à distance" : "🌐 Ouvrir le vote à distance"}
+              </button>
+            )}
             <button type="button" style={{ ...boutonDiscret, borderColor: "var(--copro)" }} onClick={() => setDetail(!detail)} aria-expanded={detail}>{detail ? "▲ Masquer" : "▼ Unité par unité"} ({votants.length})</button>
           </div>
           {detail && (
@@ -515,11 +571,17 @@ function PointSeance({ p, i, liste, api, base }) {
               {votants.length === 0 && <Vide>Personne n'est présent ou représenté avec le droit de vote : remplis d'abord le registre.</Vide>}
               {votants.map((e) => (
                 <div key={e.uniteId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid var(--border)", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 13, minWidth: 0 }}><strong>{e.libelle}</strong> <span style={{ color: "var(--text-muted)", fontSize: 12 }}>· {pc(e.voix)}{e.presence === "PROCURATION" ? ` · procuration${e.mandataire ? ` (${e.mandataire})` : ""}` : ""}</span></span>
-                  <Segmente
-                    label={`Vote — ${e.libelle}`} options={CHOIX_VOTE.map((c) => ({ ...c, court: c.code === "ABSTENTION" ? "Abst." : c.label, retirable: true }))} valeur={votes[e.uniteId]} couleurs={COULEURS_VOTE}
-                    onChange={(choix) => { const n = { ...votes }; if (choix) n[e.uniteId] = choix; else delete n[e.uniteId]; enregistrer(n); }}
-                  />
+                  <span style={{ fontSize: 13, minWidth: 0 }}><strong>{e.libelle}</strong> <span style={{ color: "var(--text-muted)", fontSize: 12 }}>· {pc(e.voix)}{e.presence === "PROCURATION" ? ` · procuration${e.mandataire ? ` (${e.mandataire})` : ""}` : ""}{e.presence === "DISTANCE" ? " · à distance" : ""}</span></span>
+                  {distance[e.uniteId] ? (
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: COULEURS_VOTE[distance[e.uniteId].choix] }}>
+                      🌐 {libelle(CHOIX_VOTE, distance[e.uniteId].choix)} <span style={{ fontWeight: 600, color: "var(--text-muted)" }}>— {distance[e.uniteId].nom}, {heureCourte(distance[e.uniteId].le)}</span>
+                    </span>
+                  ) : (
+                    <Segmente
+                      label={`Vote — ${e.libelle}`} options={CHOIX_VOTE.map((c) => ({ ...c, court: c.code === "ABSTENTION" ? "Abst." : c.label, retirable: true }))} valeur={votes[e.uniteId]} couleurs={COULEURS_VOTE}
+                      onChange={(choix) => { const n = { ...votes }; if (choix) n[e.uniteId] = choix; else delete n[e.uniteId]; enregistrer(n); }}
+                    />
+                  )}
                 </div>
               ))}
             </div>

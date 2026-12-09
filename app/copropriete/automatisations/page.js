@@ -3,16 +3,20 @@ import { lireReglagesCoproAuto, dernierResultatCoproAuto } from "@/lib/coproprie
 import { notificationsActives } from "@/lib/notifications";
 import { exigerAccesCopro } from "../acces";
 import AutomatisationsClient from "./AutomatisationsClient";
+import { lireReglagesInterac } from "@/lib/interac";
+import ReglagesInterac from "../../components/ReglagesInterac";
 
 // Copropriété → Automatisations (lib/coproprieteAuto.js) : cotisations du
 // mois, avis de retard, avis aux gestionnaires et la vérification du jour
 export default async function AutomatisationsCopro() {
   const session = await exigerAccesCopro();
-  const [reglages, dernier, notifications] = await Promise.all([lireReglagesCoproAuto(), dernierResultatCoproAuto(), notificationsActives()]);
+  const [reglages, dernier, notifications, interac] = await Promise.all([lireReglagesCoproAuto(), dernierResultatCoproAuto(), notificationsActives(), lireReglagesInterac("COPRO")]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AutomatisationsClient reglages={reglages} dernier={dernier} courriel={Boolean(process.env.RESEND_API_KEY)} notifications={notifications} />
+      <AutomatisationsClient reglages={reglages} dernier={dernier} courriel={Boolean(process.env.RESEND_API_KEY)} notifications={notifications}>
+        <div id="interac"><ReglagesInterac module="COPRO" reglages={interac} qui="copropriétaires" ou="Charges → Comptes à recevoir" /></div>
+      </AutomatisationsClient>
     </div>
   );
 }

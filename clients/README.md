@@ -324,7 +324,25 @@ on décide quand et à qui une modification s'applique.
   (Procès-verbaux des assemblées, visible au portail) — l'assemblée est
   alors « Tenue » et le retard de chacun figé au jour de l'assemblée
   (`presences[uniteId].compte`) ; prochaine assemblée et « À faire » au
-  tableau de bord (`assembleesOuvertes`),
+  tableau de bord (`assembleesOuvertes`) ; **participation et vote à
+  distance** (art. 1090 C.c.Q. ; case « Participation et vote à distance »
+  et lien de la visioconférence dans Renseignements,
+  `AssembleeCopro.voteDistance` et `lienVisio`) : l'avis de convocation
+  le dit et donne à chacun le lien de son portail ; le jour de l'assemblée,
+  onglet Assemblées du portail (`AssembleesPortail.js`,
+  `/api/portail-copro/<jeton>/assemblees`) — « ✋ Je participe à
+  distance » inscrit ses unités « Présent à distance » au registre
+  (`ParticipationDistanceCopro`, compte au quorum), puis Pour, Contre ou
+  Abstention point par point, seulement quand le gestionnaire ouvre le vote
+  du point (`PointAssembleeCopro.voteOuvert`), changeable jusqu'à la
+  fermeture (`VoteDistanceCopro`, un par point et par unité, IP notée) ;
+  pas pour une unité représentée par procuration, présente en salle ou
+  privée de vote (art. 1094) ; à la séance, panneau « À distance »
+  rafraîchi toutes les 8 s, votes à distance marqués 🌐 et lus avec ceux
+  de la salle (`presencesEffectives`, `votesEffectifs`, `etatDistance`,
+  `peutVoterADistance`, `lib/assembleesCalculs.js`, vérifiés par
+  `npm run test:copropriete`) ; le procès-verbal donne les présents à
+  distance et les votes exprimés à distance de chaque point,
   **dépenses du syndicat** (Charges → Dépenses, `DepensesCopro.js`,
   `DepenseCopro`, `/api/copropriete/depenses`) : assurances, électricité,
   déneigement, ménage, gestion… au poste (`POSTES_COPRO`) et au bâtiment
@@ -357,6 +375,24 @@ on décide quand et à qui une modification s'applique.
   seulement, rien de plus aux livres ; les deux fonds ont aussi leur jauge
   dans Dépenses ; soldes de départ, intérêts et une franchise dans la
   démonstration,
+  **carnet d'entretien de la Loi 16** (art. 1070.2 C.c.Q. ; Entretien →
+  📘 Carnet, `/copropriete/carnet`, `lib/carnetEntretien.js`, calculs
+  `lib/carnetCalculs.js` vérifiés par `npm run test:copropriete`, tables
+  `CarnetCopro` et `ComposanteCopro`) : un carnet par bâtiment — le
+  professionnel qui l'a préparé (ordre, n° de membre, firme), sa date et
+  le PDF du professionnel rangé dans Documents (« Carnet d'entretien ») ;
+  prochaine mise à jour 5 ans après, premier carnet au plus tard le 15 août
+  2028 (`echeanceCarnet`) ; composantes des parties communes (catégorie,
+  emplacement, état, installation, durée de vie, remplacement prévu, coût,
+  entretien requis, dernière inspection), 23 composantes courantes
+  proposées d'un coup ; plan des remplacements sur 10 ans
+  (`planRemplacements`) ; travaux faits — les bons terminés du bâtiment,
+  rattachés à leur composante (`TravailCopro.composanteId`) ; PDF du
+  registre (`carnetEntretienPdf`, `lib/pdfCopro.js`,
+  `/api/copropriete/carnet/pdf`) ; mise à jour en retard ou dans 180 jours,
+  composantes à remplacer ou en mauvais état dans « À faire » du tableau de
+  bord (`aFaireCarnet`) ; l'appli tient le registre, elle ne remplace pas
+  le professionnel,
   demandes de réparation et bons de travail (cochés au besoin « payé par le
   fonds de prévoyance » ; fournisseur choisi ou créé sur place — « ➕ Nouveau
   fournisseur… » du choix, nom, téléphone et courriel, aussi pour les
@@ -888,6 +924,25 @@ on décide quand et à qui une modification s'applique.
   portail client le signale aussi. Calculs vérifiés par `npm run test:pneus`.
   Jeux de démonstration (et un plan, s'il n'y en a pas) avec l'atelier de
   démonstration.
+  **Paiement par virement Interac** (Copropriété et Immobilier, inactif par
+  défaut, `lib/interac.js`, calculs `lib/interacCalculs.js` vérifiés par
+  `npm run test:copropriete`, table `DeclarationInterac`) : activé dans les
+  Automatisations du module (`ReglagesInterac.js`, réglages `copro_interac`
+  et `immo_interac` : courriel où envoyer les virements, bénéficiaire,
+  instructions) ; au portail du copropriétaire et à l'espace locataire, le
+  courriel à copier et « J'ai envoyé le virement » (montant, date,
+  référence, message ; `PayerInterac.js`,
+  `/api/portail-copro/<jeton>/interac`,
+  `/api/portail-locataire/<jeton>/interac` ; doublons et plus de 5 à
+  confirmer refusés) ; avis dans la cloche (type `PAIEMENT_INTERAC`) ; le
+  gestionnaire confirme quand l'argent est déposé, dans Charges → Comptes à
+  recevoir ou Loyers (`DeclarationsInterac.js`,
+  `/api/interac/declarations/<id>`) — montant et date reçus corrigeables —
+  et le paiement s'inscrit au compte (mode Virement / Interac), aux livres
+  si le module est relié à la comptabilité, avec le reçu par courriel
+  (et les automatisations « paiement inscrit » de l'Immobilier) ; ou « Pas
+  reçu » avec un motif, vu au portail. Sans frais par paiement : l'appli ne
+  lit pas les dépôts de la banque.
   **Paiement en ligne (Stripe)** (inactif par défaut, `lib/paiementEnLigne.js`,
   exige `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` — voir
   GUIDE-NOUVEAU-CLIENT.md) : le client paie le solde de sa facture par carte

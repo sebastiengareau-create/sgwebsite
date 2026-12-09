@@ -19,7 +19,7 @@ const note = { fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" };
 const boutonEnregistrer = { padding: "7px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700 };
 const s = (n) => (n > 1 ? "s" : "");
 
-export default function AutomatisationsClient({ reglages, dernier, courriel, notifications }) {
+export default function AutomatisationsClient({ reglages, dernier, courriel, notifications, children }) {
   const { appeler, enCours, erreur } = useApi();
   const [jours, setJours] = useState(String(reglages.joursRappel));
   const [delai, setDelai] = useState(String(reglages.delaiPaiement));
@@ -122,6 +122,7 @@ export default function AutomatisationsClient({ reglages, dernier, courriel, not
           <span style={{ ...note, margin: 0, flex: "1 1 220px" }}>Fait tout de suite la vérification du jour ; rien n'est fait deux fois (cotisations, avis déjà faits restent faits).</span>
         </div>
       </Panneau>
+      {children}
     </div>
   );
 }

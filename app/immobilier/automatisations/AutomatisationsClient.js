@@ -13,7 +13,7 @@ const dateHeure = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", t
 const liste = { fontSize: 13, margin: "0 0 0 18px", padding: 0, lineHeight: 1.65, color: "var(--text)" };
 const note = { fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" };
 
-export default function AutomatisationsClient({ regles, journal, attente, reglages, dernier, courriel, notifications, nbReguliers = null }) {
+export default function AutomatisationsClient({ regles, journal, attente, reglages, dernier, courriel, notifications, nbReguliers = null, children }) {
   const { appeler, enCours, erreur } = useApi();
   const [jours, setJours] = useState(String(reglages.joursRappel));
   const [resultat, setResultat] = useState(dernier);
@@ -112,6 +112,7 @@ export default function AutomatisationsClient({ regles, journal, attente, reglag
           <span style={{ ...note, margin: 0, flex: "1 1 220px" }}>Fait tout de suite la vérification du jour ; rien n'est fait deux fois (loyers, rappels et avis déjà faits restent faits).</span>
         </div>
       </Panneau>
+      {children}
     </div>
   );
 }

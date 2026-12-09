@@ -5,6 +5,8 @@ import { momentQuebec } from "@/lib/immobilierVisuel";
 import { SECTEURS } from "@/lib/marque";
 import { batimentsPourRue } from "@/lib/coproprieteVisuel";
 import { paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
+import { interacDuPortail, declarationsDuPortail } from "@/lib/interac";
+import { assembleesDuPortail } from "@/lib/assemblees";
 import { StylePortail } from "../../components/EnTetePortail";
 import PortailClient from "./PortailClient";
 
@@ -72,6 +74,10 @@ export default async function PortailCopro(props) {
   ]);
   // Paiement en ligne du solde (module Paiement en ligne et Stripe configuré)
   const enLigne = await paiementEnLigneActif();
+  // Assemblées où il est convoqué (participation et vote à distance)
+  const assemblees = await assembleesDuPortail(c.id);
+  // Virement Interac déclaré au portail (lib/interac.js)
+  const [interac, declarationsInterac] = await Promise.all([interacDuPortail("COPRO"), declarationsDuPortail({ coproprietaireId: c.id })]);
 
   // Son bâtiment pour l'en-tête illustré (ses unités y sont marquées d'un 📍) :
   // les bâtiments de ses unités, ou les unités sans bâtiment
@@ -94,7 +100,8 @@ export default async function PortailCopro(props) {
         coproprietaire={{ nom: c.nom }}
         entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
         visuel={momentQuebec()}
-        {...JSON.parse(JSON.stringify({ proprietes, documents, demandes, rue }))}
+        {...JSON.parse(JSON.stringify({ proprietes, documents, demandes, rue, assemblees, declarationsInterac }))}
+        interac={interac}
         plusieursBatiments={batiments > 1}
         paiementEnLigne={enLigne ? { modeTest: modeTestStripe() } : null}
         retourPaiement={["reussi", "annule"].includes(paiement) ? paiement : null}

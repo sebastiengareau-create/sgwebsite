@@ -11,6 +11,7 @@ import EnTetePortail from "@/app/components/EnTetePortail";
 import { RueIllustree } from "@/app/components/RueIllustree";
 import CaseSignature from "@/app/components/CaseSignature";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
+import PayerInterac from "@/app/components/PayerInterac";
 
 // Violet de la marque Immobilier
 const TEINTE_IMMO = { couleur: "var(--immo)", fond: "var(--immo-fond)" };
@@ -48,7 +49,9 @@ const jour = (n) => (n === 1 ? "1er" : String(n));
 // Moment précis (signature, demande) : la journée au Québec
 const jourQc = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [], immeubles = [], visuel, paiementEnLigne = null, retourPaiement = null }) {
+export default function PortailLocataireClient({ jeton, locataire, entreprise, baux, documents, reparations, aSigner = [], releves31 = [], immeubles = [], visuel, paiementEnLigne = null, retourPaiement = null, interac = null, declarationsInterac = [] }) {
+  const [declarations, setDeclarations] = useState(declarationsInterac);
+  const interacProps = interac ? { interac, declarations, setDeclarations } : null;
   // Après un paiement réussi, plus de bouton tant que Stripe n'a pas confirmé
   const enLigne = retourPaiement === "reussi" ? null : paiementEnLigne;
   const [onglet, setOnglet] = useState("LOGEMENT");
@@ -118,8 +121,8 @@ export default function PortailLocataireClient({ jeton, locataire, entreprise, b
         {onglet === "LOGEMENT" && (
           <>
             {actifs.length === 0 && <Bloc icone="maison" teinte={TEINTES.bleu} titre="Mon logement"><Vide>Aucun bail en cours à votre nom.</Vide></Bloc>}
-            {actifs.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} />)}
-            {anciens.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} ancien />)}
+            {actifs.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} interac={interacProps} />)}
+            {anciens.map((b) => <Bail key={b.id} bail={b} jeton={jeton} locataireId={locataire.id} enLigne={enLigne} interac={interacProps} ancien />)}
           </>
         )}
         {onglet === "DOCUMENTS" && <><Releves31 releves31={releves31} jeton={jeton} /><Documents documents={documents} jeton={jeton} aucunAutre={releves31.length > 0} /></>}
@@ -196,7 +199,7 @@ function ReponseAvis({ bail, jeton, nomLocataire }) {
   );
 }
 
-function Bail({ bail, jeton, ancien, enLigne }) {
+function Bail({ bail, jeton, ancien, enLigne, interac }) {
   const [tout, setTout] = useState(false);
   const solde = soldeBail(bail);
   const releve = releveBail(bail).reverse();
@@ -214,6 +217,12 @@ function Bail({ bail, jeton, ancien, enLigne }) {
       droite={<Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>}
     >
       {enLigne && solde >= 0.5 && <PayerEnLigne jeton={jeton} bail={bail} solde={solde} modeTest={enLigne.modeTest} />}
+      {interac && (solde > 0.005 || (!ancien && interac.declarations.some((d) => d.bailId === bail.id))) && (
+        <PayerInterac
+          interac={interac.interac} url={`/api/portail-locataire/${jeton}/interac`} cible={{ bailId: bail.id }} solde={solde}
+          declarations={interac.declarations.filter((d) => d.bailId === bail.id)} onDeclarations={interac.setDeclarations}
+        />
+      )}
       {!ancien && (
         <>
           <Ligne premiere label="Loyer" valeur={`${argent(bail.loyer)} par mois, payable le ${jour(bail.jourPaiement)}`} />
