@@ -15,6 +15,7 @@ export default async function FicheClientAbo(props) {
     where: { id },
     select: {
       id: true, numero: true, nom: true, courriel: true, telephone: true, adresse: true, ville: true, province: true, codePostal: true, creeLe: true,
+      installationAbo: { select: { adresseRailway: true, adresseRailway2: true, logiciel: true, baseDonnees: true } },
       abonnements: { orderBy: { creeLe: "asc" }, include: { lignes: { select: { quantite: true, prixUnitaire: true } }, ententes: { orderBy: { creeLe: "desc" }, take: 1, select: { statut: true } } } },
       facturesAbonnement: {
         orderBy: { dateEmission: "desc" },

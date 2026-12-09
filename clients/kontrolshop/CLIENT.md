@@ -43,6 +43,12 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
     Fournisseurs, Comptabilité, Paie, Employés, Documents, Paramètres),
     secrétaire (Abonnements, Documents).
 
+## Fiche de chaque client
+
+Abonnements → Clients → le client : section **Installation** — deux adresses
+Railway, le logiciel (déclinaison, service Railway) et la base de données
+(son nom, jamais le mot de passe).
+
 ## Taxes
 
 On commence **sans TPS ni TVQ** (petit fournisseur : sous 30 000 $ de ventes

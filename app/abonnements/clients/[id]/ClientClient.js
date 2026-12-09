@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import BandeauSection from "../../../components/BandeauSection";
 import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode, rentabilite, etatRentabilite, pourcent } from "@/lib/abonnementsCalculs";
 import { ListeDepenses, NouvelleDepense } from "../../depenses/composants";
-import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
+import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CHAMPS_INSTALLATION, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
 
 export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
+  const [modifierInstallation, setModifierInstallation] = useState(false);
+  const inst = c.installationAbo || {};
   const actifs = c.abonnements.filter((a) => a.statut === "ACTIF");
   const mensuel = actifs.reduce((t, a) => t + revenuMensuel(a), 0);
   const ouvertes = c.facturesAbonnement.filter((f) => f.statut === "IMPAYEE");
@@ -80,6 +82,16 @@ export default function ClientClient({ client: c, depenses, contexte, auto, aujo
         )}
       </Section>
 
+      <Section titre="Installation" sousTitre="Où roule son appli" droite={!modifierInstallation && <BoutonTexte onClick={() => setModifierInstallation(true)}>Modifier</BoutonTexte>}>
+        {modifierInstallation ? (
+          <Formulaire champs={CHAMPS_INSTALLATION} initial={inst} url={`/api/abonnements/clients/${c.id}/installation`} methode="PATCH" cadre={false} onFini={() => { setModifierInstallation(false); router.refresh(); }}>
+            <div style={{ textAlign: "center", marginTop: 8 }}><BoutonTexte onClick={() => setModifierInstallation(false)} couleur="var(--text-muted)">Annuler</BoutonTexte></div>
+          </Formulaire>
+        ) : (
+          <Details paires={CHAMPS_INSTALLATION.map((ch) => [ch.label, valeurInstallation(inst[ch.nom])])} />
+        )}
+      </Section>
+
       <Section titre="Abonnements">
         {c.abonnements.length === 0 ? <Vide>Aucun abonnement. « + Abonnement » pour lui en créer un.</Vide> : (
           <div style={{ display: "grid", gap: 8 }}>
@@ -122,4 +134,11 @@ export default function ClientClient({ client: c, depenses, contexte, auto, aujo
       {suppression.erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{suppression.erreur}</p>}
     </div>
   );
+}
+
+// Une adresse web s'ouvre d'un clic ; le reste s'affiche tel quel
+function valeurInstallation(v) {
+  if (!v) return "—";
+  if (/^https?:\/\//i.test(v)) return <a href={v} target="_blank" rel="noreferrer" style={{ ...lien, wordBreak: "break-all" }}>{v.replace(/^https?:\/\//i, "")}</a>;
+  return <span style={{ wordBreak: "break-word" }}>{v}</span>;
 }

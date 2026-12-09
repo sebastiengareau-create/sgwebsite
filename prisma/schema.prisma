@@ -115,6 +115,7 @@ model Client {
   credits                CreditClient[] // crédit client : trop-payés, remboursements… (lib/creditClient.js)
   abonnements            Abonnement[] // module Abonnements (lib/abonnements.js)
   facturesAbonnement     FactureAbonnement[]
+  installationAbo        InstallationClientAbo? // module Abonnements : où roule son installation
   partsDepenseAbonnement PartDepenseAbonnement[] // sa part des dépenses engagées pour lui (Abonnements → Dépenses)
   creeLe                 DateTime                @default(now())
 }
@@ -3635,4 +3636,16 @@ model DebitBancaire {
   regleLe         DateTime?
 
   @@unique([prelevementId, periode])
+}
+
+// Abonnements : où roule l'installation d'un client (fiche du client)
+model InstallationClientAbo {
+  id             String   @id @default(cuid())
+  clientId       String   @unique
+  client         Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  adresseRailway String? // https://…up.railway.app
+  adresseRailway2 String?
+  logiciel       String?
+  baseDonnees    String?
+  modifieLe      DateTime @updatedAt
 }

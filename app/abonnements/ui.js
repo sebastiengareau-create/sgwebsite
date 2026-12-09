@@ -169,4 +169,12 @@ export const CHAMPS_CLIENT = [
   ...champsAdresse(),
 ];
 
+// Où roule l'installation du client (fiche du client)
+export const CHAMPS_INSTALLATION = [
+  { nom: "adresseRailway", label: "Adresse Railway", placeholder: "https://….up.railway.app", pleineLargeur: true },
+  { nom: "adresseRailway2", label: "Adresse Railway 2", placeholder: "https://….up.railway.app", pleineLargeur: true },
+  { nom: "logiciel", label: "Logiciel", placeholder: "ex. kontrolshop Immobilier — service Railway", pleineLargeur: true },
+  { nom: "baseDonnees", label: "Base de données", placeholder: "ex. Postgres — nom de la base (sans mot de passe)", pleineLargeur: true },
+];
+
 export { Link };
