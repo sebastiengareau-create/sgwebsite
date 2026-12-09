@@ -151,6 +151,7 @@ export const LIENS_IMMO = [
   { href: "/immobilier/releve-31", label: "Relevé 31", icone: "calculatrice" },
   { href: "/immobilier/documents", label: "Documents", icone: "document" },
   { href: "/immobilier/memos", label: "Mémos", icone: "bulle" },
+  { href: "/immobilier/locateur", label: "Locateur", icone: "personne" },
   { href: "/immobilier/automatisations", label: "Automatisations", icone: "reglages" },
 ];
 
