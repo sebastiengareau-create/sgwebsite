@@ -112,6 +112,14 @@ Chaque client a son **propre projet Railway complet** :
    active le module dans Administrateur → Modules (refusé sans les deux clés)
    et règle le dépôt demandé dans Paramètres → Paiement en ligne. Voir
    `lib/paiementEnLigne.js`.
+   **Prélèvement bancaire** (Copropriété, Immobilier) : dans Stripe →
+   Paramètres → Moyens de paiement, active « Prélèvement automatique
+   canadien » (débit préautorisé, ACSS) ; ajoute au même webhook les
+   événements `setup_intent.succeeded`, `setup_intent.setup_failed`,
+   `payment_intent.succeeded` et `payment_intent.payment_failed` ; puis
+   active « Prélèvement bancaire » dans les Automatisations du module. Stripe
+   envoie lui-même la confirmation de l'accord de DPA et l'avis de chaque
+   débit. Voir `lib/prelevements.js`.
 11. Textos automatiques (facultatif, option payante — module « Textos
    automatiques (Twilio) ») : dans Twilio (twilio.com), crée un sous-compte
    pour ce client (Account → Subaccounts) : ses textos y sont comptés à part,

@@ -6,6 +6,7 @@ import { SECTEURS } from "@/lib/marque";
 import { batimentsPourRue } from "@/lib/coproprieteVisuel";
 import { paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
 import { interacDuPortail, declarationsDuPortail } from "@/lib/interac";
+import { prelevementOffert, prelevementsDuPortail } from "@/lib/prelevements";
 import { assembleesDuPortail } from "@/lib/assemblees";
 import { StylePortail } from "../../components/EnTetePortail";
 import PortailClient from "./PortailClient";
@@ -18,7 +19,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function PortailCopro(props) {
   const { jeton } = await props.params;
   // Retour de la page de paiement de Stripe : ?paiement=reussi | annule
-  const { paiement } = (await props.searchParams) || {};
+  const { paiement, prelevement: retourPrelevement } = (await props.searchParams) || {};
   const entreprise = await obtenirInfosEntreprise();
   const c = await coproprietaireParJeton(jeton);
   if (!c) {
@@ -78,6 +79,8 @@ export default async function PortailCopro(props) {
   const assemblees = await assembleesDuPortail(c.id);
   // Virement Interac déclaré au portail (lib/interac.js)
   const [interac, declarationsInterac] = await Promise.all([interacDuPortail("COPRO"), declarationsDuPortail({ coproprietaireId: c.id })]);
+  // Prélèvement bancaire préautorisé (lib/prelevements.js)
+  const [prelevementPossible, prelevements] = await Promise.all([prelevementOffert("COPRO"), prelevementsDuPortail({ coproprietaireId: c.id })]);
 
   // Son bâtiment pour l'en-tête illustré (ses unités y sont marquées d'un 📍) :
   // les bâtiments de ses unités, ou les unités sans bâtiment
@@ -100,11 +103,13 @@ export default async function PortailCopro(props) {
         coproprietaire={{ nom: c.nom }}
         entreprise={{ nom: entreprise.nomEntreprise, telephone: entreprise.telephone, courriel: entreprise.courriel }}
         visuel={momentQuebec()}
-        {...JSON.parse(JSON.stringify({ proprietes, documents, demandes, rue, assemblees, declarationsInterac }))}
+        {...JSON.parse(JSON.stringify({ proprietes, documents, demandes, rue, assemblees, declarationsInterac, prelevements }))}
+        prelevementPossible={prelevementPossible}
         interac={interac}
         plusieursBatiments={batiments > 1}
         paiementEnLigne={enLigne ? { modeTest: modeTestStripe() } : null}
         retourPaiement={["reussi", "annule"].includes(paiement) ? paiement : null}
+        retourPrelevement={retourPrelevement === "reussi" ? "reussi" : null}
       />
     </StylePortail>
   );

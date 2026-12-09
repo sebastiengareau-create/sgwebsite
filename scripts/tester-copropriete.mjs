@@ -28,6 +28,7 @@ const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatC
 const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat, presencesEffectives, votesEffectifs, etatDistance, peutVoterADistance } = await import("../lib/assembleesCalculs.js");
 const { echeanceCarnet, anneeRemplacement, etatRemplacement, planRemplacements, aFaireCarnet } = await import("../lib/carnetCalculs.js");
 const { validerReglagesInterac, validerDeclaration, doublonDeclaration } = await import("../lib/interacCalculs.js");
+const { montantAPrelever, prelevementDu, descriptionMandat, banqueLisible } = await import("../lib/prelevementCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -538,6 +539,26 @@ test("Virement Interac : réglages, déclaration au portail et doublons", () => 
   assert.ok(doublonDeclaration(ok.data, existantes), "même montant, deux jours d'écart");
   assert.equal(doublonDeclaration({ montant: 300, dateEnvoi: new Date("2026-12-08T12:00:00Z") }, existantes), null, "un refus peut être redéclaré");
   assert.equal(doublonDeclaration({ montant: 1250.5, dateEnvoi: new Date("2026-11-20T12:00:00Z") }, existantes), null, "le mois suivant");
+});
+
+test("Prélèvement bancaire : montant du mois, jour du débit, accord", () => {
+  // Les charges du mois, moins ce qui est payé d'avance — jamais un ancien retard
+  assert.equal(montantAPrelever([{ montant: 412.5 }, { montant: 25 }], 1500), 437.5, "retard de 1 062,50 $ laissé de côté");
+  assert.equal(montantAPrelever([{ montant: 412.5 }], 100), 100, "payé d'avance en partie");
+  assert.equal(montantAPrelever([{ montant: 412.5 }], -50), 0, "payé d'avance au complet");
+  assert.equal(montantAPrelever([{ montant: 412.5 }], 0.3), 0, "sous le minimum de Stripe");
+  assert.equal(montantAPrelever([], 800), 0);
+  // Le jour de l'échéance, ou dans les 5 jours suivants
+  assert.equal(prelevementDu("2026-12-01", "2026-11-30"), false);
+  assert.equal(prelevementDu("2026-12-01", "2026-12-01"), true);
+  assert.equal(prelevementDu("2026-12-01", "2026-12-06"), true);
+  assert.equal(prelevementDu("2026-12-01", "2026-12-07"), false);
+  assert.match(descriptionMandat("COPRO", "l'unité 101"), /charges communes.*l'unité 101/);
+  assert.match(descriptionMandat("IMMO", "Logement 3"), /loyer/);
+  assert.ok(descriptionMandat("COPRO", "x".repeat(200)).length < 500);
+  assert.equal(banqueLisible({ acss_debit: { bank_name: "Desjardins", last4: "6789" } }), "Desjardins · compte ···6789");
+  assert.equal(banqueLisible({ acss_debit: { institution_number: "815", last4: "6789" } }), "Institution 815 · compte ···6789");
+  assert.equal(banqueLisible(null), null);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

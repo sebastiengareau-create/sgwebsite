@@ -6,6 +6,7 @@ import { periodeCourante } from "@/lib/immobilierCalculs";
 import { exigerAccesImmo, simple } from "../acces";
 import LoyersClient from "./LoyersClient";
 import { declarationsGestion, lireReglagesInterac } from "@/lib/interac";
+import { prelevementsGestion, lireReglagesPrelevement } from "@/lib/prelevements";
 
 const LOGEMENT = { select: { id: true, numero: true, type: true, immeuble: { select: { id: true, nom: true } } } };
 const LOCATAIRES = { select: { id: true, nom: true, telephone: true, courriel: true } };
@@ -41,17 +42,19 @@ export default async function LoyersImmo(props) {
   ]);
   // Baux avec un montant en retard — échéance passée (même terminés)
   const idsDus = Object.entries(comptes).filter(([, c]) => c.enRetard > 0.005).map(([id]) => id);
-  const [dus, relances, interac, reglagesInterac] = await Promise.all([
+  const [dus, relances, interac, reglagesInterac, prelevements, reglagesPrelevement] = await Promise.all([
     prisma.bailImmo.findMany({ where: { id: { in: idsDus } }, select: { id: true, loyer: true, statut: true, modePaiement: true, chequesPostdates: true, logement: LOGEMENT, locataires: LOCATAIRES } }),
     // Rappels et mises en demeure depuis le début de chaque retard
     relancesDesBaux(comptes),
     // Virements Interac déclarés à l'espace locataire, à confirmer (lib/interac.js)
     declarationsGestion("IMMO"), lireReglagesInterac("IMMO"),
+    // Prélèvements bancaires (lib/prelevements.js)
+    prelevementsGestion("IMMO"), lireReglagesPrelevement("IMMO"),
   ]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LoyersClient courriel={Boolean(process.env.RESEND_API_KEY)} {...simple({ periode, courante, baux, charges, soldes: soldesDe(comptes), comptes, paiements, dus, relances, interac, onglet: params?.onglet || "MOIS" })} interacActif={reglagesInterac.actif} />
+      <LoyersClient courriel={Boolean(process.env.RESEND_API_KEY)} {...simple({ periode, courante, baux, charges, soldes: soldesDe(comptes), comptes, paiements, dus, relances, interac, prelevements, onglet: params?.onglet || "MOIS" })} interacActif={reglagesInterac.actif} prelevementActif={reglagesPrelevement.actif} />
     </div>
   );
 }

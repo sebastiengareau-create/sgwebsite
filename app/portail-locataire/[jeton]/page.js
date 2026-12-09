@@ -7,6 +7,7 @@ import { StylePortail } from "../../components/EnTetePortail";
 import { paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
 import PortailLocataireClient from "./PortailLocataireClient";
 import { interacDuPortail, declarationsDuPortail } from "@/lib/interac";
+import { prelevementOffert, prelevementsDuPortail } from "@/lib/prelevements";
 
 // Portail d'un locataire (module Immobilier) : page publique, protégée par
 // le lien secret qui lui est propre (Immobilier → sa fiche → Portail).
@@ -16,7 +17,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function PortailLocataire(props) {
   const { jeton } = await props.params;
   // Retour de la page de paiement de Stripe : ?paiement=reussi | annule
-  const { paiement } = (await props.searchParams) || {};
+  const { paiement, prelevement: retourPrelevement } = (await props.searchParams) || {};
   const entreprise = await obtenirInfosEntreprise();
   const l = await locataireParJeton(jeton);
   if (!l) {
@@ -98,7 +99,11 @@ export default async function PortailLocataire(props) {
         // Virement Interac déclaré à l'espace locataire (lib/interac.js)
         interac={await interacDuPortail("IMMO")}
         declarationsInterac={JSON.parse(JSON.stringify(await declarationsDuPortail({ locataireId: l.id })))}
+        // Prélèvement bancaire préautorisé (lib/prelevements.js)
+        prelevementPossible={await prelevementOffert("IMMO")}
+        prelevements={JSON.parse(JSON.stringify(await prelevementsDuPortail({ locataireId: l.id })))}
         retourPaiement={["reussi", "annule"].includes(paiement) ? paiement : null}
+        retourPrelevement={retourPrelevement === "reussi" ? "reussi" : null}
         {...JSON.parse(JSON.stringify({ baux, documents, reparations, aSigner, releves31, immeubles }))}
       />
     </StylePortail>

@@ -7,6 +7,7 @@
 // (montant, date, mode, référence, note, solde avant et après), et les
 // paiements reçus des 12 derniers mois, groupés par mois.
 import DeclarationsInterac from "@/app/components/DeclarationsInterac";
+import PrelevementsGestion from "@/app/components/PrelevementsGestion";
 import { useState } from "react";
 import Link from "next/link";
 import ChampArgent, { lireMontant } from "@/app/components/ChampArgent";
@@ -28,7 +29,7 @@ const FILTRES = [
 // Nom du ou des propriétaires, sinon l'unité
 const quiPaie = (u) => nomsProprietaires(u) || `l'unité ${u.numero}`;
 
-export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode, courriel = false, derniersAvis = {}, interac = null, interacActif = false }) {
+export default function ComptesARecevoir({ unites, comptes, paiements, duMois = {}, periode, courriel = false, derniersAvis = {}, interac = null, interacActif = false, prelevements = null, prelevementActif = false }) {
   const [filtre, setFiltre] = useState("DUS");
   // Avis de retard envoyés depuis l'ouverture de la page (un par unité)
   const [avisEnvoyes, setAvisEnvoyes] = useState({});
@@ -67,6 +68,7 @@ export default function ComptesARecevoir({ unites, comptes, paiements, duMois = 
   return (
     <>
       <DeclarationsInterac donnees={interac} actif={interacActif} lienReglages="/copropriete/automatisations#interac" />
+      <PrelevementsGestion donnees={prelevements} actif={prelevementActif} lienReglages="/copropriete/automatisations#prelevement" />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 14 }}>
         <Statistique valeur={argent(totalDu)} label={`À encaisser (${aRecevoir.length} unité${aRecevoir.length > 1 ? "s" : ""})`} teinte="var(--avertissement)" />
         <Statistique valeur={argent(totalRetard)} label={`En retard (${enRetard.length})`} note={graves ? `${graves} depuis plus de ${JOURS_RETARD_GRAVE} jours` : undefined} teinte={enRetard.length ? "var(--danger)" : "var(--success)"} />

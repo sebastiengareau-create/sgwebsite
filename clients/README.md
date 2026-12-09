@@ -943,6 +943,32 @@ on décide quand et à qui une modification s'applique.
   (et les automatisations « paiement inscrit » de l'Immobilier) ; ou « Pas
   reçu » avec un motif, vu au portail. Sans frais par paiement : l'appli ne
   lit pas les dépôts de la banque.
+  **Prélèvement bancaire préautorisé** (Copropriété et Immobilier, inactif
+  par défaut, `lib/prelevements.js`, calculs `lib/prelevementCalculs.js`
+  vérifiés par `npm run test:copropriete`, tables `PrelevementBancaire` et
+  `DebitBancaire` ; exige le module Paiement en ligne — Stripe, débit
+  préautorisé canadien `acss_debit` activé dans Stripe et les événements
+  `setup_intent.succeeded`, `setup_intent.setup_failed`,
+  `payment_intent.succeeded`, `payment_intent.payment_failed` ajoutés au
+  webhook, voir GUIDE-NOUVEAU-CLIENT.md) : activé dans les Automatisations du
+  module (`ReglagesPrelevement.js`, réglages `copro_prelevement` et
+  `immo_prelevement`) ; au portail du copropriétaire (par unité) et à
+  l'espace locataire (par bail en cours), « Adhérer » ouvre la page de
+  Stripe — compte de banque relié ou vérifié par microdépôts, accord de DPA
+  signé et confirmé par Stripe (`PrelevementPortail.js`,
+  `/api/portail-copro/<jeton>/prelevement`,
+  `/api/portail-locataire/<jeton>/prelevement`) ; une seule adhésion active
+  par unité ou par bail, annulable au portail par celui qui l'a signée ou par
+  le gestionnaire (`PrelevementsGestion.js`, Comptes à recevoir et Loyers,
+  `/api/prelevements/<id>`). Chaque mois, de l'échéance à 5 jours après
+  (`prelevementDu`), le planificateur débite les charges du mois moins ce qui
+  est déjà payé — jamais les arrérages (`montantAPrelever`) —, un seul débit
+  par mois (`DebitBancaire` réservé avant l'appel, clé d'idempotence) ;
+  Stripe confirme quelques jours ouvrables plus tard et le paiement
+  s'inscrit tout seul (mode Prélèvement préautorisé, référence Stripe, reçu,
+  frais de Stripe en dépense, livres si le module est relié) ; un débit
+  refusé reste dû et avise la cloche. Un bail en prélèvement n'est pas
+  inscrit payé par « Paiements réguliers inscrits tout seuls ».
   **Paiement en ligne (Stripe)** (inactif par défaut, `lib/paiementEnLigne.js`,
   exige `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` — voir
   GUIDE-NOUVEAU-CLIENT.md) : le client paie le solde de sa facture par carte

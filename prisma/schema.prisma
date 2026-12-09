@@ -3583,3 +3583,56 @@ model DeclarationInterac {
   @@index([uniteId])
   @@index([bailId])
 }
+
+// Prélèvement bancaire préautorisé (DPA, Stripe « acss_debit ») d'une unité
+// de copropriété ou d'un bail de l'Immobilier (lib/prelevements.js) : le
+// copropriétaire ou le locataire signe l'accord de DPA en ligne sur la page
+// de Stripe depuis son portail ; chaque mois, le jour de l'échéance, les
+// charges du mois sont prélevées dans son compte de banque.
+model PrelevementBancaire {
+  id               String          @id @default(cuid())
+  module           String // "COPRO" | "IMMO"
+  uniteId          String?
+  coproprietaireId String?
+  bailId           String?
+  locataireId      String?
+  nom              String // titulaire qui a signé l'accord
+  courriel         String?
+  statut           String          @default("OUVERT") // "OUVERT" (page de Stripe ouverte) | "VERIFICATION" (microdépôts) | "ACTIF" | "ANNULE" | "ECHEC" | "EXPIRE"
+  sessionId        String          @unique // session Stripe Checkout (mode « setup »)
+  customerId       String?
+  setupIntentId    String?
+  paymentMethodId  String?
+  mandatId         String?
+  banque           String? // « Institution 815 · compte ···1234 »
+  activeLe         DateTime?
+  annuleLe         DateTime?
+  annulePar        String?
+  erreur           String?
+  creeLe           DateTime        @default(now())
+  debits           DebitBancaire[]
+
+  @@index([module, statut])
+  @@index([uniteId])
+  @@index([bailId])
+  @@index([setupIntentId])
+}
+
+// Un prélèvement du mois (PaymentIntent de Stripe) : en cours quelques jours
+// ouvrables, puis réussi (le paiement s'inscrit au compte) ou échoué
+model DebitBancaire {
+  id              String              @id @default(cuid())
+  prelevementId   String
+  prelevement     PrelevementBancaire @relation(fields: [prelevementId], references: [id], onDelete: Cascade)
+  periode         String // « 2026-12 »
+  montant         Float
+  paymentIntentId String?             @unique
+  statut          String              @default("EN_COURS") // "EN_COURS" | "REUSSI" | "ECHOUE"
+  paiementId      String? // PaiementCopro ou PaiementImmo inscrit
+  frais           Float?
+  erreur          String?
+  creeLe          DateTime            @default(now())
+  regleLe         DateTime?
+
+  @@unique([prelevementId, periode])
+}

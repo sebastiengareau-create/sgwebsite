@@ -3,7 +3,10 @@ import { signatureStripeValide, traiterAvisStripe } from "@/lib/paiementEnLigne"
 
 // Avis de Stripe (à déclarer dans Stripe → Développeurs → Webhooks, adresse
 // <APP_URL>/api/stripe/webhook, événements checkout.session.completed,
-// checkout.session.async_payment_succeeded et checkout.session.expired).
+// checkout.session.async_payment_succeeded et checkout.session.expired ; pour
+// le prélèvement bancaire de la Copropriété et de l'Immobilier, aussi
+// setup_intent.succeeded, setup_intent.setup_failed, payment_intent.succeeded
+// et payment_intent.payment_failed — lib/prelevements.js).
 // Signé avec STRIPE_WEBHOOK_SECRET : un avis non signé est refusé. Une
 // erreur passagère renvoie 500 : Stripe réessaiera.
 export async function POST(request) {

@@ -13,6 +13,7 @@ import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, sty
 import { joursAvant } from "@/lib/assembleesCalculs";
 import AssembleesPortail from "./AssembleesPortail";
 import PayerInterac from "@/app/components/PayerInterac";
+import PrelevementPortail from "@/app/components/PrelevementPortail";
 
 // Panneau titré avec icône (le portail a ses propres panneaux : les
 // composants du module Copropriété, eux, servent aussi aux pages de l'équipe)
@@ -45,7 +46,7 @@ const ONGLETS = [
   { code: "DEMANDES", label: "Demandes" },
 ];
 
-export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], assemblees = [], visuel, paiementEnLigne = null, retourPaiement = null, interac = null, declarationsInterac = [] }) {
+export default function PortailClient({ jeton, coproprietaire, entreprise, proprietes, documents, demandes, rue = [], assemblees = [], visuel, paiementEnLigne = null, retourPaiement = null, interac = null, declarationsInterac = [], prelevementPossible = false, prelevements = [], retourPrelevement = null }) {
   const [declarations, setDeclarations] = useState(declarationsInterac);
   const interacProps = interac ? { interac, declarations, setDeclarations } : null;
   // Le jour d'une assemblée à distance, le portail s'ouvre sur les assemblées
@@ -94,7 +95,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
         </div>
 
         <Onglets options={onglets} valeur={onglet} onChange={setOnglet} />
-        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} paiementEnLigne={retourPaiement === "reussi" ? null : paiementEnLigne} interac={interacProps} />}
+        {onglet === "ACCUEIL" && <Accueil proprietes={proprietes} avis={avis} jeton={jeton} demandes={demandes} allerA={setOnglet} paiementEnLigne={retourPaiement === "reussi" ? null : paiementEnLigne} interac={interacProps} prelevement={{ possible: prelevementPossible, liste: prelevements, retour: retourPrelevement }} />}
         {onglet === "DOCUMENTS" && <Documents documents={documents} jeton={jeton} />}
         {onglet === "DEMANDES" && <Demandes demandes={demandes} proprietes={proprietes} jeton={jeton} />}
         {onglet === "ASSEMBLEES" && <AssembleesPortail jeton={jeton} assemblees={assemblees} />}
@@ -105,7 +106,7 @@ export default function PortailClient({ jeton, coproprietaire, entreprise, propr
   );
 }
 
-function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne, interac }) {
+function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne, interac, prelevement }) {
   const ouvertes = demandes.filter((d) => trouver(STATUTS_DEMANDE, d.statut)?.ouverte);
   return (
     <>
@@ -115,7 +116,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne, i
         </Bloc>
       )}
       {proprietes.length === 0 && <Bloc icone="immeuble" teinte={TEINTES.bleu} titre="Mes unités"><Vide>Aucune unité n'est inscrite à votre nom en ce moment.</Vide></Bloc>}
-      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} paiementEnLigne={paiementEnLigne} interac={interac} />)}
+      {proprietes.map((p) => <Unite key={p.id} p={p} jeton={jeton} paiementEnLigne={paiementEnLigne} interac={interac} prelevement={prelevement} />)}
       {ouvertes.length > 0 && (
         <Bloc
           icone="outils" teinte={TEINTES.ambre} titre="Demandes en cours"
@@ -133,7 +134,7 @@ function Accueil({ proprietes, avis, jeton, demandes, allerA, paiementEnLigne, i
   );
 }
 
-function Unite({ p, jeton, paiementEnLigne, interac }) {
+function Unite({ p, jeton, paiementEnLigne, interac, prelevement }) {
   const [tout, setTout] = useState(false);
   const u = p.unite;
   const solde = soldeUnite(u);
@@ -149,6 +150,11 @@ function Unite({ p, jeton, paiementEnLigne, interac }) {
       droite={<Pastille couleur={etat.couleur} fond={etat.fond}>{etat.texte}</Pastille>}
     >
       {paiementEnLigne && solde >= 0.5 && <PayerEnLigne jeton={jeton} unite={u} solde={solde} modeTest={paiementEnLigne.modeTest} />}
+      {(() => {
+        // Prélèvement bancaire de cette unité (un seul par unité, quel que soit le propriétaire)
+        const mien = prelevement?.liste.find((x) => x.uniteId === u.id) || null;
+        return (prelevement?.possible || mien) && <PrelevementPortail url={`/api/portail-copro/${jeton}/prelevement`} cible={{ uniteId: u.id }} prelevement={mien} retour={prelevement.retour} />;
+      })()}
       {interac && (solde > 0.005 || interac.declarations.some((d) => d.uniteId === u.id)) && (
         <PayerInterac
           interac={interac.interac} url={`/api/portail-copro/${jeton}/interac`} cible={{ uniteId: u.id }} solde={solde}
