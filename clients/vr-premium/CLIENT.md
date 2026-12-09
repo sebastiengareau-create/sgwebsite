@@ -64,6 +64,12 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   prendre le moins d'espace possible. Gardées en haut du bon, repliées et
   cliquables sur demande ; jamais imprimées. Facultatives. Chaque photo se
   prend avec la caméra ou se choisit dans la photothèque ou les fichiers.
+- `arretChronoNiveau4: true` — sur la **fiche d'un bon**, le **niveau 4**
+  (et le développeur) peut arrêter le chrono en cours d'un employé sur une
+  tâche : « ⏹ Arrêter » à côté de son chrono, sous « Temps sur cette
+  tâche », avec confirmation. La fin est l'heure du clic, comme si
+  l'employé l'avait arrêté à l'horodateur ; le temps se corrige ensuite au
+  besoin (✏️). Pas sur un bon facturé (`/api/entrees-temps/<id>/arreter`).
 - `photoPiece: true` — sur la **fiche d'une pièce d'inventaire** (onglet
   Résumé), une **photo de référence** facultative, une seule par pièce, pour
   les pièces où c'est utile : « 📷 Prendre une photo » (caméra, photothèque
