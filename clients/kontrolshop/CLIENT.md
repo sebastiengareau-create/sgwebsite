@@ -45,8 +45,8 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
 
 ## Fiche de chaque client
 
-Abonnements → Clients → le client : section **Installation** — deux adresses
-Railway, le logiciel (déclinaison, service Railway) et la base de données
+Abonnements → Clients → le client : section **Installation** — le projet Railway
+(nom ou lien), deux adresses Railway, le logiciel (déclinaison, service Railway) et la base de données
 (son nom, jamais le mot de passe).
 
 ## Taxes

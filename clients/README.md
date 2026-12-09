@@ -1055,7 +1055,7 @@ on décide quand et à qui une modification s'applique.
   mois, payés d'avance » ; mensuel seulement, fixé à la première facture) et
   mentionnés dans l'entente (`{avance}`, `texteAvance`, ajouté avant
   l'article 5 d'un texte type modifié qui ne l'a pas) ; actif, suspendu ou
-  terminé) ; **installation du client** sur sa fiche (section « Installation », `InstallationClientAbo`, `enregistrerInstallation`, `/api/abonnements/clients/<id>/installation`) — deux adresses Railway (un clic les ouvre), le logiciel et la base de données, sans mot de passe (une adresse de base qui en contient un est refusée) ; **client supprimable** depuis sa fiche (`supprimerClientAbo`,
+  terminé) ; **installation du client** sur sa fiche (section « Installation », `InstallationClientAbo`, `enregistrerInstallation`, `/api/abonnements/clients/<id>/installation`) — le projet Railway (nom ou lien), deux adresses Railway (un clic les ouvre), le logiciel et la base de données, sans mot de passe (une adresse de base qui en contient un est refusée) ; **client supprimable** depuis sa fiche (`supprimerClientAbo`,
   `DELETE /api/abonnements/clients/<id>`) avec ses abonnements, ententes,
   factures et paiements — retirés des livres —, sa part des dépenses
   passant aux frais généraux ; ce qui part est dit avant de confirmer, et

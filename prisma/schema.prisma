@@ -3643,6 +3643,7 @@ model InstallationClientAbo {
   id             String   @id @default(cuid())
   clientId       String   @unique
   client         Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  projetRailway  String? // nom ou lien du projet Railway
   adresseRailway String? // https://…up.railway.app
   adresseRailway2 String?
   logiciel       String?

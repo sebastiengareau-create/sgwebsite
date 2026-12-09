@@ -171,6 +171,7 @@ export const CHAMPS_CLIENT = [
 
 // Où roule l'installation du client (fiche du client)
 export const CHAMPS_INSTALLATION = [
+  { nom: "projetRailway", label: "Projet Railway", placeholder: "Nom du projet, ou son lien https://railway.com/project/…", pleineLargeur: true },
   { nom: "adresseRailway", label: "Adresse Railway", placeholder: "https://….up.railway.app", pleineLargeur: true },
   { nom: "adresseRailway2", label: "Adresse Railway 2", placeholder: "https://….up.railway.app", pleineLargeur: true },
   { nom: "logiciel", label: "Logiciel", placeholder: "ex. kontrolshop Immobilier — service Railway", pleineLargeur: true },
