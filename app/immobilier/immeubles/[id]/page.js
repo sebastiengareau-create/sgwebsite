@@ -13,7 +13,7 @@ export default async function FicheImmeuble(props) {
   const { id } = await props.params;
   const session = await exigerAccesImmo();
   const annee = Number(periodeCourante().slice(0, 4));
-  const [immeuble, comptes, donnees, locataires, vueRue] = await Promise.all([
+  const [immeuble, comptes, donnees, locataires, vueRue, fournisseurs] = await Promise.all([
     prisma.immeubleImmo.findUnique({
       where: { id },
       include: {
@@ -31,6 +31,8 @@ export default async function FicheImmeuble(props) {
     donneesRendement(annee),
     prisma.locataireImmo.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
     vueRueDisponible(),
+    // « Payé à » d'une dépense se choisit parmi les fournisseurs
+    prisma.fournisseur.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
   ]);
   if (!immeuble) notFound();
   const [memos, rappelsFen, memosLogements] = await Promise.all([donneesFil("IMMO", { type: "IMMEUBLE", id }, session), rappelsFenetres("IMMO", session), memosParFiche("IMMO", session, immeuble.logements.map((l) => l.id))]);
@@ -38,7 +40,7 @@ export default async function FicheImmeuble(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, visuel: momentQuebec(), memos, rappelsFen, memosLogements })} />
+      <ImmeubleClient {...simple({ immeuble, soldes: soldesDe(comptes), comptes, donnees, annee, locataires, vueRue, fournisseurs, visuel: momentQuebec(), memos, rappelsFen, memosLogements })} />
     </div>
   );
 }
