@@ -24,7 +24,7 @@ import {
   champsLogement, champsDepense, FormulaireReparation, FormulaireDocument, ListeDocuments, ListeReparations, PastilleEtat, Solde, lien, LigneMouvement,
 } from "../../ui";
 
-export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {}, memosLogements = {} }) {
+export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, fournisseurs, visuel, memos, rappelsFen = {}, memosLogements = {} }) {
   const type = trouver(TYPES_IMMEUBLE, immeuble.type);
   const { lignes } = rendement({ immeubles: [immeuble], ...donnees });
   const r = lignes[0];
@@ -48,8 +48,8 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
       <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} rappelsFen={rappelsFen} memosLogements={memosLogements} />
       {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
-      <Depenses immeuble={immeuble} />
-      <Reparations immeuble={immeuble} locataires={locataires} />
+      <Depenses immeuble={immeuble} fournisseurs={fournisseurs} />
+      <Reparations immeuble={immeuble} locataires={locataires} fournisseurs={fournisseurs} />
       <Entretien immeuble={immeuble} />
       <Documents immeuble={immeuble} />
     </div>
@@ -182,9 +182,9 @@ function Rendement({ r, annee }) {
   );
 }
 
-function Depenses({ immeuble }) {
+function Depenses({ immeuble, fournisseurs }) {
   const [ajout, setAjout] = useState(false);
-  const champs = champsDepense();
+  const champs = champsDepense(null, { fournisseurs });
   return (
     <Section titre="Dernières dépenses" droite={<span style={{ display: "flex", gap: 12 }}><Link href={`/immobilier/depenses?immeuble=${immeuble.id}`} style={{ fontSize: 12, ...lien }}>Tout voir</Link><BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Dépense"}</BoutonTexte></span>}>
       {ajout && <Formulaire champs={champs} initial={{ date: aujourdhui() }} extra={{ immeubleId: immeuble.id }} url="/api/immobilier/depenses" bouton="Ajouter la dépense" onFini={() => setAjout(false)} />}
@@ -218,13 +218,13 @@ function Entretien({ immeuble }) {
   );
 }
 
-function Reparations({ immeuble, locataires }) {
+function Reparations({ immeuble, locataires, fournisseurs }) {
   const [ajout, setAjout] = useState(false);
   const ouvertes = immeuble.reparations.filter((r) => STATUTS_REPARATION_OUVERTS.includes(r.statut));
   const fermees = immeuble.reparations.filter((r) => !STATUTS_REPARATION_OUVERTS.includes(r.statut));
   return (
     <Section titre="Réparations" droite={<BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Réparation"}</BoutonTexte>}>
-      {ajout && <FormulaireReparation immeubles={[immeuble]} locataires={locataires} fixe={{ immeubleId: immeuble.id }} />}
+      {ajout && <FormulaireReparation immeubles={[immeuble]} locataires={locataires} fournisseurs={fournisseurs} fixe={{ immeubleId: immeuble.id }} />}
       <ListeReparations reparations={ouvertes} vide="Aucune réparation ouverte." lieu="logement" />
       {fermees.length > 0 && (
         <details style={{ marginTop: 8 }}>

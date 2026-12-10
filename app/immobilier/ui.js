@@ -311,12 +311,14 @@ export const champsCharge = [
   { nom: "description", label: "Description", pleineLargeur: true },
 ];
 
-// fournisseurs [{ id, nom }] : Immobilier relié à la comptabilité — la
-// dépense va aux comptes à payer, chez ce fournisseur ; creation : offre
-// aussi « Déjà payée »
-const champFournisseur = (fournisseurs, aide) => ({ nom: "fournisseurId", label: `Fournisseur (comptes à payer)`, type: "fournisseur", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
+// fournisseurs [{ id, nom }] : la liste des Fournisseurs. Dépense : « Payé à »
+// se choisit parmi eux ou se crée sur place (« ➕ Nouveau fournisseur… »),
+// sinon s'écrit en texte libre (« autre ») ; de même pour l'entrepreneur
+// d'une réparation. compta : relié — la dépense va aux
+// comptes à payer, chez ce fournisseur ; creation : offre aussi « Déjà payée »
+const champFournisseur = (fournisseurs, aide, label = "Fournisseur (comptes à payer)") => ({ nom: "fournisseurId", label, type: "fournisseur", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
 
-export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
+export const champsDepense = (immeubles, { fournisseurs, compta, creation } = {}) => [
   ...(immeubles ? [{ nom: "immeubleId", label: "Immeuble", type: "choix", options: immeubles.map((i) => ({ code: i.id, label: i.nom })) }] : []),
   { nom: "date", label: "Date", type: "date" },
   { nom: "categorie", label: "Catégorie", type: "choix", options: CATEGORIES_DEPENSE, defaut: "ENTRETIEN" },
@@ -325,11 +327,16 @@ export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
   // intérêts n'en ont pas) — lib/taxesTravaux.js
   { nom: "tps", label: "dont TPS (facultatif)", type: "argent" },
   { nom: "tvq", label: "dont TVQ (facultatif)", type: "argent" },
-  ...(fournisseurs ? [champFournisseur(fournisseurs, "— selon « Payé à » —")] : []),
-  { nom: "payeA", label: fournisseurs ? "Payé à (nouveau fournisseur)" : "Payé à" },
+  ...(fournisseurs ? [champFournisseur(fournisseurs, "— autre (à écrire) —", "Payé à (fournisseur)")] : []),
+  {
+    nom: "payeA",
+    label: fournisseurs ? "Payé à (autre, sans fiche)" : "Payé à",
+    placeholder: compta ? "Une fiche de fournisseur à ce nom sera créée aux livres" : "Ville, Hydro-Québec, banque…",
+    ...(fournisseurs ? { visibleSi: (v) => !v.fournisseurId } : {}),
+  },
   { nom: "reference", label: "Référence (facture, chèque…)" },
   { nom: "description", label: "Description", pleineLargeur: true },
-  ...(fournisseurs && creation ? [{ nom: "payee", label: "Déjà payée : la facture est inscrite payée aux comptes à payer (sinon, elle attend d'y être payée)", type: "case" }] : []),
+  ...(compta && creation ? [{ nom: "payee", label: "Déjà payée : la facture est inscrite payée aux comptes à payer (sinon, elle attend d'y être payée)", type: "case" }] : []),
 ];
 
 // Réparation : immeubles [{ id, nom, logements: [{ id, numero, type }] }],
@@ -344,8 +351,8 @@ export function champsReparation({ immeubles, locataires, immeubleId, fixe = {},
     { nom: "statut", label: "État", type: "choix", options: STATUTS_REPARATION, defaut: "NOUVELLE" },
     { nom: "categorie", label: "Catégorie", type: "choix", vide: "—", options: CATEGORIES_REPARATION },
     ...(locataires ? [{ nom: "locataireId", label: "Signalée par le locataire", type: "choix", vide: "—", options: locataires.map((l) => ({ code: l.id, label: l.nom })) }] : []),
-    ...(fournisseurs ? [champFournisseur(fournisseurs, "— selon « Entrepreneur » —")] : []),
-    { nom: "entrepreneur", label: fournisseurs ? "Entrepreneur (nouveau fournisseur)" : "Entrepreneur" },
+    ...(fournisseurs ? [champFournisseur(fournisseurs, "— autre (à écrire) —", "Entrepreneur (fournisseur)")] : []),
+    { nom: "entrepreneur", label: fournisseurs ? "Entrepreneur (autre, sans fiche)" : "Entrepreneur", ...(fournisseurs ? { visibleSi: (v) => !v.fournisseurId } : {}) },
     { nom: "telephoneEntrepreneur", label: "Téléphone de l'entrepreneur", typeHtml: "tel" },
     { nom: "datePrevue", label: "Date prévue", type: "date" },
     { nom: "dateFin", label: "Terminée le", type: "date" },
@@ -362,10 +369,10 @@ export function champsReparation({ immeubles, locataires, immeubleId, fixe = {},
 
 // Formulaire de réparation : la liste des logements suit l'immeuble choisi.
 // fixe : { immeubleId, logementId, locataireId } imposés par la fiche d'où on part
-export function FormulaireReparation({ immeubles, locataires, fixe = {}, onFini }) {
+export function FormulaireReparation({ immeubles, locataires, fixe = {}, fournisseurs, onFini }) {
   const router = useRouter();
-  const [valeurs, setValeurs] = useState(() => ({ ...valeursDe(null, champsReparation({ immeubles, locataires, immeubleId: fixe.immeubleId, fixe })), ...fixe }));
-  const champs = champsReparation({ immeubles, locataires, immeubleId: valeurs.immeubleId, fixe });
+  const [valeurs, setValeurs] = useState(() => ({ ...valeursDe(null, champsReparation({ immeubles, locataires, immeubleId: fixe.immeubleId, fixe, fournisseurs })), ...fixe }));
+  const champs = champsReparation({ immeubles, locataires, immeubleId: valeurs.immeubleId, fixe, fournisseurs });
   const { appeler, enCours, erreur } = useApi();
   const maj = (nom, x) => setValeurs((o) => ({ ...o, [nom]: x, ...(nom === "immeubleId" ? { logementId: "" } : {}) }));
   async function envoyer() {

@@ -160,7 +160,10 @@ export function TitreGroupe({ children, premier = false, droite }) {
   );
 }
 
-export function ChampsFormulaire({ champs, valeurs, maj }) {
+export function ChampsFormulaire({ champs: tous, valeurs, maj }) {
+  // visibleSi(valeurs) : champ montré seulement selon les autres (ex. « Payé
+  // à » en texte libre quand aucun fournisseur n'est choisi)
+  const champs = tous.filter((c) => !c.visibleSi || c.visibleSi(valeurs));
   if (champs.some((c) => c.groupe)) {
     const groupes = [];
     for (const c of champs) {

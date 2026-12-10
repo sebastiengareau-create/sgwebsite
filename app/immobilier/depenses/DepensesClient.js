@@ -10,13 +10,13 @@ import { NavImmo, Section, Formulaire, Vide, BoutonTexte, BoutonSupprimer, valeu
 
 const STATUT_FACTURE = { IMPAYEE: { texte: "À payer", couleur: "var(--danger)" }, PAYEE: { texte: "Payée", couleur: "var(--success)" } };
 
-export default function DepensesClient({ immeubles, depenses, donnees, annee, courante, immeubleInit, fournisseurs, statuts = {}, statutsReparations = {} }) {
+export default function DepensesClient({ immeubles, depenses, donnees, annee, courante, immeubleInit, fournisseurs, compta, statuts = {}, statutsReparations = {} }) {
   const router = useRouter();
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   const [immeuble, setImmeuble] = useState(immeubleInit);
-  const champs = champsDepense(immeubles, { fournisseurs });
-  const champsCreation = champsDepense(immeubles, { fournisseurs, creation: true });
+  const champs = champsDepense(immeubles, { fournisseurs, compta });
+  const champsCreation = champsDepense(immeubles, { fournisseurs, compta, creation: true });
   const nomImmeuble = Object.fromEntries(immeubles.map((i) => [i.id, i.nom]));
   const filtrees = depenses.filter((d) => !immeuble || d.immeubleId === immeuble);
   const { lignes, total } = rendement({ immeubles: immeubles.filter((i) => !immeuble || i.id === immeuble), ...donnees });
@@ -63,7 +63,7 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Nouvelle dépense"}</BoutonPlein>
         <Link href={`/immobilier/depenses/impot?annee=${annee}`} style={{ fontSize: 13.5, fontWeight: 700, ...lien }}>🧾 Revenus de location pour l'impôt (T776, TP-128)</Link>
-        {fournisseurs && <Link href="/immobilier/comptabilite" style={{ fontSize: 13.5, fontWeight: 700, ...lien }}>📚 Relié à la comptabilité</Link>}
+        {compta && <Link href="/immobilier/comptabilite" style={{ fontSize: 13.5, fontWeight: 700, ...lien }}>📚 Relié à la comptabilité</Link>}
         <select value={annee} onChange={(e) => router.push(`/immobilier/depenses?annee=${e.target.value}${immeuble ? `&immeuble=${immeuble}` : ""}`)} style={{ ...champStyle, width: "auto", marginBottom: 0 }}>
           {Array.from({ length: 6 }, (_, i) => courante - i).map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
@@ -90,7 +90,7 @@ export default function DepensesClient({ immeubles, depenses, donnees, annee, co
             <TableauRendement lignes={lignes} />
           </div>
         )}
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>{fournisseurs ? "Aperçu de gestion ; les loyers, paiements, dépenses et réparations vont aussi aux livres" : "Aperçu de gestion, sans lien avec la comptabilité"} : le remboursement du capital de l'hypothèque n'est pas une dépense ; seuls les intérêts le sont.</p>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>{compta ? "Aperçu de gestion ; les loyers, paiements, dépenses et réparations vont aussi aux livres" : "Aperçu de gestion, sans lien avec la comptabilité"} : le remboursement du capital de l'hypothèque n'est pas une dépense ; seuls les intérêts le sont.</p>
       </Section>
 
       <Section titre="Par catégorie">

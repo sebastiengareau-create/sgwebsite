@@ -10,7 +10,7 @@ import { NavImmo, Onglets, Recherche, CarteListe, Vide, PastilleCode, Formulaire
 const ONGLETS = [{ code: "OUVERTES", label: "À faire" }, { code: "TERMINEES", label: "Terminées" }, { code: "TOUTES", label: "Toutes" }];
 const rangPriorite = (p) => trouver(PRIORITES, p)?.rang ?? 9;
 
-export default function ReparationsClient({ reparations, immeubles, locataires }) {
+export default function ReparationsClient({ reparations, immeubles, locataires, fournisseurs }) {
   const [formulaire, setFormulaire] = useState(false);
   const [onglet, setOnglet] = useState("OUVERTES");
   const [immeuble, setImmeuble] = useState("");
@@ -38,7 +38,7 @@ export default function ReparationsClient({ reparations, immeubles, locataires }
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
         <BoutonPlein icone={formulaire ? null : "plus"} onClick={() => setFormulaire((v) => !v)}>{formulaire ? "Annuler" : "Nouvelle réparation"}</BoutonPlein>
       </div>
-      {formulaire && (immeubles.length === 0 ? <Vide>Ajoute d'abord un immeuble.</Vide> : <FormulaireReparation immeubles={immeubles} locataires={locataires} />)}
+      {formulaire && (immeubles.length === 0 ? <Vide>Ajoute d'abord un immeuble.</Vide> : <FormulaireReparation immeubles={immeubles} locataires={locataires} fournisseurs={fournisseurs} />)}
       <Onglets options={ONGLETS.map((o) => ({ ...o, nombre: o.code === "OUVERTES" ? ouvertes.length : o.code === "TERMINEES" ? reparations.length - ouvertes.length : reparations.length }))} valeur={onglet} onChange={setOnglet} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {immeubles.length > 1 && (

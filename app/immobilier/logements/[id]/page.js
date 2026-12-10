@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
-import { comptesDesBaux, soldesDe } from "@/lib/immobilier";
+import { comptesDesBaux, soldesDe, fournisseursAChoisir } from "@/lib/immobilier";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { donneesFil } from "@/lib/memos";
 import { facadeImmeubles } from "@/lib/immobilierFacade";
@@ -11,7 +11,7 @@ import LogementClient from "./LogementClient";
 export default async function FicheLogement(props) {
   const { id } = await props.params;
   const session = await exigerAccesImmo();
-  const [logement, locataires, comptes] = await Promise.all([
+  const [logement, locataires, comptes, fournisseurs] = await Promise.all([
     prisma.logementImmo.findUnique({
       where: { id },
       include: {
@@ -23,6 +23,7 @@ export default async function FicheLogement(props) {
     }),
     prisma.locataireImmo.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
     comptesDesBaux({ bail: { logementId: id } }),
+    fournisseursAChoisir(),
   ]);
   if (!logement) notFound();
   // Locataires du bail en cours : à joindre depuis la fiche
@@ -35,7 +36,7 @@ export default async function FicheLogement(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <LogementClient {...simple({ logement, locataires, soldes: soldesDe(comptes), comptes, memos, facade })} />
+      <LogementClient {...simple({ logement, locataires, fournisseurs, soldes: soldesDe(comptes), comptes, memos, facade })} />
     </div>
   );
 }

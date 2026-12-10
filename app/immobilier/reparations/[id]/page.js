@@ -6,6 +6,7 @@ import { lienComptaActif, lireLienCompta, statutsFactures, ORIGINE_REPARATION } 
 import { partRecuperable } from "@/lib/lienCompta";
 import { exigerAccesImmo, simple, FICHIER_SANS_DONNEES } from "../../acces";
 import ReparationClient from "./ReparationClient";
+import { fournisseursAChoisir } from "@/lib/immobilier";
 
 export default async function FicheReparation(props) {
   const { id } = await props.params;
@@ -26,17 +27,15 @@ export default async function FicheReparation(props) {
     where: { OR: [{ baux: { some: { statut: "ACTIF", logement: { immeubleId: reparation.immeubleId } } } }, ...(reparation.locataireId ? [{ id: reparation.locataireId }] : [])] },
     select: { id: true, nom: true }, orderBy: { nom: "asc" },
   });
-  // Immobilier relié à la comptabilité : entrepreneur choisi parmi les
-  // fournisseurs, facture aux comptes à payer une fois inscrite ou terminée
+  // Entrepreneur choisi parmi les fournisseurs ; Immobilier relié à la
+  // comptabilité : facture aux comptes à payer une fois inscrite ou terminée
   const reglages = await lireLienCompta();
   const compta = await lienComptaActif(reglages);
   const partTaxes = compta ? partRecuperable(reglages.taxes, reparation.immeubleId) : 0;
-  const [fournisseurs, statuts] = compta
-    ? await Promise.all([
-      prisma.fournisseur.findMany({ where: { OR: [{ actif: true }, ...(reparation.fournisseurId ? [{ id: reparation.fournisseurId }] : [])] }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
-      statutsFactures(ORIGINE_REPARATION, [reparation.id]),
-    ])
-    : [null, {}];
+  const [fournisseurs, statuts] = await Promise.all([
+    fournisseursAChoisir(reparation.fournisseurId),
+    compta ? statutsFactures(ORIGINE_REPARATION, [reparation.id]) : {},
+  ]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
