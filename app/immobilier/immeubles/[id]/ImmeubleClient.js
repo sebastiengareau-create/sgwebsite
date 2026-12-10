@@ -24,7 +24,7 @@ import {
   champsLogement, champsDepense, FormulaireReparation, FormulaireDocument, ListeDocuments, ListeReparations, PastilleEtat, Solde, lien, LigneMouvement,
 } from "../../ui";
 
-export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {}, memosLogements = {} }) {
+export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, annee, locataires, vueRue, visuel, memos, rappelsFen = {}, memosLogements = {}, fournisseurs = [], compta = false }) {
   const type = trouver(TYPES_IMMEUBLE, immeuble.type);
   const { lignes } = rendement({ immeubles: [immeuble], ...donnees });
   const r = lignes[0];
@@ -48,7 +48,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
       <Logements immeuble={immeuble} soldes={soldes} comptes={comptes} rappelsFen={rappelsFen} memosLogements={memosLogements} />
       {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
-      <Depenses immeuble={immeuble} />
+      <Depenses immeuble={immeuble} fournisseurs={fournisseurs} compta={compta} />
       <Reparations immeuble={immeuble} locataires={locataires} />
       <Entretien immeuble={immeuble} />
       <Documents immeuble={immeuble} />
@@ -182,9 +182,9 @@ function Rendement({ r, annee }) {
   );
 }
 
-function Depenses({ immeuble }) {
+function Depenses({ immeuble, fournisseurs, compta }) {
   const [ajout, setAjout] = useState(false);
-  const champs = champsDepense();
+  const champs = champsDepense(null, { fournisseurs, compta, creation: true });
   return (
     <Section titre="Dernières dépenses" droite={<span style={{ display: "flex", gap: 12 }}><Link href={`/immobilier/depenses?immeuble=${immeuble.id}`} style={{ fontSize: 12, ...lien }}>Tout voir</Link><BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Dépense"}</BoutonTexte></span>}>
       {ajout && <Formulaire champs={champs} initial={{ date: aujourdhui() }} extra={{ immeubleId: immeuble.id }} url="/api/immobilier/depenses" bouton="Ajouter la dépense" onFini={() => setAjout(false)} />}

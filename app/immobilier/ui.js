@@ -312,11 +312,16 @@ export const champsCharge = [
 ];
 
 // fournisseurs [{ id, nom }] : Immobilier relié à la comptabilité — la
-// dépense va aux comptes à payer, chez ce fournisseur ; creation : offre
-// aussi « Déjà payée »
+// réparation va aux comptes à payer, chez ce fournisseur
 const champFournisseur = (fournisseurs, aide) => ({ nom: "fournisseurId", label: `Fournisseur (comptes à payer)`, type: "fournisseur", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
 
-export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
+// Dépense : « Payé à » se choisit dans les fournisseurs, ou s'en crée un sur
+// place (ChoixFournisseur) — son nom va aussi dans payeA (appliquerFournisseur).
+// fournisseurs [{ id, nom }] ; compta : Immobilier relié à la comptabilité
+// (la dépense va aux comptes à payer, chez ce fournisseur) ; creation : offre
+// alors « Déjà payée » ; ancienPayeA : dépense inscrite avant, d'un nom écrit
+// à la main sans fiche de fournisseur — le nom reste modifiable
+export const champsDepense = (immeubles, { fournisseurs = [], compta, creation, ancienPayeA } = {}) => [
   ...(immeubles ? [{ nom: "immeubleId", label: "Immeuble", type: "choix", options: immeubles.map((i) => ({ code: i.id, label: i.nom })) }] : []),
   { nom: "date", label: "Date", type: "date" },
   { nom: "categorie", label: "Catégorie", type: "choix", options: CATEGORIES_DEPENSE, defaut: "ENTRETIEN" },
@@ -325,11 +330,11 @@ export const champsDepense = (immeubles, { fournisseurs, creation } = {}) => [
   // intérêts n'en ont pas) — lib/taxesTravaux.js
   { nom: "tps", label: "dont TPS (facultatif)", type: "argent" },
   { nom: "tvq", label: "dont TVQ (facultatif)", type: "argent" },
-  ...(fournisseurs ? [champFournisseur(fournisseurs, "— selon « Payé à » —")] : []),
-  { nom: "payeA", label: fournisseurs ? "Payé à (nouveau fournisseur)" : "Payé à" },
+  { nom: "fournisseurId", label: compta ? "Payé à (fournisseur, comptes à payer)" : "Payé à (fournisseur)", type: "fournisseur", vide: ancienPayeA ? `— ${ancienPayeA} (sans fiche) —` : "— choisir —", options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) },
+  ...(ancienPayeA ? [{ nom: "payeA", label: "Payé à (nom inscrit, sans fiche de fournisseur)" }] : []),
   { nom: "reference", label: "Référence (facture, chèque…)" },
   { nom: "description", label: "Description", pleineLargeur: true },
-  ...(fournisseurs && creation ? [{ nom: "payee", label: "Déjà payée : la facture est inscrite payée aux comptes à payer (sinon, elle attend d'y être payée)", type: "case" }] : []),
+  ...(compta && creation ? [{ nom: "payee", label: "Déjà payée : la facture est inscrite payée aux comptes à payer (sinon, elle attend d'y être payée)", type: "case" }] : []),
 ];
 
 // Réparation : immeubles [{ id, nom, logements: [{ id, numero, type }] }],
