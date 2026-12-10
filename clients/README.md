@@ -10,6 +10,7 @@ la variable Railway `NEXT_PUBLIC_CLIENT`.
 | Modèle de base (démo, nouvelles ventes) | *(vide)* ou `template` | `client/template` | — |
 | VR Premium | `vr-premium` | `client/vr-premium` | [vr-premium/CLIENT.md](vr-premium/CLIENT.md) |
 | kontrolshop (notre propre gestion) | `kontrolshop` | `client/kontrolshop` | [kontrolshop/CLIENT.md](kontrolshop/CLIENT.md) |
+| Peter Geneus (Immobilier) | `peter-geneus` | `client/peter-geneus` | [peter-geneus/CLIENT.md](peter-geneus/CLIENT.md) |
 | Démo Premium | `demo-premium` | `client/template` | — |
 | Démo Ferme | `demo-ferme` | `client/template` | — |
 | Démo Copropriété | `demo-copropriete` | `client/template` | — |
