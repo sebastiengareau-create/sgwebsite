@@ -313,8 +313,8 @@ export const champsCharge = [
 
 // fournisseurs [{ id, nom }] : la liste des Fournisseurs. Dépense : « Payé à »
 // se choisit parmi eux ou se crée sur place (« ➕ Nouveau fournisseur… »),
-// sinon s'écrit en texte libre (« autre »). Réparation : seulement avec
-// l'Immobilier relié à la comptabilité. compta : relié — la dépense va aux
+// sinon s'écrit en texte libre (« autre ») ; de même pour l'entrepreneur
+// d'une réparation. compta : relié — la dépense va aux
 // comptes à payer, chez ce fournisseur ; creation : offre aussi « Déjà payée »
 const champFournisseur = (fournisseurs, aide, label = "Fournisseur (comptes à payer)") => ({ nom: "fournisseurId", label, type: "fournisseur", vide: aide, options: fournisseurs.map((f) => ({ code: f.id, label: f.nom })) });
 
@@ -351,8 +351,8 @@ export function champsReparation({ immeubles, locataires, immeubleId, fixe = {},
     { nom: "statut", label: "État", type: "choix", options: STATUTS_REPARATION, defaut: "NOUVELLE" },
     { nom: "categorie", label: "Catégorie", type: "choix", vide: "—", options: CATEGORIES_REPARATION },
     ...(locataires ? [{ nom: "locataireId", label: "Signalée par le locataire", type: "choix", vide: "—", options: locataires.map((l) => ({ code: l.id, label: l.nom })) }] : []),
-    ...(fournisseurs ? [champFournisseur(fournisseurs, "— selon « Entrepreneur » —")] : []),
-    { nom: "entrepreneur", label: fournisseurs ? "Entrepreneur (nouveau fournisseur)" : "Entrepreneur" },
+    ...(fournisseurs ? [champFournisseur(fournisseurs, "— autre (à écrire) —", "Entrepreneur (fournisseur)")] : []),
+    { nom: "entrepreneur", label: fournisseurs ? "Entrepreneur (autre, sans fiche)" : "Entrepreneur", ...(fournisseurs ? { visibleSi: (v) => !v.fournisseurId } : {}) },
     { nom: "telephoneEntrepreneur", label: "Téléphone de l'entrepreneur", typeHtml: "tel" },
     { nom: "datePrevue", label: "Date prévue", type: "date" },
     { nom: "dateFin", label: "Terminée le", type: "date" },
@@ -369,10 +369,10 @@ export function champsReparation({ immeubles, locataires, immeubleId, fixe = {},
 
 // Formulaire de réparation : la liste des logements suit l'immeuble choisi.
 // fixe : { immeubleId, logementId, locataireId } imposés par la fiche d'où on part
-export function FormulaireReparation({ immeubles, locataires, fixe = {}, onFini }) {
+export function FormulaireReparation({ immeubles, locataires, fixe = {}, fournisseurs, onFini }) {
   const router = useRouter();
-  const [valeurs, setValeurs] = useState(() => ({ ...valeursDe(null, champsReparation({ immeubles, locataires, immeubleId: fixe.immeubleId, fixe })), ...fixe }));
-  const champs = champsReparation({ immeubles, locataires, immeubleId: valeurs.immeubleId, fixe });
+  const [valeurs, setValeurs] = useState(() => ({ ...valeursDe(null, champsReparation({ immeubles, locataires, immeubleId: fixe.immeubleId, fixe, fournisseurs })), ...fixe }));
+  const champs = champsReparation({ immeubles, locataires, immeubleId: valeurs.immeubleId, fixe, fournisseurs });
   const { appeler, enCours, erreur } = useApi();
   const maj = (nom, x) => setValeurs((o) => ({ ...o, [nom]: x, ...(nom === "immeubleId" ? { logementId: "" } : {}) }));
   async function envoyer() {

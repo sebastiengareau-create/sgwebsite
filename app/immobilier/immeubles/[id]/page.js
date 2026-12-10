@@ -2,7 +2,7 @@ import { donneesFil, rappelsFenetres, memosParFiche } from "@/lib/memos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
-import { comptesDesBaux, soldesDe, donneesRendement } from "@/lib/immobilier";
+import { comptesDesBaux, soldesDe, donneesRendement, fournisseursAChoisir } from "@/lib/immobilier";
 import { periodeCourante } from "@/lib/immobilierCalculs";
 import { exigerAccesImmo, simple, DOC_SANS_DONNEES } from "../../acces";
 import { momentQuebec } from "@/lib/immobilierVisuel";
@@ -31,8 +31,8 @@ export default async function FicheImmeuble(props) {
     donneesRendement(annee),
     prisma.locataireImmo.findMany({ select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
     vueRueDisponible(),
-    // « Payé à » d'une dépense se choisit parmi les fournisseurs
-    prisma.fournisseur.findMany({ where: { actif: true }, select: { id: true, nom: true }, orderBy: { nom: "asc" } }),
+    // « Payé à » d'une dépense et entrepreneur d'une réparation : parmi les fournisseurs
+    fournisseursAChoisir(),
   ]);
   if (!immeuble) notFound();
   const [memos, rappelsFen, memosLogements] = await Promise.all([donneesFil("IMMO", { type: "IMMEUBLE", id }, session), rappelsFenetres("IMMO", session), memosParFiche("IMMO", session, immeuble.logements.map((l) => l.id))]);

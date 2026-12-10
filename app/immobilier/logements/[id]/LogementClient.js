@@ -12,7 +12,7 @@ import {
   FormulaireDocument, ListeDocuments, ListeReparations, Solde, nomLogement, lien,
 } from "../../ui";
 
-export default function LogementClient({ logement, locataires, soldes, comptes, memos, facade }) {
+export default function LogementClient({ logement, locataires, fournisseurs, soldes, comptes, memos, facade }) {
   const bail = bailActuel(logement);
   const suivant = bailSuivant(logement);
   // Locataire qui part (réponse « Quitte » ou date de départ) : à relouer
@@ -145,7 +145,7 @@ function Historique({ logement, bail, soldes, comptes }) {
 function Reparations({ logement, locataires, bail, ajout, setAjout }) {
   return (
     <Section id="reparations" titre="Réparations" droite={<BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Réparation"}</BoutonTexte>}>
-      {ajout && <FormulaireReparation immeubles={[]} locataires={bail ? bail.locataires : locataires} fixe={{ immeubleId: logement.immeuble.id, logementId: logement.id }} />}
+      {ajout && <FormulaireReparation immeubles={[]} locataires={bail ? bail.locataires : locataires} fournisseurs={fournisseurs} fixe={{ immeubleId: logement.immeuble.id, logementId: logement.id }} />}
       <ListeReparations reparations={logement.reparations} lieu="aucun" vide="Aucune réparation pour ce logement." />
     </Section>
   );

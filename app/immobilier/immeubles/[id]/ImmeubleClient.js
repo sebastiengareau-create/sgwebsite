@@ -49,7 +49,7 @@ export default function ImmeubleClient({ immeuble, soldes, comptes, donnees, ann
       {memos && <FilMemos {...memos} libelle={immeuble.nom} />}
       <Rendement r={r} annee={annee} />
       <Depenses immeuble={immeuble} fournisseurs={fournisseurs} />
-      <Reparations immeuble={immeuble} locataires={locataires} />
+      <Reparations immeuble={immeuble} locataires={locataires} fournisseurs={fournisseurs} />
       <Entretien immeuble={immeuble} />
       <Documents immeuble={immeuble} />
     </div>
@@ -218,13 +218,13 @@ function Entretien({ immeuble }) {
   );
 }
 
-function Reparations({ immeuble, locataires }) {
+function Reparations({ immeuble, locataires, fournisseurs }) {
   const [ajout, setAjout] = useState(false);
   const ouvertes = immeuble.reparations.filter((r) => STATUTS_REPARATION_OUVERTS.includes(r.statut));
   const fermees = immeuble.reparations.filter((r) => !STATUTS_REPARATION_OUVERTS.includes(r.statut));
   return (
     <Section titre="Réparations" droite={<BoutonTexte onClick={() => setAjout((v) => !v)}>{ajout ? "Annuler" : "+ Réparation"}</BoutonTexte>}>
-      {ajout && <FormulaireReparation immeubles={[immeuble]} locataires={locataires} fixe={{ immeubleId: immeuble.id }} />}
+      {ajout && <FormulaireReparation immeubles={[immeuble]} locataires={locataires} fournisseurs={fournisseurs} fixe={{ immeubleId: immeuble.id }} />}
       <ListeReparations reparations={ouvertes} vide="Aucune réparation ouverte." lieu="logement" />
       {fermees.length > 0 && (
         <details style={{ marginTop: 8 }}>
