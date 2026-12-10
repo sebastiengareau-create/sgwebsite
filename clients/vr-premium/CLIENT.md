@@ -156,6 +156,15 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   Sur le bon, la facture imprimée et le PDF, ces pièces sont regroupées dans
   une section « Pièces » **au début, avant les tâches**, comme sur la
   soumission (`lib/piecesSoumission.js`).
+- `soumissionTransfererBon: true` — à côté de « Facturer », un bouton
+  **« ➜ Transférer en bon de commande »** sur chaque soumission en attente :
+  la soumission devient un vrai bon à suivre (comme « Accepter et créer le
+  bon » du modèle de base, `POST /api/soumissions/[id]/accepter`) — les
+  descriptions des tâches sont reprises, le temps se poinçonne sur le bon,
+  les pièces de l'inventaire passent sur leur tâche au prix de la soumission
+  et sortent du stock, les dépôts suivent le bon. La soumission passe
+  « Transformée en bon de commande » ; « ↩ Remettre en attente » défait le
+  transfert tant que le bon est vide.
 - `soumissionCoutMainOeuvre: true` — une soumission facturée a un **coût de
   main-d'œuvre** : heures estimées × « Coûtant horaire des mécaniciens »
   (Paramètres, 95 $/h chez VR Premium), ex. 3 h → 285 $. Figé sur la tâche à

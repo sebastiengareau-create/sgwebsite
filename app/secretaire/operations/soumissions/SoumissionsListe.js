@@ -106,7 +106,7 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
     const retenues = s.reponseClient === "APPROUVEE" ? s.taches.filter((t) => !t.refusee).length : s.taches.length;
     const partiel = retenues < s.taches.length ? ` Seuls les ${retenues} travaux approuvés par le client (sur ${s.taches.length}) sont repris.` : "";
     const refus = s.reponseClient === "REFUSEE" ? " Attention : le client a refusé cette soumission en ligne." : "";
-    if (!confirmerBonNonFacture && !window.confirm(`Accepter la soumission #${s.numero} ? Ça va créer un vrai bon de commande avec ces tâches.${partiel}${refus}${aDesPiecesInventaire(s) ? " Les pièces de l'inventaire passent sur le bon et sont déduites du stock." : ""}`)) return;
+    if (!confirmerBonNonFacture && !window.confirm(`${CLIENT.soumissionFacturerDirect ? "Transférer" : "Accepter"} la soumission #${s.numero} ${CLIENT.soumissionFacturerDirect ? "en bon de commande" : ""}? Ça va créer un vrai bon de commande avec ces tâches.${partiel}${refus}${aDesPiecesInventaire(s) ? " Les pièces de l'inventaire passent sur le bon et sont déduites du stock." : ""}`)) return;
     setErreurId(null);
     setEnCoursId(s.id);
     const res = await fetch(`/api/soumissions/${s.id}/accepter`, {
@@ -346,9 +346,17 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
               ) : (
                 <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                   {CLIENT.soumissionFacturerDirect ? (
-                    <button onClick={() => facturer(s)} disabled={enCoursId === s.id} style={{ ...boutonSoumission, ...boutonVert }}>
-                      <Icone nom="crochet" taille={17} /> Facturer
-                    </button>
+                    <>
+                      <button onClick={() => facturer(s)} disabled={enCoursId === s.id} style={{ ...boutonSoumission, ...boutonVert }}>
+                        <Icone nom="crochet" taille={17} /> Facturer
+                      </button>
+                      {/* Profil soumissionTransfererBon : aussi en bon à suivre */}
+                      {CLIENT.soumissionTransfererBon && (
+                        <button onClick={() => accepter(s)} disabled={enCoursId === s.id} style={{ ...boutonSoumission, flex: "1 1 100%", color: "var(--success)", borderColor: "var(--success)" }}>
+                          ➜ Transférer en bon de commande
+                        </button>
+                      )}
+                    </>
                   ) : (
                     <button onClick={() => accepter(s)} disabled={enCoursId === s.id} style={{ ...boutonSoumission, ...boutonVert }}>
                       <Icone nom="crochet" taille={17} /> Accepter et créer le bon
