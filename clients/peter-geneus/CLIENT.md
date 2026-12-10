@@ -25,9 +25,19 @@ Le même départ que la démo Immobilier, sans ce qui sert à la vente :
   (`module_immobilier_comptabilite` inactif). S'il est ajouté à son forfait :
   Administrateur → Modules, sous Immobilier (développeur ou
   super-administrateur).
-- `images` — logo et icônes de **kontrolshop Immobilier** (copie de
-  `public/clients/demo-immobilier/`) en attendant les siens : remplacer les
-  fichiers de `public/clients/peter-geneus/`.
+- `images` — son logo **GENIUS** (le « i » en ampoule allumée), tiré du
+  fichier fourni (texte blanc sur fond ardoise), dans
+  `public/clients/peter-geneus/` :
+  - `logo.png` — fond transparent, texte anthracite (#34383E, le gris du
+    fond d'origine) : thème clair, factures, reçus, baux et courriels ;
+  - `logo-sombre.png` — fond transparent, texte blanc d'origine : thème
+    sombre ;
+  - icônes (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) —
+    l'ampoule seule sur fond ardoise en dégradé, avec un halo doré, comme
+    l'emblème K du modèle de base sur fond sombre.
+  Le halo du fichier d'origine est retiré des logos (il faisait une tache
+  sur fond blanc). L'original fait 802 px de large : un fichier plus grand
+  ou vectoriel (SVG, PDF) donnerait des logos plus nets à l'impression.
 
 ## Mise en route
 
