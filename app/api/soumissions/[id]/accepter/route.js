@@ -24,8 +24,8 @@ export async function POST(request, props) {
   // Approuvée en ligne par le client : seuls les travaux qu'il a cochés sont repris
   soumission.taches = tachesRetenues(soumission);
   // Profil soumissionFacturerDirect : une soumission se facture, elle ne
-  // devient pas un bon à suivre
-  if (CLIENT.soumissionFacturerDirect) {
+  // devient pas un bon à suivre — sauf avec soumissionTransfererBon
+  if (CLIENT.soumissionFacturerDirect && !CLIENT.soumissionTransfererBon) {
     return NextResponse.json({ erreur: "Les soumissions se facturent directement (bouton « Facturé »)." }, { status: 409 });
   }
   if (soumission.bonId) {
