@@ -984,7 +984,12 @@ on décide quand et à qui une modification s'applique.
   Paramètres → Paiement en ligne). Stripe confirme par un avis signé
   (`/api/stripe/webhook`) : le paiement s'inscrit tout seul sur la facture ou
   en dépôt (compte de trésorerie « Paiements en ligne (Stripe) », GL 1020),
-  frais de Stripe en frais bancaires ; un paiement qui ne peut pas s'inscrire
+  frais de Stripe en frais bancaires ; **code QR au comptoir** sur la facture
+  impayée du bon (« 📱 Code QR au comptoir », `app/bons/QrComptoir.js`,
+  `/api/factures/<id>/lien-paiement`) : la page de paiement en grand code QR
+  à montrer au client, qui la scanne avec son téléphone, avec le solde, plein
+  écran, et « ✅ Paiement reçu » dès que Stripe l'a inscrit (suivi toutes les
+  4 s, 20 minutes au plus) ; un paiement qui ne peut pas s'inscrire
   tout seul reste « à traiter » dans Paramètres. Avec la Copropriété, le
   copropriétaire paie aussi le solde de son unité depuis son portail
   (« 💳 Payer … en ligne », `payerUniteCopro`, type `COPRO_UNITE`,
