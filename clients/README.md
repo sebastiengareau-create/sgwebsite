@@ -931,8 +931,13 @@ on décide quand et à qui une modification s'applique.
   Automatisations du module (`ReglagesInterac.js`, réglages `copro_interac`
   et `immo_interac` : courriel où envoyer les virements, bénéficiaire,
   instructions) ; au portail du copropriétaire et à l'espace locataire, le
-  courriel à copier et « J'ai envoyé le virement » (montant, date,
-  référence, message ; `PayerInterac.js`,
+  courriel à copier, **« 💸 Faire le virement »** — courriel, nom, montant
+  et message suggéré (« Cotisation — Unité 101 · … », « Loyer — … ») prêts à
+  copier un à un ou d'un coup, puis « Ouvrir ma banque » : le site de la
+  banque choisie (`BANQUES_INTERAC`, retenue sur l'appareil) dans un nouvel
+  onglet, le courriel déjà copié (aucun lien ne prépare le virement
+  lui-même d'une banque à l'autre) —, et « J'ai envoyé le virement »
+  (montant, date, référence, message prérempli ; `PayerInterac.js`,
   `/api/portail-copro/<jeton>/interac`,
   `/api/portail-locataire/<jeton>/interac` ; doublons et plus de 5 à
   confirmer refusés) ; avis dans la cloche (type `PAIEMENT_INTERAC`) ; le
