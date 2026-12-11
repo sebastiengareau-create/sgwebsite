@@ -4,6 +4,8 @@ import EnTete from "../../../components/EnTete";
 import { INCLURE_FACTURE, courrielFacturation } from "@/lib/abonnements";
 import { aujourdhuiQuebec, ajouterJours, jourISO } from "@/lib/abonnementsCalculs";
 import { exigerAccesAbo, simple } from "../../acces";
+import { lienPaiementAbo } from "@/lib/paiementEnLigne";
+import { adresseDeLaRequete } from "@/lib/adressePublique";
 import FactureClient from "./FactureClient";
 
 // Fiche d'une facture : lignes, envoi, paiements reçus, annulation
@@ -20,10 +22,12 @@ export default async function FicheFacture(props) {
   const derniere = Boolean(
     facture.abonnement && facture.periodeFin && jourISO(facture.abonnement.prochaineFacturation) === ajouterJours(jourISO(facture.periodeFin), 1),
   );
+  // Lien « payer par carte » (module Paiement en ligne) : à copier ou ouvrir
+  const lienCarte = await lienPaiementAbo(facture.id, { base: await adresseDeLaRequete() });
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

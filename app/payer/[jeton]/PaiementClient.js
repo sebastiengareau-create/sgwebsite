@@ -6,14 +6,14 @@ import { argent } from "@/lib/format";
 const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" });
 
 // Solde d'une facture et bouton « Payer par carte » (page de Stripe)
-export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone }) {
+export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone, api = `/api/paiement-en-ligne/facture/${jeton}` }) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
 
   async function payer() {
     setErreur("");
     setEnCours(true);
-    const res = await fetch(`/api/paiement-en-ligne/facture/${jeton}`, { method: "POST" }).catch(() => null);
+    const res = await fetch(api, { method: "POST" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     if (!res?.ok || !data?.url) {
       setEnCours(false);
@@ -43,6 +43,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
       <div style={{ fontSize: 14, marginBottom: 14 }}>
         <div style={{ fontWeight: 700 }}>{facture.client}</div>
         {facture.vehicule && <div style={{ color: "var(--text-muted)" }}>{facture.vehicule}</div>}
+        {facture.detail && <div style={{ color: "var(--text-muted)" }}>{facture.detail}</div>}
       </div>
 
       <div style={{ background: "var(--surface)", border: "1.5px solid color-mix(in srgb, var(--marque) 45%, var(--border))", borderRadius: 16, padding: 16, boxShadow: "0 8px 20px color-mix(in srgb, var(--marque) 12%, transparent)" }}>
@@ -53,7 +54,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
           <span style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(facture.solde)}</span>
         </div>
       </div>
-      <a href={`/api/paiement-en-ligne/facture/${jeton}/pdf`} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontSize: 13.5, fontWeight: 700, color: "var(--text)" }}>
+      <a href={`${api}/pdf`} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontSize: 13.5, fontWeight: 700, color: "var(--text)" }}>
         Voir la facture (PDF)
       </a>
 

@@ -110,8 +110,9 @@ Chaque client a son **propre projet Railway complet** :
    et copie son secret de signature (`whsec_…`) dans `STRIPE_WEBHOOK_SECRET`.
    `APP_URL` doit être l'adresse publique : Stripe y renvoie le client. Puis
    active le module dans Administrateur → Modules (refusé sans les deux clés)
-   et règle le dépôt demandé dans Paramètres → Paiement en ligne. Voir
-   `lib/paiementEnLigne.js`.
+   et règle le dépôt demandé dans Paramètres → Paiement en ligne. Avec les
+   Abonnements, les factures FA-… deviennent payables par carte (lien dans
+   le courriel et le PDF). Voir `lib/paiementEnLigne.js`.
    **Prélèvement bancaire** (Copropriété, Immobilier) : dans Stripe →
    Paramètres → Moyens de paiement, active « Prélèvement automatique
    canadien » (débit préautorisé, ACSS) ; ajoute au même webhook les

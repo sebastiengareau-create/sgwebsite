@@ -664,7 +664,7 @@ model PhotoPneus {
 model PaiementEnLigne {
   id                String    @id @default(cuid())
   sessionId         String    @unique // session Stripe Checkout (cs_…)
-  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON" | "COPRO_UNITE" | "IMMO_BAIL"
+  type              String // "FACTURE" | "DEPOT_SOUMISSION" | "DEPOT_BON" | "COPRO_UNITE" | "IMMO_BAIL" | "ABO_FACTURE"
   factureId         String?
   soumissionId      String?
   bonId             String? // dépôt sur le bon (travaux approuvés d'une inspection)
@@ -673,6 +673,8 @@ model PaiementEnLigne {
   paiementCoproId   String? // paiement inscrit au compte de l'unité (PaiementCopro)
   bailImmoId        String? // IMMO_BAIL : solde du bail payé à l'espace locataire
   paiementImmoId    String? // paiement inscrit au compte du bail (PaiementImmo)
+  factureAboId      String? // ABO_FACTURE : facture des Abonnements payée par carte (/payer-facture/<jeton>)
+  paiementAboId     String? // paiement inscrit sur la facture des Abonnements (PaiementAbonnement)
   montant           Float
   statut            String    @default("OUVERT") // "OUVERT" | "PAYE" | "A_TRAITER" | "EXPIRE"
   paymentIntentId   String?
@@ -688,6 +690,7 @@ model PaiementEnLigne {
   @@index([bonId])
   @@index([uniteCoproId])
   @@index([bailImmoId])
+  @@index([factureAboId])
   @@index([statut])
 }
 
@@ -3412,6 +3415,7 @@ model FactureAbonnement {
   envoyeeLe       DateTime?
   envoyeeA        String?
   rappelEnvoyeLe  DateTime? // rappel de retard envoyé (automatisations)
+  jetonPaiement   String?                  @unique // lien secret de la page de paiement par carte (/payer-facture/<jeton>, Stripe)
   annuleeLe       DateTime?
   motifAnnulation String?
   lignes          LigneFactureAbonnement[]

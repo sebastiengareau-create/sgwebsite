@@ -1174,6 +1174,18 @@ on décide quand et à qui une modification s'applique.
   courriel de facturation de son abonnement actif, sinon de sa fiche — ; à
   qui chacun a été envoyé ; aussi « 📎 Envoyer un document » sur la fiche
   du client.
+  **Factures payables par carte** (module Paiement en ligne, Stripe ;
+  `payerFactureAbo`, `lienPaiementAbo`, type `ABO_FACTURE`,
+  `PaiementEnLigne.factureAboId` / `paiementAboId`,
+  `FactureAbonnement.jetonPaiement`) : lien secret « payer par carte » dans
+  le courriel et le PDF de chaque facture impayée, et « 💳 Copier le lien
+  de paiement par carte » sur sa fiche ; page publique
+  `/payer-facture/<jeton>` (solde, PDF, « Payer … par carte », jamais
+  indexée) ; Stripe confirmé, le paiement s'inscrit tout seul sur la facture
+  (mode Carte, référence Stripe, compte « Paiements en ligne (Stripe) »),
+  reçu en PDF envoyé par courriel (type `RECU` des documents envoyés), avis
+  dans la cloche, aux livres si les Abonnements sont reliés ; frais de
+  Stripe en frais bancaires (5290) avec la Comptabilité.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un

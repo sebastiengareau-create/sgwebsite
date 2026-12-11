@@ -9,7 +9,7 @@ import { NavAbo, Section, Champ, champStyle, Erreur, Succes, Details, PastilleEt
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel }) {
+export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte }) {
   const router = useRouter();
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
@@ -81,6 +81,7 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
           ["Annulée", f.annuleeLe && `${quand(f.annuleeLe)}${f.motifAnnulation ? ` — ${f.motifAnnulation}` : ""}`],
           ["Créée par", f.creePar],
         ]} />
+        {lienCarte && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>💳 Payable par carte en ligne : le lien est dans le courriel et le PDF de la facture ; le paiement s&apos;inscrit tout seul, avec son reçu.</p>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
           <a href={`/api/abonnements/factures/${f.id}/pdf`} target="_blank" rel="noreferrer" style={boutonContour}>📄 PDF</a>
           {courriel && f.statut !== "ANNULEE" && (
@@ -96,6 +97,11 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
             ) : (
               <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>Ajoutez un courriel au client pour lui envoyer la facture.</span>
             )
+          )}
+          {lienCarte && (
+            <button type="button" onClick={async () => { await navigator.clipboard?.writeText(lienCarte).catch(() => null); setErreur(""); setMessage("Lien de paiement par carte copié : collez-le dans un courriel ou un texto au client."); }} style={boutonContour}>
+              💳 Copier le lien de paiement par carte
+            </button>
           )}
           {!courriel && <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>L&apos;envoi de courriel n&apos;est pas configuré : téléchargez le PDF pour l&apos;envoyer vous-même.</span>}
         </div>
