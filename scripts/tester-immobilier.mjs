@@ -786,5 +786,15 @@ test("Demandes dans l'ordre de travail et leur résumé", () => {
   assert.equal(r.visites, 2);
 });
 
+const { memeNom, representantDistinct } = await import("../lib/representant.js");
+test("représentant au même nom que le locateur : omis (pas deux fois le même nom)", () => {
+  assert.equal(memeNom("Peter Geneus", "  PETER  géneus. "), true);
+  assert.equal(memeNom("", ""), false);
+  assert.equal(representantDistinct("Peter Geneus", "Peter Geneus"), "");
+  assert.equal(representantDistinct("Peter Geneus", ["Gestion Genius inc.", "peter geneus"]), "");
+  assert.equal(representantDistinct("Peter Geneus", "Gestion Genius inc."), "Peter Geneus");
+  assert.equal(representantDistinct("", "Gestion Genius inc."), "");
+});
+
 await Promise.all(asynchrones);
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
