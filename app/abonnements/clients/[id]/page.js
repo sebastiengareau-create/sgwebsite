@@ -4,6 +4,8 @@ import EnTete from "../../../components/EnTete";
 import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { listerDepenses, contexteDepenses } from "@/lib/abonnements";
 import { lireReglagesAboAuto } from "@/lib/abonnementsAuto";
+import { documentsClient } from "@/lib/abonnementsEnvois";
+import { courrielConfigure, courrielValide } from "@/lib/courrielDocuments";
 import { exigerAccesAbo, simple } from "../../acces";
 import ClientClient from "./ClientClient";
 
@@ -24,13 +26,19 @@ export default async function FicheClientAbo(props) {
     },
   });
   if (!client) notFound();
-  const [depenses, contexte, auto] = await Promise.all([listerDepenses({ clientId: id }), contexteDepenses(), lireReglagesAboAuto()]);
+  const [depenses, contexte, auto, envoyes, bibliotheque] = await Promise.all([
+    listerDepenses({ clientId: id }), contexteDepenses(), lireReglagesAboAuto(), documentsClient(id),
+    prisma.documentAbo.findMany({ orderBy: { creeLe: "desc" }, select: { id: true, titre: true, description: true, taille: true } }),
+  ]);
+  // Courriel où partent les documents : celui de facturation d'un abonnement actif, sinon le sien
+  const actif = client.abonnements.find((a) => a.statut === "ACTIF") || client.abonnements[client.abonnements.length - 1];
+  const courrielDefaut = [actif?.contactCourriel, client.courriel].find(courrielValide) || "";
   // Un client tout neuf (sans abonnement ni facture) : offert quand même dans ses dépenses
   if (!contexte.clients.some((x) => x.id === id)) contexte.clients.push({ id, nom: client.nom, actif: false });
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ClientClient {...simple({ client, depenses, contexte, auto, aujourdhui: aujourdhuiQuebec() })} />
+      <ClientClient {...simple({ client, depenses, contexte, auto, aujourdhui: aujourdhuiQuebec(), envoyes, bibliotheque, courriel: courrielConfigure(), courrielDefaut })} />
     </div>
   );
 }

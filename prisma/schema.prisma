@@ -117,6 +117,7 @@ model Client {
   facturesAbonnement     FactureAbonnement[]
   installationAbo        InstallationClientAbo? // module Abonnements : où roule son installation
   partsDepenseAbonnement PartDepenseAbonnement[] // sa part des dépenses engagées pour lui (Abonnements → Dépenses)
+  envoisAbo              EnvoiAbo[] // module Abonnements : documents envoyés au client (journal)
   creeLe                 DateTime                @default(now())
 }
 
@@ -3344,6 +3345,7 @@ model Abonnement {
   factures             FactureAbonnement[]
   ententes             EntenteAbonnement[]
   acces                AccesAbonnement?
+  envois               EnvoiAbo[]
   creePar              String?
   creeLe               DateTime            @default(now())
   modifieLe            DateTime            @updatedAt
@@ -3490,6 +3492,56 @@ model EntenteAbonnement {
   creeLe          DateTime   @default(now())
 
   @@index([abonnementId])
+}
+
+// Document de la bibliothèque des Abonnements (menu Documents) : un PDF
+// explicatif (marche à suivre, guide…) à envoyer aux clients par courriel.
+model DocumentAbo {
+  id          String     @id @default(cuid())
+  titre       String
+  description String?
+  nomFichier  String
+  taille      Int
+  empreinte   String // SHA-256 du fichier
+  donnees     Bytes
+  envois      EnvoiAbo[]
+  creePar     String?
+  creeLe      DateTime   @default(now())
+  modifieLe   DateTime   @updatedAt
+}
+
+// Journal des documents envoyés par courriel à un client des abonnements
+// (lib/abonnementsEnvois.js) : facture, rappel, entente à signer, copie
+// signée, lettre de bienvenue, document de la bibliothèque. Chaque envoi
+// garde la preuve que le PDF a été produit (nom, taille, empreinte SHA-256,
+// copie du PDF — celui d'un document de la bibliothèque reste dans
+// DocumentAbo) et l'identifiant du courriel chez Resend, ou l'erreur.
+model EnvoiAbo {
+  id           String       @id @default(cuid())
+  clientId     String
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  abonnementId String?
+  abonnement   Abonnement?  @relation(fields: [abonnementId], references: [id], onDelete: SetNull)
+  type         String // TYPES_ENVOI (lib/abonnementsCalculs.js) : "FACTURE" | "RAPPEL" | "ENTENTE" | "ENTENTE_SIGNEE" | "BIENVENUE" | "DOCUMENT"
+  titre        String // « Facture FA-012 », « Entente de service — … », titre du document
+  sujet        String?
+  a            String // courriel du destinataire
+  statut       String       @default("ENVOYE") // "ENVOYE" | "ECHEC"
+  erreur       String?
+  idCourriel   String? // identifiant du courriel chez Resend
+  nomFichier   String?
+  taille       Int?
+  empreinte    String? // SHA-256 du PDF joint
+  pdf          Bytes? // copie du PDF joint (sauf document de la bibliothèque)
+  factureId    String?
+  ententeId    String?
+  documentId   String?
+  document     DocumentAbo? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  envoyePar    String?
+  envoyeLe     DateTime     @default(now())
+
+  @@index([clientId, envoyeLe])
+  @@index([documentId])
 }
 
 // Dépense engagée pour des clients des abonnements (hébergement, services en

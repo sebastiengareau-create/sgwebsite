@@ -22,6 +22,7 @@ const {
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
   repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
   periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide, noteFacturation,
+  documentsDuClient, tailleLisible, empreinteCourte,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 
@@ -356,6 +357,40 @@ test("Lettre de bienvenue : adresse web et mot de passe chiffré", () => {
   assert.notEqual(chiffrer("a"), chiffrer("a"));
   assert.equal(dechiffrer(c.slice(0, -2) + "xx"), null);
   assert.equal(dechiffrer("n'importe quoi"), null);
+});
+
+test("Documents envoyés : journal, envois d'avant le journal, du plus récent au plus ancien", () => {
+  const envois = [
+    { id: "e1", type: "FACTURE", titre: "Facture FA-002", a: "c@x.ca", statut: "ENVOYE", envoyeLe: "2027-01-05T15:00:00Z", nomFichier: "facture-FA-002.pdf", taille: 51200, empreinte: "a".repeat(64), aPdf: true, factureId: "f2" },
+    { id: "e2", type: "DOCUMENT", titre: "Marche à suivre", a: "c@x.ca", statut: "ENVOYE", envoyeLe: "2027-01-06T15:00:00Z", nomFichier: "guide.pdf", taille: 4_000_000, empreinte: "b".repeat(64), aPdf: false, documentId: "d1" },
+    { id: "e3", type: "BIENVENUE", titre: "Lettre de bienvenue", a: "c@x.ca", statut: "ECHEC", erreur: "Refusé", envoyeLe: "2027-01-07T15:00:00Z", aPdf: true, abonnementId: "ab1" },
+  ];
+  const factures = [
+    { id: "f1", numero: "FA-001", envoyeeLe: "2026-12-01T15:00:00Z", envoyeeA: "c@x.ca", rappelEnvoyeLe: null },
+    { id: "f2", numero: "FA-002", envoyeeLe: "2027-01-05T15:00:00Z", envoyeeA: "c@x.ca", rappelEnvoyeLe: "2027-01-20T15:00:00Z" },
+    { id: "f3", numero: "FA-003", envoyeeLe: null },
+  ];
+  const ententes = [
+    { id: "n1", titre: "Entente de service — C", abonnementId: "ab1", statut: "SIGNEE", demandeLe: "2026-11-20T15:00:00Z", reponduLe: "2026-11-21T15:00:00Z", courriel: "c@x.ca", empreinte: "c".repeat(64), empreinteSignee: "d".repeat(64) },
+    { id: "n2", titre: "Brouillon", abonnementId: "ab1", statut: "BROUILLON", demandeLe: null, courriel: "c@x.ca" },
+  ];
+  const acces = [{ abonnementId: "ab1", envoyeeLe: "2026-11-21T16:00:00Z", envoyeeA: "c@x.ca" }];
+  const l = documentsDuClient({ envois, factures, ententes, acces });
+  assert.deepEqual(l.map((x) => x.cle), ["r-f2", "e3", "e2", "e1", "f-f1", "b-ab1", "s-n1", "e-n1"]);
+  // La facture FA-002 est au journal : pas en double ; son rappel d'avant le journal, oui
+  assert.equal(l.filter((x) => x.titre.includes("FA-002")).length, 2);
+  assert.equal(l.find((x) => x.cle === "e1").url, "/api/abonnements/envois/e1/pdf");
+  assert.equal(l.find((x) => x.cle === "e2").url, "/api/abonnements/documents/d1/pdf");
+  assert.equal(l.find((x) => x.cle === "e3").statut, "ECHEC");
+  assert.equal(l.find((x) => x.cle === "s-n1").preuve.empreinte, "d".repeat(64));
+  assert.equal(l.find((x) => x.cle === "e-n1").url, "/api/abonnements/ententes/n1/pdf?version=originale");
+  assert.ok(l.find((x) => x.cle === "b-ab1").ancien);
+  // Une lettre de bienvenue envoyée au journal remplace celle d'avant le journal (pas un échec)
+  assert.ok(!documentsDuClient({ envois: [{ ...envois[2], statut: "ENVOYE" }], acces }).some((x) => x.cle === "b-ab1"));
+  assert.equal(tailleLisible(512), "512 o");
+  assert.equal(tailleLisible(51200), "50 Ko");
+  assert.equal(tailleLisible(4_000_000), "3,8 Mo");
+  assert.equal(empreinteCourte("0123456789abcdef"), "012345…cdef");
 });
 
 console.log(`\n${reussis} tests réussis`);

@@ -1151,6 +1151,29 @@ on décide quand et à qui une modification s'applique.
   généraux et « où va l'argent » par catégorie ; dépenses et marge de
   l'année aussi sur la fiche du client. Le portrait global (salaires, bureau,
   tout le reste) est à l'état des résultats et au bilan de la Comptabilité.
+  **Documents envoyés** (`lib/abonnementsEnvois.js`, table `EnvoiAbo`) :
+  chaque courriel des Abonnements — facture, rappel, entente à signer,
+  copie signée, lettre de bienvenue, document de la bibliothèque — est
+  noté (`envoyerEtJournaliser`) avec le destinataire, qui l'a envoyé,
+  l'identifiant du courriel, la taille et l'empreinte SHA-256 du PDF joint
+  et une copie du PDF ; un envoi refusé est noté « Non envoyé » avec la
+  raison. Section **Documents** de la fiche du client
+  (`documentsDuClient`, `lib/abonnementsCalculs.js`, vérifié par
+  `npm run test:abonnements`) : tout ce qui lui a été envoyé, du plus
+  récent au plus ancien, filtres par type, « ✅ PDF généré par le système
+  et envoyé » avec nom, taille et empreinte, copie à ouvrir
+  (`/api/abonnements/envois/<id>/pdf`) ; les envois faits avant le journal
+  (factures, ententes, bienvenue) y paraissent aussi, d'après leurs dates.
+  La **lettre de bienvenue** part aussi en PDF (`pdfLettre`,
+  `lib/pdfAbonnements.js`), sans le mot de passe — il reste dans le
+  courriel seulement. **Bibliothèque de documents** (menu 📁 Documents,
+  `/abonnements/documents`, table `DocumentAbo`) : PDF explicatifs ajoutés
+  par le fournisseur (titre, description, 15 Mo au plus), à remplacer,
+  modifier ou supprimer ; « Envoyer à des clients » (un ou plusieurs PDF,
+  clients cochés ou tous les actifs, message) — un courriel par client au
+  courriel de facturation de son abonnement actif, sinon de sa fiche — ; à
+  qui chacun a été envoyé ; aussi « 📎 Envoyer un document » sur la fiche
+  du client.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un

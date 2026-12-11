@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import BandeauSection from "../../../components/BandeauSection";
 import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode, rentabilite, etatRentabilite, pourcent } from "@/lib/abonnementsCalculs";
 import { ListeDepenses, NouvelleDepense } from "../../depenses/composants";
+import { EnvoiDocuments, DocumentsEnvoyes } from "../../documents/composants";
 import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CHAMPS_INSTALLATION, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
 
-export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui }) {
+export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui, envoyes, bibliotheque, courriel, courrielDefaut }) {
+  const [envoi, setEnvoi] = useState(false);
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const [modifierInstallation, setModifierInstallation] = useState(false);
@@ -122,6 +124,19 @@ export default function ClientClient({ client: c, depenses, contexte, auto, aujo
           </div>
         )}
       </Section>
+      <Section
+        titre="Documents" id="documents"
+        sousTitre="Tout ce qui lui a été envoyé — entente, lettre de bienvenue, factures, documents — avec la confirmation que chaque PDF a été généré par le système"
+        droite={<BoutonTexte onClick={() => setEnvoi(!envoi)}>{envoi ? "Fermer" : "📎 Envoyer un document"}</BoutonTexte>}
+      >
+        {envoi && (
+          <div style={{ marginBottom: 12, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
+            <EnvoiDocuments documents={bibliotheque} clientFixe={{ id: c.id, courrielDefaut }} courriel={courriel} onFini={() => setEnvoi(false)} />
+          </div>
+        )}
+        <DocumentsEnvoyes items={envoyes} />
+      </Section>
+
       <Section titre="Dépenses" sousTitre="Ce que ce client coûte : hébergement, services en ligne, sous-traitance… (sa part d'une facture partagée)">
         <NouvelleDepense {...contexte} clientId={c.id} libelle="+ Dépense pour ce client" />
         <ListeDepenses depenses={depenses} {...contexte} pourClient={c.id} vide="Aucune dépense à son nom." />
