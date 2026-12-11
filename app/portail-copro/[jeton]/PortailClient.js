@@ -13,6 +13,7 @@ import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, sty
 import { joursAvant } from "@/lib/assembleesCalculs";
 import AssembleesPortail from "./AssembleesPortail";
 import PayerInterac from "@/app/components/PayerInterac";
+import { messageVirement } from "@/lib/interacCalculs";
 import PrelevementPortail from "@/app/components/PrelevementPortail";
 
 // Panneau titré avec icône (le portail a ses propres panneaux : les
@@ -158,6 +159,7 @@ function Unite({ p, jeton, paiementEnLigne, interac, prelevement }) {
       {interac && (solde > 0.005 || interac.declarations.some((d) => d.uniteId === u.id)) && (
         <PayerInterac
           interac={interac.interac} url={`/api/portail-copro/${jeton}/interac`} cible={{ uniteId: u.id }} solde={solde}
+          message={messageVirement("Cotisation", [`Unité ${u.numero}`, u.batiment?.nom].filter(Boolean).join(" · "))}
           declarations={interac.declarations.filter((d) => d.uniteId === u.id)} onDeclarations={interac.setDeclarations}
         />
       )}

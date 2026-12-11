@@ -27,7 +27,7 @@ const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatC
 
 const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat, presencesEffectives, votesEffectifs, etatDistance, peutVoterADistance } = await import("../lib/assembleesCalculs.js");
 const { echeanceCarnet, anneeRemplacement, etatRemplacement, planRemplacements, aFaireCarnet } = await import("../lib/carnetCalculs.js");
-const { validerReglagesInterac, validerDeclaration, doublonDeclaration } = await import("../lib/interacCalculs.js");
+const { validerReglagesInterac, validerDeclaration, doublonDeclaration, BANQUES_INTERAC, montantACopier, messageVirement, texteVirement } = await import("../lib/interacCalculs.js");
 const { montantAPrelever, prelevementDu, descriptionMandat, banqueLisible } = await import("../lib/prelevementCalculs.js");
 
 let reussis = 0;
@@ -517,6 +517,18 @@ test("Carnet d'entretien (Loi 16) : échéances, remplacements et À faire", () 
   assert.deepEqual(items.map((x) => x.cle), ["carnet", "remplacements", "mauvais"]);
   assert.equal(items[0].niveau, 0);
   assert.match(items[0].quoi, /Bâtiment A/);
+});
+
+test("Virement Interac : renseignements à copier et banques", () => {
+  assert.equal(montantACopier(1234.5), "1234.50");
+  assert.equal(montantACopier("1 234,50 $"), "1234.50");
+  assert.equal(montantACopier(0), "");
+  assert.equal(messageVirement("Cotisation", "Unité 101 · Le Pavillon du Canal"), "Cotisation — Unité 101 · Le Pavillon du Canal");
+  assert.equal(messageVirement("Loyer", "x".repeat(200)).length, 100);
+  assert.equal(texteVirement({ courriel: "paie@syndicat.ca", beneficiaire: "", montant: 350, message: "Cotisation — Unité 101" }),
+    "Destinataire : paie@syndicat.ca\nMontant : 350.00 $\nMessage : Cotisation — Unité 101");
+  assert.equal(new Set(BANQUES_INTERAC.map((b) => b.id)).size, BANQUES_INTERAC.length);
+  for (const b of BANQUES_INTERAC) assert.match(b.url, /^https:\/\//);
 });
 
 test("Virement Interac : réglages, déclaration au portail et doublons", () => {

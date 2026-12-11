@@ -12,6 +12,7 @@ import { RueIllustree } from "@/app/components/RueIllustree";
 import CaseSignature from "@/app/components/CaseSignature";
 import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 import PayerInterac from "@/app/components/PayerInterac";
+import { messageVirement } from "@/lib/interacCalculs";
 import PrelevementPortail from "@/app/components/PrelevementPortail";
 
 // Violet de la marque Immobilier
@@ -226,6 +227,7 @@ function Bail({ bail, jeton, ancien, enLigne, interac, prelevement }) {
       {interac && (solde > 0.005 || (!ancien && interac.declarations.some((d) => d.bailId === bail.id))) && (
         <PayerInterac
           interac={interac.interac} url={`/api/portail-locataire/${jeton}/interac`} cible={{ bailId: bail.id }} solde={solde}
+          message={messageVirement("Loyer", bail.logement.adresseCivique || [bail.logement.immeuble?.adresse || bail.logement.immeuble?.nom, nomLogement(bail.logement).replace(/^Logement/, "logement")].filter(Boolean).join(", "))}
           declarations={interac.declarations.filter((d) => d.bailId === bail.id)} onDeclarations={interac.setDeclarations}
         />
       )}
