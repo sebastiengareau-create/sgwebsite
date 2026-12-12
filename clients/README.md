@@ -1206,6 +1206,32 @@ on décide quand et à qui une modification s'applique.
   par courriel, aux livres si les Abonnements sont reliés ; « Pas reçu »
   avec un motif, vu sur la page de paiement. Dans le PDF, le lien de
   paiement est sur sa propre ligne, cliquable, jamais coupé.
+  **Parc des installations** (réglage `parcInstallations` du profil, actif
+  chez kontrolshop seulement ; Abonnements → 🛰️ Parc, `/abonnements/parc`,
+  `lib/parcInstallations.js`, calculs `lib/parcCalculs.js` vérifiés par
+  `npm run test:abonnements`) : l'appli de chaque client, d'après la section
+  Installation de sa fiche — adresse Railway, **branche Git** (`client/<id>`),
+  fréquence (chaque heure, une fois par jour pour une démo en veille, à la
+  main) et **jeton de santé** (généré sur la fiche, gardé chiffré, copié dans
+  la variable `JETON_SANTE` de son projet Railway). Chaque installation
+  répond à **`/api/sante`** (`lib/sante.js`, commun à tous) : sans jeton,
+  seulement « en ligne » et la base qui répond ; avec, la version qui roule
+  (`RAILWAY_GIT_COMMIT_SHA`, branche, message, démarrée le), migrations
+  appliquées et en attente, dernière sauvegarde automatique, utilisateurs
+  actifs et modules actifs — jamais de noms, de montants ni de courriels.
+  GitHub (`GITHUB_TOKEN` en lecture seule et `GITHUB_DEPOT` chez kontrolshop)
+  compare la version qui roule à `main` : à jour, ou N modifications en
+  attente avec leur liste et « Comparer sur GitHub » ; « déploiement en
+  cours » quand sa branche a avancé et que l'ancienne version roule encore
+  (bloqué passé 50 minutes). Vérifié chaque heure par le planificateur ou
+  d'un clic (une installation ou tout le parc) ; page en cartes avec filtres
+  (À voir, Version en retard, À jour), bloc « 🛰️ État de son appli » sur la
+  fiche du client. Alertes dans la cloche (type `PARC_INSTALLATIONS`, une fois
+  par situation, et « de retour en ligne ») : hors ligne depuis 50 minutes,
+  base qui ne répond pas, jeton refusé, migration échouée, sauvegarde en
+  échec ou de plus de 48 h, déploiement bloqué — aussi dans « À faire » du
+  tableau de bord. Colonnes `branche`, `surveillance`, `jetonSante`, `sante`,
+  `horsLigneDepuis` et `alertes` d'`InstallationClientAbo`.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un
@@ -1714,7 +1740,10 @@ on décide quand et à qui une modification s'applique.
   un lien vers www.kontrolshop.com, `SITE_WEB`),
   jamais sur les documents du client. Le badge (GARAGE, FERME, COPROPRIÉTÉ,
   IMMOBILIER, BOUTIQUE, VR — déclinaison Premium) et la couleur de l'aiguille suivent `secteurMarque`
-  dans le profil. Logos en fichiers pour les pages d'accueil :
+  dans le profil. Secteur `kontrolshop` (notre propre gestion) : orange de
+  l'aiguille du logo, sans badge, et dans le bandeau des sections et la carte
+  du menu le centre de kontrol (`SilhouetteKontrol`,
+  `app/components/BandeauBatiments.js`) — chaque domaine relié au cadran. Logos en fichiers pour les pages d'accueil :
   `public/marque/`, en anglais avec le suffixe `-en` (FARM, CONDO,
   REAL ESTATE, RV). Site de vente www.kontrolshop.com : dépôt à part
   `kontrolshop.com` (page statique publiée chez WHC par GitHub Actions).

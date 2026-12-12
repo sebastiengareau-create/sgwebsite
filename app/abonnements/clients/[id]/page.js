@@ -6,6 +6,7 @@ import { listerDepenses, contexteDepenses } from "@/lib/abonnements";
 import { lireReglagesAboAuto } from "@/lib/abonnementsAuto";
 import { documentsClient } from "@/lib/abonnementsEnvois";
 import { courrielConfigure, courrielValide } from "@/lib/courrielDocuments";
+import { parcOffert, lireInstallation, lienComparaison } from "@/lib/parcInstallations";
 import { exigerAccesAbo, simple } from "../../acces";
 import ClientClient from "./ClientClient";
 
@@ -26,10 +27,14 @@ export default async function FicheClientAbo(props) {
     },
   });
   if (!client) notFound();
-  const [depenses, contexte, auto, envoyes, bibliotheque] = await Promise.all([
+  const parc = parcOffert();
+  const [depenses, contexte, auto, envoyes, bibliotheque, installation] = await Promise.all([
     listerDepenses({ clientId: id }), contexteDepenses(), lireReglagesAboAuto(), documentsClient(id),
     prisma.documentAbo.findMany({ orderBy: { creeLe: "desc" }, select: { id: true, titre: true, description: true, taille: true } }),
+    parc ? lireInstallation(id) : null,
   ]);
+  // Parc des installations : l'installation avec son état (jamais le jeton)
+  if (parc) client.installationAbo = installation ? { ...installation, lienGithub: lienComparaison(installation) } : null;
   // Courriel où partent les documents : celui de facturation d'un abonnement actif, sinon le sien
   const actif = client.abonnements.find((a) => a.statut === "ACTIF") || client.abonnements[client.abonnements.length - 1];
   const courrielDefaut = [actif?.contactCourriel, client.courriel].find(courrielValide) || "";
@@ -38,7 +43,7 @@ export default async function FicheClientAbo(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <ClientClient {...simple({ client, depenses, contexte, auto, aujourdhui: aujourdhuiQuebec(), envoyes, bibliotheque, courriel: courrielConfigure(), courrielDefaut })} />
+      <ClientClient {...simple({ client, depenses, contexte, auto, aujourdhui: aujourdhuiQuebec(), envoyes, bibliotheque, courriel: courrielConfigure(), courrielDefaut, parc, maintenant: new Date().toISOString() })} />
     </div>
   );
 }

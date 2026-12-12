@@ -1,9 +1,9 @@
 // Vérifie les calculs du module Abonnements (lib/abonnementsCalculs.js) :
 // périodes de facturation mensuelles et annuelles, prorata de la première
 // période, fin du service, montants et taxes, état d'une facture, revenu
-// mensuel récurrent, mois payés d'avance d'un nouveau contrat — et le texte
-// de la lettre d'entente
-// (lib/ententeAbonnement.js).
+// mensuel récurrent, mois payés d'avance d'un nouveau contrat — le texte
+// de la lettre d'entente (lib/ententeAbonnement.js) et le parc des
+// installations (lib/parcCalculs.js).
 //
 //   node scripts/tester-abonnements.mjs
 //
@@ -25,6 +25,7 @@ const {
   documentsDuClient, tailleLisible, empreinteCourte, libellePaiementEnLigne,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
+const parc = await import("../lib/parcCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -399,6 +400,157 @@ test("Paiement en ligne d'une facture : carte, virement Interac ou les deux", ()
   assert.equal(libellePaiementEnLigne({ interac: true }), "par virement Interac");
   assert.equal(libellePaiementEnLigne({}), "");
   assert.equal(libellePaiementEnLigne(), "");
+});
+
+// ---------- Parc des installations ----------
+
+const T0 = new Date("2026-12-12T15:00:00Z");
+const ilYaMin = (min) => new Date(T0.getTime() - min * 60000).toISOString();
+const details = (x = {}) => ({
+  profil: "vr-premium",
+  version: { commit: "a".repeat(40), branche: "client/vr-premium", message: "Abonnements : factures" },
+  base: { migrations: { appliquees: 120, derniere: "20270115120000_interac_abonnements", echouees: 0, enAttente: 0 } },
+  sauvegarde: { active: true, le: ilYaMin(300), ok: true, message: "Envoyée" },
+  utilisateurs: 4, modules: ["comptabilite", "paie"],
+  ...x,
+});
+const installation = (sante = {}, x = {}) => ({ id: "i1", clientId: "c1", nom: "VR Premium", adresseRailway: "https://vr.up.railway.app/", sante: { le: ilYaMin(5), joint: true, base: true, details: details(), ...sante }, ...x });
+
+test("Parc : modules actifs selon les réglages, leurs valeurs par défaut et les sections retirées", () => {
+  const actifs = parc.modulesActifs({ module_paie: "actif", module_inspection: "inactif" }, []);
+  assert.ok(actifs.includes("paie") && actifs.includes("calendrier") && actifs.includes("comptabilite"));
+  assert.ok(!actifs.includes("inspection") && !actifs.includes("immobilier"));
+  // Section du calendrier retirée (démo Immobilier) : le module n'est pas offert
+  assert.ok(!parc.modulesActifs({}, ["calendrier", "operations"]).includes("calendrier"));
+  assert.ok(!parc.modulesActifs({}, ["operations"]).includes("productivite"));
+  assert.equal(parc.libelleModule("abonnements_comptabilite"), "Abonnements reliés à la comptabilité");
+});
+
+test("Parc : adresse interrogée, branche suivie et fréquence de vérification", () => {
+  assert.equal(parc.adresseSante({ adresseRailway: "https://vr.up.railway.app/" }), "https://vr.up.railway.app");
+  assert.equal(parc.adresseSante({ adresseRailway: "Projet VR", adresseRailway2: "demo.kontrolshop.com" }), "https://demo.kontrolshop.com");
+  assert.equal(parc.adresseSante({ adresseRailway: "pas une adresse" }), null);
+  assert.equal(parc.brancheDe(installation()), "client/vr-premium");
+  assert.equal(parc.brancheDe(installation({}, { branche: "client/template" })), "client/template");
+  assert.ok(parc.brancheValide("client/vr-premium") && !parc.brancheValide("../main") && !parc.brancheValide("a b"));
+  // Chaque heure (à quelques minutes près), une fois par jour, ou à la demande seulement
+  assert.ok(parc.aVerifier(installation({ le: ilYaMin(55) }), T0));
+  assert.ok(!parc.aVerifier(installation({ le: ilYaMin(20) }), T0));
+  assert.ok(!parc.aVerifier(installation({ le: ilYaMin(120) }, { surveillance: "JOUR" }), T0));
+  assert.ok(parc.aVerifier(installation({ le: ilYaMin(24 * 60) }, { surveillance: "JOUR" }), T0));
+  assert.ok(!parc.aVerifier(installation({ le: ilYaMin(24 * 60) }, { surveillance: "MANUELLE" }), T0));
+  assert.ok(!parc.aVerifier({ adresseRailway: "" }, T0));
+  assert.ok(parc.aVerifier({ adresseRailway: "https://x.up.railway.app" }, T0));
+});
+
+test("Parc : réponse de /api/sante lue (en ligne, hors ligne, sans jeton, version d'avant le parc)", () => {
+  const hors = parc.lireReponseSante({ erreur: "Pas de réponse en 20 secondes", le: ilYaMin(0) });
+  assert.equal(hors.joint, false);
+  assert.equal(parc.lireReponseSante({ statut: 502, corps: null }).joint, false);
+  const vieille = parc.lireReponseSante({ statut: 404, corps: null });
+  assert.ok(vieille.joint && vieille.inattendu);
+  const sansJeton = parc.lireReponseSante({ statut: 200, corps: { logiciel: "kontrolshop", ok: true, base: { ok: true }, jeton: "absent" } });
+  assert.ok(sansJeton.joint && !sansJeton.details && sansJeton.jeton === "absent");
+  const base = parc.lireReponseSante({ statut: 503, corps: { logiciel: "kontrolshop", ok: false, base: { ok: false } } });
+  assert.ok(base.joint && base.base === false);
+  const complet = parc.lireReponseSante({ statut: 200, corps: { logiciel: "kontrolshop", ok: true, base: { ok: true }, details: details() }, jetonEnvoye: true });
+  assert.equal(complet.details.profil, "vr-premium");
+});
+
+test("Parc : état de la connexion", () => {
+  assert.equal(parc.etatConnexion({ adresseRailway: "" }, T0).code, "A_CONFIGURER");
+  assert.equal(parc.etatConnexion({ adresseRailway: "https://x.up.railway.app" }, T0).code, "INCONNU");
+  assert.equal(parc.etatConnexion(installation(), T0).code, "EN_LIGNE");
+  // Une panne n'est confirmée qu'après près d'une heure (démo qui se réveille, redéploiement)
+  const courte = parc.etatConnexion(installation({ joint: false, details: null }, { horsLigneDepuis: ilYaMin(10) }), T0);
+  assert.equal(courte.code, "HORS_LIGNE");
+  assert.ok(!courte.confirme && courte.niveau === "attention");
+  const longue = parc.etatConnexion(installation({ joint: false, details: null }, { horsLigneDepuis: ilYaMin(130) }), T0);
+  assert.ok(longue.confirme && longue.niveau === "danger" && longue.label === "Hors ligne depuis 2 h");
+  assert.equal(parc.etatConnexion(installation({ base: false, details: null }), T0).code, "BASE");
+  assert.match(parc.etatConnexion(installation({ details: null, jeton: "absent" }), T0).label, /JETON_SANTE à ajouter/);
+  assert.match(parc.etatConnexion(installation({ details: null, jeton: "refuse", jetonEnvoye: true }), T0).label, /jeton refusé/);
+  assert.equal(parc.etatConnexion(installation({ details: null, inattendu: true }), T0).code, "INATTENDU");
+});
+
+test("Parc : version — à jour, en retard, déploiement en cours ou bloqué", () => {
+  const sha = "a".repeat(40);
+  const aJour = installation({ github: { main: { sha }, branche: { nom: "client/vr-premium", sha }, base: sha, enAttente: 0, modifications: [] } });
+  assert.equal(parc.etatVersion(aJour, T0).code, "A_JOUR");
+  const enRetard = installation({ github: { main: { sha: "m".repeat(40) }, branche: { nom: "client/vr-premium", sha }, base: sha, enAttente: 3, modifications: [{ sha: "1234567", message: "Paie : talon", date: ilYaMin(60) }] } });
+  const v = parc.etatVersion(enRetard, T0);
+  assert.equal(v.code, "EN_RETARD");
+  assert.equal(v.label, "3 modifications en attente");
+  assert.equal(v.modifications.length, 1);
+  const deploiement = (depuis) => installation({ github: { main: { sha: "b".repeat(40) }, branche: { nom: "client/vr-premium", sha: "b".repeat(40), ecartDepuis: depuis }, base: sha, enAttente: 2 } });
+  const enCours = parc.etatVersion(deploiement(ilYaMin(5)), T0);
+  assert.ok(enCours.code === "DEPLOIEMENT" && !enCours.bloque);
+  assert.ok(parc.etatVersion(deploiement(ilYaMin(90)), T0).bloque);
+  // Sans GitHub (jeton absent) : version connue seulement
+  const sansGithub = parc.etatVersion(installation({ github: { erreur: "GitHub : ajoute GITHUB_TOKEN" } }), T0);
+  assert.equal(sansGithub.code, "INCONNUE");
+  assert.equal(sansGithub.label, "Version aaaaaaa");
+  // Sans jeton de santé : la branche seule, comparée à main
+  const brancheSeule = installation({ details: null, github: { main: { sha: "m".repeat(40) }, branche: { nom: "client/template", sha }, base: sha, enAttente: 5 } });
+  assert.equal(parc.etatVersion(brancheSeule, T0).code, "EN_RETARD");
+});
+
+test("Parc : sauvegarde et migrations", () => {
+  assert.equal(parc.etatSauvegarde(installation(), T0).code, "OK");
+  assert.equal(parc.etatSauvegarde(installation({ details: details({ sauvegarde: { active: false } }) }), T0).code, "INACTIVE");
+  assert.equal(parc.etatSauvegarde(installation({ details: details({ sauvegarde: { active: true, le: null } }) }), T0).code, "JAMAIS");
+  assert.equal(parc.etatSauvegarde(installation({ details: details({ sauvegarde: { active: true, le: ilYaMin(60), ok: false, message: "Refusée" } }) }), T0).code, "ECHEC");
+  const vieille = parc.etatSauvegarde(installation({ details: details({ sauvegarde: { active: true, le: ilYaMin(3 * 24 * 60), ok: true } }) }), T0);
+  assert.equal(vieille.code, "EN_RETARD");
+  assert.equal(vieille.label, "Dernière sauvegarde il y a 3 jours");
+  assert.equal(parc.etatSauvegarde(installation({ details: null }), T0), null);
+  assert.equal(parc.etatMigrations(installation()).code, "OK");
+  assert.equal(parc.etatMigrations(installation({ details: details({ base: { migrations: { appliquees: 3, echouees: 1, derniereEchouee: "2027_x", enAttente: 0 } } }) })).code, "ECHEC");
+  assert.equal(parc.etatMigrations(installation({ details: details({ base: { migrations: { appliquees: 3, echouees: 0, enAttente: 2 } } }) })).label, "2 migrations pas encore appliquées");
+});
+
+test("Parc : alertes, avis dans la cloche une seule fois et retour en ligne", () => {
+  const panne = installation({ joint: false, details: null, erreur: "Pas de réponse" }, { horsLigneDepuis: ilYaMin(70) });
+  const alertes = parc.alertesInstallation(panne, T0);
+  assert.deepEqual(alertes.map((a) => a.cle), ["c1:hors-ligne"]);
+  assert.ok(alertes[0].cloche);
+  // Première fois : avisée ; la fois suivante, rien de neuf
+  const premier = parc.avisDuParc(alertes, {}, T0);
+  assert.equal(premier.nouvelles.length, 1);
+  const second = parc.avisDuParc(alertes, premier.garder, T0);
+  assert.equal(second.nouvelles.length, 0);
+  // Revenue en ligne : la panne est réglée, et pourra être signalée de nouveau
+  const retour = parc.avisDuParc(parc.alertesInstallation(installation(), T0), second.garder, T0);
+  assert.deepEqual(retour.reglees, ["c1:hors-ligne"]);
+  assert.deepEqual(retour.garder, {});
+  // Une panne de quelques minutes ne donne pas d'alerte
+  assert.equal(parc.alertesInstallation(installation({ joint: false, details: null }, { horsLigneDepuis: ilYaMin(5) }), T0).length, 0);
+  // Sans jeton : à faire, mais pas dans la cloche
+  const jeton = parc.alertesInstallation(installation({ details: null, jeton: "absent" }), T0);
+  assert.ok(jeton.length === 1 && !jeton[0].cloche);
+  const sauvegarde = parc.alertesInstallation(installation({ details: details({ sauvegarde: { active: true, le: ilYaMin(4000), ok: true } }) }), T0);
+  assert.ok(sauvegarde.some((a) => a.cle === "c1:sauvegarde" && a.cloche));
+});
+
+test("Parc : résumé, phrase et ordre des cartes", () => {
+  const sha = "a".repeat(40);
+  const liste = [
+    installation({ github: { main: { sha }, base: sha, enAttente: 0 } }, { id: "a", clientId: "a", nom: "Bravo" }),
+    installation({ github: { main: { sha: "m".repeat(40) }, base: sha, enAttente: 4 } }, { id: "b", clientId: "b", nom: "Alpha" }),
+    installation({ joint: false, details: null }, { id: "c", clientId: "c", nom: "Charlie", horsLigneDepuis: ilYaMin(80) }),
+  ];
+  const r = parc.resumeParc(liste, T0);
+  assert.equal(r.total, 3);
+  assert.equal(r.enLigne, 2);
+  assert.equal(r.horsLigne, 1);
+  assert.equal(r.aJour, 1);
+  assert.equal(r.enRetard, 1);
+  assert.equal(r.modifications, 4);
+  assert.equal(parc.phraseParc(r), "3 installations · 2 en ligne, 1 hors ligne · 1 à jour, 1 en retard.");
+  assert.deepEqual(parc.trierParc(liste, T0).map((i) => i.nom), ["Charlie", "Alpha", "Bravo"]);
+  assert.match(parc.phraseParc(parc.resumeParc([], T0)), /Aucune installation/);
+  assert.equal(parc.ilYa(ilYaMin(1), T0), "à l'instant");
+  assert.equal(parc.ilYa(ilYaMin(45), T0), "il y a 45 min");
 });
 
 console.log(`\n${reussis} tests réussis`);

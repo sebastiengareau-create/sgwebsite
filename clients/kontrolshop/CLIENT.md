@@ -29,6 +29,14 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
   par des flux lumineux à chaque domaine qu'il gère — ferme, garage, VR,
   immobilier, copropriété, boutique —, phrase « Tous tes domaines, sous
   kontrol. »
+- `secteurMarque: "kontrolshop"` — couleur et silhouette propres : orange de
+  l'aiguille du logo (`#dd5410`, `lib/marque.js`) pour les liens actifs, les
+  boutons et la bande du haut, et dans le bandeau des sections et la carte du
+  menu le **centre de kontrol** (`SilhouetteKontrol`,
+  `app/components/BandeauBatiments.js`) : grange, garage, tour, plex et condo
+  reliés par des flux à la couleur de leur secteur, sous le cadran du logo —
+  au lieu de l'orange et de l'atelier du garage hérités du modèle de base.
+- `parcInstallations: true` — **Abonnements → 🛰️ Parc** (voir plus bas).
 - `accueilGerant: "/abonnements"` — on arrive sur le tableau de bord des
   abonnements.
 - `sectionsRetirees: SECTIONS_GARAGE` — pas de bons, calendrier, clients du
@@ -47,7 +55,44 @@ baux, le TAL et les relevés 31 n'ont rien à voir : le module **Abonnements**
 
 Abonnements → Clients → le client : section **Installation** — le projet Railway
 (nom ou lien), deux adresses Railway, le logiciel (déclinaison, service Railway) et la base de données
-(son nom, jamais le mot de passe).
+(son nom, jamais le mot de passe) ; avec le parc, aussi sa **branche Git**
+(`client/<id>`), la **fréquence de vérification** (chaque heure, une fois par
+jour pour une démo en veille, à la main) et le **jeton de santé**.
+
+## Parc des installations
+
+Abonnements → 🛰️ Parc (`/abonnements/parc`, `lib/parcInstallations.js`,
+calculs `lib/parcCalculs.js` vérifiés par `npm run test:abonnements`) :
+l'appli de chaque client, vérifiée chaque heure (planificateur) ou d'un clic.
+Chaque installation répond à `/api/sante` (`lib/sante.js`) : sans jeton,
+seulement « en ligne » et « la base répond » ; avec le jeton, la version qui
+roule (commit, branche, message, démarrée le), les migrations appliquées et
+en attente, la dernière sauvegarde automatique, le nombre d'utilisateurs
+actifs et les modules actifs — jamais de noms de clients, de montants ni de
+courriels. GitHub compare ensuite la version qui roule à `main` : à jour, ou
+**N modifications en attente** avec leur liste et « Comparer sur GitHub » ;
+« déploiement en cours » quand sa branche a avancé mais que l'ancienne
+version roule encore (bloqué passé 50 minutes). Alertes dans la cloche (type
+`PARC_INSTALLATIONS`, une fois par situation, et « de retour en ligne ») :
+hors ligne depuis 50 minutes, base qui ne répond pas, jeton refusé,
+migration échouée, sauvegarde en échec ou de plus de 48 h, déploiement
+bloqué ; elles paraissent aussi dans « À faire » du tableau de bord.
+
+Mise en route du parc :
+
+1. Dans le projet Railway de **kontrolshop** : `GITHUB_DEPOT`
+   (`propriétaire/dépôt` du code — Railway le donne déjà tout seul) et
+   `GITHUB_TOKEN`, un jeton GitHub « fine-grained » limité à ce dépôt, avec
+   seulement **Contents : Read-only** (sans jeton, GitHub limite à 60
+   demandes par heure).
+2. Pour chaque client : sur sa fiche, section Installation, son adresse
+   Railway, sa branche et la fréquence ; puis « 🛰️ État de son appli » →
+   **Générer un jeton**, à copier dans la variable `JETON_SANTE` de **son**
+   projet Railway (le service redémarre). Le jeton est gardé chiffré ici
+   (`lib/chiffrement.js`) ; « Nouveau jeton » en refait un, l'ancien est
+   alors refusé.
+3. Le client doit avoir reçu cette version (« Appliquer aux clients ») pour
+   que `/api/sante` existe chez lui ; avant, il paraît « réponse inattendue ».
 
 ## Taxes
 

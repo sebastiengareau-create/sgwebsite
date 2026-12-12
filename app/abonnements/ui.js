@@ -13,6 +13,8 @@ import {
   boutonPrincipal, grille2, Champ, Erreur, useApi, Onglets, Statistique, aujourdhui, champsAdresse, TitreGroupe,
 } from "../copropriete/ui";
 import ChampArgent from "../components/ChampArgent";
+import { CLIENT } from "@/lib/client";
+import { SURVEILLANCES } from "@/lib/parcCalculs";
 import { ETATS_FACTURE, STATUTS_ABONNEMENT, trouver, etatFacture, montantLigne, arrondi, argent, lireMontant, noteFacturation } from "@/lib/abonnementsCalculs";
 
 export {
@@ -42,13 +44,15 @@ export function NavAbo({ actif }) {
   const liens = [
     { href: "/abonnements", label: "📊 Tableau de bord" },
     { href: "/abonnements/clients", label: "👥 Clients" },
+    // Parc des installations : installation kontrolshop seulement
+    CLIENT.parcInstallations && { href: "/abonnements/parc", label: "🛰️ Parc" },
     { href: "/abonnements/factures", label: "🧾 Factures" },
     { href: "/abonnements/documents", label: "📁 Documents" },
     { href: "/abonnements/depenses", label: "💸 Dépenses" },
     { href: "/abonnements/rentabilite", label: "📈 Rentabilité" },
     { href: "/abonnements/reglages", label: "⚙️ Réglages" },
     { href: "/abonnements/comptabilite", label: "📚 Comptabilité" },
-  ];
+  ].filter(Boolean);
   return (
     <nav ref={nav} className="nav-section" aria-label="Abonnements">
       {liens.map((l) => {
@@ -177,6 +181,13 @@ export const CHAMPS_INSTALLATION = [
   { nom: "adresseRailway2", label: "Adresse Railway 2", placeholder: "https://….up.railway.app", pleineLargeur: true },
   { nom: "logiciel", label: "Logiciel", placeholder: "ex. kontrolshop Immobilier — service Railway", pleineLargeur: true },
   { nom: "baseDonnees", label: "Base de données", placeholder: "ex. Postgres — nom de la base (sans mot de passe)", pleineLargeur: true },
+];
+
+// Avec le parc des installations : la branche Git que son projet Railway
+// déploie et la fréquence de vérification de son appli
+export const CHAMPS_SUIVI = [
+  { nom: "branche", label: "Branche Git", placeholder: "client/vr-premium — vide : celle que son appli dit rouler" },
+  { nom: "surveillance", label: "Vérifier son appli", type: "choix", options: SURVEILLANCES },
 ];
 
 export { Link };

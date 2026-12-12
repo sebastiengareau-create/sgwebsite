@@ -65,6 +65,11 @@ Chaque client a son **propre projet Railway complet** :
    chaque client — jamais la même partout)
 5. Ajoute `NEXT_PUBLIC_CLIENT` avec l'id de son profil (étape 1), s'il en a
    un
+   — et `JETON_SANTE`, généré dans kontrolshop (Abonnements → le client →
+   « 🛰️ État de son appli » → Générer un jeton) : le parc des installations
+   lit alors sa version, ses migrations, sa sauvegarde et ses modules
+   (`/api/sante`, `lib/sante.js`). Sans lui, le parc voit seulement si l'appli
+   est en ligne.
 6. Pour Assistant SG, génère une clé Gemini gratuite sur aistudio.google.com
    (une par client) et ajoute `GEMINI_API_KEY` + `GEMINI_MODEL` (voir le
    `.env` local pour la valeur recommandée du modèle). La même clé sert à

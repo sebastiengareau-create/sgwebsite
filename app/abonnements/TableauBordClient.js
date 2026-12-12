@@ -18,7 +18,7 @@ function etatEntente(a) {
   return { texte: "Entente en préparation", couleur: "var(--text-muted)" };
 }
 
-export default function TableauBordClient({ abonnements, factures, chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes, modalites, interac }) {
+export default function TableauBordClient({ abonnements, factures, chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes, modalites, interac, alertesParc = [] }) {
   const router = useRouter();
   const [filtre, setFiltre] = useState("ACTIF");
   const [recherche, setRecherche] = useState("");
@@ -50,6 +50,7 @@ export default function TableauBordClient({ abonnements, factures, chiffres, dus
   }
 
   const aFaire = [
+    alertesParc.length > 0 && { cle: "parc", icone: "🛰️", texte: alertesParc.length === 1 ? alertesParc[0] : `${alertesParc.length} alertes dans le parc des installations : ${alertesParc.slice(0, 2).join(" · ")}${alertesParc.length > 2 ? "…" : ""}`, action: <Link href="/abonnements/parc" style={lien}>Voir</Link> },
     dus.length > 0 && { cle: "dus", icone: "🧾", texte: `${dus.length} période${dus.length > 1 ? "s" : ""} à facturer`, action: <button type="button" onClick={facturerDus} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Facturer maintenant"}</button> },
     enRetard.length > 0 && { cle: "retard", icone: "⏰", texte: `${enRetard.length} facture${enRetard.length > 1 ? "s" : ""} en retard — ${argent(chiffres.enRetard)}`, action: <Link href="/abonnements/factures?vue=retard" style={lien}>Voir</Link> },
     pasEnvoyees > 0 && { cle: "envoi", icone: "📧", texte: `${pasEnvoyees} facture${pasEnvoyees > 1 ? "s" : ""} à recevoir jamais envoyée${pasEnvoyees > 1 ? "s" : ""} au client`, action: <Link href="/abonnements/factures?vue=pasEnvoyees" style={lien}>Voir</Link> },

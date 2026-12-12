@@ -6,14 +6,19 @@ import BandeauSection from "../../../components/BandeauSection";
 import { FREQUENCES, trouver, argent, soldeClient, montantPeriode, revenuMensuel, joursRetard, jourISO, libellePeriode, rentabilite, etatRentabilite, pourcent } from "@/lib/abonnementsCalculs";
 import { ListeDepenses, NouvelleDepense } from "../../depenses/composants";
 import { EnvoiDocuments, DocumentsEnvoyes } from "../../documents/composants";
-import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CHAMPS_INSTALLATION, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
+import { BoutonVerifier, JetonSante, LignesSante, infosSuivi } from "../../parc/composants";
+import { SURVEILLANCES } from "@/lib/parcCalculs";
+import { NavAbo, Section, Formulaire, CHAMPS_CLIENT, CHAMPS_INSTALLATION, CHAMPS_SUIVI, CarteListe, Vide, Details, PastilleStatut, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, lien, BoutonTexte, Link, Statistique, NoteFacturation } from "../../ui";
 
-export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui, envoyes, bibliotheque, courriel, courrielDefaut }) {
+export default function ClientClient({ client: c, depenses, contexte, auto, aujourdhui, envoyes, bibliotheque, courriel, courrielDefaut, parc, maintenant }) {
   const [envoi, setEnvoi] = useState(false);
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const [modifierInstallation, setModifierInstallation] = useState(false);
   const inst = c.installationAbo || {};
+  // Parc des installations : branche suivie et fréquence en plus, puis l'état de son appli
+  const champsInstallation = parc ? [...CHAMPS_INSTALLATION, ...CHAMPS_SUIVI] : CHAMPS_INSTALLATION;
+  const suivi = parc ? infosSuivi(inst) : null;
   const actifs = c.abonnements.filter((a) => a.statut === "ACTIF");
   const mensuel = actifs.reduce((t, a) => t + revenuMensuel(a), 0);
   const ouvertes = c.facturesAbonnement.filter((f) => f.statut === "IMPAYEE");
@@ -86,11 +91,29 @@ export default function ClientClient({ client: c, depenses, contexte, auto, aujo
 
       <Section titre="Installation" sousTitre="Où roule son appli" droite={!modifierInstallation && <BoutonTexte onClick={() => setModifierInstallation(true)}>Modifier</BoutonTexte>}>
         {modifierInstallation ? (
-          <Formulaire champs={CHAMPS_INSTALLATION} initial={inst} url={`/api/abonnements/clients/${c.id}/installation`} methode="PATCH" cadre={false} onFini={() => { setModifierInstallation(false); router.refresh(); }}>
+          <Formulaire champs={champsInstallation} initial={{ ...inst, branche: inst.branche || "", surveillance: inst.surveillance || "HEURE" }} url={`/api/abonnements/clients/${c.id}/installation`} methode="PATCH" cadre={false} onFini={() => { setModifierInstallation(false); router.refresh(); }}>
             <div style={{ textAlign: "center", marginTop: 8 }}><BoutonTexte onClick={() => setModifierInstallation(false)} couleur="var(--text-muted)">Annuler</BoutonTexte></div>
           </Formulaire>
         ) : (
-          <Details paires={CHAMPS_INSTALLATION.map((ch) => [ch.label, valeurInstallation(inst[ch.nom])])} />
+          <Details paires={[
+            ...CHAMPS_INSTALLATION.map((ch) => [ch.label, valeurInstallation(inst[ch.nom])]),
+            ...(parc ? [["Branche Git", suivi.branche || "—"], ["Vérifier son appli", SURVEILLANCES.find((x) => x.code === (inst.surveillance || "HEURE"))?.label]] : []),
+          ]} />
+        )}
+        {parc && (
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+              <strong style={{ fontSize: 14 }}>🛰️ État de son appli</strong>
+              <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <Link href="/abonnements/parc" style={{ ...lien, fontSize: 12.5 }}>Tout le parc</Link>
+                {suivi.adresse && <BoutonVerifier clientId={c.id} libelle="↻ Vérifier" />}
+              </span>
+            </div>
+            {suivi.adresse
+              ? <LignesSante inst={inst} maintenant={maintenant} lienGithub={inst.lienGithub} />
+              : <p style={{ color: "var(--text-muted)", fontSize: 13, margin: "4px 0" }}>Inscris son adresse Railway (Modifier) : kontrolshop vérifiera son appli chaque heure.</p>}
+            <JetonSante clientId={c.id} configure={Boolean(inst.jetonConfigure)} />
+          </div>
         )}
       </Section>
 

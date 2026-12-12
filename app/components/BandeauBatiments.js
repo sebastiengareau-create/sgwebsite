@@ -7,6 +7,8 @@
 //   variante « ferme » : vert et blé, grange, silo et vaches au pâturage
 //   variante « garage » : orange, atelier à portes de garage, auto et pneus
 //   variante « premium » : or, atelier et VR (motorisé, roulotte)
+//   variante « kontrolshop » : acier et orange du logo métal, le centre de
+//     kontrol coiffé de son cadran, relié aux domaines qu'il gère
 
 const SILHOUETTE = [
   // [x, largeur, hauteur, corniche]
@@ -24,6 +26,7 @@ export const FONDS = {
   ferme: "linear-gradient(118deg, #10301a 0%, #2a5e2c 38%, #5f9a3e 70%, #e0b04f 100%)",
   garage: "linear-gradient(118deg, #241206 0%, #6a2c0f 38%, #c55a26 70%, #f2a64a 100%)",
   premium: "linear-gradient(118deg, #15110a 0%, #3b2e14 38%, #866622 70%, #d8b158 100%)",
+  kontrolshop: "linear-gradient(118deg, #0b0f15 0%, #232b36 38%, #4d5866 68%, #e0641f 100%)",
 };
 
 function SilhouettePlex() {
@@ -136,6 +139,65 @@ function SilhouetteAtelier({ vr }) {
   );
 }
 
+// Centre de kontrol (kontrolshop lui-même) : la tour vitrée coiffée du
+// cadran de la marque — arc aux couleurs des secteurs, aiguille orange —,
+// reliée par des flux pointillés au garage, à la ferme, au plex et à la tour
+// de copropriété qu'elle gère. Couleurs des secteurs en dur : celles de
+// lib/marque.js (SECTEURS), ce fichier restant sans dépendance.
+const COULEURS_CADRAN = ["#457a3c", "#e07338", "#b8902f", "#7c4dbd", "#2f6db5"];
+const CADRAN_K = { x: 214, y: 22, r: 14 };
+const pointCadran = (deg, r = CADRAN_K.r) => [CADRAN_K.x + r * Math.sin((deg * Math.PI) / 180), CADRAN_K.y - r * Math.cos((deg * Math.PI) / 180)];
+// Domaines reliés : [x du haut, y du haut, couleur du flux]
+const DOMAINES_K = [[76, 64, "#457a3c"], [136, 70, "#e07338"], [266, 56, "#7c4dbd"], [306, 40, "#2f6db5"]];
+
+function SilhouetteKontrol() {
+  const ombre = "#070a10";
+  const pas = 240 / COULEURS_CADRAN.length;
+  return (
+    <>
+      {/* Flux du cadran vers chaque domaine */}
+      {DOMAINES_K.map(([x, y, couleur]) => {
+        const cx = (CADRAN_K.x + x) / 2;
+        const cy = Math.min(CADRAN_K.y, y) - 14;
+        return <path key={x} d={`M${CADRAN_K.x} ${CADRAN_K.y} Q${cx} ${cy} ${x} ${y}`} fill="none" stroke={couleur} strokeWidth="1.6" strokeDasharray="2 4" strokeLinecap="round" opacity="0.8" />;
+      })}
+      <g fill={ombre} opacity="0.6">
+        {/* Ferme : grange à comble brisé et silo */}
+        <path d="M58 100 V80 L64 70 L76 64 L88 70 L94 80 V100 Z" />
+        <rect x="98" y="66" width="10" height="34" />
+        {/* Garage : atelier à deux portes */}
+        <rect x="116" y="70" width="44" height="30" />
+        {/* Tour du centre de kontrol, couronnée */}
+        <rect x="194" y="40" width="40" height="60" />
+        <rect x="190" y="36" width="48" height="5" />
+        <rect x="211" y="32" width="6" height="5" />
+        {/* Plex et tour de copropriété */}
+        <rect x="250" y="56" width="32" height="44" />
+        <rect x="248" y="53" width="36" height="4" />
+        <rect x="292" y="40" width="28" height="60" />
+      </g>
+      {/* Portes du garage, fenêtres allumées */}
+      {[121, 139].map((x) => <rect key={x} x={x} y="80" width="15" height="20" fill="#ffd36b" opacity="0.32" />)}
+      <rect x="70" y="76" width="12" height="9" fill="#ffd36b" opacity="0.8" />
+      {[[200, 48], [222, 48], [211, 58], [200, 68], [222, 78], [211, 88]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="7" height="6" rx="1" fill="#ffd36b" opacity="0.9" />)}
+      {[[256, 64], [270, 76], [256, 86]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="7" height="8" rx="1" fill="#ffd36b" opacity="0.85" />)}
+      {[[298, 48], [308, 62], [298, 76], [308, 88]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="6" height="5" rx="1" fill="#ffd36b" opacity="0.85" />)}
+      {/* Cadran : arc des secteurs et aiguille « sous kontrol » */}
+      <circle cx={CADRAN_K.x} cy={CADRAN_K.y} r={CADRAN_K.r + 4} fill={ombre} opacity="0.55" />
+      {COULEURS_CADRAN.map((couleur, i) => {
+        const [x1, y1] = pointCadran(-120 + i * pas + 2);
+        const [x2, y2] = pointCadran(-120 + (i + 1) * pas - 2);
+        return <path key={couleur} d={`M${x1.toFixed(1)} ${y1.toFixed(1)} A${CADRAN_K.r} ${CADRAN_K.r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`} fill="none" stroke={couleur} strokeWidth="3" strokeLinecap="round" />;
+      })}
+      {(() => {
+        const [x, y] = pointCadran(58, CADRAN_K.r - 3);
+        return <line x1={CADRAN_K.x} y1={CADRAN_K.y} x2={x.toFixed(1)} y2={y.toFixed(1)} stroke="#ff8a3d" strokeWidth="2.6" strokeLinecap="round" />;
+      })()}
+      <circle cx={CADRAN_K.x} cy={CADRAN_K.y} r="2.6" fill="#ff8a3d" />
+    </>
+  );
+}
+
 // Silhouette d'une variante seule (viewBox 0 0 332 100) — aussi dans la
 // carte de l'entreprise en tête du menu (CarteEntreprise.js)
 export function SilhouetteSecteur({ variante }) {
@@ -143,6 +205,7 @@ export function SilhouetteSecteur({ variante }) {
   if (variante === "ferme") return <SilhouetteFerme />;
   if (variante === "garage") return <SilhouetteAtelier />;
   if (variante === "premium") return <SilhouetteAtelier vr />;
+  if (variante === "kontrolshop") return <SilhouetteKontrol />;
   return <SilhouettePlex />;
 }
 

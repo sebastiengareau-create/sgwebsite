@@ -3706,5 +3706,17 @@ model InstallationClientAbo {
   adresseRailway2 String?
   logiciel       String?
   baseDonnees    String?
+  // Parc des installations (lib/parcInstallations.js) : branche Git que son
+  // projet Railway déploie (client/<id>) — vide : celle que l'installation
+  // dit rouler —, fréquence de vérification (SURVEILLANCES,
+  // lib/parcCalculs.js), son JETON_SANTE chiffré (lib/chiffrement.js),
+  // dernière vérification de /api/sante et de GitHub, début de la panne en
+  // cours et alertes déjà envoyées dans la cloche ({ cle: date })
+  branche         String?
+  surveillance    String    @default("HEURE") // "HEURE" | "JOUR" | "MANUELLE"
+  jetonSante      String?
+  sante           Json?
+  horsLigneDepuis DateTime?
+  alertes         Json?
   modifieLe      DateTime @updatedAt
 }
