@@ -1,5 +1,5 @@
 import { obtenirInfosEntreprise, lignesEnteteEntreprise } from "@/lib/config";
-import { factureAboParJeton, paiementEnLigneActif, modeTestStripe } from "@/lib/paiementEnLigne";
+import { factureAboParJeton, paiementEnLigneActif, modeTestStripe, verifierPaiementsOuverts } from "@/lib/paiementEnLigne";
 import { nomPeriode, jourISO } from "@/lib/abonnementsCalculs";
 import LogoClient from "../../components/LogoClient";
 import PaiementClient from "../../payer/[jeton]/PaiementClient";
@@ -13,7 +13,9 @@ export const metadata = { title: "Paiement de facture", robots: { index: false, 
 export default async function PagePaiementAbo(props) {
   const { jeton } = await props.params;
   const { paiement } = await props.searchParams;
-  const [entreprise, f, actif] = await Promise.all([obtenirInfosEntreprise(), factureAboParJeton(jeton), paiementEnLigneActif()]);
+  let [entreprise, f, actif] = await Promise.all([obtenirInfosEntreprise(), factureAboParJeton(jeton), paiementEnLigneActif()]);
+  // Paiement fait mais avis de Stripe pas encore arrivé : vérifié ici
+  if (f?.statut === "IMPAYEE" && actif && (await verifierPaiementsOuverts({ factureAboId: f.id }).catch(() => 0))) f = await factureAboParJeton(jeton);
 
   if (!f || f.statut === "ANNULEE") {
     return (

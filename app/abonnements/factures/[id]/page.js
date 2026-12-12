@@ -4,7 +4,7 @@ import EnTete from "../../../components/EnTete";
 import { INCLURE_FACTURE, courrielFacturation } from "@/lib/abonnements";
 import { aujourdhuiQuebec, ajouterJours, jourISO } from "@/lib/abonnementsCalculs";
 import { exigerAccesAbo, simple } from "../../acces";
-import { lienPaiementAbo } from "@/lib/paiementEnLigne";
+import { lienPaiementAbo, verifierPaiementsOuverts } from "@/lib/paiementEnLigne";
 import { adresseDeLaRequete } from "@/lib/adressePublique";
 import FactureClient from "./FactureClient";
 
@@ -12,6 +12,8 @@ import FactureClient from "./FactureClient";
 export default async function FicheFacture(props) {
   const session = await exigerAccesAbo();
   const { id } = await props.params;
+  // Paiement par carte dont l'avis de Stripe n'est pas arrivé : vérifié ici
+  await verifierPaiementsOuverts({ factureAboId: id }).catch(() => 0);
   const facture = await prisma.factureAbonnement.findUnique({
     where: { id },
     include: { ...INCLURE_FACTURE, abonnement: { select: { id: true, titre: true, contactNom: true, contactCourriel: true, frequence: true, prochaineFacturation: true } } },

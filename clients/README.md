@@ -990,7 +990,12 @@ on décide quand et à qui une modification s'applique.
   à montrer au client, qui la scanne avec son téléphone, avec le solde, plein
   écran, et « ✅ Paiement reçu » dès que Stripe l'a inscrit (suivi toutes les
   4 s, 20 minutes au plus) ; un paiement qui ne peut pas s'inscrire
-  tout seul reste « à traiter » dans Paramètres. Avec la Copropriété, le
+  tout seul reste « à traiter » dans Paramètres. **Filet de l'avis de
+  Stripe** (`verifierPaiementsOuverts`, `verifierSessionStripe`) : une page
+  de paiement encore ouverte (3 derniers jours) est vérifiée auprès de
+  Stripe chaque heure et à l'ouverture de sa page de paiement ou de la fiche
+  de la facture des Abonnements — payée, elle s'inscrit comme si l'avis
+  était arrivé (une seule fois). Avec la Copropriété, le
   copropriétaire paie aussi le solde de son unité depuis son portail
   (« 💳 Payer … en ligne », `payerUniteCopro`, type `COPRO_UNITE`,
   `PaiementEnLigne.uniteCoproId`) : paiement inscrit au compte de l'unité
