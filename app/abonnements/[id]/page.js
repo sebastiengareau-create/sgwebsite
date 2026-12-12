@@ -8,9 +8,11 @@ import { lireMaSignature } from "@/lib/signatureImmo";
 import { lireReglagesAboAuto } from "@/lib/abonnementsAuto";
 import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { exigerAccesAbo, simple } from "../acces";
+import { prelevementGestionAbo } from "@/lib/prelevements";
 import AbonnementClient from "./AbonnementClient";
 
-// Fiche d'un abonnement : forfait, facturation, factures, lettre d'entente
+// Fiche d'un abonnement : forfait, facturation, factures, lettre d'entente,
+// accès et bienvenue, prélèvement automatique
 export default async function FicheAbonnement(props) {
   const session = await exigerAccesAbo();
   const { id } = await props.params;
@@ -29,6 +31,7 @@ export default async function FicheAbonnement(props) {
   });
   if (!abonnement) notFound();
   const [reglages, base, entreprise, maSignature, auto] = await Promise.all([lireReglagesAbo(), adresseDeLaRequete(), obtenirInfosEntreprise(), lireMaSignature(session.id), lireReglagesAboAuto()]);
+  const prelevement = await prelevementGestionAbo(id, base);
   const ententes = abonnement.ententes.map(({ jeton, ...e }) => ({ ...e, lien: jeton && e.statut === "ENVOYEE" ? lienEntente(jeton, base) : null }));
   // Accès à l'appli du client : jamais le mot de passe vers l'écran
   const { acces, ...abo } = abonnement;
@@ -43,7 +46,7 @@ export default async function FicheAbonnement(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AbonnementClient {...simple({ abonnement: { ...abo, ententes }, bienvenue, signataire, auto, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <AbonnementClient {...simple({ abonnement: { ...abo, ententes }, bienvenue, signataire, prelevement, auto, aujourdhui: aujourdhuiQuebec(), taxes: reglages.taxes, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

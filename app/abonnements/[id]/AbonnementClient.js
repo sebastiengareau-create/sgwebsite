@@ -7,6 +7,8 @@ import CaseSignature from "../../components/CaseSignature";
 import { FREQUENCES, trouver, argent, montantPeriode, revenuMensuel, jourISO, libellePeriode, soldeFacture, etatFacture, periodeAFacturer, lignesPeriode, dateLongue, repriseApresAvance } from "@/lib/abonnementsCalculs";
 import { ChoixNouveauContrat } from "../nouveau/NouvelAbonnementClient";
 import { texteBienvenue, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
+import { STATUTS_PRELEVEMENT, STATUTS_DEBIT, libelleDebit } from "@/lib/prelevementCalculs";
+import { Pastille } from "../../components/StyleSection";
 import {
   NavAbo, Section, Champ, champStyle, Erreur, Succes, EditeurLignes, lignesEditeur, lireLignes, BoutonTexte, boutonPrincipal, bouton, boutonContour,
   PastilleStatut, PastilleEtat, CarteListe, Vide, Details, dateCourte, couleurEtat, useApi, lien, Link, NoteFacturation,
@@ -19,9 +21,10 @@ const STATUTS_ENTENTE = {
   REFUSEE: ["Refusée", "var(--danger)"],
   ANNULEE: ["Annulée", "var(--text-muted)"],
 };
+const jourQc = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date(d));
 const dateHeure = (d) => (d ? new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d)) : "");
 
-export default function AbonnementClient({ abonnement: a, bienvenue, signataire, auto, aujourdhui, taxes, courriel }) {
+export default function AbonnementClient({ abonnement: a, bienvenue, signataire, prelevement, auto, aujourdhui, taxes, courriel }) {
   const router = useRouter();
   const [modifier, setModifier] = useState(false);
   const { appeler, enCours, erreur, setErreur } = useApi();
@@ -137,6 +140,7 @@ export default function AbonnementClient({ abonnement: a, bienvenue, signataire,
 
       <Entente a={a} courriel={courriel} signataire={signataire} />
       {bienvenue && <Bienvenue a={a} {...bienvenue} courriel={courriel} />}
+      {prelevement && <PrelevementAbo a={a} {...prelevement} courriel={courriel} />}
 
       <Section titre="Factures" sousTitre={`${a.factures.length} facture${a.factures.length > 1 ? "s" : ""}`}>
         {a.factures.length === 0 ? <Vide>Aucune facture encore.</Vide> : (
@@ -153,6 +157,113 @@ export default function AbonnementClient({ abonnement: a, bienvenue, signataire,
         )}
       </Section>
     </div>
+  );
+}
+
+// Prélèvement automatique (lib/prelevements.js, module « ABO ») : chaque
+// facture de l'abonnement prélevée à son échéance, au compte de banque du
+// client (accord de DPA signé sur la page de Stripe)
+function PrelevementAbo({ a, offert, adhesion, debits, lien: lienDepart, courriel }) {
+  const { appeler, enCours, erreur } = useApi();
+  const [message, setMessage] = useState("");
+  const [adresse, setAdresse] = useState(lienDepart);
+  const actif = adhesion?.statut === "ACTIF";
+  const verification = adhesion?.statut === "VERIFICATION";
+  const s = adhesion && trouver(STATUTS_PRELEVEMENT, adhesion.statut);
+  if (!offert && !adhesion) {
+    return (
+      <Section titre="Prélèvement automatique" sousTitre="Chaque facture prélevée dans le compte de banque du client à son échéance (accord de débit préautorisé, Stripe).">
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+          Pas encore offert : <Link href="/abonnements/reglages#prelevement" style={lien}>active-le dans Réglages</Link> (exige le paiement en ligne, Stripe).
+        </p>
+      </Section>
+    );
+  }
+  async function copier() {
+    const data = adresse ? { lien: adresse } : await appeler(`/api/abonnements/${a.id}/prelevement`, "POST", { action: "lien" });
+    if (!data?.lien) return;
+    setAdresse(data.lien);
+    try {
+      await navigator.clipboard.writeText(data.lien);
+      setMessage("Lien d'adhésion copié.");
+    } catch {
+      window.prompt("Copiez le lien d'adhésion :", data.lien);
+    }
+  }
+  async function inviter() {
+    const data = await appeler(`/api/abonnements/${a.id}/prelevement`, "POST", { action: "envoyer" });
+    if (data) setMessage(`Invitation envoyée à ${data.a}.`);
+  }
+  async function annuler() {
+    if (!window.confirm(`Annuler le prélèvement automatique de ${a.client.nom} ? Aucun autre débit ne sera fait ; ses factures se paieront autrement.`)) return;
+    if (await appeler(`/api/prelevements/${adhesion.id}`, "POST", { action: "annuler" })) setMessage("Prélèvement annulé.");
+  }
+  return (
+    <Section
+      id="prelevement" titre="🏦 Prélèvement automatique"
+      sousTitre="Chaque facture de l'abonnement prélevée dans le compte de banque du client à son échéance — le solde de la facture, rien d'autre."
+      droite={s && <Pastille couleur={s.couleur} fond={`${s.couleur}22`}>{s.label}</Pastille>}
+    >
+      {actif && (
+        <p style={{ fontSize: 13.5, margin: "0 0 8px" }}>
+          ✅ <strong>Actif</strong>{adhesion.activeLe ? ` depuis le ${dateHeure(adhesion.activeLe)}` : ""}{adhesion.banque ? ` · ${adhesion.banque}` : ""} · accord signé par {adhesion.nom.replace(/\.+$/, "")}.
+          <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>
+            Une facture échue avant l&apos;adhésion, ou dont le prélèvement a été refusé, se prélève d&apos;un clic sur sa fiche (« Prélever maintenant »).
+          </span>
+        </p>
+      )}
+      {verification && (
+        <p style={{ fontSize: 13.5, margin: "0 0 8px" }}>
+          🏦 <strong>Vérification du compte de banque en cours</strong> ({adhesion.nom}) : deux petits dépôts à confirmer par le client avec le lien reçu de Stripe.
+        </p>
+      )}
+      {adhesion && !actif && !verification && (
+        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 8px" }}>
+          {adhesion.statut === "ANNULE" ? `Annulé${adhesion.annuleLe ? ` le ${dateHeure(adhesion.annuleLe)}` : ""}${adhesion.annulePar ? ` par ${adhesion.annulePar}` : ""}.` : `Adhésion non complétée${adhesion.erreur ? ` : ${adhesion.erreur}` : "."}`}
+        </p>
+      )}
+      {!actif && !verification && (
+        <>
+          <p style={{ fontSize: 13, margin: "0 0 8px" }}>
+            Le client adhère en quelques minutes depuis le lien d&apos;adhésion, ou depuis la page de paiement de n&apos;importe quelle facture de l&apos;abonnement : compte de banque sur la page de Stripe, accord de débit préautorisé signé en ligne.
+          </p>
+          {offert ? (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              {courriel && <button type="button" onClick={inviter} disabled={enCours || a.statut !== "ACTIF"} className="bouton-3d" style={bouton}>{enCours ? "…" : "✉️ Envoyer l'invitation"}</button>}
+              <button type="button" onClick={copier} disabled={enCours} style={boutonContour}>🔗 Copier le lien d&apos;adhésion</button>
+            </div>
+          ) : (
+            <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>Plus offert : <Link href="/abonnements/reglages#prelevement" style={lien}>Réglages</Link>.</p>
+          )}
+        </>
+      )}
+      {(actif || verification) && (
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+          {offert && <BoutonTexte onClick={copier}>🔗 Copier le lien d&apos;adhésion</BoutonTexte>}
+          <BoutonTexte onClick={annuler} couleur="var(--danger)">Annuler le prélèvement</BoutonTexte>
+        </div>
+      )}
+      <Erreur texte={erreur} />
+      <Succes texte={message} />
+      {debits.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 2 }}>Derniers prélèvements</div>
+          {debits.map((d) => {
+            const sd = trouver(STATUTS_DEBIT, d.statut);
+            return (
+              <div key={d.id} className="ligne-info" style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
+                <span>
+                  {d.factureAboId ? <Link href={`/abonnements/factures/${d.factureAboId}`} style={lien}>{libelleDebit(d.periode)}</Link> : libelleDebit(d.periode)}
+                  {" · "}{argent(d.montant)} · {dateCourte(jourQc(d.creeLe))}
+                  {d.erreur && <span style={{ display: "block", fontSize: 12, color: "var(--danger)" }}>{d.erreur}</span>}
+                </span>
+                <Pastille couleur={sd?.couleur} fond={`${sd?.couleur}22`}>{sd?.label}</Pastille>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Section>
   );
 }
 

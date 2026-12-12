@@ -3342,6 +3342,7 @@ model Abonnement {
   proratiser           Boolean             @default(true) // première période partielle au prorata des jours
   moisAvance           Int                 @default(0) // nouveau contrat : N premiers mois payés d'avance sur la première facture (0 = non)
   delaiPaiement        Int                 @default(15) // jours entre l'émission et l'échéance
+  jetonPrelevement     String?             @unique // lien secret d'adhésion au prélèvement automatique (/prelevement-abonnement/<jeton>)
   note                 String? // imprimée sur chaque facture
   notesInternes        String?
   lignes               LigneAbonnement[]
@@ -3450,7 +3451,7 @@ model PaiementAbonnement {
   facture            FactureAbonnement @relation(fields: [factureId], references: [id], onDelete: Cascade)
   date               DateTime
   montant            Float
-  mode               String // "VIREMENT" | "INTERAC" | "COMPTANT" | "CHEQUE" | "CARTE" | "AUTRE"
+  mode               String // "VIREMENT" | "INTERAC" | "COMPTANT" | "CHEQUE" | "CARTE" | "PREAUTORISE" | "AUTRE"
   reference          String?
   note               String?
   compteTresorerieId String? // compte où l'argent a été déposé (lien avec la comptabilité)
@@ -3650,11 +3651,13 @@ model DeclarationInterac {
 // charges du mois sont prélevées dans son compte de banque.
 model PrelevementBancaire {
   id               String          @id @default(cuid())
-  module           String // "COPRO" | "IMMO"
+  module           String // "COPRO" | "IMMO" | "ABO"
   uniteId          String?
   coproprietaireId String?
   bailId           String?
   locataireId      String?
+  abonnementId     String? // Abonnements : chaque facture de l'abonnement prélevée à son échéance
+  clientId         String? // Abonnements : le client titulaire
   nom              String // titulaire qui a signé l'accord
   courriel         String?
   statut           String          @default("OUVERT") // "OUVERT" (page de Stripe ouverte) | "VERIFICATION" (microdépôts) | "ACTIF" | "ANNULE" | "ECHEC" | "EXPIRE"
@@ -3674,6 +3677,7 @@ model PrelevementBancaire {
   @@index([module, statut])
   @@index([uniteId])
   @@index([bailId])
+  @@index([abonnementId])
   @@index([setupIntentId])
 }
 
@@ -3683,17 +3687,19 @@ model DebitBancaire {
   id              String              @id @default(cuid())
   prelevementId   String
   prelevement     PrelevementBancaire @relation(fields: [prelevementId], references: [id], onDelete: Cascade)
-  periode         String // « 2026-12 »
+  periode         String // « 2026-12 » ; Abonnements : numéro de la facture (« FA-012 », « FA-012 (2) » s'il est repris)
+  factureAboId    String? // Abonnements : la facture prélevée
   montant         Float
   paymentIntentId String?             @unique
   statut          String              @default("EN_COURS") // "EN_COURS" | "REUSSI" | "ECHOUE"
-  paiementId      String? // PaiementCopro ou PaiementImmo inscrit
+  paiementId      String? // PaiementCopro, PaiementImmo ou PaiementAbonnement inscrit
   frais           Float?
   erreur          String?
   creeLe          DateTime            @default(now())
   regleLe         DateTime?
 
   @@unique([prelevementId, periode])
+  @@index([factureAboId])
 }
 
 // Abonnements : où roule l'installation d'un client (fiche du client)

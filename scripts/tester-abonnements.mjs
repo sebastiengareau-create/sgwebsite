@@ -2,8 +2,9 @@
 // périodes de facturation mensuelles et annuelles, prorata de la première
 // période, fin du service, montants et taxes, état d'une facture, revenu
 // mensuel récurrent, mois payés d'avance d'un nouveau contrat — le texte
-// de la lettre d'entente (lib/ententeAbonnement.js) et le parc des
-// installations (lib/parcCalculs.js).
+// de la lettre d'entente (lib/ententeAbonnement.js), le parc des
+// installations (lib/parcCalculs.js) et le prélèvement automatique des
+// factures (lib/prelevementCalculs.js).
 //
 //   node scripts/tester-abonnements.mjs
 //
@@ -26,6 +27,7 @@ const {
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 const parc = await import("../lib/parcCalculs.js");
+const prel = await import("../lib/prelevementCalculs.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -551,6 +553,70 @@ test("Parc : résumé, phrase et ordre des cartes", () => {
   assert.match(parc.phraseParc(parc.resumeParc([], T0)), /Aucune installation/);
   assert.equal(parc.ilYa(ilYaMin(1), T0), "à l'instant");
   assert.equal(parc.ilYa(ilYaMin(45), T0), "il y a 45 min");
+});
+
+// ---------- Prélèvement automatique des factures ----------
+
+const facture = (id, numero, echeance, total, extra = {}) => ({ id, numero, statut: "IMPAYEE", total, montantPaye: 0, dateEcheance: new Date(`${echeance}T12:00:00Z`), ...extra });
+
+test("prélèvement : factures échues depuis l'adhésion, une fois chacune", () => {
+  const factures = [
+    facture("a", "FA-010", "2026-11-15", 99), // échue avant l'adhésion
+    facture("b", "FA-011", "2026-12-01", 99),
+    facture("c", "FA-012", "2026-12-03", 120, { montantPaye: 20 }), // solde 100
+    facture("d", "FA-013", "2026-12-20", 99), // pas encore échue
+    facture("e", "FA-014", "2026-12-02", 99, { statut: "PAYEE", montantPaye: 99 }),
+    facture("f", "FA-015", "2026-12-02", 99), // virement Interac déclaré
+    facture("g", "FA-016", "2026-12-02", 0.3), // sous le minimum de Stripe
+  ];
+  // Adhésion activée le 25 novembre à 22 h 30 au Québec (26 en UTC)
+  const r = prel.facturesAPrelever(factures, { aujourdhui: "2026-12-04", activeLe: new Date("2026-11-26T03:30:00Z"), interac: ["f"] });
+  assert.deepEqual(r.map((x) => [x.facture.numero, x.montant]), [["FA-011", 99], ["FA-012", 100]]);
+  // Déjà prélevée (même refusée) : pas reprise toute seule
+  const deja = prel.facturesAPrelever(factures, { aujourdhui: "2026-12-04", activeLe: "2026-11-25", debits: [{ factureAboId: "b" }], interac: ["f"] });
+  assert.deepEqual(deja.map((x) => x.facture.numero), ["FA-012"]);
+  // Rattrapage de 5 jours au plus après l'échéance
+  assert.deepEqual(prel.facturesAPrelever(factures, { aujourdhui: "2026-12-07", activeLe: "2026-11-25", interac: ["f"] }).map((x) => x.facture.numero), ["FA-012"]);
+  assert.deepEqual(prel.facturesAPrelever(factures, { aujourdhui: "2026-12-09", activeLe: "2026-11-25" }), []);
+  // L'échéance du jour même de l'adhésion compte
+  assert.deepEqual(prel.facturesAPrelever([facture("h", "FA-020", "2026-12-04", 50)], { aujourdhui: "2026-12-04", activeLe: "2026-12-04" }).map((x) => x.montant), [50]);
+  assert.deepEqual(prel.facturesAPrelever(factures, { aujourdhui: "2026-12-04" }), []);
+});
+
+test("prélèvement : clé du débit, libellé, accord et type de transaction", () => {
+  assert.equal(prel.periodeDebit("FA-012", []), "FA-012");
+  assert.equal(prel.periodeDebit("FA-012", ["FA-012", "FA-011"]), "FA-012 (2)");
+  assert.equal(prel.periodeDebit("FA-012", ["FA-012", "FA-012 (2)"]), "FA-012 (3)");
+  assert.equal(prel.libelleDebit("2026-12"), "décembre 2026");
+  assert.equal(prel.libelleDebit("FA-012 (2)"), "Facture FA-012 (2)");
+  assert.equal(prel.libelleDebit(""), "");
+  assert.match(prel.descriptionMandat("ABO", "l'abonnement « Forfait » de Garage X"), /^À la date d'échéance de chaque facture de l'abonnement « Forfait » de Garage X : le solde de la facture/);
+  assert.match(prel.descriptionMandat("COPRO", "unité 101"), /charges communes/);
+  assert.equal(prel.typeTransaction("ABO"), "business");
+  assert.equal(prel.typeTransaction("COPRO"), "personal");
+  assert.equal(prel.typeTransaction("IMMO"), "personal");
+});
+
+test("prélèvement : état d'une facture (prévu, en cours, reçu, refusé, hors)", () => {
+  const p = { statut: "ACTIF", activeLe: new Date("2026-11-26T03:30:00Z") };
+  const f = facture("b", "FA-011", "2026-12-01", 99);
+  assert.deepEqual(prel.etatPrelevementFacture(f, p, []), { code: "PREVU", date: "2026-12-01" });
+  assert.deepEqual(prel.etatPrelevementFacture(facture("a", "FA-010", "2026-11-15", 99), p, []), { code: "HORS", date: "2026-11-15" });
+  assert.equal(prel.etatPrelevementFacture(f, { ...p, statut: "ANNULE" }, []), null);
+  assert.equal(prel.etatPrelevementFacture(f, null, []), null);
+  const refuse = { id: "d1", factureAboId: "b", montant: 99, statut: "ECHOUE", creeLe: new Date("2026-12-01T13:00:00Z") };
+  const repris = { id: "d2", factureAboId: "b", montant: 99, statut: "EN_COURS", creeLe: new Date("2026-12-05T14:00:00Z") };
+  const autre = { id: "d3", factureAboId: "x", montant: 50, statut: "REUSSI", creeLe: new Date("2026-12-06T14:00:00Z") };
+  assert.equal(prel.etatPrelevementFacture(f, p, [refuse]).code, "ECHOUE");
+  const e = prel.etatPrelevementFacture(f, p, [refuse, repris, autre]);
+  assert.equal(e.code, "EN_COURS");
+  assert.equal(e.debit.id, "d2");
+  assert.equal(e.date, "2026-12-05");
+  const payee = { ...f, statut: "PAYEE", montantPaye: 99 };
+  assert.equal(prel.etatPrelevementFacture(payee, p, [{ ...repris, statut: "REUSSI" }]).code, "REUSSI");
+  // Refusée puis payée autrement : plus rien à signaler
+  assert.equal(prel.etatPrelevementFacture(payee, p, [refuse]), null);
+  assert.equal(prel.etatPrelevementFacture({ ...f, total: 0.2 }, p, []), null);
 });
 
 console.log(`\n${reussis} tests réussis`);

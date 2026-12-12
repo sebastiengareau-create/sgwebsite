@@ -5,16 +5,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
-import { STATUTS_DEBIT } from "@/lib/prelevementCalculs";
+import { STATUTS_DEBIT, libelleDebit } from "@/lib/prelevementCalculs";
 import { Pastille } from "./StyleSection";
 import { boutonPrincipal } from "@/app/elevage/ui";
 
-const mois = (p) => new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${p}-15T12:00:00Z`));
 const lienTexte = { background: "none", border: "none", padding: 0, cursor: "pointer", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit" };
 
-// url : route POST du portail ; cible : { uniteId } ou { bailId } ;
-// prelevement : celui de ce compte (en vérification ou actif), ou null
-export default function PrelevementPortail({ url, cible, prelevement, quoi = "vos charges du mois", retour = null }) {
+// url : route POST du portail ; cible : { uniteId } ou { bailId } (rien pour
+// un abonnement) ; prelevement : celui de ce compte (en vérification ou
+// actif), ou null ; feminin : accord de « quoi » (« vos factures … »)
+export default function PrelevementPortail({ url, cible = {}, prelevement, quoi = "vos charges du mois", feminin = false, retour = null }) {
+  const preleves = feminin ? "prélevées" : "prélevés";
   const router = useRouter();
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -36,7 +37,7 @@ export default function PrelevementPortail({ url, cible, prelevement, quoi = "vo
       <div style={cadre}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span>✅ <strong>Prélèvement automatique actif</strong>{prelevement.sien ? (prelevement.banque ? ` · ${prelevement.banque}` : "") : ` · compte de ${prelevement.nom}`}
-            <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>{quoi[0].toUpperCase() + quoi.slice(1)} sont prélevés le jour de l&apos;échéance ; votre banque vous avise de chaque débit.</span>
+            <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>{quoi[0].toUpperCase() + quoi.slice(1)} sont {preleves} le jour de l&apos;échéance ; votre banque vous avise de chaque débit.</span>
           </span>
           {prelevement.sien && <button type="button" disabled={enCours} style={{ ...lienTexte, color: "var(--danger)" }}
             onClick={() => window.confirm("Annuler le prélèvement automatique ? Aucun autre débit ne sera fait ; vous paierez autrement.") && envoyer({ action: "annuler", id: prelevement.id })}>
@@ -49,7 +50,7 @@ export default function PrelevementPortail({ url, cible, prelevement, quoi = "vo
               const s = STATUTS_DEBIT.find((x) => x.code === d.statut);
               return (
                 <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5 }}>
-                  <span>{argent(d.montant)} · {mois(d.periode)}</span>
+                  <span>{argent(d.montant)} · {libelleDebit(d.periode)}</span>
                   <Pastille couleur={s?.couleur} fond={`${s?.couleur}22`}>{s?.label}</Pastille>
                 </div>
               );
@@ -79,7 +80,7 @@ export default function PrelevementPortail({ url, cible, prelevement, quoi = "vo
   return (
     <div style={{ ...cadre, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px" }}>
       <span style={{ flex: "1 1 220px" }}>
-        🏦 <strong>Prélèvement automatique</strong> : {quoi} prélevés dans votre compte de banque le jour de l&apos;échéance, sans y penser.
+        🏦 <strong>Prélèvement automatique</strong> : {quoi} {preleves} dans votre compte de banque le jour de l&apos;échéance, sans y penser.
         <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>Accord de débit préautorisé signé en ligne sur la page sécurisée de Stripe ; annulable en tout temps.</span>
       </span>
       <button type="button" onClick={() => envoyer(cible, true)} disabled={enCours} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 16px", fontSize: 14 }}>

@@ -949,7 +949,8 @@ on décide quand et à qui une modification s'applique.
   (et les automatisations « paiement inscrit » de l'Immobilier) ; ou « Pas
   reçu » avec un motif, vu au portail. Sans frais par paiement : l'appli ne
   lit pas les dépôts de la banque.
-  **Prélèvement bancaire préautorisé** (Copropriété et Immobilier, inactif
+  **Prélèvement bancaire préautorisé** (Copropriété et Immobilier — et les
+  factures des Abonnements, voir plus bas —, inactif
   par défaut, `lib/prelevements.js`, calculs `lib/prelevementCalculs.js`
   vérifiés par `npm run test:copropriete`, tables `PrelevementBancaire` et
   `DebitBancaire` ; exige le module Paiement en ligne — Stripe, débit
@@ -1049,6 +1050,14 @@ on décide quand et à qui une modification s'applique.
   est liée au domaine où elle a été créée (adresse Railway ou domaine
   personnalisé) ; le mot de passe reste valide, et l'accès développeur
   n'a pas de clé.
+- **Sauvegarde** (Paramètres → Sauvegarde, `lib/sauvegarde.js`) : les
+  fichiers gardés dans la base (colonnes `Bytes` : documents de la
+  Copropriété et de l'Immobilier, ententes et documents des Abonnements,
+  imports bancaires…) s'écrivent en **base64** (`{ type: "Buffer", base64 }`,
+  en-tête `octets: "base64"`, `lib/sauvegardeOctets.js`, vérifié par
+  `npm run test:comptabilite`) plutôt qu'en liste de chiffres — un fichier
+  environ trois fois plus petit ; la restauration lit les deux formats, donc
+  aussi les anciennes sauvegardes.
 - **Notifications** (page `/notifications`) : n'y paraissent, dans « Ce que
   je veux recevoir » et « Qui reçoit quoi », que les types d'avis qui ont un
   sens dans l'installation — sections présentes et modules actifs
@@ -1206,6 +1215,41 @@ on décide quand et à qui une modification s'applique.
   par courriel, aux livres si les Abonnements sont reliés ; « Pas reçu »
   avec un motif, vu sur la page de paiement. Dans le PDF, le lien de
   paiement est sur sa propre ligne, cliquable, jamais coupé.
+  **Factures prélevées automatiquement** (prélèvement bancaire préautorisé,
+  module `ABO` de `lib/prelevements.js`, réglage `abo_prelevement` ; exige
+  le Paiement en ligne et l'`acss_debit` de Stripe, comme la Copropriété) :
+  activé dans Réglages → Prélèvement bancaire préautorisé, où se suivent
+  aussi les adhésions et les derniers débits (`PrelevementsGestion`) ; le
+  client adhère depuis la page de paiement d'une facture
+  (`/payer-facture/<jeton>`, `/api/paiement-en-ligne/abonnement/<jeton>/prelevement`)
+  ou par le **lien d'adhésion** de son abonnement
+  (`/prelevement-abonnement/<jeton>`, `Abonnement.jetonPrelevement`,
+  `/api/prelevement-abonnement/<jeton>`), copié ou envoyé par courriel
+  depuis la section « 🏦 Prélèvement automatique » de la fiche de
+  l'abonnement (`envoyerInvitationPrelevement`, type `PRELEVEMENT` des
+  documents envoyés, `/api/abonnements/<id>/prelevement`) — accord de DPA
+  « entreprise » (`typeTransaction`) signé sur la page de Stripe, une seule
+  adhésion active par abonnement (`PrelevementBancaire.abonnementId`),
+  annulable par le client sur ces pages ou par le gestionnaire. Ensuite,
+  chaque facture de l'abonnement actif est prélevée à son échéance (de
+  l'échéance à 5 jours après), son solde, une seule fois
+  (`facturesAPrelever`, `lib/prelevementCalculs.js`, vérifié par
+  `npm run test:abonnements` ; `DebitBancaire.factureAboId`, clé « FA-012 »,
+  « FA-012 (2) » s'il est repris — `periodeDebit`) — pas une facture échue
+  avant l'adhésion, ni une avec un virement Interac déclaré en attente ;
+  le courriel et le PDF de la facture disent « sera prélevée le … » au lieu
+  de « Pour payer », la page de paiement aussi, et la cache pendant un débit
+  en cours (`etatPrelevementFacture` : prévu, en cours, reçu, refusé, hors) ;
+  « Prélever maintenant » sur la fiche d'une facture échue avant
+  l'adhésion ou dont le débit a été refusé (`preleverFactureAbo`,
+  `/api/abonnements/factures/<id>/prelever`). Reçu : paiement inscrit sur
+  la facture (mode `PREAUTORISE`, compte « Paiements en ligne (Stripe) »,
+  `inscrireAbo`), reçu par courriel, livres si les Abonnements sont reliés,
+  frais de Stripe en frais bancaires (`comptabiliserFraisStripe`) ; refusé :
+  avis dans la cloche, la facture reste à recevoir. Pas de rappel de retard
+  ni d'avis « en retard » pendant un débit en cours ; un client ne se
+  supprime pas pendant un débit, et ses adhésions sont annulées chez Stripe
+  à la suppression.
   **Parc des installations** (réglage `parcInstallations` du profil, actif
   chez kontrolshop seulement ; Abonnements → 🛰️ Parc, `/abonnements/parc`,
   `lib/parcInstallations.js`, calculs `lib/parcCalculs.js` vérifiés par

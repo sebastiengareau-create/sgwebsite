@@ -7,8 +7,10 @@ const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", y
 
 // Solde d'une facture et bouton « Payer par carte » (page de Stripe) ;
 // children : autre façon de payer en ligne, sous la carte (virement Interac
-// des factures des Abonnements) — sans elle ni la carte, « communiquez avec nous »
-export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone, api = `/api/paiement-en-ligne/facture/${jeton}`, children }) {
+// des factures des Abonnements) — sans elle ni la carte, « communiquez avec nous ».
+// avis : { couleur, titre, texte } sous le titre (prélèvement automatique
+// prévu, en cours, refusé) ; masquerPaiement : rien à payer d'ici (débit en cours)
+export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone, api = `/api/paiement-en-ligne/facture/${jeton}`, avis = null, masquerPaiement = false, children }) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
 
@@ -37,6 +39,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
       ) : retour === "annule" ? (
         <Bandeau couleur="var(--text-muted)" titre="Paiement annulé">Rien n&apos;a été débité. Vous pouvez réessayer quand vous voulez.</Bandeau>
       ) : null}
+      {avis && !facture.payee && <Bandeau couleur={avis.couleur} titre={avis.titre}>{avis.texte}</Bandeau>}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Facture {facture.numero}</h1>
@@ -60,7 +63,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
         Voir la facture (PDF)
       </a>
 
-      {facture.solde > 0 && (actif ? (
+      {facture.solde > 0 && !masquerPaiement && (actif ? (
         <div style={{ marginTop: 18 }}>
           {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13.5, margin: "0 0 10px" }}>{erreur}</p>}
           <button
@@ -79,7 +82,7 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
           Pour payer, communiquez avec nous{telephone ? ` au ${telephone}` : ""}.
         </p>
       ))}
-      {facture.solde > 0 && children && <div style={{ marginTop: actif ? 14 : 18 }}>{children}</div>}
+      {facture.solde > 0 && !masquerPaiement && children && <div style={{ marginTop: actif ? 14 : 18 }}>{children}</div>}
     </div>
   );
 }

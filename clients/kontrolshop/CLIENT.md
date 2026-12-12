@@ -110,7 +110,11 @@ numéros dans Paramètres. Les factures déjà émises ne changent pas.
 2. Administrateur → Informations de l'entreprise (nom, adresse, responsable :
    ils paraissent sur les factures et l'entente).
 3. Abonnements → Réglages : comment nous payer (virement Interac…), texte de
-   l'entente au besoin.
+   l'entente au besoin ; avec Stripe (module Paiement en ligne, prélèvement
+   automatique canadien activé dans Stripe — voir GUIDE-NOUVEAU-CLIENT.md),
+   « Prélèvement bancaire préautorisé » : sur la fiche de chaque abonnement,
+   « 🏦 Prélèvement automatique » envoie au client son lien d'adhésion ;
+   ensuite chaque facture est prélevée toute seule à son échéance.
 4. Comptabilité : date de départ du lien dans Abonnements → Comptabilité.
 5. Un abonnement par client (« client déjà en service » pour ceux déjà
    facturés ailleurs ; « Nouveau contrat » pour un nouveau client : les 3

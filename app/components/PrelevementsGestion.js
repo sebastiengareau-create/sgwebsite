@@ -1,15 +1,14 @@
 "use client";
 
 // Prélèvements bancaires pour le gestionnaire (lib/prelevements.js) :
-// Copropriété → Comptes à recevoir, Immobilier → Loyers
+// Copropriété → Comptes à recevoir, Immobilier → Loyers, Abonnements → Réglages
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
-import { STATUTS_PRELEVEMENT, STATUTS_DEBIT } from "@/lib/prelevementCalculs";
+import { STATUTS_PRELEVEMENT, STATUTS_DEBIT, libelleDebit } from "@/lib/prelevementCalculs";
 import { Pastille, stylePanneau, TitrePanneau, TEINTES } from "./StyleSection";
 
-const mois = (p) => new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${p}-15T12:00:00Z`));
 const jour = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" }).format(new Date(d));
 const lienTexte = { background: "none", border: "none", padding: 0, cursor: "pointer", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit" };
 
@@ -17,7 +16,7 @@ function Lieu({ lieu }) {
   return lieu.href ? <Link href={lieu.href} style={{ color: "var(--accent)" }}>{lieu.libelle}</Link> : lieu.libelle;
 }
 
-export default function PrelevementsGestion({ donnees, actif, lienReglages }) {
+export default function PrelevementsGestion({ donnees, actif, lienReglages, vide = "Aucune adhésion pour l'instant : chacun adhère depuis son portail." }) {
   const router = useRouter();
   const [erreur, setErreur] = useState("");
   const [voirDebits, setVoirDebits] = useState(false);
@@ -39,7 +38,7 @@ export default function PrelevementsGestion({ donnees, actif, lienReglages }) {
         sousTitre={`Débits préautorisés par Stripe le jour de l'échéance${enCours.length ? ` · ${enCours.length} en cours` : ""}${echoues.length ? ` · ${echoues.length} refusé${echoues.length > 1 ? "s" : ""}` : ""}`}
         droite={lienReglages && <Link href={lienReglages} style={{ color: "var(--accent)", fontWeight: 700, fontSize: 12.5 }}>Réglages</Link>}
       />
-      {adhesions.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "4px 0" }}>Aucune adhésion pour l&apos;instant : chacun adhère depuis son portail.</p>}
+      {adhesions.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "4px 0" }}>{vide}</p>}
       {adhesions.map((a) => {
         const s = STATUTS_PRELEVEMENT.find((x) => x.code === a.statut);
         return (
@@ -60,7 +59,7 @@ export default function PrelevementsGestion({ donnees, actif, lienReglages }) {
             const s = STATUTS_DEBIT.find((x) => x.code === d.statut);
             return (
               <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "6px 0", borderTop: "1px solid var(--border)", fontSize: 12.5 }}>
-                <span>{argent(d.montant)} · {mois(d.periode)} · {d.nom} · <Lieu lieu={d.lieu} />{d.erreur ? ` — ${d.erreur}` : ""}</span>
+                <span>{argent(d.montant)} · {libelleDebit(d.periode)} · {d.nom} · <Lieu lieu={d.lieu} />{d.erreur ? ` — ${d.erreur}` : ""}</span>
                 <Pastille couleur={s?.couleur} fond={`${s?.couleur}22`}>{s?.label}</Pastille>
               </div>
             );

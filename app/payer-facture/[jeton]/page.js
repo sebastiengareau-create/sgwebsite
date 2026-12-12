@@ -6,6 +6,23 @@ import PaiementClient from "../../payer/[jeton]/PaiementClient";
 import InteracFacture from "./InteracFacture";
 import { interacDuPortail, declarationsDeLaFacture } from "@/lib/interac";
 import { messageVirement } from "@/lib/interacCalculs";
+import { prelevementOffert, prelevementAboPublic, etatPrelevementDeFacture } from "@/lib/prelevements";
+import { argent } from "@/lib/format";
+import PrelevementPortail from "../../components/PrelevementPortail";
+
+const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dateLongue = (j) => DATE.format(new Date(`${j}T12:00:00Z`));
+
+// Avis du prélèvement automatique de la facture (etatPrelevementFacture)
+function avisPrelevement(etat, solde) {
+  if (!etat) return null;
+  const compte = etat.banque ? ` (${etat.banque})` : "";
+  if (etat.code === "PREVU") return { couleur: "#2F6FB0", titre: `🏦 Prélèvement automatique le ${dateLongue(etat.date)}`, texte: `Le solde de ${argent(solde)} sera prélevé dans votre compte de banque${compte} à l'échéance : rien à faire. Vous pouvez aussi la payer maintenant ci-dessous.` };
+  if (etat.code === "EN_COURS") return { couleur: "#2F6FB0", titre: "🏦 Prélèvement en cours", texte: `${argent(etat.debit.montant)} prélevés le ${dateLongue(etat.date)} dans votre compte de banque${compte}. La facture sera marquée payée dès que votre banque le confirme (quelques jours ouvrables) : rien à faire.` };
+  if (etat.code === "ECHOUE") return { couleur: "var(--danger)", titre: "Prélèvement refusé par votre banque", texte: `Le prélèvement du ${dateLongue(etat.date)} n'a pas passé. Payez le solde ci-dessous, ou communiquez avec nous pour qu'il soit repris.` };
+  if (etat.code === "HORS") return { couleur: "var(--text-muted)", titre: "Pas prélevée automatiquement", texte: "Cette facture était échue avant votre adhésion au prélèvement automatique : payez-la ci-dessous, ou demandez-nous de la prélever." };
+  return null;
+}
 
 // Page publique de paiement d'une facture des Abonnements (FA-…) : le solde,
 // le PDF, « Payer par carte » vers la page de paiement de Stripe
@@ -16,7 +33,7 @@ export const metadata = { title: "Paiement de facture", robots: { index: false, 
 
 export default async function PagePaiementAbo(props) {
   const { jeton } = await props.params;
-  const { paiement } = await props.searchParams;
+  const { paiement, prelevement: retourPrelevement } = await props.searchParams;
   let [entreprise, f, actif] = await Promise.all([obtenirInfosEntreprise(), factureAboParJeton(jeton), paiementEnLigneActif()]);
   // Paiement fait mais avis de Stripe pas encore arrivé : vérifié ici
   if (f?.statut === "IMPAYEE" && actif && (await verifierPaiementsOuverts({ factureAboId: f.id }).catch(() => 0))) f = await factureAboParJeton(jeton);
@@ -37,6 +54,13 @@ export default async function PagePaiementAbo(props) {
 
   const solde = Math.max(0, Math.round((f.total - f.montantPaye) * 100) / 100);
   const [interac, declarations] = f.statut === "IMPAYEE" ? await Promise.all([interacDuPortail("ABO"), declarationsDeLaFacture(f.id)]) : [null, []];
+  // Prélèvement automatique de l'abonnement : où en est cette facture, et
+  // l'adhésion offerte (abonnement actif) ou suivie
+  const [offert, prelevement, etatPrelevement] = f.abonnementId
+    ? await Promise.all([prelevementOffert("ABO"), prelevementAboPublic(f.abonnementId), etatPrelevementDeFacture(f)])
+    : [false, null, null];
+  const enCours = etatPrelevement?.code === "EN_COURS";
+  const blocPrelevement = prelevement || (offert && f.abonnement?.statut === "ACTIF");
   const periode = f.periodeDebut ? nomPeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin)) : "";
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 40px" }}>
@@ -63,6 +87,8 @@ export default async function PagePaiementAbo(props) {
           actif={actif && solde >= 0.5}
           modeTest={actif && modeTestStripe()}
           telephone={entreprise.telephone}
+          avis={avisPrelevement(etatPrelevement, solde)}
+          masquerPaiement={enCours}
         >
           {interac && (
             <InteracFacture
@@ -72,6 +98,16 @@ export default async function PagePaiementAbo(props) {
             />
           )}
         </PaiementClient>
+        {blocPrelevement && (
+          <div style={{ marginTop: 22 }}>
+            <PrelevementPortail
+              url={`/api/paiement-en-ligne/abonnement/${jeton}/prelevement`}
+              prelevement={prelevement ? JSON.parse(JSON.stringify(prelevement)) : null}
+              quoi="vos factures d'abonnement" feminin
+              retour={typeof retourPrelevement === "string" ? retourPrelevement : null}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

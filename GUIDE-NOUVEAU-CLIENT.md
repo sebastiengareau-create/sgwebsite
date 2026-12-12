@@ -118,12 +118,15 @@ Chaque client a son **propre projet Railway complet** :
    et règle le dépôt demandé dans Paramètres → Paiement en ligne. Avec les
    Abonnements, les factures FA-… deviennent payables par carte (lien dans
    le courriel et le PDF). Voir `lib/paiementEnLigne.js`.
-   **Prélèvement bancaire** (Copropriété, Immobilier) : dans Stripe →
+   **Prélèvement bancaire** (Copropriété, Immobilier, factures des
+   Abonnements) : dans Stripe →
    Paramètres → Moyens de paiement, active « Prélèvement automatique
    canadien » (débit préautorisé, ACSS) ; ajoute au même webhook les
    événements `setup_intent.succeeded`, `setup_intent.setup_failed`,
    `payment_intent.succeeded` et `payment_intent.payment_failed` ; puis
-   active « Prélèvement bancaire » dans les Automatisations du module. Stripe
+   active « Prélèvement bancaire » dans les Automatisations du module
+   (Abonnements : Réglages ; le client adhère par le lien d'adhésion de son
+   abonnement ou depuis la page de paiement d'une facture). Stripe
    envoie lui-même la confirmation de l'accord de DPA et l'avis de chaque
    débit. Voir `lib/prelevements.js`.
 11. Textos automatiques (facultatif, option payante — module « Textos

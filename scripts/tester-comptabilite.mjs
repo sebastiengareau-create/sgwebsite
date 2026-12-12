@@ -21,6 +21,7 @@ const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepens
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
+const { encoderOctets, decoderOctets, encoderLignes } = await import("../lib/sauvegardeOctets.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
 const t = (texte) => texte.replace(/\u00a0/g, " ");
@@ -293,5 +294,47 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.deepEqual(prixVenteProposes(g, null), { "0-0": "149.99", "1-0": "" });
   });
 }
+
+// ---------- Sauvegarde : octets en base64 (lib/sauvegardeOctets.js) ----------
+
+test("sauvegarde : un champ d'octets s'écrit en base64 et se relit à l'identique", () => {
+  const pdf = Buffer.from("%PDF-1.7\n\u00e9t\u00e9 \u00ff\u0000\u0001 fin");
+  const ecrit = JSON.parse(JSON.stringify(encoderOctets(pdf)));
+  assert.equal(ecrit.type, "Buffer");
+  assert.equal(typeof ecrit.base64, "string");
+  assert.ok(decoderOctets(ecrit).equals(pdf));
+  // Une vue partielle d'un plus grand tampon : seulement ses octets
+  const grand = Buffer.from("xxABCDyy");
+  assert.ok(decoderOctets(encoderOctets(grand.subarray(2, 6))).equals(Buffer.from("ABCD")));
+  assert.ok(decoderOctets(encoderOctets(new Uint8Array([1, 2, 3]))).equals(Buffer.from([1, 2, 3])));
+});
+
+test("sauvegarde : les anciennes sauvegardes (liste de chiffres) se relisent encore", () => {
+  const ancien = JSON.parse(JSON.stringify(Buffer.from("relevé")));
+  assert.ok(Array.isArray(ancien.data));
+  assert.equal(decoderOctets(ancien).toString(), "relevé");
+  // Ce qui n'est pas un champ d'octets n'est pas touché
+  assert.equal(decoderOctets({ type: "Buffer" }), null);
+  assert.equal(decoderOctets({ type: "Autre", data: [1] }), null);
+  assert.equal(decoderOctets("texte"), null);
+  assert.equal(decoderOctets(null), null);
+  assert.equal(encoderOctets(null), null);
+  assert.equal(encoderOctets("texte"), "texte");
+});
+
+test("sauvegarde : un PDF prend environ 1,33 fois sa taille au lieu de 3,5", () => {
+  const pdf = Buffer.alloc(300000);
+  for (let i = 0; i < pdf.length; i++) pdf[i] = (i * 7919) % 256;
+  const avant = JSON.stringify(pdf).length / pdf.length;
+  const apres = JSON.stringify(encoderOctets(pdf)).length / pdf.length;
+  assert.ok(avant > 3, `ancien format : ${avant.toFixed(2)}`);
+  assert.ok(apres < 1.4, `base64 : ${apres.toFixed(2)}`);
+  // Sur place, seulement les champs nommés, valeurs vides laissées
+  const lignes = [{ id: "a", pdf: Buffer.from("un"), titre: "x" }, { id: "b", pdf: null, titre: "y" }];
+  encoderLignes(lignes, ["pdf"]);
+  assert.deepEqual(lignes[0], { id: "a", pdf: { type: "Buffer", base64: Buffer.from("un").toString("base64") }, titre: "x" });
+  assert.equal(lignes[1].pdf, null);
+  assert.equal(encoderLignes(lignes, undefined), lignes);
+});
 
 console.log(`\n${reussis} tests réussis`);

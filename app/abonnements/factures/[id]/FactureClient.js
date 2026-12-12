@@ -10,7 +10,7 @@ import { NavAbo, Section, Champ, champStyle, Erreur, Succes, Details, PastilleEt
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac }) {
+export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac, prelevement }) {
   const enLigne = libellePaiementEnLigne(modes);
   const router = useRouter();
   const [erreur, setErreur] = useState("");
@@ -49,6 +49,11 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
     appeler(`suppr-${id}`, `/api/abonnements/paiements/${id}`, { method: "DELETE" }, "Paiement retiré.");
   }
 
+  function prelever() {
+    if (!window.confirm(`Prélever ${argent(solde)} maintenant dans le compte de banque de ${f.client.nom} (prélèvement automatique de l'abonnement) ?`)) return;
+    appeler("prelever", `/api/abonnements/factures/${f.id}/prelever`, { method: "POST" }, (d) => `Prélèvement de ${argent(d.montant)} lancé : la banque le confirme dans quelques jours ouvrables, puis le paiement s'inscrit tout seul.`);
+  }
+
   async function confirmerAnnulation() {
     const d = await appeler("annuler", `/api/abonnements/factures/${f.id}`, { method: "PATCH", body: JSON.stringify({ action: "annuler", ...annuler }) }, "Facture annulée.");
     if (d) setAnnuler(null);
@@ -85,6 +90,7 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
           ["Annulée", f.annuleeLe && `${quand(f.annuleeLe)}${f.motifAnnulation ? ` — ${f.motifAnnulation}` : ""}`],
           ["Créée par", f.creePar],
         ]} />
+        {prelevement && <EtatPrelevement etat={prelevement} ouverte={ouverte} onPrelever={prelever} enCours={enCours === "prelever"} />}
         {lienCarte && (
           <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>
             💳 Payable en ligne {enLigne} : le lien est dans le courriel et le PDF de la facture.
@@ -208,6 +214,29 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
       )}
 
       <p style={{ fontSize: 12.5 }}><Link href="/abonnements/factures" style={lien}>← Toutes les factures</Link></p>
+    </div>
+  );
+}
+
+// Prélèvement automatique de la facture (lib/prelevements.js,
+// etatPrelevementFacture) : prévu à l'échéance, en cours, reçu, refusé ou
+// échue avant l'adhésion — « Prélever maintenant » pour les deux derniers
+function EtatPrelevement({ etat, ouverte, onPrelever, enCours }) {
+  const compte = etat.banque ? ` (${etat.banque})` : "";
+  const textes = {
+    PREVU: ["#2F6FB0", `🏦 Sera prélevée automatiquement le ${dateCourte(etat.date)}${compte}.`],
+    EN_COURS: ["#2F6FB0", `🏦 Prélèvement de ${argent(etat.debit?.montant || 0)} en cours depuis le ${dateCourte(etat.date)}${compte} : le paiement s'inscrira tout seul quand la banque l'aura confirmé (quelques jours ouvrables).`],
+    REUSSI: ["var(--success)", `🏦 Prélevée le ${dateCourte(etat.date)}${compte} : ${argent(etat.debit?.montant || 0)} reçus.`],
+    ECHOUE: ["var(--danger)", `🏦 Prélèvement du ${dateCourte(etat.date)} refusé par la banque${etat.debit?.erreur ? ` : ${etat.debit.erreur}` : ""}.`],
+    HORS: ["var(--text-muted)", `🏦 Échue avant l'adhésion au prélèvement automatique : pas prélevée toute seule.`],
+  };
+  const [couleur, texte] = textes[etat.code] || [];
+  if (!texte) return null;
+  const reprendre = ouverte && (etat.code === "ECHOUE" || etat.code === "HORS");
+  return (
+    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", margin: "10px 0 0", padding: "8px 10px", borderRadius: 10, border: `1px solid color-mix(in srgb, ${couleur} 40%, var(--border))`, borderLeft: `4px solid ${couleur}`, fontSize: 13 }}>
+      <span style={{ flex: "1 1 260px" }}>{texte}</span>
+      {reprendre && <button type="button" onClick={onPrelever} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Prélever maintenant"}</button>}
     </div>
   );
 }

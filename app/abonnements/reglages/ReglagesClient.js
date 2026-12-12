@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
 import { CHAMPS_ENTENTE, MODELE_ENTENTE, CHAMPS_BIENVENUE, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
 import ReglagesInterac from "../../components/ReglagesInterac";
+import ReglagesPrelevement from "../../components/ReglagesPrelevement";
+import PrelevementsGestion from "../../components/PrelevementsGestion";
 import { NavAbo, Section, Champ, champStyle, Erreur, Succes, BoutonTexte, bouton, boutonContour, lien, Link } from "../ui";
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
@@ -18,7 +20,7 @@ function Case({ coche, onChange, children, aide }) {
   );
 }
 
-export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, interac }) {
+export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, interac, prelevement }) {
   const router = useRouter();
   const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
   const [auto, setAuto] = useState({ ...autoInitial, joursRappel: String(autoInitial.joursRappel) });
@@ -94,6 +96,22 @@ export default function ReglagesClient({ reglages, auto: autoInitial, dernier, n
             lieu="Sur la page de paiement de leur facture (lien du courriel et du PDF)"
             inactif="Inactif — la page de paiement des factures n'offre pas Interac"
           />
+        </div>
+      )}
+
+      {prelevement && (
+        <div id="prelevement" style={{ display: "grid", gap: 14, marginBottom: 14 }}>
+          <ReglagesPrelevement
+            module="ABO" actif={prelevement.actif} stripe={prelevement.stripe} qui="clients"
+            lieu="sur la page de paiement de leurs factures et par le lien d'adhésion de leur abonnement"
+            points={[
+              "Le client adhère depuis la page de paiement d'une facture, ou par le lien d'adhésion de son abonnement — copié ou envoyé par courriel depuis la fiche de l'abonnement. La page sécurisée de Stripe vérifie son compte de banque et lui fait signer l'accord de débit préautorisé (DPA, accord d'entreprise) ; Stripe le confirme et avise de chaque débit.",
+              "Ensuite, chaque facture de l'abonnement est prélevée à son échéance : son solde, une seule fois. Le courriel et le PDF de la facture disent qu'elle sera prélevée, et à quelle date. Une facture échue avant l'adhésion, ou dont le débit est refusé, se prélève d'un clic sur sa fiche (« Prélever maintenant »).",
+              "Reçu : le paiement s'inscrit sur la facture (Prélèvement préautorisé), aux livres si les Abonnements y sont reliés, avec le reçu par courriel. Refusé par la banque : avis dans la cloche, la facture reste à recevoir. Pas de rappel de retard pendant qu'un débit est en cours.",
+              "Les frais de Stripe de chaque débit sont inscrits en frais bancaires. Dans Stripe, active « Prélèvement automatique canadien » et les événements du guide.",
+            ]}
+          />
+          <PrelevementsGestion donnees={prelevement.gestion} actif={prelevement.actif} vide="Aucune adhésion pour l'instant : invite un client depuis la fiche de son abonnement." />
         </div>
       )}
 

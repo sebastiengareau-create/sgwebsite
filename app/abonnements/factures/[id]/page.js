@@ -9,8 +9,10 @@ import { adresseDeLaRequete } from "@/lib/adressePublique";
 import FactureClient from "./FactureClient";
 import { declarationsGestion } from "@/lib/interac";
 import { modesEnLigneAbo } from "@/lib/paiementEnLigne";
+import { etatPrelevementDeFacture } from "@/lib/prelevements";
 
-// Fiche d'une facture : lignes, envoi, paiements reçus, annulation
+// Fiche d'une facture : lignes, envoi, paiements reçus, prélèvement
+// automatique, annulation
 export default async function FicheFacture(props) {
   const session = await exigerAccesAbo();
   const { id } = await props.params;
@@ -27,11 +29,11 @@ export default async function FicheFacture(props) {
     facture.abonnement && facture.periodeFin && jourISO(facture.abonnement.prochaineFacturation) === ajouterJours(jourISO(facture.periodeFin), 1),
   );
   // Lien « payer par carte » (module Paiement en ligne) : à copier ou ouvrir
-  const [lienCarte, modes, interac] = await Promise.all([lienPaiementAbo(facture.id, { base: await adresseDeLaRequete() }), modesEnLigneAbo(), declarationsGestion("ABO", { factureAboId: facture.id })]);
+  const [lienCarte, modes, interac, prelevement] = await Promise.all([lienPaiementAbo(facture.id, { base: await adresseDeLaRequete() }), modesEnLigneAbo(), declarationsGestion("ABO", { factureAboId: facture.id }), etatPrelevementDeFacture(facture)]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, prelevement, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }
