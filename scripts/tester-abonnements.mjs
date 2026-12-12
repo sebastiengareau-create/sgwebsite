@@ -22,7 +22,7 @@ const {
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
   repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
   periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide, noteFacturation,
-  documentsDuClient, tailleLisible, empreinteCourte,
+  documentsDuClient, tailleLisible, empreinteCourte, libellePaiementEnLigne,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 
@@ -391,6 +391,14 @@ test("Documents envoyés : journal, envois d'avant le journal, du plus récent a
   assert.equal(tailleLisible(51200), "50 Ko");
   assert.equal(tailleLisible(4_000_000), "3,8 Mo");
   assert.equal(empreinteCourte("0123456789abcdef"), "012345…cdef");
+});
+
+test("Paiement en ligne d'une facture : carte, virement Interac ou les deux", () => {
+  assert.equal(libellePaiementEnLigne({ carte: true, interac: true }), "par carte de crédit ou par virement Interac");
+  assert.equal(libellePaiementEnLigne({ carte: true }), "par carte de crédit");
+  assert.equal(libellePaiementEnLigne({ interac: true }), "par virement Interac");
+  assert.equal(libellePaiementEnLigne({}), "");
+  assert.equal(libellePaiementEnLigne(), "");
 });
 
 console.log(`\n${reussis} tests réussis`);

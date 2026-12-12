@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../components/BandeauSection";
 import { CHAMPS_ENTENTE, MODELE_ENTENTE, CHAMPS_BIENVENUE, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
+import ReglagesInterac from "../../components/ReglagesInterac";
 import { NavAbo, Section, Champ, champStyle, Erreur, Succes, BoutonTexte, bouton, boutonContour, lien, Link } from "../ui";
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
@@ -17,7 +18,7 @@ function Case({ coche, onChange, children, aide }) {
   );
 }
 
-export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel }) {
+export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, interac }) {
   const router = useRouter();
   const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
   const [auto, setAuto] = useState({ ...autoInitial, joursRappel: String(autoInitial.joursRappel) });
@@ -85,6 +86,16 @@ export default function ReglagesClient({ reglages, auto: autoInitial, dernier, n
         <Messages cle="facturation" />
         <button type="button" onClick={() => enregistrer("facturation", ["jourFacturation", "delaiPaiement", "modalites", "piedFacture"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "facturation" ? "…" : "Enregistrer"}</button>
       </Section>
+
+      {interac && (
+        <div id="interac">
+          <ReglagesInterac
+            module="ABO" reglages={interac} qui="clients" ou="la fiche de la facture (ou le tableau de bord)"
+            lieu="Sur la page de paiement de leur facture (lien du courriel et du PDF)"
+            inactif="Inactif — la page de paiement des factures n'offre pas Interac"
+          />
+        </div>
+      )}
 
       <Section titre="Lettre d'entente type" sousTitre="Le texte de départ de chaque entente, rempli avec la fiche de l'abonnement. Chaque entente peut encore être retouchée avant l'envoi.">
         <textarea value={r.modeleEntente} onChange={(e) => setR({ ...r, modeleEntente: e.target.value })} rows={18} style={{ ...champStyle, resize: "vertical", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12.5, lineHeight: 1.5 }} aria-label="Modèle de l'entente" />

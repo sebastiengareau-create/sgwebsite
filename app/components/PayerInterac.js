@@ -20,7 +20,14 @@ const jour = (d) => new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "l
 // message : message suggéré du virement (messageVirement)
 const CLE_BANQUE = "interac-banque";
 
-export default function PayerInterac({ interac, url, cible, solde, message: messageSuggere = "", declarations = [], onDeclarations }) {
+// textes : { merci, avis } propres à la page (facture des Abonnements)
+const TEXTES = {
+  merci: "Merci ! Le paiement sera inscrit à votre compte dès que le virement sera reçu, et votre reçu vous sera envoyé.",
+  avis: "Le virement se fait depuis votre banque ; cette déclaration avise seulement le gestionnaire.",
+};
+
+export default function PayerInterac({ interac, url, cible, solde, message: messageSuggere = "", declarations = [], onDeclarations, textes: textesPage }) {
+  const textes = { ...TEXTES, ...textesPage };
   const [ouvert, setOuvert] = useState(false);
   const [virement, setVirement] = useState(false);
   const [banqueId, setBanqueId] = useState("");
@@ -137,7 +144,7 @@ export default function PayerInterac({ interac, url, cible, solde, message: mess
           </div>
         </div>
       )}
-      {merci && <div role="status" style={{ marginTop: 8, color: "var(--success)", fontWeight: 700 }}>Merci ! Le paiement sera inscrit à votre compte dès que le virement sera reçu, et votre reçu vous sera envoyé.</div>}
+      {merci && <div role="status" style={{ marginTop: 8, color: "var(--success)", fontWeight: 700 }}>{textes.merci}</div>}
       {ouvert && (
         <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
@@ -151,7 +158,7 @@ export default function PayerInterac({ interac, url, cible, solde, message: mess
             <button type="button" onClick={envoyer} disabled={enCours} className="bouton-3d" style={{ ...boutonPrincipal, width: "auto", padding: "9px 16px", fontSize: 14 }}>{enCours ? "Envoi…" : "Déclarer le virement"}</button>
             <button type="button" onClick={() => setOuvert(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontFamily: "inherit" }}>Annuler</button>
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Le virement se fait depuis votre banque ; cette déclaration avise seulement le gestionnaire.</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{textes.avis}</div>
         </div>
       )}
       {declarations.length > 0 && (

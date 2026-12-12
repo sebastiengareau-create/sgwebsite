@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../../../components/BandeauSection";
+import DeclarationsInterac from "../../../components/DeclarationsInterac";
 import ChampArgent from "../../../components/ChampArgent";
-import { MODES_PAIEMENT, trouver, argent, soldeFacture, joursRetard, jourISO, libellePeriode } from "@/lib/abonnementsCalculs";
+import { MODES_PAIEMENT, trouver, argent, soldeFacture, joursRetard, jourISO, libellePeriode, libellePaiementEnLigne } from "@/lib/abonnementsCalculs";
 import { NavAbo, Section, Champ, champStyle, Erreur, Succes, Details, PastilleEtat, BoutonTexte, dateCourte, bouton, boutonContour, lien, Link } from "../../ui";
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte }) {
+export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac }) {
+  const enLigne = libellePaiementEnLigne(modes);
   const router = useRouter();
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
@@ -64,6 +66,8 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
       <Erreur texte={erreur} />
       <Succes texte={message} />
 
+      {(interac?.attente?.length > 0 || interac?.traitees?.length > 0) && <DeclarationsInterac donnees={interac} actif lienReglages="/abonnements/reglages#interac" />}
+
       <Section titre="Résumé" droite={<PastilleEtat facture={f} />}>
         <div style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: "tabular-nums", marginBottom: 6, color: retard ? "var(--danger)" : undefined }}>
           {f.statut === "ANNULEE" ? <s>{argent(f.total)}</s> : ouverte ? argent(solde) : argent(f.total)}
@@ -81,7 +85,13 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
           ["Annulée", f.annuleeLe && `${quand(f.annuleeLe)}${f.motifAnnulation ? ` — ${f.motifAnnulation}` : ""}`],
           ["Créée par", f.creePar],
         ]} />
-        {lienCarte && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>💳 Payable par carte en ligne : le lien est dans le courriel et le PDF de la facture ; le paiement s&apos;inscrit tout seul, avec son reçu.</p>}
+        {lienCarte && (
+          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>
+            💳 Payable en ligne {enLigne} : le lien est dans le courriel et le PDF de la facture.
+            {modes.carte && " Un paiement par carte s'inscrit tout seul, avec son reçu."}
+            {modes.interac && " Un virement Interac déclaré par le client se confirme ici quand l'argent est déposé."}
+          </p>
+        )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
           <a href={`/api/abonnements/factures/${f.id}/pdf`} target="_blank" rel="noreferrer" style={boutonContour}>📄 PDF</a>
           {courriel && f.statut !== "ANNULEE" && (
@@ -99,8 +109,8 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
             )
           )}
           {lienCarte && (
-            <button type="button" onClick={async () => { await navigator.clipboard?.writeText(lienCarte).catch(() => null); setErreur(""); setMessage("Lien de paiement par carte copié : collez-le dans un courriel ou un texto au client."); }} style={boutonContour}>
-              💳 Copier le lien de paiement par carte
+            <button type="button" onClick={async () => { await navigator.clipboard?.writeText(lienCarte).catch(() => null); setErreur(""); setMessage(`Lien de paiement ${enLigne} copié : collez-le dans un courriel ou un texto au client.`); }} style={boutonContour}>
+              💳 Copier le lien de paiement {modes.carte && !modes.interac ? "par carte" : "en ligne"}
             </button>
           )}
           {!courriel && <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>L&apos;envoi de courriel n&apos;est pas configuré : téléchargez le PDF pour l&apos;envoyer vous-même.</span>}

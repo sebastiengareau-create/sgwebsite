@@ -1,14 +1,15 @@
 "use client";
 
 // Réglages du paiement par virement Interac d'un module (Automatisations de
-// la Copropriété et de l'Immobilier, lib/interac.js)
+// la Copropriété et de l'Immobilier, Réglages des Abonnements, lib/interac.js)
+// lieu : où ils le voient (« Au portail », « Sur la page de paiement de leur facture »)
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TEINTES } from "./StyleSection";
 import { Panneau, Interrupteur } from "@/app/immobilier/ui";
 import { champStyle, Erreur } from "@/app/elevage/ui";
 
-export default function ReglagesInterac({ module, reglages, qui = "copropriétaires", ou = "Comptes à recevoir" }) {
+export default function ReglagesInterac({ module, reglages, qui = "copropriétaires", ou = "Comptes à recevoir", lieu = "Au portail", inactif }) {
   const router = useRouter();
   const [courriel, setCourriel] = useState(reglages.courriel || "");
   const [beneficiaire, setBeneficiaire] = useState(reglages.beneficiaire || "");
@@ -28,11 +29,11 @@ export default function ReglagesInterac({ module, reglages, qui = "copropriétai
   return (
     <Panneau
       icone="banque" teinte={TEINTES.vert} titre="Paiement par virement Interac"
-      sousTitre={reglages.actif ? `Actif — virements à ${reglages.courriel}` : `Inactif — les ${qui} ne voient pas Interac à leur portail`}
+      sousTitre={reglages.actif ? `Actif — virements à ${reglages.courriel}` : inactif || `Inactif — les ${qui} ne voient pas Interac à leur portail`}
       droite={<Interrupteur actif={reglages.actif} libelle="Offrir le paiement par Interac" onClick={() => enregistrer({ actif: !reglages.actif })} disabled={enCours} />}
     >
       <ul style={{ fontSize: 13, margin: "0 0 10px 18px", padding: 0, lineHeight: 1.65 }}>
-        <li>Au portail, les {qui} voient le courriel où envoyer le virement depuis leur banque, puis déclarent « J&apos;ai envoyé le virement » (montant, date, référence).</li>
+        <li>{lieu}, les {qui} voient le courriel où envoyer le virement depuis leur banque, puis déclarent « J&apos;ai envoyé le virement » (montant, date, référence).</li>
         <li>Tu es avisé dans la cloche ; quand l&apos;argent est déposé, « ✓ Reçu » dans {ou} inscrit le paiement (mode Virement / Interac), aux livres si le module est relié à la comptabilité, et le reçu part par courriel.</li>
         <li>Sans frais par paiement. Active le dépôt automatique d&apos;Interac pour ce courriel à ta banque : les virements arrivent sans question de sécurité.</li>
       </ul>

@@ -5,6 +5,7 @@ import { lireReglagesAboAuto, dernierResultatAboAuto } from "@/lib/abonnementsAu
 import { lireReglagesAbo } from "@/lib/abonnements";
 import { exigerAccesAbo, simple } from "./acces";
 import TableauBordClient from "./TableauBordClient";
+import { lireReglagesInterac, declarationsGestion } from "@/lib/interac";
 
 // Tableau de bord des abonnements : chiffres, à faire, abonnements
 export default async function TableauBordAbonnements() {
@@ -30,6 +31,7 @@ export default async function TableauBordAbonnements() {
     dernierResultatAboAuto(),
     lireReglagesAbo(),
   ]);
+  const [interacReglages, interacDonnees] = await Promise.all([lireReglagesInterac("ABO"), declarationsGestion("ABO")]);
   const chiffres = { ...resume(abonnements, factures, aujourdhui), encaisseMois: arrondi(encaisse._sum.montant || 0) };
   const dus = abonnements.filter((a) => periodeDue(a, aujourdhui)).map((a) => a.id);
   const pasEnvoyees = factures.filter((f) => f.statut === "IMPAYEE" && !f.envoyeeLe).length;
@@ -37,7 +39,7 @@ export default async function TableauBordAbonnements() {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ abonnements: abonnements.map((a) => ({ ...a, revenuMensuel: revenuMensuel(a) })), factures: factures.filter((f) => f.statut === "IMPAYEE"), chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes: reglages.taxes, modalites: Boolean(reglages.modalites) })}
+        {...simple({ abonnements: abonnements.map((a) => ({ ...a, revenuMensuel: revenuMensuel(a) })), factures: factures.filter((f) => f.statut === "IMPAYEE"), chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes: reglages.taxes, modalites: Boolean(reglages.modalites), interac: { actif: interacReglages.actif, donnees: interacDonnees } })}
       />
     </div>
   );

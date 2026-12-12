@@ -3,10 +3,14 @@ import { factureAboParJeton, paiementEnLigneActif, modeTestStripe, verifierPaiem
 import { nomPeriode, jourISO } from "@/lib/abonnementsCalculs";
 import LogoClient from "../../components/LogoClient";
 import PaiementClient from "../../payer/[jeton]/PaiementClient";
+import InteracFacture from "./InteracFacture";
+import { interacDuPortail, declarationsDeLaFacture } from "@/lib/interac";
+import { messageVirement } from "@/lib/interacCalculs";
 
 // Page publique de paiement d'une facture des Abonnements (FA-…) : le solde,
-// le PDF, et « Payer par carte » vers la page de paiement de Stripe
-// (lib/paiementEnLigne.js, payerFactureAbo). Protégée par le lien secret de
+// le PDF, « Payer par carte » vers la page de paiement de Stripe
+// (lib/paiementEnLigne.js, payerFactureAbo) et le virement Interac
+// (lib/interac.js, réglage abo_interac). Protégée par le lien secret de
 // la facture (courriel et PDF de la facture) ; jamais indexée.
 export const metadata = { title: "Paiement de facture", robots: { index: false, follow: false } };
 
@@ -32,6 +36,7 @@ export default async function PagePaiementAbo(props) {
   }
 
   const solde = Math.max(0, Math.round((f.total - f.montantPaye) * 100) / 100);
+  const [interac, declarations] = f.statut === "IMPAYEE" ? await Promise.all([interacDuPortail("ABO"), declarationsDeLaFacture(f.id)]) : [null, []];
   const periode = f.periodeDebut ? nomPeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin)) : "";
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "20px 16px 40px" }}>
@@ -55,10 +60,18 @@ export default async function PagePaiementAbo(props) {
             client: f.client.nom,
             detail: [f.abonnement?.titre, periode].filter(Boolean).join(" · "),
           }}
-          actif={actif}
+          actif={actif && solde >= 0.5}
           modeTest={actif && modeTestStripe()}
           telephone={entreprise.telephone}
-        />
+        >
+          {interac && (
+            <InteracFacture
+              jeton={jeton} interac={interac} solde={solde}
+              message={messageVirement(`Facture ${f.numero}`, f.client.nom)}
+              declarations={JSON.parse(JSON.stringify(declarations))}
+            />
+          )}
+        </PaiementClient>
       </div>
     </div>
   );

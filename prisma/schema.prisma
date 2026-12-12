@@ -3617,11 +3617,12 @@ model CleAcces {
 // l'unité ou du bail, avec son reçu — ou le refuse avec un motif.
 model DeclarationInterac {
   id               String    @id @default(cuid())
-  module           String // "COPRO" | "IMMO"
+  module           String // "COPRO" | "IMMO" | "ABO"
   uniteId          String? // COPRO : unité de copropriété
   coproprietaireId String?
   bailId           String? // IMMO : bail
   locataireId      String?
+  factureAboId     String? // ABO : facture des Abonnements (FactureAbonnement)
   nom              String // qui l'a déclaré
   courriel         String?
   montant          Float
@@ -3629,7 +3630,7 @@ model DeclarationInterac {
   reference        String? // numéro de référence du virement
   message          String?
   statut           String    @default("EN_ATTENTE") // "EN_ATTENTE" | "CONFIRMEE" | "REFUSEE"
-  paiementId       String? // PaiementCopro ou PaiementImmo inscrit à la confirmation
+  paiementId       String? // PaiementCopro, PaiementImmo ou PaiementAbonnement inscrit à la confirmation
   motif            String? // refus
   traitePar        String?
   traiteLe         DateTime?
@@ -3639,6 +3640,7 @@ model DeclarationInterac {
   @@index([module, statut])
   @@index([uniteId])
   @@index([bailId])
+  @@index([factureAboId])
 }
 
 // Prélèvement bancaire préautorisé (DPA, Stripe « acss_debit ») d'une unité

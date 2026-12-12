@@ -5,8 +5,10 @@ import { argent } from "@/lib/format";
 
 const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" });
 
-// Solde d'une facture et bouton « Payer par carte » (page de Stripe)
-export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone, api = `/api/paiement-en-ligne/facture/${jeton}` }) {
+// Solde d'une facture et bouton « Payer par carte » (page de Stripe) ;
+// children : autre façon de payer en ligne, sous la carte (virement Interac
+// des factures des Abonnements) — sans elle ni la carte, « communiquez avec nous »
+export default function PaiementClient({ jeton, retour, facture, actif, modeTest, telephone, api = `/api/paiement-en-ligne/facture/${jeton}`, children }) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
 
@@ -72,11 +74,12 @@ export default function PaiementClient({ jeton, retour, facture, actif, modeTest
           </p>
           {modeTest && <p style={{ fontSize: 12, color: "var(--avertissement)", margin: "6px 0 0", textAlign: "center" }}>Mode test : aucune carte ne sera réellement débitée.</p>}
         </div>
-      ) : (
+      ) : children ? null : (
         <p style={{ fontSize: 13.5, color: "var(--text-muted)", marginTop: 16 }}>
           Pour payer, communiquez avec nous{telephone ? ` au ${telephone}` : ""}.
         </p>
       ))}
+      {facture.solde > 0 && children && <div style={{ marginTop: actif ? 14 : 18 }}>{children}</div>}
     </div>
   );
 }

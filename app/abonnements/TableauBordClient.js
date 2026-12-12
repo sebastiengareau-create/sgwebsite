@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import BandeauSection from "../components/BandeauSection";
+import DeclarationsInterac from "../components/DeclarationsInterac";
 import { FREQUENCES, STATUTS_ABONNEMENT, trouver, argent, montantPeriode, soldeFacture, joursRetard, etatFacture, jourISO } from "@/lib/abonnementsCalculs";
 import { NavAbo, Section, Statistique, CarteListe, Recherche, Vide, Erreur, Succes, PastilleStatut, PastilleEtat, dateCourte, lien, bouton, boutonContour, Link, couleurEtat, NoteFacturation } from "./ui";
 
@@ -17,7 +18,7 @@ function etatEntente(a) {
   return { texte: "Entente en préparation", couleur: "var(--text-muted)" };
 }
 
-export default function TableauBordClient({ abonnements, factures, chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes, modalites }) {
+export default function TableauBordClient({ abonnements, factures, chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes, modalites, interac }) {
   const router = useRouter();
   const [filtre, setFiltre] = useState("ACTIF");
   const [recherche, setRecherche] = useState("");
@@ -77,6 +78,8 @@ export default function TableauBordClient({ abonnements, factures, chiffres, dus
 
       <Erreur texte={erreur} />
       <Succes texte={message} />
+
+      {interac?.donnees?.attente?.length > 0 && <DeclarationsInterac donnees={interac.donnees} actif={interac.actif} lienReglages="/abonnements/reglages#interac" />}
 
       {aFaire.length > 0 && (
         <Section titre="À faire">

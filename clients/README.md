@@ -925,8 +925,8 @@ on décide quand et à qui une modification s'applique.
   portail client le signale aussi. Calculs vérifiés par `npm run test:pneus`.
   Jeux de démonstration (et un plan, s'il n'y en a pas) avec l'atelier de
   démonstration.
-  **Paiement par virement Interac** (Copropriété et Immobilier, inactif par
-  défaut, `lib/interac.js`, calculs `lib/interacCalculs.js` vérifiés par
+  **Paiement par virement Interac** (Copropriété et Immobilier — et les
+  factures des Abonnements, voir plus bas —, inactif par défaut, `lib/interac.js`, calculs `lib/interacCalculs.js` vérifiés par
   `npm run test:copropriete`, table `DeclarationInterac`) : activé dans les
   Automatisations du module (`ReglagesInterac.js`, réglages `copro_interac`
   et `immo_interac` : courriel où envoyer les virements, bénéficiaire,
@@ -1191,6 +1191,21 @@ on décide quand et à qui une modification s'applique.
   reçu en PDF envoyé par courriel (type `RECU` des documents envoyés), avis
   dans la cloche, aux livres si les Abonnements sont reliés ; frais de
   Stripe en frais bancaires (5290) avec la Comptabilité.
+  **Factures payables par virement Interac** (`lib/interac.js`, module
+  `ABO`, réglage `abo_interac`, `DeclarationInterac.factureAboId`) :
+  activé dans Réglages → Paiement par virement Interac (courriel où envoyer
+  les virements, bénéficiaire, instructions) ; la page de paiement de la
+  facture (`/payer-facture/<jeton>`, lien du courriel et du PDF — offert
+  dès que la carte ou Interac l'est, `modesEnLigneAbo`,
+  `libellePaiementEnLigne`) montre alors le bloc commun des portails
+  (`PayerInterac.js` : « 💸 Faire le virement », message « Facture FA-… —
+  client », « J'ai envoyé le virement »,
+  `/api/paiement-en-ligne/abonnement/<jeton>/interac`) ; avis dans la cloche
+  (type `PAIEMENT_INTERAC`) ; « ✓ Reçu » sur la fiche de la facture ou au
+  tableau de bord inscrit le paiement (mode Virement Interac) avec son reçu
+  par courriel, aux livres si les Abonnements sont reliés ; « Pas reçu »
+  avec un motif, vu sur la page de paiement. Dans le PDF, le lien de
+  paiement est sur sa propre ligne, cliquable, jamais coupé.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
   le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
   `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un

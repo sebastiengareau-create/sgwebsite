@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { sessionAbonnements, refus, erreur, lireReglagesAbo, INCLURE_FACTURE, reponsePdf } from "@/lib/abonnements";
 import { pdfFactureAbonnement } from "@/lib/pdfAbonnements";
-import { lienPaiementAbo } from "@/lib/paiementEnLigne";
+import { lienPaiementAbo, modesEnLigneAbo } from "@/lib/paiementEnLigne";
+import { libellePaiementEnLigne } from "@/lib/abonnementsCalculs";
 import { adresseDeLaRequete } from "@/lib/adressePublique";
 
 export async function GET(req, props) {
@@ -11,6 +12,6 @@ export async function GET(req, props) {
   const f = await prisma.factureAbonnement.findUnique({ where: { id }, include: INCLURE_FACTURE });
   if (!f) return erreur("Facture introuvable.", 404);
   const lienCarte = await lienPaiementAbo(f.id, { base: await adresseDeLaRequete() });
-  const pdf = await pdfFactureAbonnement(f, await obtenirInfosEntreprise(), await lireReglagesAbo(), { lienCarte });
+  const pdf = await pdfFactureAbonnement(f, await obtenirInfosEntreprise(), await lireReglagesAbo(), { lienCarte, quoiLien: libellePaiementEnLigne(await modesEnLigneAbo()) });
   return reponsePdf(pdf, `facture-${f.numero}.pdf`, { telecharger: new URL(req.url).searchParams.has("telecharger") });
 }
