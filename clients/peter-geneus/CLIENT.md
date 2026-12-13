@@ -25,19 +25,22 @@ Le même départ que la démo Immobilier, sans ce qui sert à la vente :
   (`module_immobilier_comptabilite` inactif). S'il est ajouté à son forfait :
   Administrateur → Modules, sous Immobilier (développeur ou
   super-administrateur).
-- `images` — son logo **GENIUS** (le « i » en ampoule allumée), tiré du
-  fichier fourni (texte blanc sur fond ardoise), dans
+- `images` — son logo **GENIUS** : le « i » en ampoule allumée sous le
+  toit d'une maison (avec sa fenêtre), un arc doré dessous. Tiré du fichier
+  fourni (texte blanc sur fond noir, 1867 × 842 px), gardé tel quel dans
+  `clients/peter-geneus/logo-original.png` ; versions dans
   `public/clients/peter-geneus/` :
-  - `logo.png` — fond transparent, texte anthracite (#34383E, le gris du
-    fond d'origine) : thème clair, factures, reçus, baux et courriels ;
-  - `logo-sombre.png` — fond transparent, texte blanc d'origine : thème
-    sombre ;
+  - `logo.png` — fond transparent, texte, toit, fenêtre et culot de
+    l'ampoule en anthracite (#2E3136, le toit garde sa nuance), ampoule et
+    arc dorés, sans la lueur (elle faisait une tache sur fond blanc) :
+    thème clair, factures, reçus, baux et courriels ;
+  - `logo-sombre.png` — fond transparent, couleurs d'origine avec la lueur
+    de l'ampoule : thème sombre ;
   - icônes (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) —
     l'ampoule seule sur fond ardoise en dégradé, avec un halo doré, comme
     l'emblème K du modèle de base sur fond sombre.
-  Le halo du fichier d'origine est retiré des logos (il faisait une tache
-  sur fond blanc). L'original fait 802 px de large : un fichier plus grand
-  ou vectoriel (SVG, PDF) donnerait des logos plus nets à l'impression.
+  Un fichier vectoriel (SVG, PDF) donnerait des logos encore plus nets à
+  l'impression.
 
 ## Mise en route
 
