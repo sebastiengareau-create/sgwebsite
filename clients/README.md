@@ -1050,6 +1050,20 @@ on décide quand et à qui une modification s'applique.
   est liée au domaine où elle a été créée (adresse Railway ou domaine
   personnalisé) ; le mot de passe reste valide, et l'accès développeur
   n'a pas de clé.
+- **Logo sur les PDF envoyés** (`lib/logoPdf.js`) : le logo du profil
+  (`logo.png`, celui du thème clair) en tête des factures, soumissions,
+  reçus (garage, pneus, loyers, cotisations, abonnements), bons de commande
+  aux fournisseurs, et de tous les documents de l'Immobilier (avis, lettres,
+  bail, état des lieux, relevés, lettre de bienvenue, certificat de
+  signature…), de la Copropriété (relevés, avis de retard, convocation,
+  procès-verbal, bon de commande des travaux, carnet d'entretien) et des
+  Abonnements (entente, lettre de bienvenue) ; nom et coordonnées à sa
+  droite. Toujours dans ses proportions (`dessinerLogo`, boîte de 130 × 50
+  points au plus : un logo large ne devient plus un carré étiré), réduit une
+  fois et posé sur blanc en JPEG (`chargerLogoPdf`, à attendre avant de
+  dessiner) — un PDF d'une trentaine de Ko. Pas de logo sur les formulaires
+  gouvernementaux (T4, RL-1, relevé d'emploi, relevé 31, bail officiel du
+  TAL) ni sur les rapports internes.
 - **Sauvegarde** (Paramètres → Sauvegarde, `lib/sauvegarde.js`) : les
   fichiers gardés dans la base (colonnes `Bytes` : documents de la
   Copropriété et de l'Immobilier, ententes et documents des Abonnements,
