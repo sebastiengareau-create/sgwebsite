@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession, ROLES_VALIDES, peutGererRoles } from "@/lib/auth";
+import { obtenirSession, ROLES_VALIDES, peutGererRoles, estNiveauMaxOuDev, niveauRole } from "@/lib/auth";
 
 export async function PATCH(request) {
   const session = await obtenirSession();
@@ -12,6 +12,11 @@ export async function PATCH(request) {
   const { role, nom } = await request.json();
   if (!ROLES_VALIDES.includes(role)) {
     return NextResponse.json({ erreur: "Rôle invalide." }, { status: 400 });
+  }
+  // Jamais un rôle plus élevé que le sien (ex. un gérant super-administrateur
+  // ne renomme pas le niveau 4) — le niveau 4 et le développeur passent
+  if (!estNiveauMaxOuDev(session) && niveauRole(role) > niveauRole(session.role)) {
+    return NextResponse.json({ erreur: "Tu ne peux pas modifier un rôle d'un niveau supérieur au tien." }, { status: 403 });
   }
   if (!nom || !nom.trim()) {
     return NextResponse.json({ erreur: "Le nom ne peut pas être vide." }, { status: 400 });

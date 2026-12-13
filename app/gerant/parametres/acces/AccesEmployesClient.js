@@ -16,7 +16,11 @@ const ROLES_CONFIGURABLES = ["GERANT", "SECRETAIRE", "MECANICIEN"];
 // sectionsOffertes : sections de cette version seulement (page.js) — ni
 // retirées du profil, ni d'un module inactif. Ce qui est coché pour une
 // section cachée est gardé tel quel.
-export default function AccesEmployesClient({ sectionsOffertes, employes, defautsRolesInit, nomsRolesInit }) {
+// niveauMax : niveau de sécurité de la personne connectée (page.js) — un rôle
+// plus élevé que le sien reste visible mais ne se modifie pas
+const NIVEAUX = { MECANICIEN: 1, SECRETAIRE: 2, GERANT: 3, NIVEAU4: 4 };
+
+export default function AccesEmployesClient({ niveauMax = 99, sectionsOffertes, employes, defautsRolesInit, nomsRolesInit }) {
   const SECTIONS = TOUTES_LES_SECTIONS.filter((s) => sectionsOffertes.includes(s.cle));
   const router = useRouter();
   const [defautsRoles, setDefautsRoles] = useState(defautsRolesInit);
@@ -81,6 +85,7 @@ export default function AccesEmployesClient({ sectionsOffertes, employes, defaut
         const teinte = teinteRole(role);
         const sections = defautsRoles[role] || [];
         const n = nbEmployes(role);
+        const verrouille = (NIVEAUX[role] || 0) > niveauMax;
         return (
           <div key={role} style={{ ...stylePanneau, position: "relative", overflow: "hidden", paddingLeft: 22 }}>
             <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte.couleur }} />
@@ -100,11 +105,13 @@ export default function AccesEmployesClient({ sectionsOffertes, employes, defaut
                 sousTitre={role === ROLE_ACCES_TOTAL
                   ? `Accès complet à tout, toujours — non modifiable · ${n} employé${n > 1 ? "s" : ""}`
                   : `${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length} section${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length > 1 ? "s" : ""} sur ${SECTIONS.length} · ${n} employé${n > 1 ? "s" : ""}`}
-                droite={
+                droite={verrouille ? (
+                  <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>🔒 Niveau supérieur au tien</span>
+                ) : (
                   <button onClick={() => { setEditionNomRole(role); setNouveauNom(nomsRoles[role]); }} style={boutonPetit}>
                     ✏️ Renommer
                   </button>
-                }
+                )}
               />
             )}
 
@@ -117,11 +124,11 @@ export default function AccesEmployesClient({ sectionsOffertes, employes, defaut
                     <button
                       key={s.cle}
                       onClick={() => basculerDefautRole(role, s.cle)}
-                      disabled={enCoursRole === role}
+                      disabled={enCoursRole === role || verrouille}
                       aria-pressed={actif}
                       style={{
                         display: "flex", alignItems: "center", gap: 10, textAlign: "left",
-                        padding: "10px 12px", borderRadius: 12, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                        padding: "10px 12px", borderRadius: 12, fontSize: 13, fontWeight: 600, cursor: verrouille ? "default" : "pointer", opacity: verrouille ? 0.6 : 1,
                         border: actif ? `1.5px solid ${teinte.couleur}` : "1px solid var(--border)",
                         background: actif ? teinte.fond : "var(--bg)",
                         color: actif ? "var(--text)" : "var(--text-muted)",

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, peutGererRoles, DEFAUTS_INITIAUX_ROLE, ROLES_VALIDES, nomAffichageRole } from "@/lib/auth";
+import { obtenirSession, peutGererRoles, estNiveauMaxOuDev, niveauRole, DEFAUTS_INITIAUX_ROLE, ROLES_VALIDES, nomAffichageRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import AccesEmployesClient from "./AccesEmployesClient";
@@ -40,7 +40,7 @@ export default async function AccesEmployes() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AccesEmployesClient sectionsOffertes={offertes} employes={employes} defautsRolesInit={defautsRoles} nomsRolesInit={nomsRoles} />
+      <AccesEmployesClient niveauMax={estNiveauMaxOuDev(session) ? 99 : niveauRole(session.role)} sectionsOffertes={offertes} employes={employes} defautsRolesInit={defautsRoles} nomsRolesInit={nomsRoles} />
     </div>
   );
 }

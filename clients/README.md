@@ -1312,7 +1312,8 @@ on décide quand et à qui une modification s'applique.
   Informations de l'entreprise.
 - **Rôles et accès** (Paramètres → Rôles et accès, `/gerant/parametres/acces`,
   développeur, niveau 4 et super-administrateur seulement — `peutGererRoles`,
-  `lib/auth.js`, aussi pour les routes qui l'enregistrent ; l'ancienne adresse
+  `lib/auth.js`, aussi pour les routes qui l'enregistrent — jamais un rôle
+  plus élevé que le sien, grisé avec 🔒 ; l'ancienne adresse
   `/gerant/administrateur/acces` y mène) : ne montre que les sections de
   cette version — ni celles retirées du profil, ni celles d'un module
   inactif (`sectionsOffertes`, `lib/sectionsOffertes.js`, mêmes règles que
