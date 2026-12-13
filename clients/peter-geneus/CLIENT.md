@@ -25,22 +25,26 @@ Le même départ que la démo Immobilier, sans ce qui sert à la vente :
   (`module_immobilier_comptabilite` inactif). S'il est ajouté à son forfait :
   Administrateur → Modules, sous Immobilier (développeur ou
   super-administrateur).
-- `images` — son logo **GENIUS** : le « i » en ampoule allumée sous le
-  toit d'une maison (avec sa fenêtre), un arc doré dessous. Tiré du fichier
-  fourni (texte blanc sur fond noir, 1867 × 842 px), gardé tel quel dans
-  `clients/peter-geneus/logo-original.png` ; versions dans
-  `public/clients/peter-geneus/` :
-  - `logo.png` — fond transparent, texte, toit, fenêtre et culot de
-    l'ampoule en anthracite (#2E3136, le toit garde sa nuance), ampoule et
-    arc dorés, sans la lueur (elle faisait une tache sur fond blanc) :
-    thème clair, factures, reçus, baux et courriels ;
-  - `logo-sombre.png` — fond transparent, couleurs d'origine avec la lueur
-    de l'ampoule : thème sombre ;
+- `images` — son logo **Geneus Immobilier** : « Geneus » en lettres bleues,
+  le second « e » en ampoule allumée sous le toit cuivré d'une maison (avec
+  sa fenêtre), arc doré, « IMMOBILIER » argent dessous. Tiré de la capture
+  fournie (1206 × 540 px, fond noir), gardée dans
+  `clients/peter-geneus/logo-original.jpg` ; elle avait un « e » de trop
+  après l'ampoule (« Geneeus ») et le bouton de partage du téléphone :
+  corrigée dans `clients/peter-geneus/logo-corrige.png` (« e » retiré,
+  « us » rapproché de l'ampoule, lueur refaite, trait de droite complété).
+  Versions dans `public/clients/peter-geneus/` :
+  - `logo.png` — fond transparent, sans la lueur de l'ampoule (elle
+    faisait une tache sur fond blanc), « IMMOBILIER », ses traits et le
+    culot de l'ampoule en anthracite (#2E3136) : thème clair, factures,
+    reçus, baux et courriels ;
+  - `logo-sombre.png` — fond transparent, couleurs d'origine avec la
+    lueur : thème sombre ;
   - icônes (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) —
     l'ampoule seule sur fond ardoise en dégradé, avec un halo doré, comme
     l'emblème K du modèle de base sur fond sombre.
-  Un fichier vectoriel (SVG, PDF) donnerait des logos encore plus nets à
-  l'impression.
+  La capture est petite : le fichier d'origine en grand, ou vectoriel
+  (SVG, PDF), donnerait des logos plus nets à l'impression.
 
 ## Mise en route
 
