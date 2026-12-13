@@ -1311,7 +1311,8 @@ on décide quand et à qui une modification s'applique.
   `entreprise_numero_rq`, `lib/config.js`), retirés d'Administrateur →
   Informations de l'entreprise.
 - **Rôles et accès** (Paramètres → Rôles et accès, `/gerant/parametres/acces`,
-  développeur et super-administrateur seulement ; l'ancienne adresse
+  développeur, niveau 4 et super-administrateur seulement — `peutGererRoles`,
+  `lib/auth.js`, aussi pour les routes qui l'enregistrent ; l'ancienne adresse
   `/gerant/administrateur/acces` y mène) : ne montre que les sections de
   cette version — ni celles retirées du profil, ni celles d'un module
   inactif (`sectionsOffertes`, `lib/sectionsOffertes.js`, mêmes règles que

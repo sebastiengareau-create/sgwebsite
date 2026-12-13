@@ -1,4 +1,4 @@
-import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection, peutGererRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import crypto from "crypto";
@@ -134,9 +134,8 @@ export default async function Parametres() {
   // Signature et numéros d'employeur, sous les taxes (tels que saisis)
   const entreprise = await obtenirInfosEntreprise({ brut: true });
   const memos = (await immobilierActif()) || (await coproprieteActive());
-  // Rôles et accès : développeur et super-administrateur seulement
-  const rolesAcces = session.role === "DEVELOPPEUR"
-    || !!(await prisma.user.findUnique({ where: { id: session.id }, select: { estSuperAdmin: true } }))?.estSuperAdmin;
+  // Rôles et accès : développeur, niveau 4 ou super-administrateur
+  const rolesAcces = await peutGererRoles(session);
 
   return (
     <div>

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, DEFAUTS_INITIAUX_ROLE, ROLES_VALIDES, nomAffichageRole } from "@/lib/auth";
+import { obtenirSession, peutGererRoles, DEFAUTS_INITIAUX_ROLE, ROLES_VALIDES, nomAffichageRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
 import AccesEmployesClient from "./AccesEmployesClient";
@@ -14,10 +14,8 @@ export default async function AccesEmployes() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
 
-  if (session.role !== "DEVELOPPEUR") {
-    const utilisateur = await prisma.user.findUnique({ where: { id: session.id }, select: { estSuperAdmin: true } });
-    if (!utilisateur?.estSuperAdmin) redirect("/gerant");
-  }
+  // Développeur, niveau 4 ou super-administrateur
+  if (!(await peutGererRoles(session))) redirect("/gerant");
 
   const [employes, parametres, nomsRoles, offertes] = await Promise.all([
     prisma.user.findMany({ where: { role: { in: ROLES_VALIDES } }, orderBy: { nom: "asc" } }),

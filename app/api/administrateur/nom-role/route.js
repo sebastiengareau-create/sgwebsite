@@ -1,17 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession, ROLES_VALIDES } from "@/lib/auth";
+import { obtenirSession, ROLES_VALIDES, peutGererRoles } from "@/lib/auth";
 
 export async function PATCH(request) {
   const session = await obtenirSession();
   if (!session) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
 
-  let autorise = session.role === "DEVELOPPEUR";
-  if (!autorise) {
-    const moi = await prisma.user.findUnique({ where: { id: session.id }, select: { estSuperAdmin: true } });
-    autorise = moi?.estSuperAdmin || false;
-  }
-  if (!autorise) return NextResponse.json({ erreur: "Seul le super-administrateur peut modifier ceci." }, { status: 403 });
+  // Développeur, niveau 4 ou super-administrateur (lib/auth.js)
+  if (!(await peutGererRoles(session))) return NextResponse.json({ erreur: "Seuls le niveau 4 et le super-administrateur peuvent modifier ceci." }, { status: 403 });
 
   const { role, nom } = await request.json();
   if (!ROLES_VALIDES.includes(role)) {
