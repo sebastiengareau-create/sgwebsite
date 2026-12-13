@@ -26,6 +26,7 @@ export default function ParametresClient({
   employesFacturablesInit, depensesMoisPrecedent, joursMoisPrecedent, libelleMoisPrecedent,
   heuresOuvertureInit, intervalleReservationInit, capaciteReservationInit,
   tpsNumeroInit, tpsTauxInit, tvqNumeroInit, tvqTauxInit,
+  personneResponsableInit = "", numeroEmployeurArcInit = "", numeroEmployeurRqInit = "",
   quickbooksConnecte, urlFluxCalendrier, rolesAcces = false,
 }) {
   const router = useRouter();
@@ -79,6 +80,10 @@ export default function ParametresClient({
   const [tpsTaux, setTpsTaux] = useState(tpsTauxInit);
   const [tvqNumero, setTvqNumero] = useState(tvqNumeroInit);
   const [tvqTaux, setTvqTaux] = useState(tvqTauxInit);
+  // Signature et numéros d'employeur (clés entreprise_… de lib/config.js)
+  const [personneResponsable, setPersonneResponsable] = useState(personneResponsableInit);
+  const [numeroEmployeurArc, setNumeroEmployeurArc] = useState(numeroEmployeurArcInit);
+  const [numeroEmployeurRq, setNumeroEmployeurRq] = useState(numeroEmployeurRqInit);
   const [enCours, setEnCours] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [erreur, setErreur] = useState("");
@@ -140,6 +145,9 @@ export default function ParametresClient({
           tps_taux: tpsTaux,
           tvq_numero: tvqNumero,
           tvq_taux: tvqTaux,
+          entreprise_personne_responsable: personneResponsable.trim(),
+          entreprise_numero_arc: numeroEmployeurArc.replace(/\s+/g, "").toUpperCase(),
+          entreprise_numero_rq: numeroEmployeurRq.replace(/\s+/g, "").toUpperCase(),
         }),
       });
     } catch {
@@ -295,6 +303,19 @@ export default function ParametresClient({
 
           <label style={{ ...labelStyle, marginTop: 10 }}>Taux TVQ (%)</label>
           <input type="number" min={0} step="0.001" value={tvqTaux} onChange={(e) => setTvqTaux(e.target.value)} style={champInput} />
+        </div>
+
+        <div style={stylePanneau}>
+          <TitrePanneau icone="document" teinte={TEINTES.bleu} titre="Signature et numéros d'employeur" sousTitre="Lettres de la section Documents, feuillets T4 et RL-1, relevés d'emploi" />
+
+          <label style={labelStyle}>Personne responsable (signe les lettres de la section Documents)</label>
+          <input value={personneResponsable} onChange={(e) => setPersonneResponsable(e.target.value)} placeholder="Ex : Marc Tremblay, propriétaire" style={champInput} />
+
+          <label style={{ ...labelStyle, marginTop: 14 }}>Numéro d&apos;employeur ARC — compte de retenues sur la paie (pour les T4)</label>
+          <input value={numeroEmployeurArc} onChange={(e) => setNumeroEmployeurArc(e.target.value)} placeholder="Ex : 123456789RP0001" style={{ ...champInput, fontFamily: "monospace" }} />
+
+          <label style={{ ...labelStyle, marginTop: 14 }}>Numéro d&apos;identification Revenu Québec — dossier RS (pour les RL-1)</label>
+          <input value={numeroEmployeurRq} onChange={(e) => setNumeroEmployeurRq(e.target.value)} placeholder="Ex : 1234567890RS0001" style={{ ...champInput, fontFamily: "monospace" }} />
         </div>
 
         {erreur && <p style={{ color: "var(--danger)", fontSize: 13, margin: "0 0 10px" }}>{erreur}</p>}

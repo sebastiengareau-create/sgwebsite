@@ -34,8 +34,8 @@ export default async function FeuilletsFiscaux(props) {
     !maximumsAJour && `Les cases de gains admissibles (24, 26, 56, G, I) utilisent les maximums de ${anneeMaximums}, pas ceux de ${annee} : vérifie-les.`,
     nbBrouillons > 0 && `${nbBrouillons} paie${nbBrouillons > 1 ? "s" : ""} encore en brouillon cette année ne ${nbBrouillons > 1 ? "sont" : "est"} pas comptée${nbBrouillons > 1 ? "s" : ""}.`,
     sansNas.length > 0 && `NAS manquant ou invalide : ${sansNas.map((f) => f.employe.nom).join(", ")} — à ajouter dans la fiche de l'employé.`,
-    !entreprise.numeroEmployeurArc && "Numéro d'employeur ARC manquant (Administrateur → Informations de l'entreprise).",
-    !entreprise.numeroEmployeurRq && "Numéro d'identification Revenu Québec manquant (Administrateur → Informations de l'entreprise).",
+    !entreprise.numeroEmployeurArc && "Numéro d'employeur ARC manquant (Paramètres → Signature et numéros d'employeur).",
+    !entreprise.numeroEmployeurRq && "Numéro d'identification Revenu Québec manquant (Paramètres → Signature et numéros d'employeur).",
   ].filter(Boolean);
 
   const annees = [anCourant, anCourant - 1, anCourant - 2];

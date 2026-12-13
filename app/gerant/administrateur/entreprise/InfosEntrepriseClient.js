@@ -19,9 +19,6 @@ export default function InfosEntrepriseClient({ infosInit, modeleConditions }) {
   const [codePostal, setCodePostal] = useState(infosInit.codePostal);
   const [telephone, setTelephone] = useState(infosInit.telephone);
   const [courriel, setCourriel] = useState(infosInit.courriel);
-  const [personneResponsable, setPersonneResponsable] = useState(infosInit.personneResponsable);
-  const [numeroEmployeurArc, setNumeroEmployeurArc] = useState(infosInit.numeroEmployeurArc);
-  const [numeroEmployeurRq, setNumeroEmployeurRq] = useState(infosInit.numeroEmployeurRq);
   const [conditionsGenerales, setConditionsGenerales] = useState(infosInit.conditionsGenerales);
   const [enCours, setEnCours] = useState(false);
   const [message, setMessage] = useState(null);
@@ -35,8 +32,7 @@ export default function InfosEntrepriseClient({ infosInit, modeleConditions }) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        nomEntreprise, adresseLigne1, ville, province, codePostal, telephone, courriel, personneResponsable, conditionsGenerales,
-        numeroEmployeurArc: numeroEmployeurArc.replace(/\s+/g, "").toUpperCase(), numeroEmployeurRq: numeroEmployeurRq.replace(/\s+/g, "").toUpperCase(),
+        nomEntreprise, adresseLigne1, ville, province, codePostal, telephone, courriel, conditionsGenerales,
         // Ligne affichée sur les documents (voir lib/config.js)
         adresseLigne2: [ville.trim(), province].filter(Boolean).join(", "),
       }),
@@ -86,19 +82,6 @@ export default function InfosEntrepriseClient({ infosInit, modeleConditions }) {
 
         <label style={labelStyle}>Courriel (optionnel — affiché sur certains documents)</label>
         <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} placeholder="Ex : info@garage.com" style={champStyle} />
-
-        </div>
-
-        <div style={stylePanneau}>
-        <TitrePanneau icone="document" teinte={TEINTES.bleu} titre="Signature et numéros d'employeur" sousTitre="Lettres de la section Documents, feuillets T4 et RL-1" />
-        <label style={{ ...labelStyle, marginTop: 0 }}>Personne responsable (signe les lettres de la section Documents)</label>
-        <input value={personneResponsable} onChange={(e) => setPersonneResponsable(e.target.value)} placeholder="Ex : Marc Tremblay, propriétaire" style={champStyle} />
-
-        <label style={labelStyle}>Numéro d'employeur ARC — compte de retenues sur la paie (pour les T4)</label>
-        <input value={numeroEmployeurArc} onChange={(e) => setNumeroEmployeurArc(e.target.value)} placeholder="Ex : 123456789RP0001" style={champStyle} />
-
-        <label style={labelStyle}>Numéro d'identification Revenu Québec — dossier RS (pour les RL-1)</label>
-        <input value={numeroEmployeurRq} onChange={(e) => setNumeroEmployeurRq(e.target.value)} placeholder="Ex : 1234567890RS0001" style={champStyle} />
 
         </div>
 

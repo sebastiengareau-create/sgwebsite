@@ -22,6 +22,7 @@ import { nbPointsGrille } from "@/lib/grillesInspection";
 import { lireConfig as lireConfigPartsTech } from "@/lib/partstech";
 import { CLE as CLE_SITES_PIECES, lireSites } from "@/lib/recherchePieces";
 import { CLIENT, sectionRetiree } from "@/lib/client";
+import { obtenirInfosEntreprise } from "@/lib/config";
 import { immobilierActif } from "@/lib/immobilier";
 import { coproprieteActive } from "@/lib/copropriete";
 import { tachesInternesDuMois } from "@/lib/tachesInternes";
@@ -130,6 +131,8 @@ export default async function Parametres() {
     horodateur: !sectionRetiree("horodateur"),
     clients: !sectionRetiree("clients"),
   };
+  // Signature et numéros d'employeur, sous les taxes (tels que saisis)
+  const entreprise = await obtenirInfosEntreprise({ brut: true });
   const memos = (await immobilierActif()) || (await coproprieteActive());
   // Rôles et accès : développeur et super-administrateur seulement
   const rolesAcces = session.role === "DEVELOPPEUR"
@@ -162,6 +165,9 @@ export default async function Parametres() {
         tpsTauxInit={dict.tps_taux || "5"}
         tvqNumeroInit={dict.tvq_numero || ""}
         tvqTauxInit={dict.tvq_taux || "9.975"}
+        personneResponsableInit={entreprise.personneResponsable || ""}
+        numeroEmployeurArcInit={entreprise.numeroEmployeurArc || ""}
+        numeroEmployeurRqInit={entreprise.numeroEmployeurRq || ""}
         quickbooksConnecte={!!dict.qb_access_token}
         urlFluxCalendrier={urlFlux}
         rolesAcces={rolesAcces}

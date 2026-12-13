@@ -1303,6 +1303,13 @@ on décide quand et à qui une modification s'applique.
   d'un coup — pour présenter le modèle de base ou l'essayer. Offert seulement
   au modèle de base (réglage `atelierDemo` du profil, absent chez les
   clients). Les vrais dossiers ne sont pas touchés.
+- **Signature et numéros d'employeur** (Paramètres, juste sous les Taxes,
+  enregistrés avec le reste des Paramètres) : personne responsable qui
+  signe les lettres de la section Documents, numéro d'employeur de l'ARC
+  (T4, relevés d'emploi) et numéro de Revenu Québec (RL-1) — mêmes clés
+  qu'avant (`entreprise_personne_responsable`, `entreprise_numero_arc`,
+  `entreprise_numero_rq`, `lib/config.js`), retirés d'Administrateur →
+  Informations de l'entreprise.
 - **Rôles et accès** (Paramètres → Rôles et accès, `/gerant/parametres/acces`,
   développeur et super-administrateur seulement ; l'ancienne adresse
   `/gerant/administrateur/acces` y mène) : ne montre que les sections de
