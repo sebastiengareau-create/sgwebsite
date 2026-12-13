@@ -26,7 +26,7 @@ export default function ParametresClient({
   employesFacturablesInit, depensesMoisPrecedent, joursMoisPrecedent, libelleMoisPrecedent,
   heuresOuvertureInit, intervalleReservationInit, capaciteReservationInit,
   tpsNumeroInit, tpsTauxInit, tvqNumeroInit, tvqTauxInit,
-  quickbooksConnecte, urlFluxCalendrier,
+  quickbooksConnecte, urlFluxCalendrier, rolesAcces = false,
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -389,6 +389,7 @@ export default function ParametresClient({
       </div>
       )}
 
+      {rolesAcces && <CarteLien href="/gerant/parametres/acces" icone="utilisateurs" teinte={TEINTES.ambre} label="Rôles et accès des employés" detail="Qui voit quelle section" />}
       <CarteLien href="/gerant/administrateur/sauvegarde" icone="boite" teinte={TEINTES.bleu} label="Sauvegarde des données" detail="Télécharger ou recevoir une copie" />
     </div>
   );

@@ -131,6 +131,9 @@ export default async function Parametres() {
     clients: !sectionRetiree("clients"),
   };
   const memos = (await immobilierActif()) || (await coproprieteActive());
+  // Rôles et accès : développeur et super-administrateur seulement
+  const rolesAcces = session.role === "DEVELOPPEUR"
+    || !!(await prisma.user.findUnique({ where: { id: session.id }, select: { estSuperAdmin: true } }))?.estSuperAdmin;
 
   return (
     <div>
@@ -161,6 +164,7 @@ export default async function Parametres() {
         tvqTauxInit={dict.tvq_taux || "9.975"}
         quickbooksConnecte={!!dict.qb_access_token}
         urlFluxCalendrier={urlFlux}
+        rolesAcces={rolesAcces}
       />
       {sections.horodateur && <TachesInternesSection tachesInitiales={tachesInternes} />}
       {sections.atelier && grillesInspection && <GrillesInspectionSection grilles={grillesInspection} personnalisees={!!dict[CLE_GRILLES]} />}

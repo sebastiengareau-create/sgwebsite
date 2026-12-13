@@ -204,7 +204,7 @@ on décide quand et à qui une modification s'applique.
   et aliments du bétail détaxés) ;
   troupeau de démonstration à charger ou retirer dans
   Administrateur, `lib/elevageDemo.js`), qui cohabite avec l'Inventaire ou le remplace
-  (décocher « Inventaire » dans Rôles et accès).
+  (décocher « Inventaire » dans Paramètres → Rôles et accès).
   **Pointage de quart et feuilles de temps** (inactif par défaut,
   `lib/quarts.js`) : l'employé pointe arrivée, dîner, pause et départ à
   l'horodateur — le temps de présence, distinct du temps par tâche ; feuilles
@@ -1303,9 +1303,16 @@ on décide quand et à qui une modification s'applique.
   d'un coup — pour présenter le modèle de base ou l'essayer. Offert seulement
   au modèle de base (réglage `atelierDemo` du profil, absent chez les
   clients). Les vrais dossiers ne sont pas touchés.
+- **Rôles et accès** (Paramètres → Rôles et accès, `/gerant/parametres/acces`,
+  développeur et super-administrateur seulement ; l'ancienne adresse
+  `/gerant/administrateur/acces` y mène) : ne montre que les sections de
+  cette version — ni celles retirées du profil, ni celles d'un module
+  inactif (`sectionsOffertes`, `lib/sectionsOffertes.js`, mêmes règles que
+  le menu). Ce qui est coché pour une section cachée est gardé et revient
+  si son module est réactivé.
 - **Sections retirées** (réglage `sectionsRetirees` du profil, vide au
   modèle de base) : sections absentes de l'installation pour tout le monde,
-  développeur compris — menu, pages et Administrateur → Rôles et accès
+  développeur compris — menu, pages et Paramètres → Rôles et accès
   (`aAccesSection`, `lib/auth.js`). Les démos Ferme, Immobilier et
   Copropriété retirent celles du garage (`SECTIONS_GARAGE` : bons et factures, clients,
   calendrier, horodateur, inventaire, pneus, jobs, productivité, vue

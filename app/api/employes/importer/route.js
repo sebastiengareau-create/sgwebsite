@@ -58,7 +58,7 @@ export async function POST(request) {
   }
 
   // Un rôle se reconnaît par son code (GERANT) ou par son nom affiché, y
-  // compris un nom personnalisé (Administrateur → Rôles et accès).
+  // compris un nom personnalisé (Paramètres → Rôles et accès).
   const roleParTexte = {};
   for (const r of ROLES_VALIDES) {
     roleParTexte[norm(r)] = r;

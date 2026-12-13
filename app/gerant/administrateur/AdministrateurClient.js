@@ -86,7 +86,6 @@ export default function AdministrateurClient({ modules, atelierDemo, troupeauDem
         titre="Configuration" teinte={TEINTES.ambre}
         liens={[
           { href: "/gerant/administrateur/entreprise", icone: "immeuble", label: "Informations de l'entreprise", detail: "Nom, adresse, téléphone, responsable" },
-          { href: "/gerant/administrateur/acces", icone: "utilisateurs", label: "Rôles et accès des employés", detail: "Qui voit quelle section" },
           { href: "/gerant/administrateur/google-places", icone: "epingle", label: "Google — adresses", detail: "Clé API pour compléter les adresses" },
         ]}
       />

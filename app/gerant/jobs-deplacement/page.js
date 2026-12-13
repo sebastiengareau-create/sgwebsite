@@ -16,7 +16,7 @@ export default async function JobsEnDeplacement(props) {
   const session = await obtenirSession();
   if (!session) redirect("/login");
   // Section « Jobs en déplacement » : module actif (Administrateur → Modules)
-  // et section accordée au rôle (Administrateur → Rôles et accès)
+  // et section accordée au rôle (Paramètres → Rôles et accès)
   if (!(await peutGererJobsDeplacement(session))) redirect(`/${session.role.toLowerCase()}`);
 
   const [bons, employes, envois] = await Promise.all([

@@ -3,41 +3,21 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CLIENT } from "@/lib/client";
+import { TOUTES_LES_SECTIONS } from "./sections";
 import BandeauSection from "../../../components/BandeauSection";
 import { TEINTES, TitrePanneau, stylePanneau, Panneau, Pastille } from "../../../components/StyleSection";
 
-const TOUTES_LES_SECTIONS = [
-  { cle: "operations", label: "🔧 Bons de commande / Factures" },
-  { cle: "calendrier", label: "📅 Calendrier" },
-  { cle: "clients", label: "🧑‍🤝‍🧑 Clients" },
-  { cle: "fournisseurs", label: "🏢 Fournisseurs" },
-  { cle: "inventaire", label: "📦 Inventaire" },
-  { cle: "pneus", label: "🛞 Entreposage de pneus — jeux, emplacements, rappels de saison" },
-  { cle: "elevage", label: "🐂 Élevage — troupeau, découpe, vente de viande" },
-  { cle: "copropriete", label: "🏢 Copropriété — unités, charges, entretien, documents" },
-  { cle: "immobilier", label: "🏘️ Immobilier — immeubles, locataires, baux, loyers, réparations" },
-  { cle: "abonnements", label: "🔁 Abonnements — forfaits des clients, factures, paiements, ententes" },
-  { cle: "comptabilite", label: "💰 Comptabilité" },
-  { cle: "paie", label: "🧾 Paie" },
-  { cle: "employes", label: "👥 Employés" },
-  { cle: "documents", label: "📄 Documents — lettres et courriels" },
-  { cle: "vue-ensemble", label: "📊 Vue d'ensemble" },
-  { cle: "jobs-temps-reel", label: "📈 Productivité par employés" },
-  { cle: "jobs-deplacement", label: "🚐 Jobs en déplacement" },
-  { cle: "horodateur", label: "⏱️ Horodateur" },
-  { cle: "parametres", label: "⚙️ Paramètres" },
-  { cle: "notifications", label: "🔔 Notifications — envoyer des messages" },
-];
-// Sections retirées de cette installation (réglage sectionsRetirees du profil) : absentes
-const SECTIONS = TOUTES_LES_SECTIONS.filter((s) => !(CLIENT.sectionsRetirees || []).includes(s.cle));
 // NIVEAU4 (accès total, toujours) reste seul non configurable — GERANT est
 // maintenant configurable comme les autres, mais part avec tout activé par
 // défaut (voir DEFAUTS_INITIAUX_ROLE dans lib/auth.js).
 const ROLE_ACCES_TOTAL = "NIVEAU4";
 const ROLES_CONFIGURABLES = ["GERANT", "SECRETAIRE", "MECANICIEN"];
 
-export default function AccesEmployesClient({ employes, defautsRolesInit, nomsRolesInit }) {
+// sectionsOffertes : sections de cette version seulement (page.js) — ni
+// retirées du profil, ni d'un module inactif. Ce qui est coché pour une
+// section cachée est gardé tel quel.
+export default function AccesEmployesClient({ sectionsOffertes, employes, defautsRolesInit, nomsRolesInit }) {
+  const SECTIONS = TOUTES_LES_SECTIONS.filter((s) => sectionsOffertes.includes(s.cle));
   const router = useRouter();
   const [defautsRoles, setDefautsRoles] = useState(defautsRolesInit);
   const [nomsRoles, setNomsRoles] = useState(nomsRolesInit);
@@ -92,7 +72,7 @@ export default function AccesEmployesClient({ employes, defautsRolesInit, nomsRo
 
   return (
     <div className="conteneur-page">
-      <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Administrateur</Link>
+      <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux Paramètres</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="🔑" titre="Rôles et accès" sousTitre="Renomme un rôle et choisis ce qu'il contrôle — s'applique à tous les employés qui ont ce rôle." />
       </div>
@@ -119,7 +99,7 @@ export default function AccesEmployesClient({ employes, defautsRolesInit, nomsRo
                 icone={role === ROLE_ACCES_TOTAL ? "cadenas" : "utilisateurs"} teinte={teinte} titre={nomsRoles[role]}
                 sousTitre={role === ROLE_ACCES_TOTAL
                   ? `Accès complet à tout, toujours — non modifiable · ${n} employé${n > 1 ? "s" : ""}`
-                  : `${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length} section${sections.length > 1 ? "s" : ""} sur ${SECTIONS.length} · ${n} employé${n > 1 ? "s" : ""}`}
+                  : `${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length} section${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length > 1 ? "s" : ""} sur ${SECTIONS.length} · ${n} employé${n > 1 ? "s" : ""}`}
                 droite={
                   <button onClick={() => { setEditionNomRole(role); setNouveauNom(nomsRoles[role]); }} style={boutonPetit}>
                     ✏️ Renommer
