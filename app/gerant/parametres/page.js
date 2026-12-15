@@ -25,6 +25,7 @@ import { CLIENT, sectionRetiree } from "@/lib/client";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { immobilierActif } from "@/lib/immobilier";
 import { coproprieteActive } from "@/lib/copropriete";
+import { abonnementsActif } from "@/lib/abonnements";
 import { tachesInternesDuMois } from "@/lib/tachesInternes";
 
 export default async function Parametres() {
@@ -123,8 +124,8 @@ export default async function Parametres() {
   // grilles d'inspection, paiement en ligne, sites de pièces, PartsTech ou
   // QuickBooks (inventaire et clients) ; sans calendrier, ni synchronisation
   // ni réservation en ligne ; heures d'ouverture et tâches internes avec
-  // l'horodateur ; textos avec l'atelier ou les mémos (Immobilier,
-  // Copropriété)
+  // l'horodateur ; textos avec l'atelier, les mémos (Immobilier,
+  // Copropriété) ou les Abonnements (textos de facture)
   const sections = {
     atelier: !sectionRetiree("operations"),
     calendrier: !sectionRetiree("calendrier"),
@@ -134,6 +135,7 @@ export default async function Parametres() {
   // Signature et numéros d'employeur, sous les taxes (tels que saisis)
   const entreprise = await obtenirInfosEntreprise({ brut: true });
   const memos = (await immobilierActif()) || (await coproprieteActive());
+  const abonnements = await abonnementsActif();
   // Rôles et accès : développeur, niveau 4 ou super-administrateur
   const rolesAcces = await peutGererRoles(session);
 
@@ -174,7 +176,7 @@ export default async function Parametres() {
       {sections.horodateur && <TachesInternesSection tachesInitiales={tachesInternes} />}
       {sections.atelier && grillesInspection && <GrillesInspectionSection grilles={grillesInspection} personnalisees={!!dict[CLE_GRILLES]} />}
       {sections.atelier && paiementEnLigne && <PaiementEnLigneSection {...paiementEnLigne} />}
-      {textos && (sections.atelier || memos) && <TextosSection {...textos} atelier={sections.atelier} conversations={sections.clients} />}
+      {textos && (sections.atelier || memos || abonnements) && <TextosSection {...textos} atelier={sections.atelier} memos={memos} abonnements={abonnements} conversations={sections.clients || abonnements} />}
       {sections.atelier && <SitesPiecesSection sitesInitiaux={lireSites(dict[CLE_SITES_PIECES])} />}
       {sections.atelier && CLIENT.partstech && <PartsTechSection configInitiale={await lireConfigPartsTech()} />}
       <AProposSection />

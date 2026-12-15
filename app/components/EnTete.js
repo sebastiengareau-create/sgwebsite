@@ -13,6 +13,7 @@ import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { destinatairesPermis } from "@/lib/documentsServeur";
 import TitreEntete from "./TitreEntete";
 import { momentQuebec } from "@/lib/immobilierVisuel";
+import { accesTextos } from "@/lib/textosAuto";
 
 // Date du jour au Québec, pour la carte de l'entreprise du menu : « sam. 28 novembre »
 const dateDuJour = () => new Intl.DateTimeFormat("fr-CA", { weekday: "short", day: "numeric", month: "long", timeZone: "America/Toronto" }).format(new Date());
@@ -27,7 +28,6 @@ const SECTIONS_EMPRUNTABLES = [
   { cle: "clients", href: "/secretaire/clients", label: "Clients", icone: "personne", groupe: "Opérations" },
   { cle: "jobs-deplacement", href: "/gerant/jobs-deplacement", label: "Jobs en déplacement", icone: "vehicule", groupe: "Opérations", moduleParam: "module_jobs_deplacement", moduleActifSeulementSi: "actif" },
   { cle: "horodateur", href: "/mecanicien", label: "Horodateur", icone: "horloge", groupe: "Opérations" },
-  { cle: "clients", href: "/textos", label: "Textos", icone: "bulle", groupe: "Opérations", moduleParam: "module_textos", moduleActifSeulementSi: "actif" },
   { cle: "pneus", href: "/pneus", label: "Entreposage de pneus", icone: "pneu", groupe: "Opérations", moduleParam: "module_pneus", moduleActifSeulementSi: "actif" },
   { cle: "copropriete", href: "/copropriete", label: "Copropriété", icone: "immeuble", groupe: "Opérations", moduleParam: "module_copropriete", moduleActifSeulementSi: "actif" },
   { cle: "abonnements", href: "/abonnements", label: "Abonnements", icone: "echange", groupe: "Opérations", moduleParam: "module_abonnements", moduleActifSeulementSi: "actif" },
@@ -70,7 +70,7 @@ export default async function EnTete({ nom, role }) {
 
   // Le reste en parallèle : compteurs, accès à chaque section du menu
   const textosOfferts = dictModules.module_textos === "actif";
-  const [nbMesTaches, nbNonLues, accesSections, documentsPermis, accesNotifications, nbTextos] = await Promise.all([
+  const [nbMesTaches, nbNonLues, accesSections, documentsPermis, accesNotifications, nbTextos, textosPermis] = await Promise.all([
     mesTachesOffertes ? prisma.envoiBon.count({ where: { employeId: session.id, statut: { in: STATUTS_ACTIFS } } }) : 0,
     estEmploye ? prisma.notification.count({ where: { employeId: session.id, lue: false } }) : 0,
     // Sections empruntables — vérifiées une par une via le même système que
@@ -83,6 +83,8 @@ export default async function EnTete({ nom, role }) {
     notificationsActives ? aAccesSection(session, "notifications") : false,
     // Réponses de clients pas encore lues (module Textos automatiques)
     textosOfferts ? prisma.texto.count({ where: { direction: "ENTRANT", lu: false } }) : 0,
+    // Page Textos : section Clients du garage, ou les Abonnements (accesTextos)
+    textosOfferts ? accesTextos(session) : false,
   ]);
 
   const liens = [];
@@ -93,8 +95,15 @@ export default async function EnTete({ nom, role }) {
   if (mesTachesOffertes) liens.push({ href: "/mes-taches", label: "Mes tâches", icone: "presse", groupe: "Accueil", accent: nbMesTaches > 0, badge: nbMesTaches });
 
   sectionsOffertes.forEach((section, i) => {
-    if (accesSections[i]) liens.push({ href: section.href, label: section.label, icone: section.icone, groupe: section.groupe, ...(section.href === "/textos" && { badge: nbTextos, accent: nbTextos > 0 }) });
+    if (accesSections[i]) liens.push({ href: section.href, label: section.label, icone: section.icone, groupe: section.groupe });
   });
+
+  // Textos (module Textos automatiques) : juste après les Clients du garage,
+  // sinon après les Abonnements (installation sans garage, comme kontrolshop)
+  if (textosPermis) {
+    const apres = ["/secretaire/clients", "/abonnements"].map((href) => liens.findIndex((l) => l.href === href)).find((i) => i >= 0);
+    liens.splice(apres >= 0 ? apres + 1 : liens.length, 0, { href: "/textos", label: "Textos", icone: "bulle", groupe: "Opérations", badge: nbTextos, accent: nbTextos > 0 });
+  }
 
   if (documentsPermis.length > 0) liens.push({ href: "/gerant/documents", label: "Documents", icone: "document", groupe: "Finances" });
 

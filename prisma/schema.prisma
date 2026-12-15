@@ -703,13 +703,14 @@ model Texto {
   direction    String // "SORTANT" | "ENTRANT"
   telephone    String // numéro du client (+1XXXXXXXXXX)
   corps        String
-  type         String   @default("MESSAGE") // SORTANT : "MESSAGE" (écrit à la main) | "VEHICULE_PRET" | "RAPPEL_RDV" | "LIEN" | "RAPPEL" | "ESSAI" | "AUTO_REPONSE" ; ENTRANT : "REPONSE"
+  type         String   @default("MESSAGE") // SORTANT : "MESSAGE" (écrit à la main) | "VEHICULE_PRET" | "RAPPEL_RDV" | "LIEN" | "RAPPEL" | "ESSAI" | "AUTO_REPONSE" | "FACTURE_ABO" | "RAPPEL_ABO" ; ENTRANT : "REPONSE"
   statut       String   @default("ENVOYE") // SORTANT : "ENVOYE" | "LIVRE" | "ECHEC" ; ENTRANT : "RECU"
   sid          String?  @unique // identifiant du message chez Twilio (SM…)
   erreur       String? // ECHEC : raison donnée par Twilio
   clientId     String?
   bonId        String?
   rendezVousId String?
+  factureAboId String? // facture des Abonnements (textos de facture et de rappel, lib/abonnementsTextos.js)
   employeId    String? // qui l'a envoyé ; vide : envoi automatique
   employeNom   String?
   lu           Boolean  @default(true) // ENTRANT : faux tant que personne n'a ouvert la conversation
@@ -719,6 +720,7 @@ model Texto {
   @@index([clientId])
   @@index([bonId])
   @@index([rendezVousId])
+  @@index([factureAboId])
   @@index([direction, lu])
 }
 
@@ -3333,6 +3335,7 @@ model Abonnement {
   titre                String // « Forfait kontrolshop — gestion de garage »
   contactNom           String? // personne-ressource chez le client (signe l'entente)
   contactCourriel      String? // factures envoyées à cette adresse, sinon au courriel du client
+  contactTelephone     String? // cellulaire où texter les factures (module Textos automatiques), sinon le téléphone du client
   statut               String              @default("ACTIF") // "ACTIF" | "SUSPENDU" | "TERMINE"
   frequence            String              @default("MENSUEL") // "MENSUEL" | "ANNUEL"
   jourFacturation      Int                 @default(1) // 1 à 28 (mensuel)
@@ -3527,10 +3530,10 @@ model EnvoiAbo {
   client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
   abonnementId String?
   abonnement   Abonnement?  @relation(fields: [abonnementId], references: [id], onDelete: SetNull)
-  type         String // TYPES_ENVOI (lib/abonnementsCalculs.js) : "FACTURE" | "RAPPEL" | "ENTENTE" | "ENTENTE_SIGNEE" | "BIENVENUE" | "DOCUMENT"
+  type         String // TYPES_ENVOI (lib/abonnementsCalculs.js) : "FACTURE" | "RAPPEL" | "ENTENTE" | "ENTENTE_SIGNEE" | "BIENVENUE" | "DOCUMENT" | "TEXTO"
   titre        String // « Facture FA-012 », « Entente de service — … », titre du document
   sujet        String?
-  a            String // courriel du destinataire
+  a            String // courriel du destinataire (numéro de téléphone pour un texto)
   statut       String       @default("ENVOYE") // "ENVOYE" | "ECHEC"
   erreur       String?
   idCourriel   String? // identifiant du courriel chez Resend

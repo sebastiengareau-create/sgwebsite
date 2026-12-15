@@ -142,7 +142,7 @@ function Conversation({ fil, recherche }) {
           <div style={{ fontSize: 16, fontWeight: 800 }}>{fil.client?.nom || numeroLisible(fil.numero)}</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
             <a href={`tel:${fil.numero}`} style={{ color: "inherit" }}>{numeroLisible(fil.numero)}</a>
-            {fil.client && <> · <Link href={`/secretaire/clients/${fil.client.id}`} style={{ color: "inherit" }}>Dossier du client</Link></>}
+            {fil.client && <> · <Link href={fil.client.dossier || `/secretaire/clients/${fil.client.id}`} style={{ color: "inherit" }}>Dossier du client</Link></>}
           </div>
         </div>
       </div>
@@ -170,6 +170,7 @@ function Conversation({ fil, recherche }) {
                   {sortant && <span>· {t.employeNom || "automatique"}</span>}
                   {sortant && t.type !== "MESSAGE" && <span>· {LIBELLES_TYPES[t.type] || t.type}</span>}
                   {t.bonId && fil.bons[t.bonId] && <Link href={`/bons/${t.bonId}`} style={{ color: "inherit" }}>· bon {fil.bons[t.bonId]}</Link>}
+                  {t.factureAboId && fil.factures?.[t.factureAboId] && <Link href={`/abonnements/factures/${t.factureAboId}`} style={{ color: "inherit" }}>· facture {fil.factures[t.factureAboId]}</Link>}
                   {statut && <Pastille couleur={statut.couleur} fond={statut.fond}>{statut.libelle}</Pastille>}
                 </div>
                 {t.erreur && <div style={{ fontSize: 11.5, color: "var(--danger)", textAlign: sortant ? "right" : "left" }}>{t.erreur}</div>}

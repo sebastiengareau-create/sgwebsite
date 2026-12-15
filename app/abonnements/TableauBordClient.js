@@ -145,7 +145,9 @@ export default function TableauBordClient({ abonnements, factures, chiffres, dus
         <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
           <div>{auto.factureAuto ? "✅" : "⏸️"} Facture de chaque période émise toute seule</div>
           <div>{auto.envoiAuto ? "✅" : "⏸️"} Facture envoyée par courriel au client</div>
+          {(auto.texteFacture || auto.texteRappel) && <div>{auto.texteFacture ? "✅" : "⏸️"} Facture envoyée par texto</div>}
           <div>{auto.rappelRetard ? "✅" : "⏸️"} Rappel {auto.joursRappel} jours après l&apos;échéance</div>
+          {(auto.texteFacture || auto.texteRappel) && <div>{auto.texteRappel ? "✅" : "⏸️"} Rappel par texto {auto.joursRappel} jours après l&apos;échéance</div>}
           <div>{auto.aviser ? "✅" : "⏸️"} Avis dans la cloche</div>
         </div>
         {dernierAuto && (

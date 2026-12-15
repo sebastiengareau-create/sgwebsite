@@ -125,3 +125,12 @@ numéros dans Paramètres. Les factures déjà émises ne changent pas.
    services en ligne…) avec la part de chaque client — elle va aux comptes à
    payer et au grand livre ; Abonnements → Rentabilité montre ce que chaque
    client rapporte, l'état des résultats le portrait global.
+7. Textos (facultatif) : numéro Twilio du compte principal de kontrolshop
+   (les clients ont chacun leur sous-compte), variables `TWILIO_ACCOUNT_SID`,
+   `TWILIO_AUTH_TOKEN` et `TWILIO_NUMERO`, « A message comes in » du numéro
+   → `<APP_URL>/api/twilio/entrant` en HTTP POST, puis Administrateur →
+   Modules → Textos automatiques. Abonnements → Réglages → Automatisations :
+   facture et rappel de retard par texto ; « 💬 Texter » sur la fiche d'une
+   facture. Le cellulaire de chaque client va sur son abonnement
+   (« Cellulaire pour les textos »), sinon celui de sa fiche ; ses réponses
+   arrivent dans la page Textos (menu, sous Abonnements).
