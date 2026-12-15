@@ -94,18 +94,28 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
     const raison = window.prompt("Raison de la réouverture (consignée au journal) :");
     if (raison) await actionPeriode({ action: "rouvrir", raison });
   }
-  async function supprimer(quart) {
-    const raison = window.prompt(`Supprimer ce pointage (${LIBELLES_TYPE[quart.type]} ${heure(quart.debut)} – ${heure(quart.fin)}) ? Raison (consignée au journal) :`);
-    if (raison) await agir(`/api/quarts/${quart.id}`, "DELETE", { raison });
+  // Suppression : dans la fenêtre de l'appli (window.prompt est bloqué ou
+  // ignoré par certains navigateurs — tablette, appli installée)
+  function supprimer(quart) {
+    setErreur("");
+    setFormulaire({
+      id: quart.id, employeId: quart.employeId, type: quart.type, raison: "", suppression: true,
+      resume: `${LIBELLES_TYPE[quart.type]} ${jourLong(pourChamp(quart.debut).slice(0, 10))}, ${heure(quart.debut)} – ${heure(quart.fin)}`,
+      debut: pourChamp(quart.debut), fin: quart.fin ? pourChamp(quart.fin) : pourChamp(quart.debut),
+    });
   }
   async function enregistrerQuart(e) {
     e.preventDefault();
-    const { id, employeId, type, debut: d, fin: f, raison } = formulaire;
-    const reussi = id
-      ? await agir(`/api/quarts/${id}`, "PATCH", { debut: d, fin: f, raison })
-      : await agir("/api/quarts", "POST", { employeId, type, debut: d, fin: f, raison });
+    const { id, employeId, type, debut: d, fin: f, raison, suppression } = formulaire;
+    if (!employeId) { setErreur("Choisis l'employé."); return; }
+    const reussi = suppression
+      ? await agir(`/api/quarts/${id}`, "DELETE", { raison })
+      : id
+        ? await agir(`/api/quarts/${id}`, "PATCH", { debut: d, fin: f, raison })
+        : await agir("/api/quarts", "POST", { employeId, type, debut: d, fin: f, raison });
     if (reussi) setFormulaire(null);
   }
+  const fermerFormulaire = () => { setFormulaire(null); setErreur(""); };
   // Heures proposées dans le formulaire : l'horaire du commerce ce jour-là
   // (Paramètres → heures d'ouverture). Jour fermé : celui du premier jour
   // ouvert de la semaine.
@@ -116,14 +126,29 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
     const debut = pourChamp(quart.debut);
     // Départ non pointé : la fermeture du commerce, si elle suit le début
     const fermeture = `${jour}T${horaireDu(jour).fermeture}`;
+    setErreur("");
     setFormulaire({
       id: quart.id, employeId: quart.employeId, type: quart.type, raison: "",
+      resume: `${LIBELLES_TYPE[quart.type]} ${jourLong(jour)}, ${heure(quart.debut)} – ${heure(quart.fin)}`,
       debut, fin: quart.fin ? pourChamp(quart.fin) : fermeture > debut ? fermeture : debut,
     });
   };
-  const ajouter = (employeId, jour) => {
+  // Ajout à la main : depuis le jour d'un employé, ou depuis le bouton
+  // général (employé et date à choisir). Aujourd'hui, la fin proposée ne
+  // dépasse pas l'heure actuelle (une fin future est refusée).
+  const ajouter = (employeId, jour, choisirEmploye = false) => {
     const { ouverture, fermeture } = horaireDu(jour);
-    setFormulaire({ id: null, employeId, type: "TRAVAIL", debut: `${jour}T${ouverture}`, fin: `${jour}T${fermeture}`, raison: "" });
+    let fin = `${jour}T${fermeture}`;
+    const maintenant = pourChamp(new Date().toISOString());
+    if (fin > maintenant) fin = maintenant > `${jour}T${ouverture}` ? maintenant : `${jour}T${ouverture}`;
+    setErreur("");
+    setFormulaire({ id: null, employeId, type: "TRAVAIL", debut: `${jour}T${ouverture}`, fin, raison: "", choisirEmploye });
+  };
+  const ajouterGeneral = () => ajouter("", aujourdhui >= periode.debut && aujourdhui <= periode.fin ? aujourdhui : periode.fin, true);
+  // Changer la date d'un ajout garde les heures choisies
+  const changerDate = (jour) => {
+    if (!jour) return;
+    setFormulaire({ ...formulaire, debut: `${jour}T${formulaire.debut.slice(11)}`, fin: `${jour}T${formulaire.fin.slice(11)}` });
   };
 
   const lienExport = (format) => `/api/feuilles-temps/export?debut=${periode.debut}&fin=${periode.fin}&format=${format}`;
@@ -160,6 +185,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
           {etat.icone} {verrou ? `Approuvée par ${verrou.par}${verrou.le ? ` le ${horodatage(verrou.le)}` : ""}` : etat.libelle}
         </span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {!verrou && <BoutonAction icone="plus" onClick={ajouterGeneral} disabled={occupe} style={{ padding: "10px 14px" }}>Ajouter un pointage</BoutonAction>}
           {verrou
             ? <BoutonAction icone="cadenas" onClick={rouvrir} disabled={occupe}>Rouvrir</BoutonAction>
             : <BoutonAction icone="cadenas" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={verrouiller} disabled={occupe || !terminee} style={{ padding: "10px 16px" }} >Approuver et verrouiller</BoutonAction>}
@@ -224,32 +250,64 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
         ))}
       </details>
 
-      {/* Correction ou ajout d'un quart */}
+      {/* Correction, ajout ou suppression d'un quart */}
       {formulaire && (
-        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setFormulaire(null)}>
-          <form onSubmit={enregistrerQuart} onClick={(e) => e.stopPropagation()} style={{ ...stylePanneau, marginBottom: 0, width: "100%", maxWidth: 420, display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>{formulaire.id ? `Corriger — ${LIBELLES_TYPE[formulaire.type]}` : "Ajouter un pointage"}</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{employes.find((e) => e.id === formulaire.employeId)?.nom || feuilles.find((f) => f.employe.id === formulaire.employeId)?.employe.nom}</div>
-            {!formulaire.id && (
-              <label style={{ fontSize: 12.5, fontWeight: 700 }}>Type
-                <select className="champ" value={formulaire.type} onChange={(e) => setFormulaire({ ...formulaire, type: e.target.value })}>
-                  {Object.entries(LIBELLES_TYPE).map(([cle, libelle]) => <option key={cle} value={cle}>{libelle}</option>)}
+        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={fermerFormulaire}>
+          <form onSubmit={enregistrerQuart} onClick={(e) => e.stopPropagation()} style={{ ...stylePanneau, marginBottom: 0, width: "100%", maxWidth: 420, maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 17, fontWeight: 800, color: formulaire.suppression ? "var(--danger)" : "var(--text)" }}>
+              {formulaire.suppression ? "Supprimer ce pointage ?" : formulaire.id ? `Corriger — ${LIBELLES_TYPE[formulaire.type]}` : "Ajouter un pointage"}
+            </div>
+            {formulaire.choisirEmploye ? (
+              <label style={{ fontSize: 12.5, fontWeight: 700 }}>Employé
+                <select className="champ" required value={formulaire.employeId} onChange={(e) => setFormulaire({ ...formulaire, employeId: e.target.value })}>
+                  <option value="">— Choisir —</option>
+                  {employes.map((e) => <option key={e.id} value={e.id}>{e.nom}</option>)}
                 </select>
               </label>
+            ) : (
+              <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                {employes.find((e) => e.id === formulaire.employeId)?.nom || feuilles.find((f) => f.employe.id === formulaire.employeId)?.employe.nom}
+                {formulaire.resume ? ` · ${formulaire.resume}` : ""}
+              </div>
             )}
-            <label style={{ fontSize: 12.5, fontWeight: 700 }}>Début
-              <input type="datetime-local" className="champ" required value={formulaire.debut} onChange={(e) => setFormulaire({ ...formulaire, debut: e.target.value })} />
-            </label>
-            <label style={{ fontSize: 12.5, fontWeight: 700 }}>Fin
-              <input type="datetime-local" className="champ" required value={formulaire.fin} onChange={(e) => setFormulaire({ ...formulaire, fin: e.target.value })} />
-            </label>
+            {!formulaire.suppression && (
+              <>
+                {!formulaire.id && (
+                  <label style={{ fontSize: 12.5, fontWeight: 700 }}>Type
+                    <select className="champ" value={formulaire.type} onChange={(e) => setFormulaire({ ...formulaire, type: e.target.value })}>
+                      {Object.entries(LIBELLES_TYPE).map(([cle, libelle]) => <option key={cle} value={cle}>{libelle}</option>)}
+                    </select>
+                  </label>
+                )}
+                {formulaire.choisirEmploye && (
+                  <label style={{ fontSize: 12.5, fontWeight: 700 }}>Date
+                    <input type="date" className="champ" required max={aujourdhui} value={formulaire.debut.slice(0, 10)} onChange={(e) => changerDate(e.target.value)} />
+                  </label>
+                )}
+                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Début
+                  <input type="datetime-local" className="champ" required value={formulaire.debut} onChange={(e) => setFormulaire({ ...formulaire, debut: e.target.value })} />
+                </label>
+                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Fin
+                  <input type="datetime-local" className="champ" required value={formulaire.fin} onChange={(e) => setFormulaire({ ...formulaire, fin: e.target.value })} />
+                </label>
+              </>
+            )}
             <label style={{ fontSize: 12.5, fontWeight: 700 }}>Raison (consignée au journal)
-              <input type="text" className="champ" required maxLength={200} placeholder="Ex. départ non pointé, confirmé avec l'employé" value={formulaire.raison} onChange={(e) => setFormulaire({ ...formulaire, raison: e.target.value })} />
+              <input
+                type="text" className="champ" required maxLength={200}
+                placeholder={formulaire.suppression ? "Ex. pointage en double" : formulaire.id ? "Ex. départ non pointé, confirmé avec l'employé" : "Ex. oubli de pointer, horaire confirmé"}
+                value={formulaire.raison} onChange={(e) => setFormulaire({ ...formulaire, raison: e.target.value })}
+              />
             </label>
-            {erreur && <div style={{ color: "var(--danger)", fontSize: 13 }}>{erreur}</div>}
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button type="button" style={styleBouton} onClick={() => { setFormulaire(null); setErreur(""); }}>Annuler</button>
-              <button type="submit" disabled={occupe} style={{ ...styleBouton, background: "var(--accent)", borderColor: "var(--accent)", color: "#221f18" }}>{occupe ? "…" : "Enregistrer"}</button>
+            {erreur && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{erreur}</div>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              {formulaire.id && !formulaire.suppression && (
+                <button type="button" disabled={occupe} style={{ ...styleBouton, color: "var(--danger)", marginRight: "auto" }} onClick={() => { setErreur(""); setFormulaire({ ...formulaire, suppression: true }); }}>Supprimer</button>
+              )}
+              <button type="button" style={styleBouton} onClick={fermerFormulaire}>Annuler</button>
+              {formulaire.suppression
+                ? <button type="submit" disabled={occupe} style={{ ...styleBouton, background: "var(--danger)", borderColor: "var(--danger)", color: "#fff" }}>{occupe ? "…" : "Supprimer"}</button>
+                : <button type="submit" disabled={occupe} style={{ ...styleBouton, background: "var(--accent)", borderColor: "var(--accent)", color: "#221f18" }}>{occupe ? "…" : "Enregistrer"}</button>}
             </div>
           </form>
         </div>

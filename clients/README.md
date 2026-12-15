@@ -211,7 +211,10 @@ on décide quand et à qui une modification s'applique.
   de temps par période (`/gerant/feuilles-temps`, accès « Employés ») avec
   heures supplémentaires à la semaine, efficacité (présence comparée au temps
   sur les bons), anomalies, corrections consignées, verrouillage et export
-  CSV / Excel. En tête des feuilles de temps, l'**horodateur mural** sous
+  CSV / Excel. Pointage **ajouté à la main** (« Ajouter un pointage » de la
+  barre de la période — employé, date, type, début et fin — ou « + Ajouter »
+  sous un jour), corrigé ou supprimé dans la fenêtre de l'appli, la raison
+  toujours demandée (« Supprimer » aussi dans la fenêtre de correction). En tête des feuilles de temps, l'**horodateur mural** sous
   le ciel du moment (`HorodateurMural.js`, `lib/quartsVisuel.js`, vérifié
   par `npm run test:garage`) — l'horloge à pointer et le râtelier des
   cartes de pointage, une par employé (couleur de son rôle, heures payées
