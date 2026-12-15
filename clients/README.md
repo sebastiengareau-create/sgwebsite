@@ -1752,6 +1752,17 @@ on décide quand et à qui une modification s'applique.
   colonnes au bureau, la carte ouverte en paiement ou en correction sur
   toute la largeur. Le paiement groupé de plusieurs factures d'un même
   fournisseur reste comme avant.
+- **Remises à payer** (`/gerant/comptabilite/remise-gouvernementale`,
+  `lib/remisesGouvernementales.js`) : TPS/TVQ, retenues à la source (ARC,
+  Revenu Québec), normes du travail, REER et assurance collective des
+  employés, un paiement par organisme avec la **date du paiement** (pas
+  dans le futur ; période verrouillée refusée) et le **compte de banque**
+  d'où il part (comptes de trésorerie actifs, 1000 par défaut), n° de
+  chèque ou de transaction ; **historique des remises payées** au bas de
+  la page, la plus récente d'abord — date, organisme, montant et comptes,
+  compte de banque, référence, qui l'a inscrite et quand (écritures
+  `REMISE_GOUVERNEMENTALE` du journal, `posterRemiseGouvernementale`,
+  `lib/comptabilite.js`).
 - **Menu et bande du haut** : aux couleurs de la déclinaison (`--marque` et
   `--marque-degrade`, posées dans `app/layout.js` d'après `secteurMarque`).
   En tête du menu, la **carte de l'entreprise** (`CarteEntreprise.js` : fond
