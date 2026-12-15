@@ -95,8 +95,8 @@ export default function FinAnneeClient({ annee, annees, bloquants, aVerifier, co
 
       {/* 3. RL-1 */}
       <div style={stylePanneau}>
-        <TitrePanneau icone="document" teinte={TEINTES.ambre} titre="3. RL-1 — Revenu Québec" sousTitre={rl1.certifie ? "kontrolshop est certifié pour cette année" : "En attente de la certification de kontrolshop"} />
-        {!rl1.numeroRqValide && <p role="alert" style={{ fontSize: 13, color: "var(--danger)", margin: "0 0 8px" }}>Numéro d&apos;identification de Revenu Québec manquant ou invalide (10 chiffres, RS et 4 chiffres, ex. 1234567890RS0001) — Administrateur → Informations de l&apos;entreprise.</p>}
+        <TitrePanneau icone="document" teinte={TEINTES.ambre} titre="3. RL-1 — Revenu Québec" sousTitre={rl1.certifie ? "Logiciel certifié par Revenu Québec pour cette année" : "Logiciel en attente de certification par Revenu Québec"} />
+        {!rl1.numeroRqValide && <p role="alert" style={{ fontSize: 13, color: "var(--danger)", margin: "0 0 8px" }}>Numéro d&apos;identification de Revenu Québec manquant ou invalide (10 chiffres, RS et 4 chiffres, ex. 1234567890RS0001) — c&apos;est le numéro de ton entreprise, sous lequel les RL-1 sont produits : Paramètres → Signature et numéros d&apos;employeur.</p>}
         <p style={{ fontSize: 13, lineHeight: 1.55, margin: "0 0 10px", color: "var(--text-muted)" }}>
           Revenu Québec n&apos;accepte le fichier XML des RL-1 que d&apos;un logiciel qu&apos;il a certifié pour l&apos;année. D&apos;ici là, saisis les RL-1 dans
           Mon dossier pour les entreprises de Revenu Québec, à partir des montants du sommaire (cases A, B.A, B.B, C, E, G, H, I) ; le service
