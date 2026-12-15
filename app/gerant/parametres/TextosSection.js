@@ -9,6 +9,7 @@ const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "sh
 export const LIBELLES_TYPES = {
   MESSAGE: "Message", VEHICULE_PRET: "Véhicule prêt", RAPPEL_RDV: "Rappel de rendez-vous", LIEN: "Lien au client",
   RAPPEL: "Rappel", ESSAI: "Essai", AUTO_REPONSE: "Réponse automatique", REPONSE: "Réponse du client",
+  FACTURE_ABO: "Facture d'abonnement", RAPPEL_ABO: "Rappel de facture d'abonnement",
 };
 export const STATUTS_TEXTO = {
   ENVOYE: { libelle: "Envoyé", couleur: "var(--text-muted)", fond: "var(--surface-alt)" },
@@ -31,11 +32,19 @@ const CHOIX_MEMOS = [
   { cle: "envoiDirect", titre: "Envoyer depuis l'appli", detail: "Les textos des mémos et de « Écrire à tous » partent du numéro de l'entreprise, sans ouvrir Messages." },
 ];
 
+// Sans atelier, avec les Abonnements : les réponses aux textos de facture
+// (ce qui part tout seul se règle dans Abonnements → Réglages)
+const CHOIX_ABONNEMENTS = [
+  { cle: "reponses", titre: "Réponses des clients", detail: "Les réponses aux textos de facture arrivent dans la page Textos, avec un avis dans la cloche. Sinon, le client reçoit une réponse automatique avec le numéro de l'entreprise. Les textos de facture et de rappel se règlent dans Abonnements → Réglages → Automatisations." },
+];
+
 // Paramètres → Textos automatiques (module Textos automatiques,
 // lib/textosAuto.js) : ce qui part tout seul, texto d'essai, journal ;
 // atelier : les envois du garage (véhicule prêt, rappel de rendez-vous,
-// réponses) ; conversations : le lien vers la page Textos (accès Clients)
-export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesInit, journal, mois, nbRefus, atelier = true, conversations = true }) {
+// réponses) ; sinon memos (Immobilier, Copropriété) et abonnements (textos
+// de facture) ; conversations : le lien vers la page Textos
+export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesInit, journal, mois, nbRefus, atelier = true, memos = !atelier, abonnements = false, conversations = true }) {
+  const choix = atelier ? CHOIX : [...(memos ? CHOIX_MEMOS : []), ...(abonnements ? CHOIX_ABONNEMENTS : [])];
   const [reglages, setReglages] = useState(reglagesInit);
   const [message, setMessage] = useState(null);
   const [enCours, setEnCours] = useState(false);
@@ -76,7 +85,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {(atelier ? CHOIX : CHOIX_MEMOS).map((c) => (
+          {choix.map((c) => (
             <div key={c.cle} style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12 }}>
               <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
                 <input

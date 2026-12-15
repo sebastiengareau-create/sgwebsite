@@ -10,7 +10,7 @@ import { NavAbo, Section, Champ, champStyle, Erreur, Succes, Details, PastilleEt
 
 const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
 
-export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac, prelevement }) {
+export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac, prelevement, texto }) {
   const enLigne = libellePaiementEnLigne(modes);
   const router = useRouter();
   const [erreur, setErreur] = useState("");
@@ -37,6 +37,7 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
     return data;
   }
 
+  const texter = (rappel) => appeler(rappel ? "texto-rappel" : "texto", `/api/abonnements/factures/${f.id}/texto`, { method: "POST", body: JSON.stringify({ rappel }) }, (d) => `${rappel ? "Rappel texté" : "Facture textée"} au ${d.a}.`);
   const envoyer = (rappel) => appeler(rappel ? "rappel" : "envoi", `/api/abonnements/factures/${f.id}/envoyer`, { method: "POST", body: JSON.stringify({ rappel }) }, (d) => `${rappel ? "Rappel envoyé" : "Facture envoyée"} à ${d.a}.`);
 
   async function ajouterPaiement() {
@@ -87,6 +88,7 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
           ["Échéance", `${dateCourte(jourISO(f.dateEcheance))}${ouverte && retard ? ` — ${retard} jour${retard > 1 ? "s" : ""} de retard` : ""}`],
           ["Envoyée", f.envoyeeLe ? `${quand(f.envoyeeLe)} à ${f.envoyeeA}` : "Pas encore"],
           ["Rappel de retard", f.rappelEnvoyeLe && quand(f.rappelEnvoyeLe)],
+          ["Textos", texto?.envoyes?.length > 0 && texto.envoyes.map((t) => `${t.type === "RAPPEL_ABO" ? "rappel" : "facture"} le ${quand(t.creeLe)}${t.statut === "ECHEC" ? ` — échec${t.erreur ? ` : ${t.erreur}` : ""}` : t.statut === "LIVRE" ? " — livré" : ""}`).join(" · ")],
           ["Annulée", f.annuleeLe && `${quand(f.annuleeLe)}${f.motifAnnulation ? ` — ${f.motifAnnulation}` : ""}`],
           ["Créée par", f.creePar],
         ]} />
@@ -112,6 +114,20 @@ export default function FactureClient({ facture: f, comptes, derniere, a, aujour
               </>
             ) : (
               <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>Ajoutez un courriel au client pour lui envoyer la facture.</span>
+            )
+          )}
+          {texto && ouverte && (
+            texto.telephone ? (
+              <>
+                <button type="button" onClick={() => texter(false)} disabled={Boolean(enCours)} style={boutonContour}>
+                  {enCours === "texto" ? "…" : "💬 Texter"} au {texto.telephone}
+                </button>
+                {retard > 0 && (
+                  <button type="button" onClick={() => texter(true)} disabled={Boolean(enCours)} style={boutonContour}>{enCours === "texto-rappel" ? "…" : "💬 Texter un rappel"}</button>
+                )}
+              </>
+            ) : (
+              <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>Ajoutez un cellulaire à l&apos;abonnement ou au client pour lui texter la facture.</span>
             )
           )}
           {lienCarte && (

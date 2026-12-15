@@ -19,7 +19,7 @@ export default function NouvelAbonnementClient({ clients, reglages, aujourdhui, 
   const [clientId, setClientId] = useState(initialClient);
   const [client, setClient] = useState(() => valeursDe(null, CHAMPS_CLIENT));
   const [v, setV] = useState({
-    titre: "Forfait mensuel", contactNom: "", contactCourriel: "", frequence: "MENSUEL", jourFacturation: String(reglages.jourFacturation),
+    titre: "Forfait mensuel", contactNom: "", contactCourriel: "", contactTelephone: "", frequence: "MENSUEL", jourFacturation: String(reglages.jourFacturation),
     dateDebut: aujourdhui, proratiser: true, delaiPaiement: String(reglages.delaiPaiement), note: "", notesInternes: "", dejaEnService: false, prochaineFacturation: "",
     nouveauContrat: false, moisAvance: "3",
   });
@@ -50,7 +50,7 @@ export default function NouvelAbonnementClient({ clients, reglages, aujourdhui, 
     setEnCours(true);
     const corps = {
       ...(nouveau ? { nouveauClient: client } : { clientId }),
-      titre: v.titre, contactNom: v.contactNom, contactCourriel: v.contactCourriel, frequence: v.frequence, jourFacturation: Number(v.jourFacturation),
+      titre: v.titre, contactNom: v.contactNom, contactCourriel: v.contactCourriel, contactTelephone: v.contactTelephone, frequence: v.frequence, jourFacturation: Number(v.jourFacturation),
       dateDebut: v.dateDebut, proratiser: v.proratiser, delaiPaiement: Number(v.delaiPaiement), note: v.note, notesInternes: v.notesInternes,
       moisAvance: avance ? Number(v.moisAvance) : 0, lignes, ...(v.dejaEnService && v.prochaineFacturation ? { prochaineFacturation: v.prochaineFacturation } : {}),
     };
@@ -88,6 +88,7 @@ export default function NouvelAbonnementClient({ clients, reglages, aujourdhui, 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
           <Champ label="Personne-ressource (signe l'entente)"><input value={v.contactNom} onChange={(e) => maj("contactNom", e.target.value)} style={champStyle} /></Champ>
           <Champ label="Courriel de facturation (sinon celui du client)"><input type="email" value={v.contactCourriel} onChange={(e) => maj("contactCourriel", e.target.value)} style={champStyle} /></Champ>
+          <Champ label="Cellulaire pour les textos (sinon celui du client)"><input type="tel" inputMode="tel" value={v.contactTelephone} onChange={(e) => maj("contactTelephone", e.target.value)} placeholder="514 555-1234" style={champStyle} /></Champ>
         </div>
       </Section>
 

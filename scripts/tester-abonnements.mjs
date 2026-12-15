@@ -23,7 +23,7 @@ const {
   ajouterMois, ajouterJours, statutSelonPaiements, debutPeriodeCourante, lireMontant, jourValide, soldeClient,
   repartirEgal, verifierParts, completerParts, rentabilite, etatRentabilite, periodesRentabilite,
   periodeAvance, periodeAFacturer, repriseApresAvance, moisAvanceValide, noteFacturation,
-  documentsDuClient, tailleLisible, empreinteCourte, libellePaiementEnLigne,
+  documentsDuClient, tailleLisible, empreinteCourte, libellePaiementEnLigne, texteFactureSms,
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 const parc = await import("../lib/parcCalculs.js");
@@ -617,6 +617,32 @@ test("prélèvement : état d'une facture (prévu, en cours, reçu, refusé, hor
   // Refusée puis payée autrement : plus rien à signaler
   assert.equal(prel.etatPrelevementFacture(payee, p, [refuse]), null);
   assert.equal(prel.etatPrelevementFacture({ ...f, total: 0.2 }, p, []), null);
+});
+
+test("texto de facture : montant, période, échéance, lien de paiement", () => {
+  const f = { numero: "FA-012", total: 114.98, montantPaye: 0, statut: "IMPAYEE", periodeDebut: "2026-12-01", periodeFin: "2026-12-31", dateEmission: "2026-12-01", dateEcheance: "2026-12-16" };
+  const t = texteFactureSms(f, { entreprise: "kontrolshop", lien: "https://x.test/payer-facture/abc" });
+  assert.equal(t, "kontrolshop : facture FA-012 de 114,98 $ pour décembre 2026, payable d'ici le 16 décembre 2026. Payer en ligne : https://x.test/payer-facture/abc");
+  // Pas d'espace insécable (affichage des montants sur certains téléphones)
+  assert.ok(!/[\u00a0\u202f]/.test(t));
+  // Sans lien, sans nom d'entreprise : phrase qui commence par une majuscule
+  assert.equal(texteFactureSms(f), "Facture FA-012 de 114,98 $ pour décembre 2026, payable d'ici le 16 décembre 2026.");
+  // Payée en partie : le solde
+  assert.match(texteFactureSms({ ...f, montantPaye: 50 }, { entreprise: "kontrolshop" }), /Solde à payer : 64,98 \$\.$/);
+  // Période qui n'est pas un mois complet
+  assert.match(texteFactureSms({ ...f, periodeDebut: "2026-11-04", periodeFin: "2026-12-03" }), /^Facture FA-012 de 114,98 \$ pour la période du 4 novembre au 3 décembre 2026, payable/);
+  // Facture ponctuelle : pas de période
+  assert.match(texteFactureSms({ ...f, periodeDebut: null, periodeFin: null }, { entreprise: "kontrolshop" }), /^kontrolshop : facture FA-012 de 114,98 \$, payable/);
+});
+
+test("texto de facture : prélèvement automatique prévu, rappel de retard", () => {
+  const f = { numero: "FA-012", total: 114.98, montantPaye: 0, statut: "IMPAYEE", periodeDebut: "2026-12-01", periodeFin: "2026-12-31", dateEmission: "2026-12-01", dateEcheance: "2026-12-16" };
+  const auto = texteFactureSms(f, { entreprise: "kontrolshop", lien: "https://x.test/p", prelevement: { code: "PREVU", date: "2026-12-16" } });
+  assert.equal(auto, "kontrolshop : facture FA-012 de 114,98 $ pour décembre 2026. Elle sera prélevée automatiquement le 16 décembre 2026 : rien à faire.");
+  const rappel = texteFactureSms({ ...f, montantPaye: 14.98 }, { entreprise: "kontrolshop", lien: "https://x.test/p", rappel: true });
+  assert.equal(rappel, "Rappel — kontrolshop : la facture FA-012 pour décembre 2026 est échue depuis le 16 décembre 2026. Solde : 100,00 $. Payer en ligne : https://x.test/p Si c'est déjà réglé, ignorez ce message.");
+  // Un rappel ne parle pas du prélèvement prévu
+  assert.match(texteFactureSms(f, { rappel: true, prelevement: { code: "PREVU", date: "2026-12-16" } }), /^Rappel — la facture/);
 });
 
 console.log(`\n${reussis} tests réussis`);

@@ -1016,6 +1016,10 @@ on décide quand et à qui une modification s'applique.
   (ou STOP) ne reçoit plus rien jusqu'à RETOUR (ou START). Réponses de
   Twilio signées (`/api/twilio/entrant`, `/api/twilio/statut`). Sans le
   module, le texto prérempli part du téléphone, gratuit (`lib/textos.js`).
+  Avec les Abonnements, aussi les factures et rappels par texto (voir
+  plus bas) ; la page Textos s'ouvre alors avec l'accès « Abonnements »
+  même sans la section Clients du garage (`accesTextos`, kontrolshop), le
+  dossier du client menant à sa fiche des Abonnements.
   **Portail client** (actif par défaut, `lib/portailClient.js`) : un lien
   secret par client (`/portail-client/<jeton>`), créé et envoyé (courriel ou
   texto) depuis sa fiche, révocable ; le client y voit son solde à payer
@@ -1264,6 +1268,25 @@ on décide quand et à qui une modification s'applique.
   ni d'avis « en retard » pendant un débit en cours ; un client ne se
   supprime pas pendant un débit, et ses adhésions sont annulées chez Stripe
   à la suppression.
+  **Factures et rappels par texto** (module Textos automatiques, Twilio ;
+  `lib/abonnementsTextos.js`, texte `texteFactureSms` de
+  `lib/abonnementsCalculs.js`, vérifié par `npm run test:abonnements`) : en
+  plus du courriel, jamais à sa place — au **cellulaire de l'abonnement**
+  (`Abonnement.contactTelephone`, « Cellulaire pour les textos »), sinon au
+  téléphone de la fiche du client. Texte court : montant, période,
+  échéance, lien de paiement en ligne s'il y en a un (« sera prélevée
+  automatiquement le … » pendant un prélèvement prévu ; rappel : solde et
+  date d'échéance), mention ARRET ajoutée. « 💬 Texter » et « 💬 Texter un
+  rappel » sur la fiche d'une facture impayée
+  (`/api/abonnements/factures/<id>/texto`) ; dans Réglages →
+  Automatisations, « Envoyer la facture par texto » (avec la facturation
+  automatique, factures de moins de 7 jours) et « Rappel par texto aux
+  clients en retard » (même délai que le courriel) — `texteFacture`,
+  `texteRappel` d'`abo_automatisations`, une seule tentative par facture
+  et par sorte (`dejaTexte`). Chaque texto est gardé dans la table `Texto`
+  (`factureAboId` : « · facture FA-… » dans la conversation, la réponse du
+  client rattachée à sa facture), sur la fiche de la facture (Textos) et
+  dans les documents envoyés du client (type `TEXTO`, échec compris).
   **Parc des installations** (réglage `parcInstallations` du profil, actif
   chez kontrolshop seulement ; Abonnements → 🛰️ Parc, `/abonnements/parc`,
   `lib/parcInstallations.js`, calculs `lib/parcCalculs.js` vérifiés par

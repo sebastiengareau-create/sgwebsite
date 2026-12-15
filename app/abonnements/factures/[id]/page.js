@@ -10,6 +10,9 @@ import FactureClient from "./FactureClient";
 import { declarationsGestion } from "@/lib/interac";
 import { modesEnLigneAbo } from "@/lib/paiementEnLigne";
 import { etatPrelevementDeFacture } from "@/lib/prelevements";
+import { textosActifs } from "@/lib/textosAuto";
+import { telephoneFacturation, textosDeFacture } from "@/lib/abonnementsTextos";
+import { numeroLisible } from "@/lib/textos";
 
 // Fiche d'une facture : lignes, envoi, paiements reçus, prélèvement
 // automatique, annulation
@@ -20,7 +23,7 @@ export default async function FicheFacture(props) {
   await verifierPaiementsOuverts({ factureAboId: id }).catch(() => 0);
   const facture = await prisma.factureAbonnement.findUnique({
     where: { id },
-    include: { ...INCLURE_FACTURE, abonnement: { select: { id: true, titre: true, contactNom: true, contactCourriel: true, frequence: true, prochaineFacturation: true } } },
+    include: { ...INCLURE_FACTURE, abonnement: { select: { id: true, titre: true, contactNom: true, contactCourriel: true, contactTelephone: true, frequence: true, prochaineFacturation: true } } },
   });
   if (!facture) notFound();
   const comptes = await prisma.compteTresorerie.findMany({ where: { actif: true }, select: { id: true, nom: true, categorie: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
@@ -29,11 +32,14 @@ export default async function FicheFacture(props) {
     facture.abonnement && facture.periodeFin && jourISO(facture.abonnement.prochaineFacturation) === ajouterJours(jourISO(facture.periodeFin), 1),
   );
   // Lien « payer par carte » (module Paiement en ligne) : à copier ou ouvrir
-  const [lienCarte, modes, interac, prelevement] = await Promise.all([lienPaiementAbo(facture.id, { base: await adresseDeLaRequete() }), modesEnLigneAbo(), declarationsGestion("ABO", { factureAboId: facture.id }), etatPrelevementDeFacture(facture)]);
+  const [lienCarte, modes, interac, prelevement, textosOk, textos] = await Promise.all([lienPaiementAbo(facture.id, { base: await adresseDeLaRequete() }), modesEnLigneAbo(), declarationsGestion("ABO", { factureAboId: facture.id }), etatPrelevementDeFacture(facture), textosActifs(), textosDeFacture(facture.id)]);
+  // Textos (module Textos automatiques, lib/abonnementsTextos.js) : le numéro où texter et ce qui est déjà parti
+  const numero = telephoneFacturation(facture);
+  const texto = textosOk ? { telephone: numero ? numeroLisible(numero) : null, envoyes: textos.filter((t) => t.direction === "SORTANT") } : null;
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, prelevement, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, prelevement, texto, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

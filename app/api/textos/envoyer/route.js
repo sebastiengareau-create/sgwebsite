@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { envoyerTexto, textosActifs, lireReglagesTextos, ErreurTexto } from "@/lib/textosAuto";
+import { envoyerTexto, textosActifs, lireReglagesTextos, ErreurTexto, accesTextos } from "@/lib/textosAuto";
 import { numeroLisible, numeroE164 } from "@/lib/textos";
 
 // Envoie un texto depuis l'appli (module Textos automatiques) :
@@ -15,9 +15,10 @@ export async function POST(request) {
   const session = await obtenirSession();
   if (!session) return NextResponse.json({ erreur: "Session expirée." }, { status: 401 });
   const acces = await Promise.all(SECTIONS.map((s) => aAccesSection(session, s)));
-  if (!acces.some(Boolean)) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
-
   const { telephone, corps, type = "LIEN", clientId, bonId, rendezVousId } = await request.json().catch(() => ({}));
+  // Réponse écrite dans la page Textos : aussi permise par les Abonnements (accesTextos)
+  if (!acces.some(Boolean) && !(type === "MESSAGE" && (await accesTextos(session)))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+
   if (!(await textosActifs())) return NextResponse.json({ erreur: "Les textos automatiques ne sont pas actifs." }, { status: 409 });
   if (type !== "MESSAGE" && !(await lireReglagesTextos()).envoiDirect) {
     return NextResponse.json({ erreur: "L'envoi depuis l'appli n'est pas actif (Paramètres → Textos automatiques)." }, { status: 409 });

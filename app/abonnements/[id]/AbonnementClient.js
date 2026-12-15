@@ -92,6 +92,7 @@ export default function AbonnementClient({ abonnement: a, bienvenue, signataire,
             ["Client", <Link key="c" href={`/abonnements/clients/${a.client.id}`} style={lien}>{a.client.nom}</Link>],
             ["Personne-ressource", a.contactNom],
             ["Factures envoyées à", a.contactCourriel || a.client.courriel || "— aucun courriel —"],
+            ["Textos au", a.contactTelephone || a.client.telephone || null],
             ["Facturation", a.frequence === "MENSUEL" ? `le ${a.jourFacturation === 1 ? "1er" : a.jourFacturation} de chaque mois` : `chaque année, le ${dateLongue(jourISO(a.dateDebut)).replace(/ \d{4}$/, "")}`],
             ["Début du service", dateLongue(jourISO(a.dateDebut))],
             ["Fin du service", a.dateFin ? dateLongue(jourISO(a.dateFin)) : null],
@@ -270,7 +271,7 @@ function PrelevementAbo({ a, offert, adhesion, debits, lien: lienDepart, courrie
 function Modification({ a, onFini }) {
   const router = useRouter();
   const [v, setV] = useState({
-    titre: a.titre, contactNom: a.contactNom || "", contactCourriel: a.contactCourriel || "", frequence: a.frequence, jourFacturation: String(a.jourFacturation),
+    titre: a.titre, contactNom: a.contactNom || "", contactCourriel: a.contactCourriel || "", contactTelephone: a.contactTelephone || "", frequence: a.frequence, jourFacturation: String(a.jourFacturation),
     dateDebut: jourISO(a.dateDebut), dateFin: a.dateFin ? jourISO(a.dateFin) : "", proratiser: a.proratiser, delaiPaiement: String(a.delaiPaiement),
     prochaineFacturation: jourISO(a.prochaineFacturation), note: a.note || "", notesInternes: a.notesInternes || "",
     nouveauContrat: a.moisAvance > 0, moisAvance: String(a.moisAvance > 0 ? a.moisAvance : 3),
@@ -302,6 +303,7 @@ function Modification({ a, onFini }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
         <Champ label="Personne-ressource"><input value={v.contactNom} onChange={(e) => maj("contactNom", e.target.value)} style={champStyle} /></Champ>
         <Champ label="Courriel de facturation"><input type="email" value={v.contactCourriel} onChange={(e) => maj("contactCourriel", e.target.value)} style={champStyle} /></Champ>
+        <Champ label="Cellulaire pour les textos"><input type="tel" inputMode="tel" value={v.contactTelephone} onChange={(e) => maj("contactTelephone", e.target.value)} placeholder={a.client.telephone || "514 555-1234"} style={champStyle} /></Champ>
         <Champ label="Fréquence">
           <select value={v.frequence} onChange={(e) => maj("frequence", e.target.value)} style={champStyle}>
             {FREQUENCES.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}

@@ -20,7 +20,7 @@ function Case({ coche, onChange, children, aide }) {
   );
 }
 
-export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, interac, prelevement }) {
+export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, textos, interac, prelevement }) {
   const router = useRouter();
   const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
   const [auto, setAuto] = useState({ ...autoInitial, joursRappel: String(autoInitial.joursRappel) });
@@ -155,11 +155,21 @@ export default function ReglagesClient({ reglages, auto: autoInitial, dernier, n
           : "Exige l'envoi de courriel (clé RESEND_API_KEY de l'installation)."}>
           Envoyer la facture par courriel
         </Case>
+        <Case coche={auto.texteFacture} onChange={(v) => enregistrerAuto({ texteFacture: v })} aide={textos
+          ? "Avec la facturation automatique : chaque nouvelle facture part aussi par texto (montant, échéance, lien de paiement en ligne), au cellulaire de l'abonnement, sinon au téléphone du client."
+          : "Exige le module Textos automatiques (Administrateur → Modules, avec un compte Twilio)."}>
+          Envoyer la facture par texto
+        </Case>
         <div className="ligne-info" style={{ padding: "8px 0" }}>
           <Case coche={auto.rappelRetard} onChange={(v) => enregistrerAuto({ rappelRetard: v })} aide="Un seul rappel par facture, avec la facture en PDF et vos modes de paiement.">
             Rappel par courriel aux clients en retard
           </Case>
-          {auto.rappelRetard && (
+          <Case coche={auto.texteRappel} onChange={(v) => enregistrerAuto({ texteRappel: v })} aide={textos
+            ? "Un seul texto de rappel par facture, avec le solde et le lien de paiement en ligne."
+            : "Exige le module Textos automatiques (Administrateur → Modules, avec un compte Twilio)."}>
+            Rappel par texto aux clients en retard
+          </Case>
+          {(auto.rappelRetard || auto.texteRappel) && (
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginLeft: 26 }}>
               <input inputMode="numeric" value={auto.joursRappel} onChange={(e) => setAuto({ ...auto, joursRappel: e.target.value })} onBlur={() => enregistrerAuto({})} style={{ ...champStyle, width: 70, marginBottom: 0 }} />
               jours après l&apos;échéance
