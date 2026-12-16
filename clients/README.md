@@ -868,7 +868,10 @@ on décide quand et à qui une modification s'applique.
   technicien note chaque point (OK, à surveiller, urgent, sans objet) avec
   mesure, constat, photos et travail recommandé ; le comptoir met les prix et
   envoie le rapport par courriel ou texto (`/inspection/<jeton>`), où le
-  client voit les photos, coche les travaux, signe et approuve ; les travaux
+  client voit les photos, coche les travaux, signe et approuve ; « 🖨 Imprimer
+  le rapport » ouvre le rapport sur papier (`/bons/<id>/inspection/<id>/imprimer` :
+  résumé, travaux recommandés et prix, chaque point avec mesure, constat et
+  photos, réponse et signature du client, mention) ; les travaux
   approuvés s'ajoutent ensuite au bon en tâches. À la visite suivante du
   véhicule, la carte du bon montre les points restés à surveiller (à ajouter
   au bon ou à écarter), la nouvelle inspection montre ce qui avait été noté

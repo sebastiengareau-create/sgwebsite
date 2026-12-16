@@ -407,8 +407,15 @@ function PanneauRapport({ insp, points, bon, vehicule, lien, comptoir, verrouill
         </div>
       )}
 
+      <a
+        href={`/bons/${bon.id}/inspection/${insp.id}/imprimer`} target="_blank" rel="noopener noreferrer"
+        style={{ display: "block", textAlign: "center", marginTop: 14, fontSize: 13, fontWeight: 700, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--border)", color: "var(--text)", textDecoration: "none" }}
+      >
+        🖨 Imprimer le rapport
+      </a>
+
       {comptoir && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
           <BoutonEnvoiCourriel
             url={`/api/inspections/${insp.id}/envoyer`} courrielDefaut={bon.client.courriel || ""} libelle="📧 Envoyer par courriel"
             style={{ flex: "1 1 150px", fontSize: 13, fontWeight: 700, padding: "10px 12px", borderRadius: 12 }}
