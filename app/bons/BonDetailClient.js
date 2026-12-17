@@ -11,7 +11,7 @@ import SelecteurDatePrevue from "../components/SelecteurDatePrevue";
 import { bonEstAVenir, cleJourQuebec, libelleJour, heureQuebec, dateCourteQuebec, valeurDateHeureLocale } from "@/lib/regroupementDates";
 import { libelleVehicule, texteKilometrage } from "@/lib/vehicules";
 import BoutonTexto from "../components/BoutonTexto";
-import { MESSAGES_TEXTO } from "@/lib/textos";
+import { MESSAGES_TEXTO, numeroTexto } from "@/lib/textos";
 import FichiersRendezVous from "../components/FichiersRendezVous";
 import RecherchePieces from "../components/RecherchePieces";
 import { PhotosArriveeBon } from "../components/PhotosArrivee";
@@ -2618,14 +2618,109 @@ function DatePrevueBon({ bon, modifiable }) {
   );
 }
 
+// Ligne d'état sous la carte « Véhicule prêt » : à qui et comment le client a
+// été avisé (BonTravail.avisPretLe / avisPretA — courriel, « texto au … »,
+// « texto du téléphone »).
+function etatAvisPret(bon) {
+  if (!bon.avisPretLe) return "Client pas encore avisé";
+  const a = bon.avisPretA || "";
+  const parTexto = /^texto/i.test(a);
+  const moyen = parTexto ? " par texto" : a ? " par courriel" : "";
+  const detail = parTexto ? a.replace(/^texto\s*/i, "") : a;
+  return `Client avisé${moyen} le ${dateCourteQuebec(bon.avisPretLe)} à ${heureQuebec(bon.avisPretLe)}${detail ? ` (${detail})` : ""}`;
+}
+
+// Deux boutons côte à côte, « 📧 Par courriel » et « 💬 Par texto », pour
+// aviser le client que son véhicule est prêt. Le courriel ouvre d'abord le
+// champ de l'adresse (celle du dossier, modifiable) ; envoyerCourriel(adresse)
+// fait l'envoi. Le texto passe par BoutonTexto (Messages ou Twilio).
+function BoutonsAvisPret({ bon, nomEntreprise, envoyerCourriel, enCours, onTextoEnvoye, onTextoOuvert }) {
+  const [courrielOuvert, setCourrielOuvert] = useState(false);
+  const [courriel, setCourriel] = useState(bon.client.courriel || "");
+  const aTelephone = !!numeroTexto(bon.client.telephone);
+  const bouton = { flex: "1 1 0", minWidth: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700 };
+
+  async function envoyer() {
+    const ok = await envoyerCourriel(courriel.trim());
+    if (ok) setCourrielOuvert(false);
+  }
+
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <button
+        type="button" onClick={() => setCourrielOuvert((o) => !o)} disabled={!!enCours}
+        aria-expanded={courrielOuvert} title="Courriel au client : son véhicule est prêt"
+        className={courrielOuvert ? "bouton-3d" : "bouton-3d-sombre"} style={bouton}
+      >
+        <Icone nom="courriel" taille={16} /> {enCours === "courriel" ? "Envoi…" : "Par courriel"}
+      </button>
+      {aTelephone ? (
+        <BoutonTexto
+          telephone={bon.client.telephone}
+          message={MESSAGES_TEXTO.vehiculePret({ nom: bon.clientNomAffiche || bon.client.nom, vehicule: bon.vehicule ? libelleVehicule(bon.vehicule) : "", nomEntreprise })}
+          libelle={<><Icone nom="bulle" taille={16} /> Par texto</>}
+          className="bouton-3d-sombre" style={bouton}
+          type="VEHICULE_PRET" bonId={bon.id} clientId={bon.clientId}
+          onEnvoye={onTextoEnvoye} onOuvert={onTextoOuvert}
+        />
+      ) : (
+        <button type="button" disabled title="Aucun numéro de téléphone au dossier du client" className="bouton-3d-sombre" style={{ ...bouton, opacity: 0.5, cursor: "not-allowed" }}>
+          <Icone nom="bulle" taille={16} /> Par texto
+        </button>
+      )}
+      {courrielOuvert && (
+        <div style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <input
+            type="email" placeholder="courriel@client.com" value={courriel} onChange={(e) => setCourriel(e.target.value)} autoFocus
+            aria-label="Courriel du client"
+            style={{ flex: "1 1 200px", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13 }}
+          />
+          <button type="button" onClick={envoyer} disabled={!courriel.trim() || !!enCours} className="bouton-3d" style={{ padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700 }}>
+            {enCours === "courriel" ? "Envoi…" : "Envoyer"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Carte « Véhicule prêt — aviser le client » : bordure verte, auto sur fond
+// vert, les deux façons d'aviser (BoutonsAvisPret) et l'état de l'avis.
+// pied : contenu facultatif sous l'état (ex. « Remettre en cours »).
+function CarteVehiculePret({ bon, message, pied, children }) {
+  return (
+    <div style={{ marginTop: 12, padding: 14, borderRadius: 14, border: "2px solid var(--success)", background: "color-mix(in srgb, var(--success) 7%, var(--surface))" }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 12 }}>
+        <span style={{ flexShrink: 0, width: 44, height: 44, borderRadius: 12, background: "var(--success)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+          <Icone nom="vehicule" taille={24} couleur="#fff" />
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <strong style={{ fontSize: 15 }}>Véhicule prêt — aviser le client</strong>
+            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, color: "var(--success)", background: "var(--success-fond)" }}>Travaux terminés</span>
+          </div>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>Le client sera informé qu&apos;il peut venir chercher son véhicule.</div>
+        </div>
+      </div>
+      {children}
+      <div role="status" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, marginTop: 10, color: bon.avisPretLe ? "var(--success)" : "var(--text-muted)", fontWeight: bon.avisPretLe ? 600 : 400 }}>
+        {bon.avisPretLe ? <Icone nom="crochet" taille={14} /> : <Icone nom="horloge" taille={14} />}
+        <span>{etatAvisPret(bon)}</span>
+      </div>
+      {message && <p style={{ fontSize: 12, margin: "6px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
+      {pied}
+    </div>
+  );
+}
+
 // Étape « Prêt » d'un bon pas encore facturé (POST /api/bons/[id]/pret) :
 // « ✅ Marquer prêt » en avisant le client par courriel ou par texto, ou
-// sans l'aviser (client sur place) ; une fois prêt, l'aviser plus tard ou
-// remettre le bon en cours. Un chrono qui repart le remet en cours aussi.
+// sans l'aviser (client sur place) ; une fois prêt, la carte « Véhicule prêt »
+// pour l'aviser (ou de nouveau), ou remettre le bon en cours. Un chrono qui
+// repart le remet en cours aussi.
 function MarquerPret({ bon, nomEntreprise, chronoActif }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
-  const [courriel, setCourriel] = useState(bon.client.courriel || "");
   const [enCours, setEnCours] = useState(null);
   const [message, setMessage] = useState(null); // { texte, erreur }
 
@@ -2635,117 +2730,111 @@ function MarquerPret({ bon, nomEntreprise, chronoActif }) {
     const res = await fetch(`/api/bons/${bon.id}/pret`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
     const data = await res.json().catch(() => ({}));
     setEnCours(null);
-    if (!res.ok) return setMessage({ texte: data.erreur || "Erreur.", erreur: true });
+    if (!res.ok) {
+      setMessage({ texte: data.erreur || "Erreur.", erreur: true });
+      return false;
+    }
     setOuvert(false);
     if (data.destinataire) setMessage({ texte: `Client avisé à ${data.destinataire} ✓` });
     router.refresh();
+    return true;
   }
-  const marquer = (avecCourriel) => appeler({ action: "marquer", ...(avecCourriel ? { courriel: courriel.trim() } : {}) }, avecCourriel ? "courriel" : "marquer");
 
-  const bouton = { padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700 };
-  const discret = { ...bouton, background: "none", border: "1px solid var(--border)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit" };
-  const choix = (
-    <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <input
-          type="email" placeholder="courriel@client.com" value={courriel} onChange={(e) => setCourriel(e.target.value)}
-          aria-label="Courriel du client"
-          style={{ flex: "1 1 200px", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13 }}
-        />
-        <button type="button" onClick={() => marquer(true)} disabled={!courriel.trim() || !!enCours} className="bouton-3d-sombre" style={bouton}>
-          {enCours === "courriel" ? "Envoi…" : "📧 Aviser par courriel"}
-        </button>
-      </div>
-      <BoutonTexto
-        telephone={bon.client.telephone}
-        message={MESSAGES_TEXTO.vehiculePret({ nom: bon.clientNomAffiche || bon.client.nom, vehicule: bon.vehicule ? libelleVehicule(bon.vehicule) : "", nomEntreprise })}
-        libelle="💬 Aviser par texto" className="bouton-3d-sombre" style={{ ...bouton, width: "100%" }}
-        type="VEHICULE_PRET" bonId={bon.id} clientId={bon.clientId}
-        onEnvoye={() => appeler({ action: "marquer" }, "texto")}
-        onOuvert={() => appeler({ action: "marquer", avisTexto: true }, "texto")}
-      />
-    </div>
+  const boutons = (
+    <BoutonsAvisPret
+      bon={bon} nomEntreprise={nomEntreprise} enCours={enCours}
+      envoyerCourriel={(courriel) => appeler({ action: "marquer", courriel }, "courriel")}
+      onTextoEnvoye={() => appeler({ action: "marquer" }, "texto")}
+      onTextoOuvert={() => appeler({ action: "marquer", avisTexto: true }, "texto")}
+    />
   );
+  const discret = { padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700, background: "none", border: "1px solid var(--border)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit" };
+
+  if (bon.pretLe) {
+    return (
+      <CarteVehiculePret
+        bon={bon} message={message}
+        pied={
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10, paddingTop: 10, borderTop: "1px solid color-mix(in srgb, var(--success) 25%, var(--border))", fontSize: 12, color: "var(--text-muted)" }}>
+            <span style={{ flex: 1 }}>Prêt depuis le {dateCourteQuebec(bon.pretLe)} à {heureQuebec(bon.pretLe)}</span>
+            <button type="button" onClick={() => appeler({ action: "annuler" }, "annuler")} disabled={!!enCours} title="Les travaux ne sont pas finis : le bon redevient « En cours »" style={{ ...discret, padding: "5px 10px", fontSize: 12 }}>{enCours === "annuler" ? "…" : "↩ Remettre en cours"}</button>
+          </div>
+        }
+      >
+        {boutons}
+      </CarteVehiculePret>
+    );
+  }
 
   return (
-    <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, border: `1px solid ${bon.pretLe ? "color-mix(in srgb, var(--success) 45%, var(--border))" : "var(--border)"}`, background: bon.pretLe ? "color-mix(in srgb, var(--success) 8%, transparent)" : "none" }}>
-      {bon.pretLe ? (
-        <>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
-            <strong style={{ color: "var(--success)" }}>✅ Prêt</strong>
-            <span style={{ color: "var(--text-muted)" }}>
-              depuis le {dateCourteQuebec(bon.pretLe)} à {heureQuebec(bon.pretLe)} ·{" "}
-              {bon.avisPretLe ? `client avisé le ${dateCourteQuebec(bon.avisPretLe)} à ${heureQuebec(bon.avisPretLe)}${bon.avisPretA ? ` (${bon.avisPretA})` : ""}` : "client pas encore avisé"}
-            </span>
-            <span style={{ flex: 1 }} />
-            <button type="button" onClick={() => setOuvert((o) => !o)} disabled={!!enCours} style={discret}>{ouvert ? "Fermer" : bon.avisPretLe ? "Aviser de nouveau" : "Aviser le client"}</button>
-            <button type="button" onClick={() => appeler({ action: "annuler" }, "annuler")} disabled={!!enCours} title="Les travaux ne sont pas finis : le bon redevient « En cours »" style={discret}>{enCours === "annuler" ? "…" : "↩ Remettre en cours"}</button>
-          </div>
-          {ouvert && choix}
-        </>
-      ) : (
-        <>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
-            <span style={{ color: "var(--text-muted)", flex: "1 1 220px" }}>
-              {chronoActif ? "Un chrono tourne sur ce bon : arrête-le quand les travaux sont finis." : "Travaux terminés ? Marque le véhicule prêt, avec ou sans avis au client."}
-            </span>
-            <button type="button" onClick={() => setOuvert((o) => !o)} disabled={!!enCours} className="bouton-3d" style={bouton}>{ouvert ? "Fermer" : "✅ Marquer prêt"}</button>
-          </div>
-          {ouvert && (
-            <>
-              {choix}
-              <button type="button" onClick={() => marquer(false)} disabled={!!enCours} style={{ ...discret, width: "100%", marginTop: 8 }}>
-                {enCours === "marquer" ? "…" : "Marquer prêt sans aviser (client sur place, avisé autrement)"}
-              </button>
-            </>
-          )}
-        </>
+    <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--border)" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+        <span style={{ color: "var(--text-muted)", flex: "1 1 220px" }}>
+          {chronoActif ? "Un chrono tourne sur ce bon : arrête-le quand les travaux sont finis." : "Travaux terminés ? Marque le véhicule prêt, avec ou sans avis au client."}
+        </span>
+        <button type="button" onClick={() => setOuvert((o) => !o)} disabled={!!enCours} className="bouton-3d" style={{ padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>{ouvert ? "Fermer" : "✅ Marquer prêt"}</button>
+      </div>
+      {ouvert && (
+        <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>Marquer prêt et aviser le client :</div>
+          {boutons}
+          <button type="button" onClick={() => appeler({ action: "marquer" }, "marquer")} disabled={!!enCours} style={{ ...discret, width: "100%" }}>
+            {enCours === "marquer" ? "…" : "Marquer prêt sans aviser (client sur place, avisé autrement)"}
+          </button>
+        </div>
       )}
       {message && <p style={{ fontSize: 12, margin: "8px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
     </div>
   );
 }
 
-// « 🚗 Aviser le client » (bon facturé) : courriel au client, au choix, pour
-// lui dire que son véhicule est prêt (POST /api/bons/[id]/avis-pret), sur la
-// même ligne, moitié-moitié, que « 📧 Envoyer par courriel » (boutonCourriel).
-// Profil envoiPhotosCourriel : en dessous, « 📷 Envoyer les photos » des
-// tâches en pièces jointes (POST /api/bons/[id]/envoyer-photos).
+// Bon facturé : « 📧 Envoyer par courriel » la facture (boutonCourriel),
+// « 📷 Envoyer les photos » des tâches au besoin (profil envoiPhotosCourriel,
+// POST /api/bons/[id]/envoyer-photos), puis la carte « Véhicule prêt » pour
+// aviser le client par courriel (POST /api/bons/[id]/avis-pret) ou par texto.
 function AvisVehiculePret({ bon, boutonCourriel, nomEntreprise }) {
   const router = useRouter();
-  const [ouvert, setOuvert] = useState(null); // null | "avis" | "photos"
-  const [courriel, setCourriel] = useState(bon.client.courriel || "");
+  const [photosOuvert, setPhotosOuvert] = useState(false);
+  const [courrielPhotos, setCourrielPhotos] = useState(bon.client.courriel || "");
   const [enCours, setEnCours] = useState(null);
-  const [message, setMessage] = useState(null); // { texte, erreur }
+  const [message, setMessage] = useState(null); // { texte, erreur } — avis
+  const [messagePhotos, setMessagePhotos] = useState(null);
   const nbPhotos = bon.problemes.reduce((s, pr) => s + (pr.photos?.length || 0), 0);
 
-  async function envoyer() {
-    const action = ouvert;
-    setEnCours(action);
-    setMessage(null);
-    const res = await fetch(`/api/bons/${bon.id}/${action === "photos" ? "envoyer-photos" : "avis-pret"}`, {
+  async function poster(chemin, courriel) {
+    const res = await fetch(`/api/bons/${bon.id}/${chemin}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ courriel }),
     });
-    const data = await res.json().catch(() => ({}));
+    return { res, data: await res.json().catch(() => ({})) };
+  }
+
+  async function aviserParCourriel(courriel) {
+    setEnCours("courriel");
+    setMessage(null);
+    const { res, data } = await poster("avis-pret", courriel);
     setEnCours(null);
     if (!res.ok) {
       setMessage({ texte: data.erreur || "Erreur lors de l'envoi.", erreur: true });
-      return;
-    }
-    setOuvert(null);
-    if (action === "photos") {
-      setMessage({ texte: `${data.nombre} photo(s) envoyée(s) à ${data.destinataire} ✓` });
-      return;
+      return false;
     }
     setMessage({ texte: `Client avisé à ${data.destinataire} ✓` });
     router.refresh();
+    return true;
   }
 
-  function basculer(action) {
-    setMessage(null);
-    setOuvert(ouvert === action ? null : action);
+  async function envoyerPhotos() {
+    setEnCours("photos");
+    setMessagePhotos(null);
+    const { res, data } = await poster("envoyer-photos", courrielPhotos);
+    setEnCours(null);
+    if (!res.ok) {
+      setMessagePhotos({ texte: data.erreur || "Erreur lors de l'envoi.", erreur: true });
+      return;
+    }
+    setPhotosOuvert(false);
+    setMessagePhotos({ texte: `${data.nombre} photo(s) envoyée(s) à ${data.destinataire} ✓` });
   }
 
   const styleBouton = { flex: 1, padding: 10, borderRadius: 8, fontSize: 13, fontWeight: 700 };
@@ -2753,51 +2842,39 @@ function AvisVehiculePret({ bon, boutonCourriel, nomEntreprise }) {
     <div>
       <div style={{ display: "flex", gap: 8 }}>
         {boutonCourriel}
-        <button onClick={() => basculer("avis")} disabled={!!enCours} title="Courriel au client : son véhicule est prêt" className="bouton-3d-sombre" style={styleBouton}>
-          {enCours === "avis" ? "Envoi…" : bon.avisPretLe ? "🚗 Aviser de nouveau" : "🚗 Aviser le client"}
-        </button>
+        {CLIENT.envoiPhotosCourriel && (
+          <button
+            onClick={() => { setMessagePhotos(null); setPhotosOuvert((o) => !o); }}
+            disabled={!!enCours || nbPhotos === 0}
+            title={nbPhotos === 0 ? "Aucune photo sur les tâches de ce bon" : undefined}
+            className="bouton-3d-sombre" style={styleBouton}
+          >
+            {enCours === "photos" ? "Envoi…" : `📷 Envoyer les photos${nbPhotos ? ` (${nbPhotos})` : ""}`}
+          </button>
+        )}
       </div>
-      {/* Texto « véhicule prêt » : ouvre Messages, sans abonnement (lib/textos.js),
-          ou part du numéro de l'atelier avec les textos automatiques (lib/textosAuto.js) */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        <BoutonTexto
-          telephone={bon.client.telephone}
-          message={MESSAGES_TEXTO.vehiculePret({ nom: bon.clientNomAffiche || bon.client.nom, vehicule: bon.vehicule ? libelleVehicule(bon.vehicule) : "", nomEntreprise })}
-          libelle="💬 Aviser par texto" className="bouton-3d-sombre" style={{ ...styleBouton, flex: "1 1 100%" }}
-          type="VEHICULE_PRET" bonId={bon.id} clientId={bon.clientId} onEnvoye={() => router.refresh()}
-        />
-      </div>
-      {CLIENT.envoiPhotosCourriel && (
-        <button
-          onClick={() => basculer("photos")}
-          disabled={!!enCours || nbPhotos === 0}
-          title={nbPhotos === 0 ? "Aucune photo sur les tâches de ce bon" : undefined}
-          className="bouton-3d-sombre"
-          style={{ ...styleBouton, width: "100%", marginTop: 8 }}
-        >
-          {enCours === "photos" ? "Envoi…" : `📷 Envoyer les photos${nbPhotos ? ` (${nbPhotos})` : ""}`}
-        </button>
-      )}
-      {ouvert && (
+      {photosOuvert && (
         <div style={{ marginTop: 8, display: "flex", gap: 6 }}>
           <input
-            type="email" placeholder="courriel@client.com" value={courriel}
-            onChange={(e) => setCourriel(e.target.value)} autoFocus
+            type="email" placeholder="courriel@client.com" value={courrielPhotos}
+            onChange={(e) => setCourrielPhotos(e.target.value)} autoFocus
             style={{ flex: 1, padding: "8px 9px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13 }}
           />
-          <button onClick={envoyer} disabled={!courriel.trim() || !!enCours} className="bouton-3d" style={{ padding: "0 14px", borderRadius: 6, fontSize: 12, fontWeight: 700 }}>
-            {ouvert === "photos" ? "Envoyer les photos" : "Envoyer"}
+          <button onClick={envoyerPhotos} disabled={!courrielPhotos.trim() || !!enCours} className="bouton-3d" style={{ padding: "0 14px", borderRadius: 6, fontSize: 12, fontWeight: 700 }}>
+            Envoyer les photos
           </button>
         </div>
       )}
-      {bon.avisPretLe && !message && (
-        <p style={{ fontSize: 11, marginTop: 6, color: "var(--text-muted)" }}>
-          Avisé le {dateCourteQuebec(bon.avisPretLe)} à {heureQuebec(bon.avisPretLe)}{bon.avisPretA ? ` (${bon.avisPretA})` : ""}.
-        </p>
+      {messagePhotos && (
+        <p style={{ fontSize: 12, marginTop: 8, color: messagePhotos.erreur ? "var(--danger)" : "var(--success)" }}>{messagePhotos.texte}</p>
       )}
-      {message && (
-        <p style={{ fontSize: 12, marginTop: 8, color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>
-      )}
+      <CarteVehiculePret bon={bon} message={message}>
+        <BoutonsAvisPret
+          bon={bon} nomEntreprise={nomEntreprise} enCours={enCours}
+          envoyerCourriel={aviserParCourriel}
+          onTextoEnvoye={() => router.refresh()}
+        />
+      </CarteVehiculePret>
     </div>
   );
 }

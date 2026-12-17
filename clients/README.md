@@ -1437,8 +1437,13 @@ on décide quand et à qui une modification s'applique.
   facturation (`BonTravail.pretLe`, `MarquerPret`, `/api/bons/<id>/pret`) :
   « ✅ Marquer prêt » sous les étapes d'un bon pas encore facturé, en
   avisant le client par courriel ou par texto (« véhicule prêt », qui marque
-  aussi le bon prêt), ou sans l'aviser ; une fois prêt, depuis quand et
-  l'avis au client, « Aviser » et « Remettre en cours » ; un chrono qui
+  aussi le bon prêt), ou sans l'aviser ; une fois prêt, la **carte
+  « Véhicule prêt — aviser le client »** (bordure verte, `CarteVehiculePret`
+  et `BoutonsAvisPret`, `app/bons/BonDetailClient.js`) : « Par courriel » et
+  « Par texto » côte à côte, l'état de l'avis dessous (« Client pas encore
+  avisé », ou par quel moyen, le … à …, `etatAvisPret`), depuis quand il est
+  prêt et « Remettre en cours » — la même carte sous la facture d'un bon
+  facturé ; un chrono qui
   repart sur le bon le remet en cours ; prêt aussi sur le rail du comptoir,
   dans la cour de l'atelier illustré et chez le client ; l'avis après la
   facturation reste dans la section Facture — et ses
