@@ -19,7 +19,7 @@ const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await im
 const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
-const { heureRdv, nomCourt, placesDuJour, phraseJour } = await import("../lib/calendrierVisuel.js");
+const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
@@ -192,6 +192,36 @@ test("calendrier : heure, nom court et places du jour dans l'ordre, sans les ann
   assert.equal(phraseJour({ jour: "2026-12-03", aujourdhui: "2026-11-30", places, rdvs }), "Jeudi 3 décembre : 3 rendez-vous.");
   assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: [] }), "Aucun rendez-vous aujourd'hui.");
   assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: places.slice(0, 2), rdvs }), "Aujourd'hui : 2 rendez-vous, tous passés.");
+});
+
+test("calendrier : plage, état du bon, initiales, colonnes par mécanicien et occupation", () => {
+  assert.equal(plageRdv("2026-11-30T14:00:00Z", 90), "9 h 00 – 10 h 30");
+  assert.equal(etatBonRdv({}).cle, "SANS_BON");
+  const bon = (b) => etatBonRdv({ bonId: "b", bon: { numero: "B-1", statut: "EN_ATTENTE", ...b } }).cle;
+  assert.equal(bon({}), "EN_ATTENTE");
+  assert.equal(bon({ statut: "EN_COURS" }), "EN_COURS");
+  assert.equal(bon({ statut: "EN_COURS", chronos: ["Guy"] }), "AU_TRAVAIL");
+  assert.equal(bon({ pretLe: "2026-11-30" }), "PRET");
+  assert.equal(bon({ facture: { statut: "IMPAYEE" } }), "FACTURE");
+  assert.equal(bon({ facture: { statut: "PAYEE" } }), "PAYE");
+  assert.equal(bon({ facture: { statut: "ANNULEE" }, pretLe: "2026-11-30" }), "PRET"); // facture annulée : le bon reprend son état
+  assert.equal(initiales("Guillaume Roy"), "GR");
+  assert.equal(initiales("Christian"), "C");
+  const employes = [
+    { id: "s", nom: "Sophie", role: "SECRETAIRE" }, { id: "g", nom: "Guillaume", role: "MECANICIEN" },
+    { id: "c", nom: "Christian", role: "MECANICIEN" }, { id: "m", nom: "Marc", role: "GERANT" },
+  ];
+  const rdvs = [{ employeId: "g", statut: "CONFIRME" }, { employeId: "s", statut: "CONFIRME" }, { employeId: null, statut: "ANNULE" }];
+  assert.deepEqual(colonnesEmployes(employes, rdvs).map((c) => [c.id, c.nb]), [["c", 0], ["g", 1], ["s", 1]]);
+  rdvs.push({ statut: "CONFIRME" });
+  assert.deepEqual(colonnesEmployes(employes, rdvs).map((c) => c.id), [null, "c", "g", "s"]);
+  assert.deepEqual(colonnesEmployes([], []).map((c) => c.nom), ["Non assigné"]);
+  const heures = { ouverture: "08:00", fermeture: "12:00" }; // 4 h
+  const r = (iso, dureeMinutes, statut = "CONFIRME") => ({ date: iso, dureeMinutes, statut });
+  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60), r("2026-11-30T13:30:00Z", 60)], heures), 38); // 8 h–9 h 30 = 1,5 h sur 4
+  assert.equal(occupationJour([r("2026-11-30T16:00:00Z", 120)], heures), 25); // 11 h–13 h, borné à midi
+  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 240, "ANNULE")], heures), 0);
+  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], null), 0);
 });
 
 test("inventaire : un rayon par catégorie, boîtes proportionnelles, rouges pour les pièces basses", () => {

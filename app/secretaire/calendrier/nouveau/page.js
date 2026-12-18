@@ -15,10 +15,13 @@ export default async function NouveauRendezVousPage() {
     orderBy: { nom: "asc" },
   });
 
+  // Employés actifs : choix du mécanicien assigné (nom et rôle seulement)
+  const employes = await prisma.user.findMany({ where: { actif: true }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } });
+
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <RendezVousForm clientsExistants={clients} />
+      <RendezVousForm clientsExistants={clients} employes={employes} />
     </div>
   );
 }

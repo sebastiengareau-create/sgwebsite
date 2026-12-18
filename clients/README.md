@@ -1647,9 +1647,23 @@ on décide quand et à qui une modification s'applique.
   prénom du client ; un clic ouvre le rendez-vous (8 places au bureau, 6 en
   VR, 3 au téléphone) ; phrase du jour (le prochain rendez-vous), puces
   (aujourd'hui, semaine, à transformer en bon, réservés en ligne,
-  indisponibilités). Grille avec la ligne « maintenant » dans la colonne
-  d'aujourd'hui, blocs en dégradé de la couleur du service, bordés de vert
-  quand le bon est créé ; choix de vue et de jour dans la couleur de la
+  indisponibilités). Grille en **relief** (`GrilleCalendrier`,
+  `BlocRendezVous`) : blocs biseautés avec leur tranche et leur ombre, à la
+  couleur du service, bande de l'état du bon (`etatBonRdv` : pas de bon, en
+  attente, en cours, au travail — chrono en marche, point vert —, prêt,
+  facturé, payé) et le plus d'infos que la hauteur permet — début et fin
+  (`plageRdv`), client et n° de bon, état, mécanicien assigné, service,
+  véhicule et plaque, qui est au travail, tâches du bon, téléphone (tout en
+  info-bulle) ; en-tête de colonne avec le nombre de rendez-vous et la
+  **jauge d'occupation** des heures d'ouverture (`occupationJour` : ambre
+  dès 70 %, rouge dès 90 %) ; jours fermés sans rendez-vous retirés ;
+  « 🧊 Vue 3D » incline la grille en perspective. Vues **Semaine**, **Par
+  mécanicien** (`colonnesEmployes` : une colonne par mécanicien pour un
+  jour, ou chaque mécanicien et ses jours de la semaine, « Non assigné » en
+  tête s'il y en a — `RendezVous.employeId`, choisi à la création ou dans
+  la fiche du rendez-vous) et **Liste**, retenues sur l'appareil ;
+  vérifié par `npm run test:garage`. Ligne « maintenant » dans la colonne
+  d'aujourd'hui ; choix de vue et de jour dans la couleur de la
   déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
   avec la vignette du véhicule une fois le bon créé.
 - **Inventaire** (`/secretaire/inventaire`) : en tête, le **magasin de

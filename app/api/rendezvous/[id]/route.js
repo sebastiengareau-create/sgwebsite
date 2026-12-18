@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { dateHeureLocaleVersUTC } from "@/lib/temps";
 import { verifierCreneau } from "@/lib/disponibilites";
+import { employeAssignable } from "@/lib/rendezVousEmploye";
 
 export async function PATCH(request, props) {
   const params = await props.params;
@@ -17,6 +18,12 @@ export async function PATCH(request, props) {
   if (body.date) data.date = dateHeureLocaleVersUTC(body.date);
   if (body.dureeMinutes) data.dureeMinutes = Number(body.dureeMinutes);
   if (body.motif) data.motif = body.motif;
+  // Employé assigné (vue « Par mécanicien ») : un employé actif, ou personne
+  if (body.employeId !== undefined) {
+    const id = await employeAssignable(body.employeId);
+    if (id === false) return NextResponse.json({ erreur: "Employé introuvable." }, { status: 400 });
+    data.employeId = id;
+  }
 
   if ((data.date || data.dureeMinutes) && !body.forcer) {
     const actuel = await prisma.rendezVous.findUnique({ where: { id: params.id } });

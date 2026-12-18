@@ -10,8 +10,9 @@ import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from ".
 import { correspondRecherche } from "@/lib/recherche";
 import BandeauSection from "@/app/components/BandeauSection";
 import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
+import { libelleRoleCourt } from "@/lib/calendrierVisuel";
 
-export default function RendezVousForm({ clientsExistants }) {
+export default function RendezVousForm({ clientsExistants, employes = [] }) {
   const router = useRouter();
   const [clientSelectionne, setClientSelectionne] = useState(null);
   const [rechercheClient, setRechercheClient] = useState("");
@@ -36,6 +37,7 @@ export default function RendezVousForm({ clientsExistants }) {
   const [heure, setHeure] = useState("09:00");
   const [dureeMinutes, setDureeMinutes] = useState("60");
   const [motif, setMotif] = useState("");
+  const [employeId, setEmployeId] = useState(""); // mécanicien assigné, facultatif
   const [erreur, setErreur] = useState("");
   const [horsDisponibilite, setHorsDisponibilite] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -112,7 +114,7 @@ export default function RendezVousForm({ clientsExistants }) {
         vehiculeId: choixVehicule !== "nouveau" ? choixVehicule || null : null,
         vehicule: choixVehicule === "nouveau" ? vehicule : null,
         date: `${date}T${heure}:00`,
-        dureeMinutes, motif, forcer,
+        dureeMinutes, motif, forcer, employeId: employeId || null,
       }),
     });
     setEnCours(false);
@@ -268,6 +270,16 @@ export default function RendezVousForm({ clientsExistants }) {
             </div>
           )}
         </div>
+
+        {employes.length > 0 && (
+          <>
+            <label style={labelStyle}>Mécanicien assigné</label>
+            <select value={employeId} onChange={(e) => setEmployeId(e.target.value)} style={{ ...champInput, marginBottom: 0 }}>
+              <option value="">— Non assigné —</option>
+              {employes.map((e) => <option key={e.id} value={e.id}>{e.nom}{e.role === "MECANICIEN" ? "" : ` (${libelleRoleCourt(e.role)})`}</option>)}
+            </select>
+          </>
+        )}
 
         <label style={labelStyle}>Note</label>
         <input placeholder="Facultatif — ex : rendez-vous d'affaire, pas lié à un service" value={note} onChange={(e) => setNote(e.target.value)} style={{ ...champInput, marginBottom: 0 }} />

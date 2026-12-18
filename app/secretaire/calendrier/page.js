@@ -36,20 +36,48 @@ export default async function Calendrier(props) {
   const { debut } = limitesJourQuebec(jours[0]);
   const { fin } = limitesJourQuebec(jours[6]);
 
-  const [rendezVous, indisponibles, reglages] = await Promise.all([
+  const [rendezVousBruts, employes, indisponibles, reglages] = await Promise.all([
     prisma.rendezVous.findMany({
       where: { date: { gte: debut, lte: fin } },
       orderBy: { date: "asc" },
       // Fichiers joints : noms seulement, jamais leur contenu
       // Bon créé : son véhicule, dessiné comme dans l'atelier (en-tête, carte)
-      include: { fichiers: { select: { id: true, nom: true }, orderBy: { creeLe: "asc" } }, bon: { select: { vehiculeId: true } } },
+      // Bon : numéro, où il en est (prêt, facturé, payé) et qui y poinçonne
+      // en ce moment — affichés dans le bloc de la grille
+      include: {
+        fichiers: { select: { id: true, nom: true }, orderBy: { creeLe: "asc" } },
+        employe: { select: { id: true, nom: true, role: true } },
+        bon: {
+          select: {
+            vehiculeId: true, numero: true, statut: true, pretLe: true, kilometrage: true,
+            vehicule: { select: { annee: true, marque: true, modele: true, plaque: true } },
+            facture: { select: { numero: true, statut: true, totalFacture: true } },
+            problemes: { select: { description: true, entreesTemps: { where: { fin: null }, select: { employe: { select: { nom: true } } } } } },
+          },
+        },
+      },
     }),
+    // Employés actifs : colonnes de la vue « Par mécanicien » et choix de
+    // l'employé assigné — nom et rôle seulement
+    prisma.user.findMany({ where: { actif: true }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } }),
     prisma.periodeIndisponible.findMany({
       where: { debut: { lte: fin }, fin: { gte: debut } },
       orderBy: { debut: "asc" },
     }),
     chargerReglagesDisponibilites(),
   ]);
+
+  // Bon aplati pour la page : tâches (descriptions) et prénoms des employés
+  // qui ont un chrono en marche dessus
+  const rendezVous = rendezVousBruts.map(({ bon, ...r }) => ({
+    ...r,
+    bon: bon && {
+      vehiculeId: bon.vehiculeId, numero: bon.numero, statut: bon.statut, pretLe: bon.pretLe, kilometrage: bon.kilometrage,
+      vehicule: bon.vehicule, facture: bon.facture,
+      taches: bon.problemes.map((p) => p.description).filter(Boolean),
+      chronos: [...new Set(bon.problemes.flatMap((p) => p.entreesTemps.map((e) => (e.employe?.nom || "").trim().split(/\s+/)[0]).filter(Boolean)))],
+    },
+  }));
 
   // Heures d'ouverture de chacun des 7 jours affichés (null = fermé).
   const cleJour = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
@@ -63,6 +91,7 @@ export default async function Calendrier(props) {
       <CalendrierClient
         jours={jours}
         rendezVous={rendezVous}
+        employes={employes}
         indisponibles={indisponibles}
         heuresParJour={heuresParJour}
         capacite={reglages.capacite}

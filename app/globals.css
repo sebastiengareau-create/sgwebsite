@@ -1360,3 +1360,8 @@ html[data-theme="light"] {
 .chiffre-bon.marque { background: var(--fond-marque); border-color: transparent; color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent); }
 .chiffre-bon.marque .chiffre-bon-tuile { background: rgba(255, 255, 255, 0.22); box-shadow: none; }
 .chiffre-bon.marque .chiffre-bon-libelle, .chiffre-bon.marque .chiffre-bon-note { color: rgba(255, 255, 255, 0.85); }
+
+/* Calendrier : point vert d'un chrono en marche sur un bloc de la grille */
+@keyframes pastille-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(62, 224, 122, 0.45); } 50% { box-shadow: 0 0 0 5px rgba(62, 224, 122, 0.05); } }
+.pastille-pulse { animation: pastille-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pastille-pulse { animation: none; } }

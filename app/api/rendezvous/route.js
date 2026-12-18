@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { dateHeureLocaleVersUTC } from "@/lib/temps";
 import { verifierCreneau } from "@/lib/disponibilites";
+import { employeAssignable } from "@/lib/rendezVousEmploye";
 import { normaliserVehicule, libelleVehicule } from "@/lib/vehicules";
 import { normaliserCodePostal } from "@/lib/adresse";
 
@@ -13,7 +14,7 @@ export async function POST(request) {
   }
 
   const {
-    clientId, clientNom, clientTelephone, clientCourriel, clientAdresse, clientVille, clientCodePostal, vehiculeInfo, vehiculeId, vehicule, note, date, dureeMinutes, motif, forcer,
+    clientId, clientNom, clientTelephone, clientCourriel, clientAdresse, clientVille, clientCodePostal, vehiculeInfo, vehiculeId, vehicule, note, date, dureeMinutes, motif, forcer, employeId,
   } = await request.json();
   if (!clientNom || !date || !motif) {
     return NextResponse.json({ erreur: "Nom du client, date et motif requis." }, { status: 400 });
@@ -42,6 +43,9 @@ export async function POST(request) {
     if (raison) return NextResponse.json({ erreur: raison, horsDisponibilite: true }, { status: 409 });
   }
 
+  const employeAssigne = await employeAssignable(employeId);
+  if (employeAssigne === false) return NextResponse.json({ erreur: "Employé introuvable." }, { status: 400 });
+
   const rdv = await prisma.rendezVous.create({
     data: {
       clientId: clientId || null,
@@ -58,6 +62,7 @@ export async function POST(request) {
       date: debut,
       dureeMinutes: duree,
       motif,
+      employeId: employeAssigne,
     },
   });
 
