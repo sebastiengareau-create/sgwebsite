@@ -2,13 +2,14 @@
 
 import BoutonTexto from "../../components/BoutonTexto";
 import { MESSAGES_TEXTO, quandRendezVous } from "@/lib/textos";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import HeroRue from "../../components/HeroRue";
 import TuileVehicule from "../../components/TuileVehicule";
 import StationnementDuJour from "./StationnementDuJour";
-import { placesDuJour, phraseJour, plageRdv, heureRdv, motifCourt, etatBonRdv, ETATS_BON_RDV, initiales, libelleRoleCourt, colonnesEmployes, occupationJour, dinerDuJour } from "@/lib/calendrierVisuel";
+import { placesDuJour, phraseJour, plageRdv, heureRdv, motifCourt, etatBonRdv, ETATS_BON_RDV, initiales, libelleRoleCourt, colonnesEmployes, occupationJour, dinerDuJour, rdvDeplacable, heureDepot, dateLocaleDepot, libelleHeure } from "@/lib/calendrierVisuel";
+import { dateHeureLocaleVersUTC } from "@/lib/temps";
 import { couleurRole } from "@/lib/equipeVisuel";
 import { CLIENT } from "@/lib/client";
 import FichiersRendezVous from "../../components/FichiersRendezVous";
@@ -134,7 +135,7 @@ function construireCouleursMotifs(rendezVous) {
 const COULEURS_ETAT = { ARRIVE: "var(--success)", ATTENDU: "#d08a12", A_VENIR: "#3b74c9", ANNULE: "var(--danger)" };
 const etatRdv = (r, maintenant) => (r.statut === "ANNULE" ? "ANNULE" : r.bonId ? "ARRIVE" : new Date(r.date) <= maintenant ? "ATTENDU" : "A_VENIR");
 
-export default function CalendrierClient({ jours, rendezVous, employes = [], indisponibles, heuresParJour, capacite, diner = null, dateSelectionnee, nomEntreprise = "", visuel = null }) {
+export default function CalendrierClient({ jours, rendezVous: rendezVousServeur, employes = [], indisponibles, heuresParJour, capacite, diner = null, dateSelectionnee, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const [jourActif, setJourActif] = useState(jours.includes(dateSelectionnee) ? dateSelectionnee : jours[0]);
   const [vue, setVue] = useState("grille"); // "grille" | "equipe" | "liste"
@@ -167,6 +168,66 @@ export default function CalendrierClient({ jours, rendezVous, employes = [], ind
     return () => clearInterval(minuterie);
   }, []);
   const instant = maintenant || new Date();
+
+  // Glisser-déposer : le rendez-vous déplacé change de place tout de suite
+  // (en attendant la réponse du serveur), puis la page se rafraîchit
+  const [deplaces, setDeplaces] = useState({});
+  useEffect(() => { setDeplaces({}); }, [rendezVousServeur]);
+  const rendezVous = useMemo(
+    () => rendezVousServeur.map((r) => (deplaces[r.id] ? { ...r, ...deplaces[r.id] } : r)),
+    [rendezVousServeur, deplaces],
+  );
+  const [annonce, setAnnonce] = useState(null); // « Déplacé … · Annuler »
+  useEffect(() => {
+    if (!annonce) return;
+    const minuterie = setTimeout(() => setAnnonce(null), 9000);
+    return () => clearTimeout(minuterie);
+  }, [annonce]);
+
+  // rdv lâché à cible = { jour, heure, employeId } (employeId absent : même
+  // employé) ; un créneau hors des disponibilités demande confirmation
+  async function deplacerRdv(rdv, cible, { forcer = false, annulation = false } = {}) {
+    const ancienJour = jourQuebec(rdv.date);
+    const ancienneHeure = heureQuebec(new Date(rdv.date));
+    const date = dateLocaleDepot(cible.jour, cible.heure);
+    const employeAvant = rdv.employeId || null;
+    const changeEmploye = cible.employeId !== undefined && cible.employeId !== employeAvant;
+    if (date === dateLocaleDepot(ancienJour, ancienneHeure) && !changeEmploye) return;
+    const corps = { date, ...(changeEmploye ? { employeId: cible.employeId } : {}), ...(forcer ? { forcer: true } : {}) };
+    const nouvelEmploye = changeEmploye ? employes.find((e) => e.id === cible.employeId) || null : rdv.employe;
+    const apres = { date: dateHeureLocaleVersUTC(date).toISOString(), ...(changeEmploye ? { employeId: cible.employeId, employe: nouvelEmploye } : {}) };
+    setDeplaces((d) => ({ ...d, [rdv.id]: apres }));
+    const revenir = () => setDeplaces((d) => { const { [rdv.id]: _, ...reste } = d; return reste; });
+    const envoyer = (b) => fetch(`/api/rendezvous/${rdv.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+    try {
+      let rep = await envoyer(corps);
+      if (rep.status === 409) {
+        const info = await rep.json().catch(() => ({}));
+        if (!info.horsDisponibilite || !window.confirm(`${info.erreur || "Ce créneau n'est pas disponible."}\n\nLe déplacer quand même ?`)) { revenir(); return; }
+        rep = await envoyer({ ...corps, forcer: true });
+      }
+      if (!rep.ok) {
+        const info = await rep.json().catch(() => ({}));
+        revenir();
+        window.alert(info.erreur || "Le rendez-vous n'a pas pu être déplacé.");
+        return;
+      }
+    } catch {
+      revenir();
+      window.alert("Le rendez-vous n'a pas pu être déplacé (connexion).");
+      return;
+    }
+    if (annulation) setAnnonce(null);
+    else {
+      const quand = new Date(`${cible.jour}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short" });
+      setAnnonce({
+        texte: `${rdv.clientNom} déplacé au ${quand}, ${libelleHeure(cible.heure)}${changeEmploye ? ` · ${nouvelEmploye ? nouvelEmploye.nom.trim().split(/\s+/)[0] : "non assigné"}` : ""}`,
+        rdv: { ...rdv, ...apres },
+        retour: { jour: ancienJour, heure: ancienneHeure, ...(changeEmploye ? { employeId: employeAvant } : {}) },
+      });
+    }
+    router.refresh();
+  }
 
   const rdvParJour = {};
   for (const j of jours) rdvParJour[j] = [];
@@ -344,7 +405,13 @@ export default function CalendrierClient({ jours, rendezVous, employes = [], ind
               relief={relief}
               montrerEmploye={vue === "grille"}
               largeurMin={vue === "equipe" && etendueEquipe === "jour" ? 150 : 118}
+              onDeplacer={deplacerRdv}
             />
+            {!relief && (
+              <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "8px 2px 0" }}>
+                ↕ Glissez un rendez-vous vers une autre heure, un autre jour{vue === "equipe" ? " ou un autre mécanicien" : ""} pour le déplacer (au téléphone : touchez-le d'abord). Un bon facturé ne se déplace plus.
+              </p>
+            )}
             {rdvSelectionneId && (() => {
               const rdvSelectionne = rendezVous.find((r) => r.id === rdvSelectionneId);
               if (!rdvSelectionne) return null;
@@ -386,6 +453,20 @@ export default function CalendrierClient({ jours, rendezVous, employes = [], ind
         indisponibles={indisponibles}
         onChange={() => router.refresh()}
       />
+
+      {annonce && (
+        <div role="status" style={{
+          position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 60, maxWidth: "calc(100vw - 32px)",
+          display: "flex", alignItems: "center", gap: 12, padding: "10px 12px 10px 16px", borderRadius: 12,
+          background: "#1b2230", color: "#fff", fontSize: 13.5, fontWeight: 600, boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+        }}>
+          <span>✅ {annonce.texte}</span>
+          <button onClick={() => deplacerRdv(annonce.rdv, annonce.retour, { forcer: true, annulation: true })} style={{
+            border: "none", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontWeight: 800, fontSize: 13, color: "#fff", background: FOND_MARQUE,
+          }}>Annuler</button>
+          <button onClick={() => setAnnonce(null)} aria-label="Fermer" style={{ border: "none", background: "transparent", color: "#fff", opacity: 0.7, cursor: "pointer", fontSize: 15 }}>✕</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -557,7 +638,7 @@ function FormulaireIndisponibilite({ dateParDefaut, onCree }) {
 // mécanicien (vue Par mécanicien, un jour) ou par mécanicien et par jour
 // (Par mécanicien, semaine). groupes : [{ cle, entete, colonnes: [{ cle,
 // jour, employeId (undefined : tous), entete }] }]
-function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, diner = null, couleursMotifs, rdvSelectionneId, onSelectionner, maintenant, relief, montrerEmploye, largeurMin = 110 }) {
+function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, diner = null, couleursMotifs, rdvSelectionneId, onSelectionner, maintenant, relief, montrerEmploye, largeurMin = 110, onDeplacer = null }) {
   // La grille couvre au moins 7h–19h, élargie si l'atelier ouvre plus tôt ou ferme plus tard.
   const plages = Object.values(heuresParJour).filter(Boolean);
   const debutGrille = Math.min(DEBUT_GRILLE, ...plages.map((h) => Math.floor(heureDecimale(h.ouverture))));
@@ -576,6 +657,79 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, d
     return f > d ? { top: (d - debutGrille) * HAUTEUR_HEURE, height: (f - d) * HAUTEUR_HEURE } : null;
   }
 
+  // Glisser-déposer : on attrape un bloc (à la souris tout de suite, au
+  // toucher le bloc choisi seulement — un premier toucher le choisit), on le
+  // lâche dans un autre jour, une autre heure ou la colonne d'un autre
+  // mécanicien ; heure arrondie au quart d'heure. Pas en vue 3D (la
+  // perspective fausse la position du pointeur), ni pour un bon facturé.
+  const [glisse, setGlisse] = useState(null); // { rdvId, cible: { jour, employeId, heure } | null }
+  const glisseRef = useRef(null);
+  const finGlisse = useRef(0); // instant du dernier dépôt, pour ignorer le clic qui le suit
+  const defilementRef = useRef(null);
+  const glisserPermis = !!onDeplacer && !relief;
+
+  function commencerGlisse(e, r, selectionne) {
+    if (!glisserPermis || e.button !== 0 || !rdvDeplacable(r)) return;
+    if (e.pointerType !== "mouse" && !selectionne) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const g = { rdv: r, x0: e.clientX, y0: e.clientY, decalage: e.clientY - rect.top, actif: false, cible: null, pointerId: e.pointerId };
+    glisseRef.current = g;
+    const nettoyer = () => {
+      window.removeEventListener("pointermove", bouger);
+      window.removeEventListener("pointerup", lacher);
+      window.removeEventListener("pointercancel", annuler);
+      window.removeEventListener("keydown", touche);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    };
+    function bouger(ev) {
+      if (glisseRef.current !== g || ev.pointerId !== g.pointerId) return;
+      if (!g.actif) {
+        if (Math.hypot(ev.clientX - g.x0, ev.clientY - g.y0) < 5) return;
+        g.actif = true;
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "grabbing";
+      }
+      ev.preventDefault();
+      const col = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.dataset?.colJour);
+      let cible = null;
+      if (col) {
+        const rc = col.getBoundingClientRect();
+        const heure = heureDepot({ y: ev.clientY - rc.top - g.decalage, debutGrille, finGrille, hauteurHeure: HAUTEUR_HEURE, dureeMinutes: g.rdv.dureeMinutes });
+        const emp = col.dataset.colEmploye;
+        cible = { jour: col.dataset.colJour, employeId: emp === "*" ? undefined : emp || null, heure };
+      }
+      g.cible = cible;
+      setGlisse({ rdvId: g.rdv.id, cible });
+      // Défilement près des bords : la page en hauteur, la grille en largeur
+      if (ev.clientY < 60) window.scrollBy(0, -16);
+      else if (ev.clientY > window.innerHeight - 60) window.scrollBy(0, 16);
+      const boite = defilementRef.current;
+      if (boite) {
+        const rb = boite.getBoundingClientRect();
+        if (ev.clientX < rb.left + 70) boite.scrollLeft -= 16;
+        else if (ev.clientX > rb.right - 40) boite.scrollLeft += 16;
+      }
+    }
+    function terminer(deposer) {
+      if (glisseRef.current !== g) return;
+      nettoyer();
+      glisseRef.current = null;
+      setGlisse(null);
+      if (!g.actif) return;
+      finGlisse.current = Date.now();
+      if (deposer && g.cible) onDeplacer(g.rdv, g.cible);
+    }
+    function lacher(ev) { if (ev.pointerId === g.pointerId) terminer(true); }
+    function annuler(ev) { if (ev.pointerId === g.pointerId) terminer(false); }
+    function touche(ev) { if (ev.key === "Escape") terminer(false); }
+    window.addEventListener("pointermove", bouger, { passive: false });
+    window.addEventListener("pointerup", lacher);
+    window.addEventListener("pointercancel", annuler);
+    window.addEventListener("keydown", touche);
+  }
+  const rdvGlisse = glisse && Object.values(rdvParJour).flat().find((r) => r.id === glisse.rdvId);
+
   return (
     <div style={{ perspective: relief ? 1800 : "none", perspectiveOrigin: "50% 0%" }}>
       <div style={{
@@ -586,7 +740,7 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, d
           ? "0 2px 0 rgba(255,255,255,0.12) inset, 0 30px 50px -18px rgba(0,0,0,0.55), 0 12px 0 -4px rgba(0,0,0,0.25)"
           : "0 2px 0 rgba(255,255,255,0.12) inset, 0 10px 24px -10px rgba(0,0,0,0.4)",
       }}>
-        <div style={{ display: "flex", borderRadius: 11, overflowX: "auto", background: "var(--surface)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.18)" }}>
+        <div ref={defilementRef} style={{ display: "flex", borderRadius: 11, overflowX: "auto", background: "var(--surface)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.18)" }}>
           {/* Colonne des heures, collée à gauche pendant le défilement */}
           <div style={{ width: 48, flexShrink: 0, position: "sticky", left: 0, zIndex: 5, background: "var(--surface-alt)", borderRight: "1px solid var(--border)", boxShadow: "3px 0 6px -3px rgba(0,0,0,0.18)" }}>
             <div style={{ height: hauteurEntete, borderBottom: "1px solid var(--border)", boxSizing: "border-box" }} />
@@ -638,7 +792,7 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, d
                           </div>
                         ) : <span style={{ fontSize: 9.5, color: "var(--text-muted)" }}>Fermé</span>}
                       </div>
-                      <div style={{ position: "relative", height: hauteurTotale, background: estAujourdhui ? "color-mix(in srgb, var(--marque, var(--accent)) 4%, transparent)" : "transparent" }}>
+                      <div data-col-jour={c.jour} data-col-employe={c.employeId === undefined ? "*" : c.employeId || ""} style={{ position: "relative", height: hauteurTotale, background: estAujourdhui ? "color-mix(in srgb, var(--marque, var(--accent)) 4%, transparent)" : "transparent" }}>
                         {heures.map((h, i) => (
                           <div key={h}>
                             <div style={{ position: "absolute", top: i * HAUTEUR_HEURE, left: 0, right: 0, borderBottom: "1px solid var(--border)" }} />
@@ -690,9 +844,30 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, d
                             key={r.id} rdv={r} top={positionPourDate(r.date)} disposition={disposition[r.id]}
                             couleur={couleursMotifs.get(motifCourt(r.motif)) || "var(--accent)"}
                             selectionne={rdvSelectionneId === r.id} montrerEmploye={montrerEmploye}
-                            onClick={() => onSelectionner(rdvSelectionneId === r.id ? null : r.id)}
+                            deplacable={glisserPermis && rdvDeplacable(r)} enGlisse={glisse?.rdvId === r.id}
+                            onPointerDown={(e) => commencerGlisse(e, r, rdvSelectionneId === r.id)}
+                            onClick={() => { if (Date.now() - finGlisse.current < 400) return; onSelectionner(rdvSelectionneId === r.id ? null : r.id); }}
                           />
                         ))}
+                        {/* Où le rendez-vous tombera si on le lâche ici */}
+                        {rdvGlisse && glisse.cible && glisse.cible.jour === c.jour && glisse.cible.employeId === c.employeId && (() => {
+                          const h = glisse.cible.heure;
+                          const fin = h + (rdvGlisse.dureeMinutes || 60) / 60;
+                          return (
+                            <div aria-hidden="true" style={{
+                              position: "absolute", top: (h - debutGrille) * HAUTEUR_HEURE, height: Math.max(24, (fin - h) * HAUTEUR_HEURE - 3), left: 3, right: 5,
+                              borderRadius: 7, border: "2px dashed var(--marque, var(--accent))", boxSizing: "border-box",
+                              background: "color-mix(in srgb, var(--marque, var(--accent)) 16%, var(--surface))",
+                              boxShadow: "0 10px 22px rgba(0,0,0,0.28)", zIndex: 6, pointerEvents: "none",
+                              display: "flex", flexDirection: "column", gap: 2, padding: "3px 6px", overflow: "hidden",
+                            }}>
+                              <span style={{ alignSelf: "flex-start", fontSize: 10.5, fontWeight: 800, color: "#fff", background: FOND_MARQUE, borderRadius: 5, padding: "1px 6px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                                {libelleHeure(h)} – {libelleHeure(fin)}
+                              </span>
+                              <span style={{ fontSize: 10.5, fontWeight: 800, textTransform: "uppercase", color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rdvGlisse.clientNom}</span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -711,7 +886,7 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, d
 // selon sa hauteur — heure de début et de fin, client, n° de bon et où il
 // en est, service, véhicule et plaque, tâches, téléphone, employé assigné,
 // chrono en marche.
-function BlocRendezVous({ rdv: r, top, disposition, couleur, selectionne, montrerEmploye, onClick }) {
+function BlocRendezVous({ rdv: r, top, disposition, couleur, selectionne, montrerEmploye, deplacable = false, enGlisse = false, onPointerDown, onClick }) {
   const [survol, setSurvol] = useState(false);
   const hauteur = Math.max(24, (r.dureeMinutes / 60) * HAUTEUR_HEURE - 3);
   const { col, nbCols } = disposition;
@@ -736,12 +911,16 @@ function BlocRendezVous({ rdv: r, top, disposition, couleur, selectionne, montre
   ].filter(Boolean).join("\n");
   return (
     <button
-      type="button" title={titre} onClick={onClick}
+      type="button" title={deplacable ? `${titre}\n\n↕ Glisser pour déplacer${selectionne ? "" : " (au toucher : choisir d'abord)"}` : titre} onClick={onClick}
+      onPointerDown={onPointerDown}
       onMouseEnter={() => setSurvol(true)} onMouseLeave={() => setSurvol(false)}
       style={{
         position: "absolute", top, height: hauteur,
         left: `calc(${(col / nbCols) * 100}% + 3px)`, width: `calc(${100 / nbCols}% - 8px)`,
-        padding: 0, overflow: "hidden", cursor: "pointer", textAlign: "left", fontFamily: "inherit",
+        padding: 0, overflow: "hidden", cursor: deplacable ? "grab" : "pointer", textAlign: "left", fontFamily: "inherit",
+        // Au toucher, le bloc choisi se glisse au lieu de faire défiler la page
+        touchAction: deplacable && selectionne ? "none" : "auto",
+        opacity: enGlisse ? 0.35 : 1,
         borderRadius: 7, border: `1px solid ${sombre}`,
         background: `linear-gradient(165deg, color-mix(in srgb, ${couleur} 55%, #fff) 0%, ${couleur} 45%, color-mix(in srgb, ${couleur} 85%, #000) 100%)`,
         transform: leve ? "translate(-2px, -3px)" : "none", transition: "transform .15s ease, box-shadow .15s ease",

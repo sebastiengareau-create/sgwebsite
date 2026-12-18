@@ -19,7 +19,7 @@ const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await im
 const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
-const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour } = await import("../lib/calendrierVisuel.js");
+const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour, rdvDeplacable, heureDepot, dateLocaleDepot, libelleHeure } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
@@ -230,6 +230,23 @@ test("calendrier : plage, état du bon, initiales, colonnes par mécanicien et o
   assert.equal(dinerDuJour(null, diner), null); // jour fermé
   assert.equal(occupationJour([r("2026-11-30T14:00:00Z", 120)], heures, diner), 33); // 9 h–11 h → 1 h sur 3
   assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], heures, diner), 33);
+});
+
+test("calendrier : glisser-déposer — heure arrondie au quart d'heure, bornée à la grille", () => {
+  const grille = { debutGrille: 7, finGrille: 19, hauteurHeure: 72 };
+  assert.equal(heureDepot({ ...grille, y: 144 }), 9); // 2 h sous 7 h
+  assert.equal(heureDepot({ ...grille, y: 144 + 20 }), 9.25); // 20 px ≈ 17 min → 9 h 15
+  assert.equal(heureDepot({ ...grille, y: 144 + 8 }), 9); // 7 min → 9 h
+  assert.equal(heureDepot({ ...grille, y: -50 }), 7); // au-dessus de la grille
+  assert.equal(heureDepot({ ...grille, y: 5000, dureeMinutes: 90 }), 17.5); // doit finir avant 19 h
+  assert.equal(dateLocaleDepot("2026-12-21", 9.75), "2026-12-21T09:45:00");
+  assert.equal(dateLocaleDepot("2026-12-21", 13), "2026-12-21T13:00:00");
+  assert.equal(libelleHeure(9.25), "9 h 15");
+  assert.equal(rdvDeplacable({ statut: "CONFIRME" }), true);
+  assert.equal(rdvDeplacable({ statut: "ANNULE" }), false);
+  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "EN_COURS" } }), true);
+  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "TERMINE", facture: { statut: "ENVOYEE" } } }), false);
+  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "TERMINE", facture: { statut: "ANNULEE" } } }), true);
 });
 
 test("inventaire : un rayon par catégorie, boîtes proportionnelles, rouges pour les pièces basses", () => {

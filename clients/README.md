@@ -1668,6 +1668,13 @@ on décide quand et à qui une modification s'applique.
   jour, ou chaque mécanicien et ses jours de la semaine, « Non assigné » en
   tête s'il y en a — `RendezVous.employeId`, choisi à la création ou dans
   la fiche du rendez-vous) et **Liste**, retenues sur l'appareil ;
+  **glisser-déposer** d'un rendez-vous vers une autre heure, un autre jour
+  ou la colonne d'un autre mécanicien (à la souris ; au téléphone, le
+  rendez-vous touché d'abord) — aperçu de l'heure d'arrivée, arrondie au
+  quart d'heure (`heureDepot`, `dateLocaleDepot`), confirmation si le
+  créneau sort des disponibilités, « Annuler » dans l'avis qui suit, le bon
+  pas encore commencé suivant la date ; pas en Vue 3D ni pour un bon
+  facturé (`rdvDeplacable`, `lib/calendrierVisuel.js`) ;
   vérifié par `npm run test:garage`. Ligne « maintenant » dans la colonne
   d'aujourd'hui ; choix de vue et de jour dans la couleur de la
   déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
