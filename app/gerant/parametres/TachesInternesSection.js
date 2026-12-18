@@ -75,7 +75,7 @@ export default function TachesInternesSection({ tachesInitiales }) {
   }
 
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Tâches internes" />

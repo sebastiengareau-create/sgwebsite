@@ -18,7 +18,7 @@ export default async function AProposSection() {
   ];
 
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <TitrePanneau icone="reglages" teinte={TEINTES.neutre} titre="À propos" sousTitre="Le logiciel et comment nous joindre" />
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "10px 0 18px" }}>

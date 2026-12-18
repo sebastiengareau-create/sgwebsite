@@ -62,7 +62,7 @@ export default function EnvoiGroupeClient({ modele, clients, communes, courrielC
   const desactive = etat.enCours || !!etat.resultat || !courrielConfigure || choisis.size === 0 || aCompleter.length > 0 || !sujet.trim() || !contenu.trim();
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/documents" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux documents</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="📢" titre={`Envoi groupé — ${modele.nom}`} sousTitre="Chaque client reçoit la lettre remplie avec sa fiche. Les changements faits ici valent pour cet envoi seulement." />

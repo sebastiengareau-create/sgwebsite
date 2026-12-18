@@ -76,7 +76,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
   }
 
   return (
-    <div id="textos" className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div id="textos" className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <TitrePanneau icone="bulle" teinte={TEINTES.bleu} titre="Textos automatiques" sousTitre={numeroEnvoi ? `Envoyés par Twilio du ${numeroLisible(numeroEnvoi)}` : "Envoyés par Twilio"} />
         <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 12px" }}>

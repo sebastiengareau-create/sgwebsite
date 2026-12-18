@@ -175,7 +175,7 @@ export default function ParametresClient({
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <BandeauSection icone="🛠️" titre="Paramètres" sousTitre="Valeurs clés utilisées dans tout le logiciel." />
 
       <form onSubmit={sauvegarder}>

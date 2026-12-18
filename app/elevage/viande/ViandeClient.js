@@ -52,7 +52,7 @@ export default function ViandeClient({ coupes, ventes, lotScanne, scanInconnu })
   const dormantes = enStock.filter((c) => c.dort).length;
 
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1100 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       <BandeauFerme icone="🥩" titre="Viande" sousTitre="Paquets en stock par coupe et ventes en boutique ou en ligne. Chaque paquet vendu reste relié à sa bête." />
       <NavElevage actif="/elevage/viande" />
 

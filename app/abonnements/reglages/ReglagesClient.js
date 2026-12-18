@@ -50,7 +50,7 @@ export default function ReglagesClient({ reglages, auto: autoInitial, dernier, n
   const jours = Array.from({ length: 28 }, (_, i) => i + 1);
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <BandeauSection icone="⚙️" titre="Réglages des abonnements" sousTitre="Taxes, paiement, lettre d'entente type et automatisations." />
       <NavAbo actif="/abonnements/reglages" />
 

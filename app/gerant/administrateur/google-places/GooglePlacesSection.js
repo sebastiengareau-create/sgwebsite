@@ -34,7 +34,7 @@ export default function GooglePlacesSection({ configInitiale }) {
   const champ = { padding: "7px 9px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13, minWidth: 0, flex: "1 1 180px" };
 
   return (
-    <div className="conteneur-page-large" style={{ margin: "20px auto 0", padding: "0 16px" }}>
+    <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "20px auto 0", padding: "0 16px" }}>
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 16 }}>
         <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 4 }}>Google Places — suggestions d'adresses</div>
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>

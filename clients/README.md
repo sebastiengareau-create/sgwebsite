@@ -1532,7 +1532,10 @@ on décide quand et à qui une modification s'applique.
   (`BoutonPlein`) et bouton contour dans la couleur de la déclinaison,
   avatars colorés selon le nom avec une pastille rouge s'il reste un solde
   ou une facture à payer (`Avatar` ; couleur du rôle pour les employés),
-  cartes cliquables qui se soulèvent au survol ; choix actifs (onglets,
+  cartes cliquables qui se soulèvent au survol ; **largeur des pages** :
+  `.conteneur-page` (et `-large`) s'élargit jusqu'à 1400 px dès 1200 px
+  d'écran, comme le Calendrier — formulaires et réglages gardent 820 px
+  (`.conteneur-formulaire`, globals.css) ; choix actifs (onglets,
   filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
   « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
 - **NIV scanné au téléphone** (formulaire du véhicule, `ChampsVehicule.js`) :

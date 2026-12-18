@@ -36,7 +36,7 @@ export default function PartsTechSection({ configInitiale }) {
   const champ = { padding: "7px 9px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13, minWidth: 0, flex: "1 1 180px" };
 
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <TitrePanneau icone="panier" teinte={TEINTES.bleu} titre="PartsTech" />
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>

@@ -163,7 +163,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
   ].filter(Boolean);
 
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1180 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       {visuel && (
         <HeroRue
           visuel={visuel} badge="🕒 FEUILLES DE TEMPS" phrase={phraseFeuilles({ debut: periode.debut, fin: periode.fin, totaux: total, nbEmployes: feuilles.length, etat })} puces={puces}

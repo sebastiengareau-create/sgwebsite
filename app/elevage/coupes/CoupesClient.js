@@ -19,7 +19,7 @@ export default function CoupesClient({ coupes, rendementCarcasse, gmqCible, poid
   // Ce que rapporte 1 kg de carcasse une fois découpé et vendu en boutique
   const valeurKg = totauxDecoupe(estimerDecoupe(1000, actives)).valeurBoutique / 1000;
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1100 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       <BandeauFerme icone="📐" titre="Coupes et rendements" sousTitre="Ce que donne une carcasse : la part de chaque coupe, le poids d'un paquet et son prix au kg selon le canal de vente." />
       <NavElevage actif="/elevage/coupes" />
 

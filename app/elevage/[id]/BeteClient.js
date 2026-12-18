@@ -45,7 +45,7 @@ export default function BeteClient({ bete, registre, coupes, rendementCarcasse, 
     (bete.abattage || active) && { code: "abattage", label: bete.abattage ? "Viande" : "Abattage" },
   ].filter(Boolean);
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1100 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       <Link href="/elevage" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour au troupeau</Link>
 
       {/* Carte de la bête */}

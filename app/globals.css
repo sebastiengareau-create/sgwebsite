@@ -155,6 +155,13 @@ a { color: inherit; }
     max-width: 820px;
   }
 }
+/* Grand écran : presque toute la largeur entre le menu et le bord, comme
+   le Calendrier (1400 px au plus) */
+@media (min-width: 1200px) {
+  .conteneur-page {
+    max-width: 1400px;
+  }
+}
 /* Même largeur responsive que .conteneur-page, mais sans imposer de
    padding/margin — pour les sections qui gèrent déjà les leurs */
 .conteneur-page-large {
@@ -167,6 +174,29 @@ a { color: inherit; }
 }
 @media (min-width: 1000px) {
   .conteneur-page-large {
+    max-width: 820px;
+  }
+}
+@media (min-width: 1200px) {
+  .conteneur-page-large {
+    max-width: 1400px;
+  }
+}
+/* Formulaires et réglages : gardent une largeur de lecture (des champs
+   étirés sur 1400 px se lisent mal) */
+.conteneur-page.conteneur-formulaire,
+.conteneur-page-large.conteneur-formulaire {
+  max-width: 480px;
+}
+@media (min-width: 700px) {
+  .conteneur-page.conteneur-formulaire,
+  .conteneur-page-large.conteneur-formulaire {
+    max-width: 640px;
+  }
+}
+@media (min-width: 1000px) {
+  .conteneur-page.conteneur-formulaire,
+  .conteneur-page-large.conteneur-formulaire {
     max-width: 820px;
   }
 }

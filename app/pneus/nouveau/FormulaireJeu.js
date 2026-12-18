@@ -54,7 +54,7 @@ export default function FormulaireJeu({ clients, clientInitial, vehiculeInitial,
   }
 
   return (
-    <form onSubmit={enregistrer} className="conteneur-page" style={{ paddingBottom: 40 }}>
+    <form onSubmit={enregistrer} className="conteneur-page conteneur-formulaire" style={{ paddingBottom: 40 }}>
       <Link href={bonRetour ? `/bons/${bonRetour}` : "/pneus"} style={{ display: "inline-block", color: "var(--text-muted)", fontSize: 12.5, textDecoration: "none", marginBottom: 10 }}>
         ← {bonRetour ? "Retour au bon" : "Entreposage de pneus"}
       </Link>

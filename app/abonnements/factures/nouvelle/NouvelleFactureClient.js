@@ -32,7 +32,7 @@ export default function NouvelleFactureClient({ clients, abonnements, reglages, 
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <BandeauSection icone="🧾" titre="Facture ponctuelle" sousTitre="Frais d'installation, formation, heures de travail… en plus des abonnements." />
       <NavAbo actif="/abonnements/factures" />
       <Section titre="Client">

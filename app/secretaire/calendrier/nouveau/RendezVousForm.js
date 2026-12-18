@@ -128,7 +128,7 @@ export default function RendezVousForm({ clientsExistants, employes = [] }) {
   }
 
   return (
-    <form onSubmit={creer} className="conteneur-page">
+    <form onSubmit={creer} className="conteneur-page conteneur-formulaire">
       <button
         type="button"
         onClick={() => (window.history.length > 1 ? router.back() : router.push("/secretaire/calendrier"))}

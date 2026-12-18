@@ -232,7 +232,7 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
   }
 
   return (
-    <form onSubmit={creer} className="conteneur-page">
+    <form onSubmit={creer} className="conteneur-page conteneur-formulaire">
       <button
         type="button"
         onClick={() => (window.history.length > 1 ? router.back() : router.push("/secretaire"))}

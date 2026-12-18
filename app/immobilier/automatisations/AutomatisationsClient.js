@@ -26,7 +26,7 @@ export default function AutomatisationsClient({ regles, journal, attente, reglag
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <RetourArriere href="/immobilier" />
       <BandeauImmo icone="⚙️" titre="Automatisations" sousTitre="Ce que l'appli fait toute seule pour ton parc : tes automatisations « Quand … alors … », et la vérification du jour." />
       <NavImmo actif="/immobilier/automatisations" />

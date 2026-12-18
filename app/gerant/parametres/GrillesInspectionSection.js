@@ -5,7 +5,7 @@ import { TitrePanneau, stylePanneau, TEINTES } from "../../components/StyleSecti
 // des grilles et lien vers leur éditeur
 export default function GrillesInspectionSection({ grilles, personnalisees }) {
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <TitrePanneau
           icone="liste" teinte={TEINTES.bleu} titre="Grilles d'inspection"

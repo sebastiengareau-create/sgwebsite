@@ -64,7 +64,7 @@ export default function OuvertureClient({ comptes }) {
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection

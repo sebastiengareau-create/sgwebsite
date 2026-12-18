@@ -78,7 +78,7 @@ function CarteReinitialisation({ titre, description, phrase, inclureConfiguratio
 
 export default function ReinitialisationClient() {
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Administrateur</Link>
       <h1 style={{ fontSize: 20, marginTop: 8, marginBottom: 4 }}>🧨 Réinitialisation</h1>
       <p style={{ color: "var(--text-muted)", fontSize: 13, marginBottom: 20 }}>

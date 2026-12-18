@@ -37,7 +37,7 @@ export default function RedigerClient({ modele, personnes, choisi, valeurs, entr
         }
       `}</style>
 
-      <div className="cacher-impression conteneur-page" style={{ paddingBottom: 0 }}>
+      <div className="cacher-impression conteneur-page conteneur-formulaire" style={{ paddingBottom: 0 }}>
         <Link href="/gerant/documents" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux documents</Link>
         <div style={{ marginTop: 8 }}>
           <BandeauSection icone="✍️" titre={modele.nom} sousTitre={`Lettre pour un ${libelle} — remplie avec sa fiche, à imprimer ou à envoyer par courriel.`} />

@@ -22,7 +22,7 @@ export default function Chargement() {
           <div className="squelette" style={{ width: 70, height: 10 }} />
         </div>
       </div>
-      <div style={{ padding: 16, maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ padding: 16, maxWidth: 1400, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
         {BLOCS.map((hauteur, i) => (
           <div key={i} className="squelette" style={{ height: hauteur, borderRadius: 10 }} />
         ))}

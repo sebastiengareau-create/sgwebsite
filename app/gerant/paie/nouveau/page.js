@@ -23,7 +23,7 @@ export default async function NouveauLotPaie() {
       <EnTete nom={session.nom} role={session.role} />
       {/* Module Pointage de quart : les heures de la paie viennent des feuilles de temps */}
       {(await quartsActif()) && (
-        <div className="conteneur-page" style={{ paddingBottom: 0 }}>
+        <div className="conteneur-page conteneur-formulaire" style={{ paddingBottom: 0 }}>
           <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 14px", fontSize: 13, background: "var(--surface)" }}>
             🕒 Les heures des employés qui pointent viennent de leurs quarts (présence réelle, dîner et arrondi compris).{" "}
             <Link href="/gerant/feuilles-temps" style={{ fontWeight: 700, color: "var(--accent-ombre)" }}>Approuve et verrouille la feuille de temps</Link> de la période avant de calculer la paie : un départ non pointé compte pour zéro tant qu'il n'est pas corrigé.

@@ -35,7 +35,7 @@ export default function AutomatisationsClient({ reglages, dernier, courriel, not
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Retour href="/copropriete">Tableau de bord</Retour>
       <BandeauCopro icone="⚙️" titre="Automatisations" sousTitre="Ce que l'appli fait toute seule pour le syndicat, une fois par jour : cotisations, avis de retard et avis aux gestionnaires." />
       <NavCopro actif="/copropriete/automatisations" />

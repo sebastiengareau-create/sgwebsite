@@ -48,7 +48,7 @@ export default function InfosEntrepriseClient({ infosInit, modeleConditions }) {
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Administrateur</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="🏢" titre="Informations de l'entreprise" sousTitre="Elles apparaissent partout — factures, courriels, documents imprimés. À changer ici pour un nouveau garage, sans toucher au code." />

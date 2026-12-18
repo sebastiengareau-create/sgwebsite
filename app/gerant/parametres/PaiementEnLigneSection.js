@@ -28,7 +28,7 @@ export default function PaiementEnLigneSection({ modeTest, adresseAvis, pourcent
   }
 
   return (
-    <div id="paiement-en-ligne" className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px" }}>
+    <div id="paiement-en-ligne" className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
       <div style={stylePanneau}>
         <TitrePanneau
           icone="banque" teinte={TEINTES.vert} titre="Paiement en ligne"

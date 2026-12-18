@@ -86,7 +86,7 @@ export default function MonCompteClient({ moi, cles, maSignature }) {
   const ailleurs = cles.filter((c) => domaine && c.rpId !== domaine).length;
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <BandeauSection icone="👤" titre="Mon compte" sousTitre={`${moi.nom}${moi.courriel ? ` · ${moi.courriel}` : ""} · ${moi.role}`} />
 
       <div style={stylePanneau}>

@@ -13,7 +13,7 @@ export default async function GooglePlaces() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <div className="conteneur-page-large" style={{ margin: "20px auto 0", padding: "0 16px" }}>
+      <div className="conteneur-page-large conteneur-formulaire" style={{ margin: "20px auto 0", padding: "0 16px" }}>
         <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Administrateur</Link>
         <h1 style={{ fontSize: 20, marginTop: 8, marginBottom: 0 }}>📍 Google — adresses</h1>
       </div>

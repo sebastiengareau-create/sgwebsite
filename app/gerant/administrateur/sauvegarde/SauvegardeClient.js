@@ -130,7 +130,7 @@ export default function SauvegardeClient({ peutRestaurer, courrielAutoInit, dern
   }
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Paramètres</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="💾" titre="Sauvegarde des données" sousTitre="Toutes les données de l'installation dans un seul fichier — garde-le où tu veux (ordinateur, Google Drive, Dropbox…)." />

@@ -62,7 +62,7 @@ export default async function ProcedureFermeture() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <div className="conteneur-page">
+      <div className="conteneur-page conteneur-formulaire">
         <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
         <div style={{ marginTop: 8 }}>
           <BandeauSection icone="📋" titre="Procédure de fermeture" sousTitre="L'ordre recommandé pour fermer un mois comptable proprement." />

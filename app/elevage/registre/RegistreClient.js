@@ -68,7 +68,7 @@ export default function RegistreClient({ betes, evenements, lieux }) {
   }
 
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1100 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       <BandeauFerme icone="📒" titre="Registre" sousTitre="Identification des bêtes et journal de leurs déplacements, à déclarer à Agri-Traçabilité Québec." />
       <NavElevage actif="/elevage/registre" />
 

@@ -64,7 +64,7 @@ export default function NouvelAbonnementClient({ clients, reglages, aujourdhui, 
 
   const jours = Array.from({ length: 28 }, (_, i) => i + 1);
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <BandeauSection icone="🔁" titre="Nouvel abonnement" sousTitre="Le client, son forfait ligne par ligne et quand le facturer." />
       <NavAbo actif="/abonnements" />
 

@@ -66,7 +66,7 @@ export default function NouveauLotClient({ employes }) {
   ];
 
   return (
-    <div className="conteneur-page">
+    <div className="conteneur-page conteneur-formulaire">
       <Link href="/gerant/paie" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la paie</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection icone="🧾" titre="Nouveau lot de paie" sousTitre="Choisis le type, la période et les employés, puis calcule le lot — tu pourras le vérifier avant de le finaliser." />

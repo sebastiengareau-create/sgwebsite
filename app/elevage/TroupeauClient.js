@@ -55,7 +55,7 @@ export default function TroupeauClient({ betes, rendementCarcasse, gmqCible, poi
   const sansPesee = actives.filter((b) => !dernierePesee(b.pesees)).length;
 
   return (
-    <div className="conteneur-page" style={{ maxWidth: 1100 }}>
+    <div className="conteneur-page" style={{ maxWidth: 1400 }}>
       {visuel && <HeroFerme visuel={visuel} betes={betes} actives={actives} poidsVif={poidsVif} poidsAbattage={poidsAbattage} viande={viande} />}
       <NavElevage actif="/elevage" />
 
