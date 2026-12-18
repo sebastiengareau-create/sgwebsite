@@ -24,7 +24,7 @@ export default function ParametresClient({
   sections = { atelier: true, calendrier: true, horodateur: true },
   tauxHoraireInit, coutHoraireInit, horaireInit,
   employesFacturablesInit, depensesMoisPrecedent, joursMoisPrecedent, libelleMoisPrecedent,
-  heuresOuvertureInit, intervalleReservationInit, capaciteReservationInit,
+  heuresOuvertureInit, intervalleReservationInit, capaciteReservationInit, dinerInit = null,
   tpsNumeroInit, tpsTauxInit, tvqNumeroInit, tvqTauxInit,
   personneResponsableInit = "", numeroEmployeurArcInit = "", numeroEmployeurRqInit = "",
   quickbooksConnecte, urlFluxCalendrier, rolesAcces = false,
@@ -74,6 +74,8 @@ export default function ParametresClient({
     ouverture: heuresOuvertureInit[j.cle]?.ouverture || "08:00",
     fermeture: heuresOuvertureInit[j.cle]?.fermeture || "17:00",
   }])));
+  // Dîner : bande « Dîner » du calendrier, jamais offert en rendez-vous
+  const [diner, setDiner] = useState({ actif: !!dinerInit, debut: dinerInit?.debut || "12:00", fin: dinerInit?.fin || "13:00" });
   const [intervalleReservation, setIntervalleReservation] = useState(intervalleReservationInit);
   const [capaciteReservation, setCapaciteReservation] = useState(capaciteReservationInit);
   const [tpsNumero, setTpsNumero] = useState(tpsNumeroInit);
@@ -113,6 +115,10 @@ export default function ParametresClient({
       setErreur(`${jourInvalide.label} : l'heure de fermeture doit être après l'ouverture.`);
       return;
     }
+    if (diner.actif && !(diner.debut < diner.fin)) {
+      setErreur("Dîner : la fin doit être après le début.");
+      return;
+    }
     const cap = Number(capaciteReservation);
     if (!Number.isInteger(cap) || cap < 1 || cap > 9) {
       setErreur("Le nombre de rendez-vous simultanés doit être entre 1 et 9.");
@@ -139,6 +145,7 @@ export default function ParametresClient({
             [`ouverture_${j.cle}`, ouverture[j.cle].ouvert ? ouverture[j.cle].ouverture : ""],
             [`fermeture_${j.cle}`, ouverture[j.cle].ouvert ? ouverture[j.cle].fermeture : ""],
           ])),
+          ...(sections.calendrier ? { diner_debut: diner.actif ? diner.debut : "", diner_fin: diner.actif ? diner.fin : "" } : {}),
           reservation_intervalle_minutes: intervalleReservation,
           reservation_capacite: capaciteReservation,
           tps_numero: tpsNumero,
@@ -264,6 +271,24 @@ export default function ParametresClient({
           </div>
 
           {sections.calendrier && (<>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+            <label style={{ fontSize: 13, width: 90, display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={diner.actif} onChange={(e) => setDiner((d) => ({ ...d, actif: e.target.checked }))} />
+              Dîner
+            </label>
+            {diner.actif ? (
+              <>
+                <input type="time" value={diner.debut} onChange={(e) => setDiner((d) => ({ ...d, debut: e.target.value }))} style={{ ...champInput, width: 100 }} />
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>à</span>
+                <input type="time" value={diner.fin} onChange={(e) => setDiner((d) => ({ ...d, fin: e.target.value }))} style={{ ...champInput, width: 100 }} />
+              </>
+            ) : (
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Pas de dîner fixe</span>
+            )}
+          </div>
+          <p style={{ ...sousTexte, marginTop: 6 }}>
+            Bande « Dîner » dans le calendrier, chaque jour ouvert ; ces heures ne sont pas offertes en rendez-vous (on peut quand même en placer un au calendrier en confirmant).
+          </p>
           <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Cases de rendez-vous aux</label>

@@ -1656,7 +1656,13 @@ on décide quand et à qui une modification s'applique.
   véhicule et plaque, qui est au travail, tâches du bon, téléphone (tout en
   info-bulle) ; en-tête de colonne avec le nombre de rendez-vous et la
   **jauge d'occupation** des heures d'ouverture (`occupationJour` : ambre
-  dès 70 %, rouge dès 90 %) ; jours fermés sans rendez-vous retirés ;
+  dès 70 %, rouge dès 90 %, dîner retiré) ; **bande « Dîner »** hachurée
+  chaque jour ouvert (Paramètres → Heures d'ouverture, case « Dîner »,
+  réglages `diner_debut` et `diner_fin`, `dinerDuJour`) — ces heures ne sont
+  plus offertes en rendez-vous, au calendrier ni sur le site de réservation
+  (`raisonIndisponible`, `lib/disponibilites.js` ; « forcer » au calendrier
+  reste possible), sans dîner réglé rien ne change ; jours fermés sans
+  rendez-vous retirés ;
   « 🧊 Vue 3D » incline la grille en perspective. Vues **Semaine**, **Par
   mécanicien** (`colonnesEmployes` : une colonne par mécanicien pour un
   jour, ou chaque mécanicien et ses jours de la semaine, « Non assigné » en

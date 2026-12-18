@@ -162,6 +162,7 @@ export default async function Parametres() {
         heuresOuvertureInit={reglagesDisponibilites.heures}
         intervalleReservationInit={String(reglagesDisponibilites.intervalleMinutes)}
         capaciteReservationInit={String(reglagesDisponibilites.capacite)}
+        dinerInit={reglagesDisponibilites.diner}
         tpsNumeroInit={dict.tps_numero || ""}
         tpsTauxInit={dict.tps_taux || "5"}
         tvqNumeroInit={dict.tvq_numero || ""}

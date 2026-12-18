@@ -19,7 +19,7 @@ const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await im
 const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
-const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour } = await import("../lib/calendrierVisuel.js");
+const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
@@ -222,6 +222,14 @@ test("calendrier : plage, état du bon, initiales, colonnes par mécanicien et o
   assert.equal(occupationJour([r("2026-11-30T16:00:00Z", 120)], heures), 25); // 11 h–13 h, borné à midi
   assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 240, "ANNULE")], heures), 0);
   assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], null), 0);
+  // Dîner de 10 h à 11 h : 3 h disponibles, la partie du dîner ne compte pas
+  const diner = { debut: "10:00", fin: "11:00" };
+  assert.deepEqual(dinerDuJour(heures, diner), { debut: 10, fin: 11 });
+  assert.deepEqual(dinerDuJour(heures, { debut: "11:30", fin: "13:00" }), { debut: 11.5, fin: 12 }); // borné à la fermeture
+  assert.equal(dinerDuJour(heures, { debut: "13:00", fin: "14:00" }), null); // après la fermeture
+  assert.equal(dinerDuJour(null, diner), null); // jour fermé
+  assert.equal(occupationJour([r("2026-11-30T14:00:00Z", 120)], heures, diner), 33); // 9 h–11 h → 1 h sur 3
+  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], heures, diner), 33);
 });
 
 test("inventaire : un rayon par catégorie, boîtes proportionnelles, rouges pour les pièces basses", () => {

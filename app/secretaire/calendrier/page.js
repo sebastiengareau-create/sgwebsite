@@ -95,6 +95,7 @@ export default async function Calendrier(props) {
         indisponibles={indisponibles}
         heuresParJour={heuresParJour}
         capacite={reglages.capacite}
+        diner={reglages.diner}
         dateSelectionnee={dateStr}
         nomEntreprise={(await obtenirInfosEntreprise()).nomEntreprise}
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}

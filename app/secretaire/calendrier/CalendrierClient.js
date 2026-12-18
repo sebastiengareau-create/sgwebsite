@@ -8,7 +8,7 @@ import Link from "next/link";
 import HeroRue from "../../components/HeroRue";
 import TuileVehicule from "../../components/TuileVehicule";
 import StationnementDuJour from "./StationnementDuJour";
-import { placesDuJour, phraseJour, plageRdv, heureRdv, motifCourt, etatBonRdv, ETATS_BON_RDV, initiales, libelleRoleCourt, colonnesEmployes, occupationJour } from "@/lib/calendrierVisuel";
+import { placesDuJour, phraseJour, plageRdv, heureRdv, motifCourt, etatBonRdv, ETATS_BON_RDV, initiales, libelleRoleCourt, colonnesEmployes, occupationJour, dinerDuJour } from "@/lib/calendrierVisuel";
 import { couleurRole } from "@/lib/equipeVisuel";
 import { CLIENT } from "@/lib/client";
 import FichiersRendezVous from "../../components/FichiersRendezVous";
@@ -134,7 +134,7 @@ function construireCouleursMotifs(rendezVous) {
 const COULEURS_ETAT = { ARRIVE: "var(--success)", ATTENDU: "#d08a12", A_VENIR: "#3b74c9", ANNULE: "var(--danger)" };
 const etatRdv = (r, maintenant) => (r.statut === "ANNULE" ? "ANNULE" : r.bonId ? "ARRIVE" : new Date(r.date) <= maintenant ? "ATTENDU" : "A_VENIR");
 
-export default function CalendrierClient({ jours, rendezVous, employes = [], indisponibles, heuresParJour, capacite, dateSelectionnee, nomEntreprise = "", visuel = null }) {
+export default function CalendrierClient({ jours, rendezVous, employes = [], indisponibles, heuresParJour, capacite, diner = null, dateSelectionnee, nomEntreprise = "", visuel = null }) {
   const router = useRouter();
   const [jourActif, setJourActif] = useState(jours.includes(dateSelectionnee) ? dateSelectionnee : jours[0]);
   const [vue, setVue] = useState("grille"); // "grille" | "equipe" | "liste"
@@ -336,6 +336,7 @@ export default function CalendrierClient({ jours, rendezVous, employes = [], ind
               rdvParJour={rdvParJour}
               indisponibles={indisponibles}
               heuresParJour={heuresParJour}
+              diner={diner}
               couleursMotifs={couleursMotifs}
               rdvSelectionneId={rdvSelectionneId}
               onSelectionner={(id) => { setRdvSelectionneId(id); if (id) requestAnimationFrame(() => document.getElementById("detail-rdv")?.scrollIntoView({ behavior: "smooth", block: "nearest" })); }}
@@ -365,7 +366,7 @@ export default function CalendrierClient({ jours, rendezVous, employes = [], ind
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <p style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
                 <Icone nom="horloge" taille={15} />
-                {heuresParJour[jourActif] ? `Ouvert de ${heuresParJour[jourActif].ouverture} à ${heuresParJour[jourActif].fermeture}` : "Fermé ce jour-là"}
+                {heuresParJour[jourActif] ? `Ouvert de ${heuresParJour[jourActif].ouverture} à ${heuresParJour[jourActif].fermeture}${dinerDuJour(heuresParJour[jourActif], diner) ? ` · dîner de ${diner.debut} à ${diner.fin}` : ""}` : "Fermé ce jour-là"}
               </p>
               {indisponibles.filter((p) => portionDuJour(p, jourActif)).map((p) => (
                 <div key={p.id} style={{ ...styleIndispo, borderRadius: 12, padding: "10px 12px", fontSize: 13 }}>
@@ -556,7 +557,7 @@ function FormulaireIndisponibilite({ dateParDefaut, onCree }) {
 // mécanicien (vue Par mécanicien, un jour) ou par mécanicien et par jour
 // (Par mécanicien, semaine). groupes : [{ cle, entete, colonnes: [{ cle,
 // jour, employeId (undefined : tous), entete }] }]
-function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, couleursMotifs, rdvSelectionneId, onSelectionner, maintenant, relief, montrerEmploye, largeurMin = 110 }) {
+function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, diner = null, couleursMotifs, rdvSelectionneId, onSelectionner, maintenant, relief, montrerEmploye, largeurMin = 110 }) {
   // La grille couvre au moins 7h–19h, élargie si l'atelier ouvre plus tôt ou ferme plus tard.
   const plages = Object.values(heuresParJour).filter(Boolean);
   const debutGrille = Math.min(DEBUT_GRILLE, ...plages.map((h) => Math.floor(heureDecimale(h.ouverture))));
@@ -611,7 +612,9 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, c
                   const rdvs = c.employeId === undefined ? rdvsJour : rdvsJour.filter((r) => (r.employeId || null) === c.employeId);
                   const disposition = disposerColonnes(rdvs);
                   const estAujourdhui = c.jour === aujourdhui;
-                  const occupation = occupationJour(rdvs, heuresParJour[c.jour]);
+                  const occupation = occupationJour(rdvs, heuresParJour[c.jour], diner);
+                  const pauseDiner = dinerDuJour(heuresParJour[c.jour], diner);
+                  const bandeDiner = pauseDiner && bande(pauseDiner.debut, pauseDiner.fin);
                   const couleurOcc = occupation >= 90 ? "#e5484d" : occupation >= 70 ? "#d08a12" : "var(--success)";
                   return (
                     <div key={c.cle} style={{ flex: "1 1 0", minWidth: largeurMin, borderRight: "1px solid var(--border)", position: "relative" }}>
@@ -649,6 +652,18 @@ function GrilleCalendrier({ groupes, rdvParJour, indisponibles, heuresParJour, c
                         ).filter(Boolean).map((b, i) => (
                           <div key={`ferme-${i}`} style={{ position: "absolute", left: 0, right: 0, ...b, background: "rgba(128,128,128,0.2)", pointerEvents: "none" }} />
                         ))}
+                        {/* Dîner : bande hachurée des jours ouverts, sous les rendez-vous */}
+                        {bandeDiner && (
+                          <div aria-hidden="true" style={{
+                            position: "absolute", left: 0, right: 0, ...bandeDiner, pointerEvents: "none",
+                            background: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-muted) 22%, transparent) 0 5px, color-mix(in srgb, var(--text-muted) 10%, transparent) 5px 10px)",
+                            borderTop: "1px solid color-mix(in srgb, var(--text-muted) 35%, transparent)", borderBottom: "1px solid color-mix(in srgb, var(--text-muted) 35%, transparent)",
+                            boxShadow: "inset 0 2px 4px rgba(0,0,0,0.08)",
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                          }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--text-muted)", background: "var(--surface)", padding: "1px 8px", borderRadius: 999, boxShadow: "0 1px 2px rgba(0,0,0,0.12)" }}>🍽 Dîner</span>
+                          </div>
+                        )}
                         {/* Périodes indisponibles */}
                         {indisponibles.map((p) => {
                           const portion = portionDuJour(p, c.jour);
