@@ -2315,6 +2315,7 @@ model BudgetCopro {
   chargesCourantes   Float          @default(0) // dépenses d'opération
   fondsPrevoyance    Float          @default(0) // contribution au fonds de prévoyance
   fondsAutoAssurance Float          @default(0) // contribution au fonds d'autoassurance
+  postes             Json? // prévisions par poste des charges courantes { REPARATIONS: 12000, ASSURANCES: 18000, … } (POSTES_BUDGET_COPRO, lib/coproprieteCalculs.js) ; remplies, chargesCourantes en est la somme
   adopteLe           DateTime?
   notes              String?
   creeLe             DateTime       @default(now())

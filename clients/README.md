@@ -358,7 +358,19 @@ on décide quand et à qui une modification s'applique.
   charges courantes contre le budget (ambre dès 90 %, rouge au-delà de
   100 %), dépenses du fonds de prévoyance et du fonds d'autoassurance
   contre leur contribution —, par
-  poste (un clic filtre la liste), liste et CSV ; reliée à la comptabilité,
+  poste en **prévu et réel** (un clic filtre la liste), liste et CSV ;
+  **budget par poste** (Charges → Budget, « Budget par poste — prévu et
+  réel » : `BudgetCopro.postes`, `POSTES_BUDGET_COPRO`, `previsionReel`,
+  `app/copropriete/finances/PrevisionReel.js`, vérifié par
+  `npm run test:copropriete`) — prévision annuelle de chaque poste des
+  charges courantes (assurances, électricité, ménage, déneigement,
+  gestion…), qui deviennent la somme des postes ; « partir du réel de
+  l'exercice précédent » ; par poste : prévu, prévu à ce jour (au prorata
+  des jours de l'exercice), réel, écart et jauge (ambre au-delà du rythme,
+  rouge au-delà du prévu ou hors budget), part non répartie, sous-total des
+  charges courantes, et les deux fonds — contribution contre ce qu'ils ont
+  payé ; un nouveau budget reprend les postes du précédent ; budgets par
+  poste dans la copropriété de démonstration ; reliée à la comptabilité,
   chaque dépense va aux comptes à payer (`Depense.origine`
   `COPRO_DEPENSE`, « déjà payée » à la saisie au besoin, modifiée
   seulement dans la Copropriété) ; dépenses de l'exercice dans la

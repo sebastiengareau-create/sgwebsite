@@ -8,7 +8,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BoutonPlein } from "../../components/StyleSection";
-import { argent, libelle, dateLisible, dateCourte, POSTES_COPRO, posteTravail, bilanExercice, usageBudget, seulGroupe, soldeFonds, FONDS_COPRO } from "@/lib/coproprieteCalculs";
+import { argent, libelle, dateLisible, dateCourte, POSTES_COPRO, posteTravail, bilanExercice, previsionReel, usageBudget, seulGroupe, soldeFonds, FONDS_COPRO } from "@/lib/coproprieteCalculs";
+import { TableauPrevision } from "./PrevisionReel";
 import { Section, Formulaire, BoutonTexte, BoutonSupprimer, Vide, valeursDe, aujourdhui, champStyle, Statistique } from "../ui";
 
 const STATUT_FACTURE = { IMPAYEE: { texte: "À payer", couleur: "var(--danger)" }, PAYEE: { texte: "Payée", couleur: "var(--success)" } };
@@ -97,7 +98,7 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
     URL.revokeObjectURL(url);
   }
 
-  const max = b.parPoste[0]?.montant || 0;
+  const pr = previsionReel(b, aujourdhui());
   return (
     <>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
@@ -133,24 +134,11 @@ export default function DepensesCopro({ budgets, unites, batiments, depenses, tr
         {b.communes > 0 && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>Dépenses communes à toute la copropriété (sans bâtiment) : {argent(b.communes)} — dans « Toute la copropriété ».</p>}
       </Section>
 
-      <Section titre="Par poste" droite={poste && <BoutonTexte onClick={() => setPoste("")}>Tous les postes</BoutonTexte>}>
-        {b.parPoste.length > 1 && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 8px" }}>Un clic sur un poste ne montre que ses dépenses dans la liste.</p>}
-        {b.parPoste.length === 0 ? <Vide>Aucune dépense pour cet exercice.</Vide> : b.parPoste.map((p) => (
-          <div
-            key={p.code} role="button" tabIndex={0} aria-pressed={poste === p.code}
-            onClick={() => { setPoste((x) => (x === p.code ? "" : p.code)); setTout(false); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPoste((x) => (x === p.code ? "" : p.code)); } }}
-            style={{ marginBottom: 8, cursor: "pointer", opacity: poste && poste !== p.code ? 0.45 : 1, fontWeight: poste === p.code ? 700 : undefined }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
-              <span style={{ minWidth: 0 }}>{p.label}</span>
-              <span style={{ fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0 }}>{argent(p.montant)} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>· {Math.round((p.montant / b.total) * 100)} %</span></span>
-            </div>
-            <div style={{ height: 6, borderRadius: 3, background: "var(--surface-alt)", marginTop: 4 }}>
-              <div style={{ height: 6, borderRadius: 3, width: `${(p.montant / max) * 100}%`, background: p.code === "PREVOYANCE" ? "#5B8FD1" : p.code === "AUTOASSURANCE" ? "#7A55B8" : "var(--accent)" }} />
-            </div>
-          </div>
-        ))}
+      <Section titre="Par poste — prévu et réel" droite={poste && <BoutonTexte onClick={() => setPoste("")}>Tous les postes</BoutonTexte>}>
+        {pr.lignes.length === 0 && pr.fonds.length === 0 && !b.budget.existe ? <Vide>Aucune dépense ni budget pour cet exercice.</Vide> : (
+          <TableauPrevision pr={pr} poste={poste} onChoisir={(code) => { setPoste((x) => (x === code ? "" : code)); setTout(false); }} />
+        )}
+        {b.budget.existe && !pr.avecPostes && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Pour une prévision par poste, répartis les charges courantes dans l'onglet Budget (« Répartir par poste »).</p>}
       </Section>
 
       <Section titre={`${poste ? libelle(POSTES_COPRO, poste) : "Dépenses"} — ${argent(totalListe)}`} droite={lignes.length > 0 && <BoutonTexte onClick={exporter}>⬇️ Exporter (CSV)</BoutonTexte>}>

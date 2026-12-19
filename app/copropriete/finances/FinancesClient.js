@@ -6,9 +6,10 @@ import BandeauCopro from "@/app/copropriete/BandeauCopro";
 import ComptesARecevoir from "./ComptesARecevoir";
 import DepensesCopro from "./DepensesCopro";
 import FondsCopro from "./FondsCopro";
+import { TableauPrevision, EditeurPostes } from "./PrevisionReel";
 import { BoutonPlein } from "../../components/StyleSection";
 import {
-  argent, pourcent, libelle, dateLisible, repartitionBudget, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
+  argent, pourcent, libelle, dateLisible, repartitionBudget, bilanExercice, previsionReel, aDesPostes, totalPostes, totalBudget, prevoyanceSuffisante, budgetPourPeriode, budgetsDuGroupe, budgetDuGroupe, groupesRepartition, seulGroupe, periodeLisible, nomsProprietaires, TYPES_CHARGE,
 } from "@/lib/coproprieteCalculs";
 import {
   NavCopro, Section, Formulaire, Onglets, ChoixPuces, BoutonTexte, BoutonSupprimer, Vide, Tableau, cellule, celluleDroite, valeursDe, aujourdhui, useApi, Erreur, champStyle,
@@ -45,7 +46,7 @@ export default function FinancesClient({ budgets, unites, comptes, cotisations, 
         </p>
       )}
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
-      {onglet === "BUDGET" && <Budgets budgets={budgets} unites={unites} batiments={batiments} />}
+      {onglet === "BUDGET" && <Budgets budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} />}
       {onglet === "COTISATIONS" && <Cotisations budgets={budgets} unites={unites} batiments={batiments} cotisations={cotisations} />}
       {onglet === "FONDS" && <FondsCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} mouvements={mouvementsFonds} cotisations={cotisationsMois} />}
       {onglet === "DEPENSES" && <DepensesCopro budgets={budgets} unites={unites} batiments={batiments} depenses={depenses} travaux={travaux} fournisseurs={fournisseurs} statuts={statuts} statutsTravaux={statutsTravaux} mouvementsFonds={mouvementsFonds} cotisationsMois={cotisationsMois} />}
@@ -57,7 +58,7 @@ export default function FinancesClient({ budgets, unites, comptes, cotisations, 
 // Un budget par bâtiment : les quotes-parts font 100 % dans chaque bâtiment
 // (lib/coproprieteCalculs.js, groupesRepartition) ; un immeuble seul garde
 // un seul budget, celui de la copropriété
-function Budgets({ budgets, unites, batiments }) {
+function Budgets({ budgets, unites, batiments, depenses, travaux }) {
   const groupes = groupesRepartition(unites, batiments);
   const seul = seulGroupe(unites);
   const [groupeId, setGroupeId] = useState(groupes[0]?.batimentId ?? null);
@@ -75,18 +76,24 @@ function Budgets({ budgets, unites, batiments }) {
         key={groupe.batimentId || "copro"}
         budgets={budgetsDuGroupe(budgets, groupe.batimentId, seul)} unites={groupe.unites}
         batimentId={seul ? null : groupe.batimentId} nom={groupes.length > 1 ? groupe.nom : null}
+        depenses={depenses} travaux={travaux} seul={seul}
       />
     </>
   );
 }
 
-function BudgetsDuGroupe({ budgets, unites, batimentId, nom }) {
+function BudgetsDuGroupe({ budgets, unites, batimentId, nom, depenses = [], travaux = [], seul = true }) {
   const enVigueur = budgetPourPeriode(budgets, aujourdhui().slice(0, 7));
   const [choisi, setChoisi] = useState(enVigueur?.id || budgets[0]?.id || null);
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(false);
   const budget = budgets.find((b) => b.id === choisi);
   const anneeSuivante = (Math.max(0, ...budgets.map((b) => b.annee)) || Number(aujourdhui().slice(0, 4)) - 1) + 1;
+  // Une fois les postes remplis, les charges courantes en sont la somme : pas de case à part
+  const parPostes = aDesPostes(budget);
+  const champsEdition = parPostes ? champsBudget.filter((c) => c.nom !== "chargesCourantes") : champsBudget;
+  const precedent = budgets[0];
+  const nouveauParPostes = aDesPostes(precedent);
   return (
     <>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
@@ -99,23 +106,25 @@ function BudgetsDuGroupe({ budgets, unites, batimentId, nom }) {
       </div>
       {formulaire && (
         <Formulaire
-          champs={champsBudget}
-          initial={budgets[0] ? { ...valeursDe(budgets[0], champsBudget), annee: String(anneeSuivante), adopteLe: "", notes: "" } : { annee: String(anneeSuivante) }}
-          extra={{ batimentId }}
+          champs={nouveauParPostes ? champsBudget.filter((c) => c.nom !== "chargesCourantes") : champsBudget}
+          initial={precedent ? { ...valeursDe(precedent, champsBudget), annee: String(anneeSuivante), adopteLe: "", notes: "" } : { annee: String(anneeSuivante) }}
+          extra={{ batimentId, ...(nouveauParPostes ? { postes: precedent.postes } : {}) }}
           url="/api/copropriete/budgets" bouton={nom ? `Ajouter le budget de ${nom}` : "Ajouter le budget"} onFini={(d) => { setFormulaire(false); setChoisi(d.id); }}
-        />
+        >
+          {nouveauParPostes && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>Les postes de l'exercice {precedent.annee} sont repris ({argent(totalPostes(precedent.postes))} de charges courantes) : ajuste-les ensuite dans « Budget par poste ».</p>}
+        </Formulaire>
       )}
       {!budget ? <Vide>Aucun budget{nom ? ` pour ${nom}` : ""}. Ajoute celui de l'exercice adopté en assemblée : il sera réparti entre les unités{nom ? " du bâtiment" : ""} selon leur quote-part.</Vide> : (
         <>
           <Section titre={`Budget ${budget.annee}${budget.moisDebut !== 1 ? `-${budget.annee + 1}` : ""}${nom ? ` — ${nom}` : ""}`} droite={<BoutonTexte onClick={() => setEdition((v) => !v)}>{edition ? "Annuler" : "Modifier"}</BoutonTexte>}>
             {edition ? (
               <>
-                <Formulaire key={budget.id} cadre={false} champs={champsBudget} initial={valeursDe(budget, champsBudget)} url={`/api/copropriete/budgets/${budget.id}`} methode="PATCH" onFini={() => setEdition(false)} />
+                <Formulaire key={budget.id} cadre={false} champs={champsEdition} initial={valeursDe(budget, champsEdition)} url={`/api/copropriete/budgets/${budget.id}`} methode="PATCH" onFini={() => setEdition(false)} />
                 <div style={{ marginTop: 10 }}><BoutonSupprimer url={`/api/copropriete/budgets/${budget.id}`} confirmation={`Supprimer le budget ${budget.annee} ? Les cotisations déjà générées restent.`} onFini={() => setChoisi(null)}>Supprimer ce budget</BoutonSupprimer></div>
               </>
             ) : (
               <>
-                <div className="ligne-info"><span>Charges courantes</span><span>{argent(budget.chargesCourantes)}</span></div>
+                <div className="ligne-info"><span>Charges courantes{parPostes && <span style={{ color: "var(--text-muted)", fontSize: 12 }}> (somme des postes)</span>}</span><span>{argent(budget.chargesCourantes)}</span></div>
                 <div className="ligne-info"><span>Fonds de prévoyance</span><span>{argent(budget.fondsPrevoyance)}{budget.chargesCourantes > 0 && <span style={{ color: "var(--text-muted)", fontSize: 12 }}> ({pourcent((budget.fondsPrevoyance / budget.chargesCourantes) * 100, 1)} des charges)</span>}</span></div>
                 {budget.fondsAutoAssurance > 0 && <div className="ligne-info"><span>Fonds d'autoassurance</span><span>{argent(budget.fondsAutoAssurance)}</span></div>}
                 <div className="ligne-info" style={{ fontWeight: 700 }}><span>Total annuel</span><span>{argent(totalBudget(budget))}</span></div>
@@ -128,10 +137,33 @@ function BudgetsDuGroupe({ budgets, unites, batimentId, nom }) {
               </>
             )}
           </Section>
+          <BudgetParPoste key={budget.id} budget={budget} batimentId={batimentId} depenses={depenses} travaux={travaux} seul={seul} />
           <Repartition budget={budget} unites={unites} />
         </>
       )}
     </>
+  );
+}
+
+// Prévisions par poste du budget et réel de son exercice (previsionReel)
+function BudgetParPoste({ budget, batimentId, depenses, travaux, seul }) {
+  const [edition, setEdition] = useState(false);
+  const lieu = { depenses, travaux, batimentId: batimentId || null, seul };
+  const bilan = bilanExercice({ budgets: [budget], annee: budget.annee, ...lieu });
+  const pr = previsionReel(bilan, aujourdhui());
+  // Réel de l'exercice précédent, même lieu et même mois de début
+  const precedent = bilanExercice({ budgets: [{ ...budget, annee: budget.annee - 1 }], annee: budget.annee - 1, ...lieu }).reelParPoste;
+  const parPostes = aDesPostes(budget);
+  return (
+    <Section titre="Budget par poste — prévu et réel" droite={<BoutonTexte onClick={() => setEdition((v) => !v)}>{edition ? "Annuler" : parPostes ? "Modifier les postes" : "Répartir par poste"}</BoutonTexte>}>
+      {edition ? <EditeurPostes budget={budget} reelPrecedent={precedent} onFini={() => setEdition(false)} /> : (
+        <>
+          {!parPostes && <p style={{ fontSize: 13, margin: "0 0 10px" }}>Les charges courantes sont saisies d'un bloc. <BoutonTexte onClick={() => setEdition(true)}>Répartis-les par poste</BoutonTexte> (assurances, électricité, déneigement…) pour suivre la prévision et le réel de chacun.</p>}
+          <TableauPrevision pr={pr} />
+          {bilan.communes > 0 && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Dépenses communes à toute la copropriété (sans bâtiment), hors de ce budget : {argent(bilan.communes)}.</p>}
+        </>
+      )}
+    </Section>
   );
 }
 

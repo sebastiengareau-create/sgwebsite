@@ -23,7 +23,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { partsCotisation } = await import("../lib/coproprieteCompta.js");
 const { etatUnite, batimentsPourRue, CONSEILS_MOIS_COPRO } = await import("../lib/coproprieteVisuel.js");
 const { rangeesImmeuble } = await import("../lib/immobilierVisuel.js");
-const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro, chargesEnRetard, releveDepuis } = await import("../lib/coproprieteCalculs.js");
+const { groupesRepartition, budgetDuGroupe, seulGroupe, repartitionBudget, etatCompteUnite, categorieCompte, posteTravail, POSTES_COPRO, bilanExercice, usageBudget, previsionReel, lirePostesBudget, totalPostes, POSTES_BUDGET_COPRO, soldeFonds, libelleUnite, quotePartParBatiment, aFaireCopro, chargesEnRetard, releveDepuis } = await import("../lib/coproprieteCalculs.js");
 
 const { voixDesUnites, electeurs, quorum, resultatVote, fenetreConvocation, aFaireAssemblee, phraseResultat, presencesEffectives, votesEffectifs, etatDistance, peutVoterADistance } = await import("../lib/assembleesCalculs.js");
 const { echeanceCarnet, anneeRemplacement, etatRemplacement, planRemplacements, aFaireCarnet } = await import("../lib/carnetCalculs.js");
@@ -227,6 +227,49 @@ test("Dépenses de l'exercice comparées au budget", () => {
   assert.deepEqual(usageBudget(5000, 10000), { pourcent: 50, etat: "OK" });
   assert.equal(usageBudget(10500, 10000).etat, "DEPASSE");
   assert.deepEqual(usageBudget(100, 0), { pourcent: null, etat: null });
+
+  // Prévision et réel par poste
+  assert.ok(!POSTES_BUDGET_COPRO.some((p) => p.code === "PREVOYANCE" || p.code === "AUTOASSURANCE"), "les fonds se budgètent à part");
+  assert.deepEqual(lirePostesBudget({ ASSURANCES: "6000.004", ENERGIE: "", MENAGE: 0 }), { postes: { ASSURANCES: 6000 } });
+  assert.ok(lirePostesBudget({ PREVOYANCE: 100 }).erreur, "poste d'un fonds refusé");
+  assert.ok(lirePostesBudget({ ASSURANCES: -5 }).erreur);
+  assert.ok(lirePostesBudget([1]).erreur);
+  assert.equal(totalPostes({ ASSURANCES: 6000, ENERGIE: 1000.1 }), 7000.1);
+  const parPostes = [
+    { batimentId: "B1", annee: 2026, moisDebut: 1, chargesCourantes: 10000, fondsPrevoyance: 2000, postes: { ASSURANCES: 6000, ENERGIE: 1000, REPARATIONS: 2000 } },
+    { batimentId: "B2", annee: 2026, moisDebut: 1, chargesCourantes: 4000, postes: { ENERGIE: 500 } },
+  ];
+  const bp = bilanExercice({ budgets: parPostes, depenses, travaux, annee: 2026, batimentId: "B1", seul: false });
+  assert.deepEqual(bp.budget.postes, { ASSURANCES: 6000, ENERGIE: 1000, REPARATIONS: 2000 });
+  const pr = previsionReel(bp, "2026-06-30"); // moitié de l'exercice
+  assert.ok(Math.abs(pr.fraction - 181 / 365) < 1e-9);
+  const l = Object.fromEntries(pr.lignes.map((x) => [x.code, x]));
+  assert.deepEqual(Object.keys(l), ["REPARATIONS", "ASSURANCES", "ENERGIE"], "ordre des postes, ceux prévus ou dépensés");
+  assert.equal(l.ASSURANCES.reel, 6000);
+  assert.equal(l.ASSURANCES.ecart, 0);
+  assert.equal(l.ASSURANCES.etat, "ATTENTION", "payée d'avance : au-delà du prévu à ce jour");
+  assert.equal(l.ENERGIE.etat, "OK", "500 $ sur 1 000 $ à mi-exercice");
+  assert.equal(l.REPARATIONS.reel, 2500);
+  assert.equal(l.REPARATIONS.ecart, -500);
+  assert.equal(l.REPARATIONS.etat, "DEPASSE");
+  assert.equal(pr.nonReparti, 1000, "10 000 $ de charges, 9 000 $ répartis");
+  assert.equal(pr.courantes.prevu, 10000);
+  assert.equal(pr.courantes.reel, 9000);
+  assert.deepEqual(pr.fonds.map((f) => [f.code, f.prevu, f.reel, f.etat]), [["PREVOYANCE", 2000, 1500, "FONDS"]]);
+  // Toute la copropriété : prévisions additionnées ; dépense sans prévision = hors budget
+  const tousP = previsionReel(bilanExercice({ budgets: parPostes, depenses, travaux, annee: 2026 }), "2026-12-31");
+  assert.equal(tousP.fraction, 1);
+  const lt = Object.fromEntries(tousP.lignes.map((x) => [x.code, x]));
+  assert.equal(lt.ENERGIE.prevu, 1500);
+  assert.equal(lt.ENERGIE.reel, 800);
+  assert.equal(lt.HONORAIRES.prevu, 0);
+  assert.equal(lt.HONORAIRES.etat, "DEPASSE");
+  assert.equal(tousP.avecPostes, true);
+  // Sans postes : tout est « non réparti »
+  const sans = previsionReel(bilanExercice({ budgets: [{ batimentId: null, annee: 2026, chargesCourantes: 5000 }], depenses: [], travaux: [], annee: 2026 }), "2026-03-01");
+  assert.equal(sans.avecPostes, false);
+  assert.equal(sans.nonReparti, 5000);
+  assert.equal(sans.lignes.length, 0);
 });
 
 test("Solde accumulé des fonds de prévoyance et d'autoassurance", () => {
