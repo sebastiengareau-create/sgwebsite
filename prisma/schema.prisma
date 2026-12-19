@@ -1258,7 +1258,8 @@ model BudgetComptable {
   annee     Int       @unique // année où commence l'exercice
   moisDebut Int       @default(1) // 1 = janvier (exercice qui suit l'année civile)
   lignes    Json      @default("{}") // { [compteId]: [12 montants] }, le 1er étant le mois de début
-  notes     String?
+  notes      String?
+  relieCopro Boolean   @default(false) // comptes du syndicat tirés du budget de la Copropriété (lignesDepuisCopro), tant que le budget est un brouillon
   adopteLe  DateTime? // vide : brouillon
   adoptePar String?
   creeLe    DateTime  @default(now())

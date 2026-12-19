@@ -17,7 +17,7 @@ import EditeurBudget from "./EditeurBudget";
 const pc = (p) => (p === null || p === undefined ? "—" : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toLocaleString("fr-CA", { maximumFractionDigits: 1 })} %`);
 const signe = (v) => (v > 0 ? `+ ${argent(v)}` : v < 0 ? `− ${argent(-v)}` : argent(0));
 
-const SENS_ECART = { FAVORABLE: "▲ favorable", CONFORME: "≈ dans la cible", ATTENTION: "▼ défavorable", DEFAVORABLE: "▼ défavorable", HORS_BUDGET: "▼ hors budget" };
+const SENS_ECART = { FAVORABLE: "▲ favorable", CONFORME: "≈ dans la cible", ATTENTION: "▼ défavorable", DEFAVORABLE: "▼ défavorable", HORS_BUDGET: "▼ hors budget", A_VENIR: "" };
 
 const VUES = [
   { cle: "mois", label: "Le mois" },
@@ -62,14 +62,15 @@ function TuileTotal({ titre, icone, teinte, e, type, note }) {
         <div className="bud-jauge" style={{ height: "100%", width: `${u === null ? 0 : Math.min(100, u * 100)}%`, background: etat.couleur, borderRadius: 4 }} />
       </div>
       <div style={{ fontSize: 13, fontWeight: 800, color: e.etat === "VIDE" ? "var(--text-muted)" : etat.couleur, fontVariantNumeric: "tabular-nums" }}>
-        {e.etat === "VIDE" ? "Rien de prévu ni d'inscrit" : `${signe(e.ecart)} (${pc(e.pourcent)}) ${SENS_ECART[e.etat]}`}
+        {e.etat === "VIDE" ? "Rien de prévu ni d'inscrit" : e.etat === "A_VENIR" ? "Mois pas encore commencé" : `${signe(e.ecart)} (${pc(e.pourcent)}) ${SENS_ECART[e.etat]}`}
       </div>
     </div>
   );
 }
 
 // Créer le budget de l'exercice
-function CreerBudget({ annee, nom, moisDebut, avecBudgetPrecedent, avecReelPrecedent, onCree }) {
+function CreerBudget({ annee, nom, moisDebut, avecBudgetPrecedent, avecReelPrecedent, copro, onCree }) {
+  const [relier, setRelier] = useState(Boolean(copro));
   const [depart, setDepart] = useState(avecReelPrecedent ? "reel" : avecBudgetPrecedent ? "budget" : "vide");
   const [hausse, setHausse] = useState("3");
   const [debut, setDebut] = useState(String(moisDebut));
@@ -82,7 +83,7 @@ function CreerBudget({ annee, nom, moisDebut, avecBudgetPrecedent, avecReelPrece
   ];
   async function creer() {
     setEnCours(true); setErreur("");
-    const rep = await fetch("/api/comptabilite/budgets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ annee, depart, hausse: Number(String(hausse).replace(",", ".")) || 0, moisDebut: Number(debut) }) });
+    const rep = await fetch("/api/comptabilite/budgets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ annee, depart, hausse: Number(String(hausse).replace(",", ".")) || 0, moisDebut: Number(debut), relieCopro: relier }) });
     const data = await rep.json().catch(() => ({}));
     setEnCours(false);
     if (!rep.ok) { setErreur(data.erreur || "Création impossible."); return; }
@@ -116,6 +117,12 @@ function CreerBudget({ annee, nom, moisDebut, avecBudgetPrecedent, avecReelPrece
             </select>
           </label>
         )}
+        {copro && (
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
+            <input type="checkbox" checked={relier} onChange={(e) => setRelier(e.target.checked)} />
+            🏢 Reprendre le budget de la Copropriété ({copro.budgets ? `${copro.budgets} budget${copro.budgets > 1 ? "s" : ""} de bâtiment` : "aucun budget pour cet exercice encore"})
+          </label>
+        )}
         <span style={{ flex: 1 }} />
         <BoutonPlein onClick={creer}>{enCours ? "Création…" : `Créer le budget ${nom}`}</BoutonPlein>
       </div>
@@ -124,17 +131,18 @@ function CreerBudget({ annee, nom, moisDebut, avecBudgetPrecedent, avecReelPrece
   );
 }
 
-export default function BudgetClient({ annee, moisDebut, nom, exercice, courant, annees, budget, avecBudgetPrecedent, comptes, reel, precedent, visuel }) {
+export default function BudgetClient({ annee, moisDebut, nom, exercice, courant, annees, budget, avecBudgetPrecedent, copro, comptes, reel, precedent, visuel }) {
   const router = useRouter();
   const defaut = Math.min(11, Math.max(0, courant));
   const [mois, setMois] = useState(defaut);
-  const [vue, setVue] = useState("cumul");
+  const [vue, setVue] = useState(courant < 0 ? "exercice" : "cumul");
   const [edition, setEdition] = useState(false);
   const [ouvert, setOuvert] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [action, setAction] = useState("");
 
   const avecBudget = Boolean(budget);
+  const relies = new Set(budget?.relieCopro && copro ? copro.ids : []);
   const lignes = budget?.lignes || {};
   const analyse = useMemo(
     () => budgetVsReel({ comptes, lignes, reel, precedent, mois, courant }),
@@ -232,11 +240,11 @@ export default function BudgetClient({ annee, moisDebut, nom, exercice, courant,
       </div>
 
       {!avecBudget && (
-        <CreerBudget annee={annee} nom={nom} moisDebut={moisDebut} avecBudgetPrecedent={avecBudgetPrecedent} avecReelPrecedent={avecReelPrecedent} onCree={() => router.refresh()} />
+        <CreerBudget annee={annee} nom={nom} moisDebut={moisDebut} avecBudgetPrecedent={avecBudgetPrecedent} avecReelPrecedent={avecReelPrecedent} copro={copro} onCree={() => router.refresh()} />
       )}
 
       {avecBudget && edition && (
-        <EditeurBudget budget={budget} comptes={comptesEdition} precedent={precedent} exercice={exercice} onAnnuler={() => setEdition(false)} onEnregistre={() => { setEdition(false); router.refresh(); }} />
+        <EditeurBudget budget={budget} relies={relies} comptes={comptesEdition} precedent={precedent} exercice={exercice} onAnnuler={() => setEdition(false)} onEnregistre={() => { setEdition(false); router.refresh(); }} />
       )}
 
       {avecBudget && !edition && (
@@ -264,6 +272,7 @@ export default function BudgetClient({ annee, moisDebut, nom, exercice, courant,
             {!budget.adopteLe && <BoutonContour onClick={supprimer} icone="poubelle">Supprimer</BoutonContour>}
           </div>
           {action && action !== "…" && <p style={{ color: "var(--danger)", fontWeight: 700, fontSize: 13.5, margin: "-6px 0 12px" }}>{action}</p>}
+          {copro && <LienCopro budget={budget} copro={copro} onChanger={(relieCopro) => patch({ relieCopro }, relieCopro ? null : "Délier les comptes du syndicat ? Ils gardent les montants actuels, que tu pourras modifier à la main.")} />}
           {vue === "mois" && mois === courant && <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "-6px 0 12px" }}>Mois en cours : le réel n'est pas encore complet, le budget est celui du mois entier.</p>}
 
           {/* Les trois totaux et la projection */}
@@ -299,7 +308,7 @@ export default function BudgetClient({ annee, moisDebut, nom, exercice, courant,
                 </div>
               }
             />
-            <TableauComptes analyse={analyse} vue={vue} cle={cle} filtreLigne={filtreLigne} ouvert={ouvert} setOuvert={setOuvert} exercice={exercice} courant={courant} />
+            <TableauComptes relies={relies} analyse={analyse} vue={vue} cle={cle} filtreLigne={filtreLigne} ouvert={ouvert} setOuvert={setOuvert} exercice={exercice} courant={courant} />
           </div>
 
           <NotesBudget budget={budget} onEnregistre={(notes) => patch({ notes })} />
@@ -340,7 +349,7 @@ function ListeEcarts({ titre, liste, couleur, vide, onChoisir }) {
 const th = { padding: "8px 8px", fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid var(--border)" };
 const td = { padding: "9px 8px", fontSize: 13, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" };
 
-function TableauComptes({ analyse, vue, cle, filtreLigne, ouvert, setOuvert, exercice, courant }) {
+function TableauComptes({ relies = new Set(), analyse, vue, cle, filtreLigne, ouvert, setOuvert, exercice, courant }) {
   const exo = vue === "exercice";
   const entetes = exo
     ? ["Budget annuel", "Réel à date", "Reste", "Projection", "Écart projeté", "%", "", "État"]
@@ -357,7 +366,7 @@ function TableauComptes({ analyse, vue, cle, filtreLigne, ouvert, setOuvert, exe
     return [
       <tr key={l.id || l.titre} onClick={total ? undefined : () => setOuvert(ouvre ? null : l.id)} style={{ cursor: total ? undefined : "pointer", background: total ? `color-mix(in srgb, ${couleur} 9%, var(--surface))` : ouvre ? "var(--surface-alt)" : undefined, fontWeight: total ? 800 : undefined }}>
         <td style={{ ...td, textAlign: "left", whiteSpace: "normal", minWidth: 180 }}>
-          {total ? l.titre : <><span style={{ color: "var(--text-muted)", marginRight: 6 }}>{l.numero}</span>{l.nom}<span style={{ color: "var(--text-muted)", marginLeft: 6, fontSize: 11 }}>{ouvre ? "▾" : "▸"}</span></>}
+          {total ? l.titre : <><span style={{ color: "var(--text-muted)", marginRight: 6 }}>{l.numero}</span>{l.nom}{relies.has(l.id) && <span title="Tiré du budget de la Copropriété" style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "var(--copro, #3b7dd8)" }}>🏢</span>}<span style={{ color: "var(--text-muted)", marginLeft: 6, fontSize: 11 }}>{ouvre ? "▾" : "▸"}</span></>}
         </td>
         {cellules.map((c, i) => (
           <td key={i} style={{ ...td, color: i === colEcart || i === colEcart + 1 ? (e.etat === "VIDE" ? "var(--text-muted)" : etat.couleur) : undefined, fontWeight: i === colEcart ? 700 : undefined }}>{c}</td>
@@ -422,6 +431,29 @@ function NotesBudget({ budget, onEnregistre }) {
       <TitrePanneau icone="crayon" teinte={TEINTES.neutre} titre="Hypothèses et notes" sousTitre={budget.adoptePar ? `Adopté par ${budget.adoptePar}.` : "Ce sur quoi repose le budget : hausses de prix, embauches, projets…"} />
       <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder="Ex. : hausse des loyers de 3 %, un mécanicien de plus en avril, nouvelle enseigne en juin…" style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", font: "inherit", fontSize: 13.5 }} />
       {change && <div style={{ marginTop: 8 }}><BoutonPlein onClick={() => onEnregistre(notes)} icone="crochet">Enregistrer les notes</BoutonPlein></div>}
+    </div>
+  );
+}
+
+// Lien avec le budget de la Copropriété (reliée à la comptabilité)
+function LienCopro({ budget, copro, onChanger }) {
+  const relie = budget.relieCopro;
+  const fige = Boolean(budget.adopteLe);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 14px", borderRadius: 14, marginBottom: 14, border: "1px solid var(--border)", background: relie ? "linear-gradient(120deg, rgba(59,125,216,0.12), var(--surface) 70%)" : "var(--surface)" }}>
+      <span aria-hidden="true" style={{ fontSize: 22 }}>🏢</span>
+      <span style={{ flex: 1, minWidth: 240, fontSize: 13.5 }}>
+        <strong>{relie ? "Relié au budget de la Copropriété" : "Budget de la Copropriété non relié"}</strong>
+        <span style={{ display: "block", color: "var(--text-muted)", fontSize: 12.5 }}>
+          {!relie
+            ? "Relié, les cotisations (fonds d'exploitation, de prévoyance et d'autoassurance) et les postes de dépenses du syndicat suivent le budget adopté dans la Copropriété."
+            : fige
+              ? "Figé à l'adoption : remets le budget en brouillon pour reprendre les changements faits dans la Copropriété."
+              : `${copro.budgets ? `${copro.budgets} budget${copro.budgets > 1 ? "s" : ""} de bâtiment pour cet exercice` : "Aucun budget de la Copropriété pour cet exercice encore"} — chaque montant annuel réparti sur ses 12 mois. Les comptes marqués 🏢 se modifient dans Copropriété → Charges → Budget.`}
+        </span>
+      </span>
+      <Link href="/copropriete/finances" style={{ fontSize: 13, fontWeight: 700, color: "var(--marque, var(--accent))", textDecoration: "none" }}>Budget de la Copropriété →</Link>
+      {!fige && <BoutonContour onClick={() => onChanger(!relie)}>{relie ? "Délier" : "Relier"}</BoutonContour>}
     </div>
   );
 }

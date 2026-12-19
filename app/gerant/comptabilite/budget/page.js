@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 import { momentQuebec } from "@/lib/immobilierVisuel";
-import { comptesResultat, reelExercice, listeBudgets } from "@/lib/budget";
+import { comptesResultat, reelExercice, listeBudgets, comptesCopro, synchroniserBudgetCopro, budgetCoproPour } from "@/lib/budget";
 import { indexMoisCourant, moisExercice, nomExercice } from "@/lib/budgetCalculs";
 import EnTete from "../../../components/EnTete";
 import BudgetClient from "./BudgetClient";
@@ -31,8 +31,14 @@ export default async function Budget(props) {
   const anneeCourante = m >= moisDebutHabituel ? a : a - 1;
   const annee = Number(searchParams?.annee) || anneeCourante;
 
-  const budget = await prisma.budgetComptable.findUnique({ where: { annee } });
+  // Copropriété reliée à la comptabilité : un budget relié encore en
+  // brouillon prend le budget de la Copropriété à jour
+  const coproComptes = await comptesCopro();
+  let budget = await prisma.budgetComptable.findUnique({ where: { annee } });
+  let copro = null;
+  if (budget) ({ budget, copro } = await synchroniserBudgetCopro(budget, coproComptes));
   const moisDebut = budget?.moisDebut || moisDebutHabituel;
+  if (!copro && coproComptes) copro = await budgetCoproPour(annee, moisDebut, coproComptes);
 
   const [comptes, reel, precedent, budgetPrecedent] = await Promise.all([
     comptesResultat(),
@@ -55,8 +61,9 @@ export default async function Budget(props) {
         exercice={moisExercice(annee, moisDebut)}
         courant={indexMoisCourant(annee, moisDebut, aujourdhui)}
         annees={annees.map((x) => ({ annee: x, nom: nomExercice(x, moisDebut), avecBudget: budgets.some((b) => b.annee === x) }))}
-        budget={budget ? { id: budget.id, lignes: budget.lignes || {}, notes: budget.notes || "", adopteLe: budget.adopteLe ? budget.adopteLe.toISOString() : null, adoptePar: budget.adoptePar } : null}
+        budget={budget ? { id: budget.id, lignes: budget.lignes || {}, notes: budget.notes || "", relieCopro: budget.relieCopro, adopteLe: budget.adopteLe ? budget.adopteLe.toISOString() : null, adoptePar: budget.adoptePar } : null}
         avecBudgetPrecedent={Boolean(budgetPrecedent)}
+        copro={coproComptes ? { relie: Boolean(budget?.relieCopro), ids: copro?.ids || [], budgets: copro?.budgets || 0 } : null}
         comptes={comptes.map((c) => ({ id: c.id, numero: c.numero, nom: c.nom, type: c.type, actif: c.actif }))}
         reel={reel}
         precedent={precedent}

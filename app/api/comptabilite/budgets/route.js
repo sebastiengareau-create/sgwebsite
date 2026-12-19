@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { comptesResultat, reelExercice } from "@/lib/budget";
+import { comptesResultat, reelExercice, comptesCopro, synchroniserBudgetCopro } from "@/lib/budget";
 import { budgetDepart, normaliserLignes } from "@/lib/budgetCalculs";
 
 // Créer le budget d'un exercice : vide, d'après le réel de l'exercice
@@ -40,6 +40,12 @@ export async function POST(request) {
   }
   lignes = normaliserLignes(lignes, comptes.map((c) => c.id));
 
-  const budget = await prisma.budgetComptable.create({ data: { annee, moisDebut, lignes } });
+  // Copropriété reliée à la comptabilité : ses comptes suivent son budget
+  // (relié par défaut, sauf si on le refuse)
+  const coproComptes = await comptesCopro();
+  const relieCopro = Boolean(coproComptes) && body.relieCopro !== false;
+
+  const cree = await prisma.budgetComptable.create({ data: { annee, moisDebut, lignes, relieCopro } });
+  const { budget } = await synchroniserBudgetCopro(cree, coproComptes);
   return NextResponse.json(budget);
 }

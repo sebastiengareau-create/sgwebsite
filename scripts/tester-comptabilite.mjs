@@ -22,7 +22,7 @@ const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
 const { encoderOctets, decoderOctets, encoderLignes } = await import("../lib/sauvegardeOctets.js");
-const { moisExercice, nomExercice, indexMoisCourant, moisParDefaut, repartirEgal, repartirSelonProfil, appliquerHausse, normaliserLignes, budgetDepart, etatEcart, budgetVsReel, courbesCumulees, plusGrandsEcarts, phraseBudget, csvBudget } = await import("../lib/budgetCalculs.js");
+const { moisExercice, nomExercice, indexMoisCourant, moisParDefaut, repartirEgal, repartirSelonProfil, appliquerHausse, normaliserLignes, budgetDepart, etatEcart, budgetVsReel, courbesCumulees, plusGrandsEcarts, phraseBudget, csvBudget, lignesDepuisCopro, fusionnerCopro, memesLignes } = await import("../lib/budgetCalculs.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
 const t = (texte) => texte.replace(/\u00a0/g, " ");
@@ -507,6 +507,65 @@ test("budget : la phrase de l'en-tête et le CSV", () => {
   assert.match(csv[0], /^Compte;Nom;Type;Budget 2027-01;Réel 2027-01;/);
   assert.match(csv[1], /^4000;Ventes;Revenu;10000,00;12000,00;/);
   assert.match(csv[5], /^;Résultat net;;6000,00;8000,00;/);
+});
+
+test("budget relié à la Copropriété : revenus des cotisations et dépenses par poste", () => {
+  const comptes = { exploitation: "c4700", prevoyance: "c4710", autoAssurance: "c4720", postes: { ASSURANCES: "c5820", MENAGE: "c5840", AUTRES: "c5880" } };
+  const budgetsCopro = [
+    // Bâtiment A : exercice civil, postes en partie
+    { annee: 2027, moisDebut: 1, chargesCourantes: 24000, fondsPrevoyance: 6000, fondsAutoAssurance: 1200, postes: { ASSURANCES: 12000, MENAGE: 6000 } },
+    // Bâtiment B : même exercice, sans postes
+    { annee: 2027, moisDebut: 1, chargesCourantes: 12000, fondsPrevoyance: 0, fondsAutoAssurance: 0, postes: null },
+    // Un autre exercice : ignoré
+    { annee: 2025, moisDebut: 1, chargesCourantes: 99999 },
+  ];
+  const r = lignesDepuisCopro({ budgetsCopro, exercice: moisExercice(2027, 1), comptes });
+  assert.equal(r.budgets, 2);
+  assert.equal(r.lignes.c4700[0], 3000); // (24 000 + 12 000) / 12
+  assert.equal(r.lignes.c4710[5], 500);
+  assert.equal(r.lignes.c4720.reduce((a, b) => a + b, 0), 1200);
+  assert.equal(r.lignes.c5820[0], 1000);
+  // Non réparti : 6 000 du bâtiment A + 12 000 du bâtiment B → Autres
+  assert.equal(r.lignes.c5880.reduce((a, b) => a + b, 0), 18000);
+  assert.ok(r.ids.includes("c4700") && r.ids.includes("c5840"));
+  // Revenus = dépenses + contributions aux fonds
+  const tot = (id) => r.lignes[id].reduce((a, b) => a + b, 0);
+  assert.equal(tot("c4700") + tot("c4710") + tot("c4720") - tot("c5820") - tot("c5840") - tot("c5880"), 7200);
+});
+
+test("budget relié à la Copropriété : exercices décalés, mois par mois", () => {
+  const comptes = { exploitation: "e", postes: {} };
+  // Exercice du syndicat d'avril à mars ; exercice comptable civil 2027
+  const r = lignesDepuisCopro({ budgetsCopro: [{ annee: 2026, moisDebut: 4, chargesCourantes: 1200 }, { annee: 2027, moisDebut: 4, chargesCourantes: 2400 }], exercice: moisExercice(2027, 1), comptes });
+  assert.deepEqual(r.lignes.e.slice(0, 4), [100, 100, 100, 200]);
+  assert.equal(r.lignes.e[11], 200);
+});
+
+test("budget relié à la Copropriété : fusion, les autres comptes restent", () => {
+  const copro = { ids: ["a", "b"], lignes: { a: douze(10) } };
+  const f = fusionnerCopro({ a: douze(1), b: douze(2), autre: douze(3) }, copro);
+  assert.deepEqual(f.a, douze(10));
+  assert.equal(f.b, undefined); // relié, plus rien de prévu dans la Copropriété
+  assert.deepEqual(f.autre, douze(3));
+  assert.ok(memesLignes({ x: douze(1), y: douze(2) }, { y: douze(2), x: douze(1) }));
+  assert.ok(!memesLignes({ x: douze(1) }, { x: douze(2) }));
+});
+
+test("budget : un mois pas encore commencé est « à venir », jamais défavorable", () => {
+  // Exercice à venir : rien n'est comparé
+  const a = budgetVsReel({ comptes: COMPTES_TEST, lignes: { v: douze(1000), s: douze(400) }, mois: 0, courant: -1 });
+  assert.equal(a.comptes[0].mois.etat, "A_VENIR");
+  assert.equal(a.comptes[0].cumul.etat, "A_VENIR");
+  assert.equal(a.resultat.cumul.etat, "A_VENIR");
+  assert.equal(a.resultat.projection.reel, 7200); // tout le budget reste à venir
+  assert.equal(a.resultat.projection.etat, "CONFORME");
+  assert.deepEqual(plusGrandsEcarts(a.comptes), { defavorables: [], favorables: [] });
+  assert.match(t(phraseBudget({ resultat: a.resultat, avecBudget: true })), /pas encore commencé : un résultat net de 7,2 k\$ est prévu/);
+  // Mars en cours : juin n'est pas comparé, mars l'est
+  const b = budgetVsReel({ comptes: COMPTES_TEST, lignes: { v: douze(1000) }, reel: { v: avecMois([900, 900, 900]) }, mois: 5, courant: 2 });
+  assert.equal(b.comptes[0].cumul.etat, "A_VENIR");
+  assert.equal(b.resultat.parMois[2].etat, "ATTENTION"); // −10 % : à surveiller
+  assert.equal(b.resultat.parMois[3].etat, "A_VENIR");
 });
 
 console.log(`\n${reussis} tests réussis`);

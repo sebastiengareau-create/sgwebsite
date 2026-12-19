@@ -1832,7 +1832,26 @@ on décide quand et à qui une modification s'applique.
   favorables en dollars (`plusGrandsEcarts`) ; tableau compte par compte
   avec l'an passé à la même date, jauge et état, filtres À surveiller et
   Favorables, un clic ouvre ses 12 mois et mène à ses écritures ; export
-  CSV (`csvBudget`) et impression.
+  CSV (`csvBudget`) et impression. Un mois pas encore commencé est « À
+  venir », jamais comparé à un réel inconnu ; un exercice à venir s'ouvre
+  sur la vue Exercice complet. **Relié au budget de la Copropriété**
+  (Copropriété reliée à la comptabilité ; `BudgetComptable.relieCopro`,
+  coché par défaut à la création, « Relier » ou « Délier » ensuite —
+  `lignesDepuisCopro`, `fusionnerCopro`, vérifiés par
+  `npm run test:comptabilite` ; `synchroniserBudgetCopro`, `lib/budget.js`) :
+  le budget de chaque bâtiment (Charges → Budget) alimente les comptes du
+  syndicat — charges courantes, fonds de prévoyance et fonds
+  d'autoassurance aux comptes de cotisations (4700, 4710, 4720), chaque
+  poste au compte de son poste « Copropriété — … », la part non répartie
+  par poste à « Autres dépenses » ; chaque montant annuel réparti sur les
+  12 mois de son exercice, placé au bon mois même si l'exercice du syndicat
+  est décalé ; les dépenses payées par les fonds ne sont pas budgétées (la
+  contribution s'accumule dans le fonds). Ces comptes, marqués 🏢, se
+  modifient dans la Copropriété : verrouillés dans l'éditeur, mis à jour à
+  chaque changement d'un budget de la Copropriété et à l'ouverture de la
+  page, tant que le budget comptable est un brouillon — l'adoption les fige
+  (dernière version reprise juste avant). La page Charges de la Copropriété
+  mène au budget comptable.
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
   en tête, sous le ciel du moment, le **casier à courrier « À payer »**

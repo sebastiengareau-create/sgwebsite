@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { comptesResultat } from "@/lib/budget";
+import { comptesResultat, comptesCopro, synchroniserBudgetCopro } from "@/lib/budget";
 import { normaliserLignes } from "@/lib/budgetCalculs";
 
 // Modifier un budget : ses lignes (compte par compte, mois par mois), ses
@@ -25,10 +25,18 @@ export async function PATCH(request, props) {
     data.lignes = normaliserLignes(body.lignes, comptes.map((c) => c.id));
   }
   if (body.notes !== undefined) data.notes = String(body.notes || "").slice(0, 4000) || null;
-  if (body.adopte === true) { data.adopteLe = new Date(); data.adoptePar = session.nom || null; }
+  if (body.relieCopro !== undefined) {
+    if (budget.adopteLe) return NextResponse.json({ erreur: "Ce budget est adopté : remets-le en brouillon pour le modifier." }, { status: 400 });
+    if (body.relieCopro === true && !(await comptesCopro())) return NextResponse.json({ erreur: "La Copropriété n'est pas reliée à la comptabilité." }, { status: 400 });
+    data.relieCopro = body.relieCopro === true;
+  }
   if (body.adopte === false) { data.adopteLe = null; data.adoptePar = null; }
 
-  const maj = await prisma.budgetComptable.update({ where: { id: budget.id }, data });
+  // Les comptes reliés suivent le budget de la Copropriété — aussi juste
+  // avant l'adoption, pour figer la version à jour
+  let maj = await prisma.budgetComptable.update({ where: { id: budget.id }, data });
+  maj = (await synchroniserBudgetCopro(maj)).budget;
+  if (body.adopte === true) maj = await prisma.budgetComptable.update({ where: { id: budget.id }, data: { adopteLe: new Date(), adoptePar: session.nom || null } });
   return NextResponse.json(maj);
 }
 
