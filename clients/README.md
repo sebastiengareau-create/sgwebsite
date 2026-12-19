@@ -1801,6 +1801,38 @@ on décide quand et à qui une modification s'applique.
   retenues sur la paie, TPS et TVQ à remettre, mois passé pas encore fermé —
   les factures échues ouvrent les Comptes à payer sur « En retard »,
   `?tranche=retard`), et les 12 mois en tableau.
+- **Budget et réel** (Comptabilité → Rapports → Budget et réel,
+  `/gerant/comptabilite/budget`, calculs `lib/budgetCalculs.js` vérifiés par
+  `npm run test:comptabilite`, lecture `lib/budget.js`, table
+  `BudgetComptable`, `/api/comptabilite/budgets`) : selon l'usage
+  comptable, **un budget par exercice**, fait **compte par compte du grand
+  livre** (revenus et dépenses) et **mois par mois** — exercice civil ou
+  décalé (`moisDebut`, « 2027-2028 »), le réel venant des écritures du
+  journal (heure du Québec). **Créer** : vide, d'après le réel de l'an
+  passé (mois par mois, la saisonnalité gardée) ou d'après le budget de
+  l'an passé, avec une hausse en % (`budgetDepart`). **Modifier** (brouillon
+  seulement) : grille compte × 12 mois, total annuel tapé puis réparti
+  également ou comme le réel de l'an passé (`repartirEgal`,
+  `repartirSelonProfil`), « ↺ an passé » et « = égal » par ligne, hausse en
+  % sur tout le budget, totaux et résultat net prévu par mois. **Adopter**
+  le verrouille comme référence (`adopteLe`, `adoptePar` ; « Remettre en
+  brouillon » pour le changer ; supprimer seulement en brouillon) ;
+  hypothèses et notes. **Suivi** : en tête, sous le ciel du moment, les 12
+  mois en colonnes — revenus en or, dépenses en grenat, budget en pointillé
+  derrière le réel, point de l'état du résultat du mois, un clic choisit le
+  mois (`GraphiquesBudget.js`) ; phrase (`phraseBudget`) et puces (budget
+  annuel, projection, comptes à surveiller, an passé à date). Vue **Le
+  mois**, **Cumul à date** ou **Exercice complet** ; tuiles revenus,
+  dépenses, résultat net et **projection de fin d'exercice** (réel jusqu'au
+  mois d'aujourd'hui + budget des mois qui restent) ; **écart** en $ et en %,
+  **favorable ou défavorable selon le sens du compte** (`etatEcart` :
+  favorable, dans la cible à ± 2 %, à surveiller jusqu'à 10 %, défavorable,
+  hors budget) ; **course du résultat net** cumulé (budget, réel,
+  projection, `courbesCumulees`) ; **plus grands écarts** défavorables et
+  favorables en dollars (`plusGrandsEcarts`) ; tableau compte par compte
+  avec l'an passé à la même date, jauge et état, filtres À surveiller et
+  Favorables, un clic ouvre ses 12 mois et mène à ses écritures ; export
+  CSV (`csvBudget`) et impression.
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
   en tête, sous le ciel du moment, le **casier à courrier « À payer »**

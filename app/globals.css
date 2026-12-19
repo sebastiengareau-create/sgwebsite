@@ -1395,3 +1395,22 @@ html[data-theme="light"] {
 @keyframes pastille-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(62, 224, 122, 0.45); } 50% { box-shadow: 0 0 0 5px rgba(62, 224, 122, 0.05); } }
 .pastille-pulse { animation: pastille-pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pastille-pulse { animation: none; } }
+
+/* Budget et réel (Comptabilité → Budget et réel) : les colonnes du réel
+   montent, la course du résultat se trace, les jauges se remplissent */
+.bud-colonne { transform-box: fill-box; transform-origin: bottom; animation: bud-monte 0.7s cubic-bezier(.2,.8,.3,1) both; }
+.bud-trace { stroke-dasharray: 2400; stroke-dashoffset: 2400; animation: bud-trace 1.4s ease-out 0.15s forwards; }
+.bud-jauge { transform-origin: left; animation: bud-remplit 0.8s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes bud-monte { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes bud-trace { to { stroke-dashoffset: 0; } }
+@keyframes bud-remplit { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .bud-colonne, .bud-jauge { animation: none; }
+  .bud-trace { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+}
+.bud-infobulle { position: absolute; right: 12px; top: -96px; }
+@media (max-width: 700px) {
+  .bud-infobulle { position: relative; right: auto; top: auto; display: inline-block; margin: 0 0 6px 14px; }
+}
+.bud-deux { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+@media (min-width: 1100px) { .bud-deux { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }

@@ -1250,6 +1250,21 @@ model LigneEcriture {
   @@index([transactionBancaireId])
 }
 
+// Budget d'un exercice (Comptabilité → Budget et réel, lib/budgetCalculs.js) :
+// la prévision de chaque compte de revenu et de dépense du grand livre, mois
+// par mois, comparée au réel des écritures. Un budget par exercice.
+model BudgetComptable {
+  id        String    @id @default(cuid())
+  annee     Int       @unique // année où commence l'exercice
+  moisDebut Int       @default(1) // 1 = janvier (exercice qui suit l'année civile)
+  lignes    Json      @default("{}") // { [compteId]: [12 montants] }, le 1er étant le mois de début
+  notes     String?
+  adopteLe  DateTime? // vide : brouillon
+  adoptePar String?
+  creeLe    DateTime  @default(now())
+  majLe     DateTime  @updatedAt
+}
+
 // ---------- TÂCHES INTERNES (suivi de présence, non facturable) ----------
 
 model TacheInterne {

@@ -22,6 +22,7 @@ const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
 const { encoderOctets, decoderOctets, encoderLignes } = await import("../lib/sauvegardeOctets.js");
+const { moisExercice, nomExercice, indexMoisCourant, moisParDefaut, repartirEgal, repartirSelonProfil, appliquerHausse, normaliserLignes, budgetDepart, etatEcart, budgetVsReel, courbesCumulees, plusGrandsEcarts, phraseBudget, csvBudget } = await import("../lib/budgetCalculs.js");
 
 // argent() met des espaces insécables : on les compare comme des espaces
 const t = (texte) => texte.replace(/\u00a0/g, " ");
@@ -335,6 +336,177 @@ test("sauvegarde : un PDF prend environ 1,33 fois sa taille au lieu de 3,5", () 
   assert.deepEqual(lignes[0], { id: "a", pdf: { type: "Buffer", base64: Buffer.from("un").toString("base64") }, titre: "x" });
   assert.equal(lignes[1].pdf, null);
   assert.equal(encoderLignes(lignes, undefined), lignes);
+});
+
+// ---------- Budget et réel (lib/budgetCalculs.js) ----------
+
+test("budget : les 12 mois d'un exercice, civil ou décalé", () => {
+  const civil = moisExercice(2027, 1);
+  assert.equal(civil[0].cle, "2027-01");
+  assert.equal(civil[11].cle, "2027-12");
+  const decale = moisExercice(2027, 4);
+  assert.equal(decale[0].cle, "2027-04");
+  assert.equal(decale[8].cle, "2027-12");
+  assert.equal(decale[9].cle, "2028-01");
+  assert.equal(decale[11].cle, "2028-03");
+  assert.equal(nomExercice(2027, 1), "2027");
+  assert.equal(nomExercice(2027, 4), "2027-2028");
+});
+
+test("budget : le mois d'aujourd'hui dans l'exercice, borné", () => {
+  assert.equal(indexMoisCourant(2027, 1, "2027-03-15"), 2);
+  assert.equal(indexMoisCourant(2027, 1, "2026-12-31"), -1);
+  assert.equal(indexMoisCourant(2027, 1, "2028-01-01"), 12);
+  assert.equal(indexMoisCourant(2027, 4, "2028-02-10"), 10);
+  assert.equal(moisParDefaut(2027, 1, "2026-12-31"), 0);
+  assert.equal(moisParDefaut(2027, 1, "2029-05-01"), 11);
+});
+
+test("budget : un total réparti également tombe juste au cent", () => {
+  const m = repartirEgal(1000);
+  assert.equal(m.length, 12);
+  assert.equal(m[0], 83.33);
+  assert.equal(Math.round(m.reduce((a, b) => a + b, 0) * 100) / 100, 1000);
+  assert.equal(m[11], 83.37);
+});
+
+test("budget : réparti selon le réel de l'an passé, la saisonnalité est gardée", () => {
+  const profil = [0, 0, 0, 0, 0, 100, 100, 0, 0, 0, 0, 0];
+  const m = repartirSelonProfil(5000, profil);
+  assert.equal(m[5], 2500);
+  assert.equal(m[6], 2500);
+  assert.equal(m[0], 0);
+  // Profil vide ou négatif : également
+  assert.deepEqual(repartirSelonProfil(1200, []), repartirEgal(1200));
+  assert.deepEqual(repartirSelonProfil(1200, [-5, 10]), repartirEgal(1200));
+});
+
+test("budget : hausse en %, arrondie au dollar", () => {
+  assert.deepEqual(appliquerHausse([100, 250.4, 0], 3).slice(0, 3), [103, 258, 0]);
+  assert.equal(appliquerHausse(undefined, 5).length, 12);
+});
+
+test("budget : les lignes reçues sont nettoyées", () => {
+  const l = normaliserLignes({ a: [1.234, "2", "x", null], b: [0, 0], c: "pas un tableau", inconnu: [5] }, ["a", "b", "c"]);
+  assert.deepEqual(Object.keys(l), ["a"]);
+  assert.equal(l.a.length, 12);
+  assert.deepEqual(l.a.slice(0, 4), [1.23, 2, 0, 0]);
+});
+
+test("budget : départ d'après le réel de l'an passé, sans solde contraire", () => {
+  const l = budgetDepart({ depart: "reel", reelPrecedent: { a: [100, -20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], b: Array(12).fill(0) }, hausse: 10, sens: { a: "DEPENSE", b: "DEPENSE" } });
+  assert.deepEqual(Object.keys(l), ["a"]);
+  assert.equal(l.a[0], 110);
+  assert.equal(l.a[1], 0); // crédit sur une dépense : pas une prévision
+  assert.deepEqual(budgetDepart({ depart: "vide", reelPrecedent: { a: [1] } }), {});
+  assert.equal(budgetDepart({ depart: "budget", budgetPrecedent: { a: Array(12).fill(1000) }, hausse: -5 }).a[3], 950);
+});
+
+test("budget : écart favorable ou défavorable selon le sens du compte", () => {
+  // Revenu au-dessus du budget : favorable
+  const r = etatEcart("REVENU", 1000, 1100);
+  assert.equal(r.ecart, 100);
+  assert.equal(r.pourcent, 10);
+  assert.equal(r.favorable, true);
+  assert.equal(r.etat, "FAVORABLE");
+  // Dépense au-dessus du budget : défavorable
+  assert.equal(etatEcart("DEPENSE", 1000, 1150).etat, "DEFAVORABLE");
+  assert.equal(etatEcart("DEPENSE", 1000, 1050).etat, "ATTENTION");
+  assert.equal(etatEcart("DEPENSE", 1000, 1015).etat, "CONFORME");
+  assert.equal(etatEcart("DEPENSE", 1000, 900).etat, "FAVORABLE");
+  assert.equal(etatEcart("REVENU", 1000, 850).etat, "DEFAVORABLE");
+  // Sans budget
+  assert.equal(etatEcart("DEPENSE", 0, 300).etat, "HORS_BUDGET");
+  assert.equal(etatEcart("REVENU", 0, 300).etat, "FAVORABLE");
+  assert.equal(etatEcart("DEPENSE", 0, 0).etat, "VIDE");
+  assert.equal(etatEcart("DEPENSE", 0, 300).pourcent, null);
+});
+
+const COMPTES_TEST = [
+  { id: "v", numero: "4000", nom: "Ventes", type: "REVENU" },
+  { id: "s", numero: "5200", nom: "Salaires", type: "DEPENSE" },
+  { id: "l", numero: "5300", nom: "Loyer", type: "DEPENSE" },
+  { id: "x", numero: "1000", nom: "Banque", type: "ACTIF" },
+  { id: "z", numero: "5900", nom: "Vide", type: "DEPENSE" },
+];
+const douze = (v) => Array(12).fill(v);
+const avecMois = (vals) => [...vals, ...Array(12 - vals.length).fill(0)];
+
+test("budget vs réel : mois, cumul, exercice et projection", () => {
+  const a = budgetVsReel({
+    comptes: COMPTES_TEST,
+    lignes: { v: douze(10000), s: douze(6000), l: douze(1000) },
+    reel: { v: avecMois([9000, 11000, 12000]), s: avecMois([6000, 6500, 6200]), l: avecMois([1000, 1000, 1000]) },
+    precedent: { v: douze(8000) },
+    mois: 1, // février
+    courant: 2, // mars en cours
+  });
+  assert.deepEqual(a.comptes.map((l) => l.numero), ["4000", "5200", "5300"]); // ni l'actif ni le compte vide
+  const v = a.comptes[0];
+  assert.equal(v.mois.reel, 11000);
+  assert.equal(v.mois.etat, "FAVORABLE");
+  assert.equal(v.cumul.budget, 20000);
+  assert.equal(v.cumul.reel, 20000);
+  assert.equal(v.cumul.precedent, 16000);
+  assert.equal(v.annuel.budget, 120000);
+  // Projection : réel jusqu'au mois d'aujourd'hui (mars) + budget d'avril à décembre
+  assert.equal(v.projection.reel, 32000 + 90000);
+  assert.equal(a.revenus.cumul.reel, 20000);
+  assert.equal(a.depenses.cumul.reel, 14500);
+  assert.equal(a.depenses.cumul.budget, 14000);
+  assert.equal(a.resultat.cumul.reel, 5500);
+  assert.equal(a.resultat.cumul.budget, 6000);
+  assert.equal(a.resultat.cumul.favorable, false);
+  assert.equal(a.resultat.annuel.budget, 36000);
+  assert.equal(a.resultat.projection.reel, (32000 - 18700 - 3000) + 9 * 3000);
+  assert.equal(a.resultat.parMois[0].etat, "DEFAVORABLE"); // 2 000 sur 3 000
+});
+
+test("budget vs réel : exercice terminé, la projection est le réel", () => {
+  const a = budgetVsReel({ comptes: COMPTES_TEST, lignes: { v: douze(100) }, reel: { v: douze(90) }, mois: 11, courant: 12 });
+  assert.equal(a.comptes[0].projection.reel, 1080);
+  assert.equal(a.comptes[0].annuel.reste, 120);
+});
+
+test("budget vs réel : un compte « toujours » paraît même vide (édition)", () => {
+  const a = budgetVsReel({ comptes: [{ ...COMPTES_TEST[4], toujours: true }] });
+  assert.equal(a.comptes.length, 1);
+});
+
+test("budget : courbes cumulées, le réel s'arrête à aujourd'hui et la projection prend le relais", () => {
+  const a = budgetVsReel({ comptes: COMPTES_TEST, lignes: { v: douze(1000) }, reel: { v: avecMois([800, 1200, 500]) }, courant: 2 });
+  const p = courbesCumulees(a.resultat, 2);
+  assert.equal(p[0].budget, 1000);
+  assert.equal(p[2].reel, 2500);
+  assert.equal(p[3].reel, null);
+  assert.equal(p[2].projection, 2500);
+  assert.equal(p[11].projection, 2500 + 9 * 1000);
+  assert.equal(p[11].budget, 12000);
+  // Exercice terminé : pas de projection
+  assert.ok(courbesCumulees(a.resultat, 12).every((x) => x.projection === null));
+});
+
+test("budget : les plus grands écarts, défavorables et favorables en dollars", () => {
+  const a = budgetVsReel({
+    comptes: COMPTES_TEST,
+    lignes: { v: douze(1000), s: douze(500), l: douze(300) },
+    reel: { v: avecMois([700]), s: avecMois([450]), l: avecMois([500]) },
+    mois: 0, courant: 0,
+  });
+  const e = plusGrandsEcarts(a.comptes, { vue: "mois" });
+  assert.deepEqual(e.defavorables.map((l) => [l.numero, l.impact]), [["4000", -300], ["5300", -200]]);
+  assert.deepEqual(e.favorables.map((l) => [l.numero, l.impact]), [["5200", 50]]);
+});
+
+test("budget : la phrase de l'en-tête et le CSV", () => {
+  const a = budgetVsReel({ comptes: COMPTES_TEST, lignes: { v: douze(10000), s: douze(4000) }, reel: { v: avecMois([12000]), s: avecMois([4000]) }, mois: 0, courant: 0 });
+  assert.equal(t(phraseBudget({ resultat: a.resultat, moisLabel: "la fin de janvier 2027", avecBudget: true })), "Jusqu'à la fin de janvier 2027, un bénéfice de 8 k$, soit 2 k$ de mieux que les 6 k$ prévus.");
+  assert.match(phraseBudget({ resultat: a.resultat, avecBudget: false }), /Aucun budget/);
+  const csv = csvBudget(a, moisExercice(2027, 1)).split("\n");
+  assert.equal(csv.length, 1 + 2 + 3);
+  assert.match(csv[0], /^Compte;Nom;Type;Budget 2027-01;Réel 2027-01;/);
+  assert.match(csv[1], /^4000;Ventes;Revenu;10000,00;12000,00;/);
+  assert.match(csv[5], /^;Résultat net;;6000,00;8000,00;/);
 });
 
 console.log(`\n${reussis} tests réussis`);
