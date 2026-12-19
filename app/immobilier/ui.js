@@ -148,6 +148,7 @@ export const LIENS_IMMO = [
   { href: "/immobilier/reparations", label: "Réparations", icone: "outils" },
   { href: "/immobilier/entretien", label: "Entretien", icone: "calendrier" },
   { href: "/immobilier/depenses", label: "Dépenses", icone: "tendance" },
+  { href: "/immobilier/budget", label: "Budget", icone: "graphique" },
   { href: "/immobilier/releve-31", label: "Relevé 31", icone: "calculatrice" },
   { href: "/immobilier/documents", label: "Documents", icone: "document" },
   { href: "/immobilier/memos", label: "Mémos", icone: "bulle" },

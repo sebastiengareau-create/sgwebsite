@@ -3,7 +3,9 @@
 // imputation des paiements et des crédits, seuil de trois semaines du TAL,
 // délais d'avis ; la saison des renouvellements et le bail suivant ; la
 // relocation (lib/relocationCalculs.js) : logements à relouer, annonce
-// préremplie, demandes des candidats.
+// préremplie, demandes des candidats ; le budget des immeubles
+// (lib/immobilierBudgetCalculs.js) : loyers prévus d'après les baux, prévu
+// et réel, lien avec le budget comptable.
 //
 //   node scripts/tester-immobilier.mjs
 //
@@ -794,6 +796,98 @@ test("représentant au même nom que le locateur : omis (pas deux fois le même 
   assert.equal(representantDistinct("Peter Geneus", ["Gestion Genius inc.", "peter geneus"]), "");
   assert.equal(representantDistinct("Peter Geneus", "Gestion Genius inc."), "Peter Geneus");
   assert.equal(representantDistinct("", "Gestion Genius inc."), "");
+});
+
+const {
+  loyersPrevus, previsionImmeuble, reelImmeuble, prevuReelImmo, budgetImmoDepuisReel, lirePostesImmo, lignesDepuisImmo,
+} = await import("../lib/immobilierBudgetCalculs.js");
+const { moisExercice: moisExerciceBudget } = await import("../lib/budgetCalculs.js");
+test("budget d'immeuble : loyers prévus d'après les baux (bail, reconduction, vacant, bail suivant)", () => {
+  const logements = [
+    { id: "A", immeubleId: "I", baux: [ // bail jusqu'au 30 juin, reconduit au nouveau loyer
+      { id: "a1", dateDebut: "2026-07-01", dateFin: "2027-06-30", loyer: 1000, nouveauLoyer: 1050, statut: "ACTIF" },
+    ] },
+    { id: "B", immeubleId: "I", baux: [ // le locataire quitte : vacant, puis reloué en septembre
+      { id: "b1", dateDebut: "2026-07-01", dateFin: "2027-06-30", loyer: 900, statut: "ACTIF", reponseAvis: "QUITTE" },
+      { id: "b2", dateDebut: "2027-09-01", dateFin: "2028-08-31", loyer: 980, statut: "ACTIF" },
+    ] },
+    { id: "C", immeubleId: "I", baux: [ // refuse la hausse : reconduit au loyer actuel
+      { id: "c1", dateDebut: "2026-07-01", dateFin: "2027-06-30", loyer: 800, nouveauLoyer: 840, statut: "ACTIF", reponseAvis: "REFUSE" },
+    ] },
+  ];
+  const { parImmeuble, parLogement } = loyersPrevus(logements, 2027);
+  assert.equal(parLogement.A[5].etat, "BAIL");
+  assert.equal(parLogement.A[6].etat, "RECONDUIT");
+  assert.equal(parLogement.A[6].loyer, 1050);
+  assert.equal(parLogement.B[6].etat, "VACANT");
+  assert.equal(parLogement.B[8].loyer, 980);
+  assert.equal(parLogement.C[11].loyer, 800);
+  assert.equal(parImmeuble.I[0], 2700);
+  assert.equal(parImmeuble.I[7], 1050 + 800);
+  assert.equal(parImmeuble.I[11], 1050 + 980 + 800);
+});
+test("budget d'immeuble : prévision, inoccupation, montant saisi et travaux majeurs à part", () => {
+  const loyersMois = Array(12).fill(2000);
+  const p = previsionImmeuble({ loyers: null, vacance: 5, autresRevenus: 1200, postes: { ASSURANCE: 2400, TAXES_MUNICIPALES: 6000, IMMOBILISATION: 15000 } }, loyersMois);
+  assert.equal(p.auto, true);
+  assert.equal(p.loyersBruts, 24000);
+  assert.equal(p.inoccupation, 1200);
+  assert.equal(p.loyers[0], 1900);
+  assert.equal(p.revenus, 22800 + 1200);
+  assert.equal(p.depenses, 8400);
+  assert.equal(p.resultat, 24000 - 8400);
+  assert.equal(p.investissements, 15000);
+  assert.equal(p.postes.IMMOBILISATION, undefined);
+  const s = previsionImmeuble({ loyers: 30000, vacance: 0, postes: {} }, loyersMois);
+  assert.equal(s.auto, false);
+  assert.equal(s.loyersBruts, 30000);
+});
+test("budget d'immeuble : prévu et réel à date, réel de l'an passé comme départ", () => {
+  const prevision = previsionImmeuble({ loyers: null, vacance: 0, autresRevenus: 0, postes: { ASSURANCE: 1200, ENTRETIEN: 1200 } }, Array(12).fill(1000));
+  const reel = reelImmeuble({
+    charges: [{ type: "LOYER", montant: 1000, date: "2027-01-01" }, { type: "LOYER", montant: 1000, date: "2027-02-01" }, { type: "FRAIS", montant: 50, date: "2027-02-10" }, { type: "LOYER", montant: 1000, date: "2026-12-01" }],
+    depenses: [{ categorie: "ASSURANCE", montant: 1200, date: "2027-01-15" }],
+    reparations: [{ poste: "ENTRETIEN", coutReel: 100, date: "2027-02-20" }, { poste: "IMMOBILISATION", coutReel: 5000, date: "2027-02-20" }],
+  }, 2027);
+  assert.equal(reel.loyers[0], 1000);
+  assert.equal(reel.loyers[11], 0);
+  const a = prevuReelImmo([prevision], [reel], 1); // fin février
+  const loyers = a.lignes.find((l) => l.code === "LOYERS");
+  assert.equal(loyers.aDate, 2000);
+  assert.equal(loyers.reelADate, 2000);
+  assert.equal(loyers.etat, "CONFORME");
+  const assurance = a.lignes.find((l) => l.code === "ASSURANCE");
+  assert.equal(assurance.aDate, 200);
+  assert.equal(assurance.etat, "DEFAVORABLE"); // payée d'un coup en janvier
+  assert.ok(a.lignes.some((l) => l.code === "AUTRES_REVENUS"));
+  assert.equal(a.investissements.reel, 5000);
+  assert.equal(a.resultat.reelADate, 2050 - 1300);
+  assert.equal(prevuReelImmo([prevision], [reel], -1).resultat.etat, "A_VENIR");
+  const d = budgetImmoDepuisReel(reel, 10);
+  assert.equal(d.loyers, null);
+  assert.equal(d.postes.ASSURANCE, 1320);
+  assert.equal(d.postes.IMMOBILISATION, 5500);
+  assert.equal(d.autresRevenus, 55);
+  assert.deepEqual(lirePostesImmo({ ASSURANCE: "1200,50", ENTRETIEN: "" }).postes, { ASSURANCE: 1200.5 });
+  assert.ok(lirePostesImmo({ X: 1 }).erreur);
+  assert.ok(lirePostesImmo({ ASSURANCE: -1 }).erreur);
+});
+test("budget d'immeuble relié au budget comptable : comptes, mois de l'exercice, sans les travaux majeurs", () => {
+  const p1 = previsionImmeuble({ loyers: 12000, vacance: 0, autresRevenus: 600, postes: { ASSURANCE: 1200, IMMOBILISATION: 9000 } });
+  const p2 = previsionImmeuble({ loyers: 24000, vacance: 0, autresRevenus: 0, postes: { ASSURANCE: 2400 } });
+  const comptes = { revenus: "r", autresRevenus: "ar", postes: { ASSURANCE: "as", AUTRE: "au", REPARATIONS: "rep" } };
+  const civil = lignesDepuisImmo({ budgets: [{ annee: 2027, prevision: p1 }, { annee: 2027, prevision: p2 }], exercice: moisExerciceBudget(2027, 1), comptes });
+  assert.equal(civil.budgets, 2);
+  assert.equal(civil.lignes.r[0], 3000);
+  assert.equal(civil.lignes.ar[0], 50);
+  assert.equal(civil.lignes.as[11], 300);
+  assert.equal(civil.lignes.rep, undefined);
+  assert.ok(civil.ids.includes("rep"));
+  // exercice d'avril 2027 à mars 2028 : avril à décembre de 2027, puis 2028
+  const decale = lignesDepuisImmo({ budgets: [{ annee: 2027, prevision: p1 }, { annee: 2028, prevision: p2 }], exercice: moisExerciceBudget(2027, 4), comptes });
+  assert.equal(decale.lignes.r[0], 1000);
+  assert.equal(decale.lignes.r[9], 2000);
+  assert.equal(decale.lignes.r.reduce((s, v) => s + v, 0), 9 * 1000 + 3 * 2000);
 });
 
 await Promise.all(asynchrones);

@@ -1,12 +1,15 @@
 import { routesElement } from "@/lib/coproprieteRoutes";
 import { verifierBudgetUnique } from "@/lib/copropriete";
 import { lirePostesBudget, totalPostes } from "@/lib/coproprieteCalculs";
+import { synchroniserBudgetsComptables } from "@/lib/budget";
 
 // Un budget par exercice et par bâtiment (sans bâtiment : la copropriété entière).
 // postes : prévisions par poste — remplies, les charges courantes en sont la
 // somme (un budget sans postes garde ses charges courantes saisies d'un bloc)
 export const { PATCH, DELETE } = routesElement("budgetCopro", "budget", {
   doublon: "Le budget de cet exercice existe déjà pour ce bâtiment.",
+  // Le budget comptable relié (Comptabilité → Budget et réel) suit
+  apres: () => synchroniserBudgetsComptables().catch((e) => console.error("[budget] synchronisation copropriété", e)),
   avant: async (data, { element, body }) => {
     if (body.postes !== undefined) {
       const r = lirePostesBudget(body.postes);

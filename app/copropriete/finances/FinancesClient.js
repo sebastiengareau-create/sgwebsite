@@ -42,7 +42,9 @@ export default function FinancesClient({ budgets, unites, comptes, cotisations, 
       {compta && (
         <p style={{ margin: "-6px 0 12px", fontSize: 13.5 }}>
           <Link href="/copropriete/comptabilite" style={{ fontWeight: 700, color: "var(--accent)" }}>📚 Reliée à la comptabilité</Link>
-          <span style={{ color: "var(--text-muted)" }}> — cotisations, paiements, dépenses et travaux vont aux livres du syndicat.</span>
+          <span style={{ color: "var(--text-muted)" }}> — cotisations, paiements, dépenses et travaux vont aux livres du syndicat ; le budget alimente aussi le </span>
+          <Link href="/gerant/comptabilite/budget" style={{ fontWeight: 700, color: "var(--accent)" }}>budget comptable</Link>
+          <span style={{ color: "var(--text-muted)" }}>.</span>
         </p>
       )}
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />

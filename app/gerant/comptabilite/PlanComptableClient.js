@@ -34,6 +34,7 @@ const GROUPES = [
   {
     titre: "Rapports", teinte: TEINTES.vert,
     liens: [
+      { href: "/gerant/comptabilite/budget", icone: "graphique", label: "Budget et réel", detail: "Budget de l'exercice, écarts et projection" },
       { href: "/gerant/comptabilite/rapports", icone: "imprimante", label: "Rapports imprimables", detail: "Exporter en PDF ou imprimer" },
       { href: "/gerant/comptabilite/previsions", icone: "tendance", label: "Prévisions de trésorerie", detail: "Entrées et sorties à venir" },
     ],
