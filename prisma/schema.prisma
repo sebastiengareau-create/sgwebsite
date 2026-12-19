@@ -1260,6 +1260,7 @@ model BudgetComptable {
   lignes    Json      @default("{}") // { [compteId]: [12 montants] }, le 1er étant le mois de début
   notes      String?
   relieCopro Boolean   @default(false) // comptes du syndicat tirés du budget de la Copropriété (lignesDepuisCopro), tant que le budget est un brouillon
+  relieImmo  Boolean   @default(false) // comptes des immeubles tirés du budget de l'Immobilier (lignesDepuisImmo), tant que le budget est un brouillon
   adopteLe  DateTime? // vide : brouillon
   adoptePar String?
   creeLe    DateTime  @default(now())
@@ -2763,6 +2764,7 @@ model ImmeubleImmo {
   reparations          ReparationImmo[]
   documents            DocumentImmo[]
   entretiens           EntretienImmo[]
+  budgets              BudgetImmo[]
   photo                PhotoBatiment? // photo de l'immeuble (lib/photoBatiment.js)
   creeLe               DateTime         @default(now())
 }
@@ -3242,6 +3244,27 @@ model PhotoEtatLieuxImmo {
 // (lib/entretienImmo.js) : ramonage, avertisseurs de fumée, gouttières…
 // « Fait » inscrit l'intervention comme réparation terminée (historique et
 // coûts) et avance la prochaine date d'une fréquence.
+// Budget annuel d'un immeuble (Immobilier → Budget, lib/immobilierBudgetCalculs.js) :
+// les loyers prévus d'après les baux (ou un montant saisi), l'inoccupation,
+// les autres revenus et les dépenses prévues par poste (POSTES_IMMO), comparés
+// au réel de l'année. Relié au budget comptable quand l'Immobilier est relié à
+// la comptabilité. Exercice civil, comme l'impôt (T776).
+model BudgetImmo {
+  id            String       @id @default(cuid())
+  immeubleId    String
+  immeuble      ImmeubleImmo @relation(fields: [immeubleId], references: [id], onDelete: Cascade)
+  annee         Int
+  loyers        Float? // loyers bruts de l'année saisis ; vide : calculés d'après les baux (loyersPrevus)
+  vacance       Float        @default(0) // inoccupation et mauvaises créances prévues, en % des loyers
+  autresRevenus Float        @default(0) // stationnements, buanderie, frais…
+  postes        Json         @default("{}") // { TAXES_MUNICIPALES: 6200, ASSURANCE: 2400, … } (POSTES_IMMO)
+  notes         String?
+  creeLe        DateTime     @default(now())
+  majLe         DateTime     @updatedAt
+
+  @@unique([immeubleId, annee])
+}
+
 model EntretienImmo {
   id                    String           @id @default(cuid())
   immeubleId            String

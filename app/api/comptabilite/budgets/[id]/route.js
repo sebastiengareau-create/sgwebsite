@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { comptesResultat, comptesCopro, synchroniserBudgetCopro } from "@/lib/budget";
+import { comptesResultat, comptesModules, synchroniserBudgetModules } from "@/lib/budget";
 import { normaliserLignes } from "@/lib/budgetCalculs";
 
 // Modifier un budget : ses lignes (compte par compte, mois par mois), ses
@@ -25,17 +25,18 @@ export async function PATCH(request, props) {
     data.lignes = normaliserLignes(body.lignes, comptes.map((c) => c.id));
   }
   if (body.notes !== undefined) data.notes = String(body.notes || "").slice(0, 4000) || null;
-  if (body.relieCopro !== undefined) {
+  for (const [champ, cle, nom] of [["relieCopro", "copro", "La Copropriété n'est pas reliée"], ["relieImmo", "immo", "L'Immobilier n'est pas relié"]]) {
+    if (body[champ] === undefined) continue;
     if (budget.adopteLe) return NextResponse.json({ erreur: "Ce budget est adopté : remets-le en brouillon pour le modifier." }, { status: 400 });
-    if (body.relieCopro === true && !(await comptesCopro())) return NextResponse.json({ erreur: "La Copropriété n'est pas reliée à la comptabilité." }, { status: 400 });
-    data.relieCopro = body.relieCopro === true;
+    if (body[champ] === true && !(await comptesModules())[cle]) return NextResponse.json({ erreur: `${nom} à la comptabilité.` }, { status: 400 });
+    data[champ] = body[champ] === true;
   }
   if (body.adopte === false) { data.adopteLe = null; data.adoptePar = null; }
 
-  // Les comptes reliés suivent le budget de la Copropriété — aussi juste
+  // Les comptes reliés suivent le budget de leur module — aussi juste
   // avant l'adoption, pour figer la version à jour
   let maj = await prisma.budgetComptable.update({ where: { id: budget.id }, data });
-  maj = (await synchroniserBudgetCopro(maj)).budget;
+  maj = (await synchroniserBudgetModules(maj)).budget;
   if (body.adopte === true) maj = await prisma.budgetComptable.update({ where: { id: budget.id }, data: { adopteLe: new Date(), adoptePar: session.nom || null } });
   return NextResponse.json(maj);
 }

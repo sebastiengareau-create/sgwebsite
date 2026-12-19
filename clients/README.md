@@ -720,7 +720,7 @@ on décide quand et à qui une modification s'applique.
   (`app/immobilier/layout.js`, `.module-immo` dans globals.css,
   `TEINTE_IMMO`, `app/immobilier/ui.js` ; la bande du haut garde les
   couleurs de l'installation) ; **menu** en icônes sur tuile, libellé
-  dessous (`LIENS_IMMO`), avec Baux et À louer ; onglets et filtres en
+  dessous (`LIENS_IMMO`), avec Baux, À louer et Budget ; onglets et filtres en
   pastilles avec leur nombre ; aide de chaque écran repliée sous
   « Comment ça marche ? » ; tableau de bord en **deux colonnes au bureau**
   (`.colonnes-tableau`) ; **en-tête illustré des fiches** du logement, du
@@ -753,6 +753,37 @@ on décide quand et à qui une modification s'applique.
   `/api/portail-locataire/<jeton>/payer`) ; le paiement s'inscrit tout
   seul au compte du bail (mode Carte, référence Stripe) avec son reçu, et
   aux livres si l'Immobilier est relié à la comptabilité.
+  **Budget des immeubles** (`/immobilier/budget`, calculs
+  `lib/immobilierBudgetCalculs.js` vérifiés par `npm run test:immobilier`,
+  lecture `lib/immobilierBudget.js`, table `BudgetImmo`,
+  `/api/immobilier/budgets`) : un budget par immeuble et par année civile —
+  **loyers prévus d'après les baux**, mois par mois et logement par
+  logement (`loyersPrevus`, le 15 de chaque mois : bail en vigueur ; à la
+  fin d'un bail actif dont le locataire reste, reconduit au nouveau loyer
+  accepté ou sans réponse, au loyer actuel s'il a refusé ; bail du
+  prochain locataire ; sinon vacant), ou un montant annuel inscrit à la
+  place (`BudgetImmo.loyers`) ; **inoccupation et mauvaises créances** en %
+  des loyers ; autres revenus ; dépenses par poste (`POSTES_BUDGET_IMMO`,
+  ceux des comptes à payer) ; **travaux majeurs** à part, à l'actif
+  (`POSTE_INVESTISSEMENTS`), hors du résultat d'exploitation. Créer : vide,
+  d'après le réel de l'an passé ou son budget, avec une hausse en %
+  (`budgetImmoDepuisReel`) ; « ↺ partir du réel » dans l'éditeur. Écran :
+  choix de l'année, pastilles « Tous les immeubles » ou un immeuble (✓ s'il
+  a son budget) ; tuiles revenus, dépenses, résultat d'exploitation et
+  travaux majeurs (prévu, réel sur prévu à date) ; **mois par mois** en
+  colonnes — revenus en or, dépenses en grenat, prévu en pointillé, point
+  du résultat du mois ; tous les immeubles en tableau (un clic ouvre le
+  sien) ; pour un immeuble, **prévu et réel** poste par poste
+  (`prevuReelImmo` : prévu de l'année, prévu à date, réel à date, écart en
+  $ et en %, jauge et état de `etatEcart` — favorable, dans la cible, à
+  surveiller, défavorable, hors budget, à venir), la **grille des loyers
+  prévus** (une case par logement et par mois : bail, reconduit ↻,
+  vacant) et l'éditeur (aperçu du résultat en direct, supprimer). Réel :
+  loyers et frais inscrits (`ChargeImmo`), dépenses à leur catégorie,
+  factures des réparations à leur poste (`posteReparation`). Relié à la
+  comptabilité, chaque budget alimente le **budget comptable** (voir Budget
+  et réel). Un budget par immeuble dans le parc de démonstration (dépenses
+  de l'an passé + 3 %, 2 % d'inoccupation, une toiture aux Érables).
   **Baux et saison des renouvellements** (`/immobilier/baux`,
   `BauxClient.js` ; serveur `lib/immobilierRenouvellements.js`,
   `/api/immobilier/renouvellements` ; calculs `etapeRenouvellement`,
@@ -1851,7 +1882,20 @@ on décide quand et à qui une modification s'applique.
   chaque changement d'un budget de la Copropriété et à l'ouverture de la
   page, tant que le budget comptable est un brouillon — l'adoption les fige
   (dernière version reprise juste avant). La page Charges de la Copropriété
-  mène au budget comptable.
+  mène au budget comptable. **Relié au budget de l'Immobilier** (Immobilier
+  relié à la comptabilité ; `BudgetComptable.relieImmo`, coché par défaut à
+  la création, « Relier » ou « Délier » ensuite — `lignesDepuisImmo`,
+  vérifié par `npm run test:immobilier` ; `comptesImmo`, `budgetImmoPour`,
+  `lib/budget.js`) : les budgets des immeubles (Immobilier → Budget)
+  alimentent « Revenus de location » (4600, loyers nets de l'inoccupation,
+  mois par mois selon les baux), « Autres revenus de location » (4610) et
+  chaque poste « Immeubles — … » (réparti sur les 12 mois) ; les travaux
+  majeurs n'y vont pas (ils vont à l'actif). Un exercice décalé prend les
+  mois de deux années civiles. Comptes marqués 🏘️, mêmes règles que ceux
+  de la Copropriété ; les deux modules suivent le même mécanisme
+  (`MODULES_BUDGET`, `synchroniserBudgetModules`,
+  `synchroniserBudgetsComptables`, appelé à chaque changement d'un budget
+  de la Copropriété ou de l'Immobilier).
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
   en tête, sous le ciel du moment, le **casier à courrier « À payer »**

@@ -265,12 +265,12 @@ a { color: inherit; }
   .nav-copro { grid-template-columns: repeat(4, 1fr); }
 }
 .nav-copro > a { min-width: 76px; }
-/* Immobilier : même forme, 13 écrans — cinq colonnes sur une tablette,
-   deux rangées de sept au bureau */
+/* Immobilier : même forme, 15 écrans — trois rangées de cinq sur une
+   tablette, deux rangées de huit au bureau */
 .nav-immo > a { min-width: 76px; }
 @media (min-width: 700px) { .nav-immo { grid-template-columns: repeat(5, 1fr); } }
 @media (min-width: 1000px) {
-  .nav-immo { grid-template-columns: repeat(7, 1fr); }
+  .nav-immo { grid-template-columns: repeat(8, 1fr); }
   .nav-immo > a { padding-left: 4px !important; padding-right: 4px !important; }
 }
 @media (min-width: 1000px) {

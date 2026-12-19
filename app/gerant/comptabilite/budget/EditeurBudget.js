@@ -23,7 +23,7 @@ const th = { padding: "6px 4px", fontSize: 11.5, fontWeight: 700, color: "var(--
 const tdNom = { position: "sticky", left: 0, zIndex: 1, background: "var(--surface)", padding: "4px 10px 4px 0", fontSize: 13, minWidth: 190, maxWidth: 240 };
 const petitBouton = { border: "1px solid var(--border)", background: "var(--surface-alt)", color: "var(--text)", borderRadius: 7, padding: "3px 7px", fontSize: 11.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" };
 
-export default function EditeurBudget({ budget, relies = new Set(), comptes, precedent, exercice, onAnnuler, onEnregistre }) {
+export default function EditeurBudget({ budget, relies = new Map(), comptes, precedent, exercice, onAnnuler, onEnregistre }) {
   const [valeurs, setValeurs] = useState(() => Object.fromEntries(comptes.map((c) => [c.id, (budget.lignes[c.id] || zeros()).map(texte)])));
   const [repartition, setRepartition] = useState("egal");
   const [hausse, setHausse] = useState("3");
@@ -69,7 +69,7 @@ export default function EditeurBudget({ budget, relies = new Set(), comptes, pre
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Modifier le budget</h2>
-          <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--text-muted)" }}>Tape un montant par mois, ou un total annuel dans la dernière colonne : il se répartit sur les mois.{relies.size > 0 && " Les comptes 🏢 viennent du budget de la Copropriété et se modifient là."}</p>
+          <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--text-muted)" }}>Tape un montant par mois, ou un total annuel dans la dernière colonne : il se répartit sur les mois.{relies.size > 0 && ` Les comptes ${[...new Set([...relies.values()].map((m) => m.icone))].join(" ")} viennent du budget d'un module et se modifient là.`}</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <BoutonContour onClick={onAnnuler}>Annuler</BoutonContour>
@@ -129,7 +129,7 @@ export default function EditeurBudget({ budget, relies = new Set(), comptes, pre
                         <span style={{ color: "var(--text-muted)", fontVariantNumeric: "tabular-nums", marginRight: 6 }}>{c.numero}</span>
                         <span style={{ fontWeight: 600 }}>{c.nom}</span>
                         {!c.actif && <span style={{ fontSize: 11, color: "var(--text-muted)" }}> (inactif)</span>}
-                        {relie && <span title="Tiré du budget de la Copropriété : se modifie dans Copropriété → Charges → Budget" style={{ marginLeft: 6, fontSize: 11 }}>🏢</span>}
+                        {relie && <span title={`Tiré du budget ${relies.get(c.id).de} : se modifie dans ${relies.get(c.id).ou}`} style={{ marginLeft: 6, fontSize: 11 }}>{relies.get(c.id).icone}</span>}
                       </td>
                       {mois.map((t, i) => (
                         <td key={i}><input value={t} onChange={(e) => changer(c.id, i, e.target.value)} disabled={relie} inputMode="decimal" placeholder="0" aria-label={`${c.nom}, ${exercice[i].court}`} style={relie ? { ...caseMois, background: "rgba(59,125,216,0.08)", color: "var(--text-muted)" } : caseMois} /></td>
