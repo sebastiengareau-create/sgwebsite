@@ -213,7 +213,7 @@ export default function BudgetClient({ annee, moisDebut, nom, exercice, courant,
   const comptesEdition = comptes.filter((c) => c.actif || lignes[c.id]).map((c) => ({ ...c }));
 
   return (
-    <div className="conteneur-page-large">
+    <div className="conteneur-page">
       <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
       <div style={{ marginTop: 8 }}>
         <HeroBudget
