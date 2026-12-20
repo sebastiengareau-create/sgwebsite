@@ -64,12 +64,12 @@ export default function RegistreClient({ betes, evenements, lieux }) {
 
   const declarer = (cles, declare) => appeler("/api/elevage/registre/declarations", "POST", { cles, declare });
   async function toutDeclarer() {
-    if (window.confirm(`Marquer ces ${aDeclarer.length} événements comme déclarés à ATQ ?`)) await declarer(aDeclarer.map((e) => e.cle), true);
+    if (window.confirm(`Marquer ces ${aDeclarer.length} événements comme déclarés à Attestra ?`)) await declarer(aDeclarer.map((e) => e.cle), true);
   }
 
   return (
     <div className="conteneur-page" style={{ maxWidth: 1400 }}>
-      <BandeauFerme icone="📒" titre="Registre" sousTitre="Identification des bêtes et journal de leurs déplacements, à déclarer à Agri-Traçabilité Québec." />
+      <BandeauFerme icone="📒" titre="Registre" sousTitre="Identification des bêtes et journal de leurs déplacements, à déclarer à Attestra (anciennement Agri-Traçabilité Québec, ATQ)." />
       <NavElevage actif="/elevage/registre" />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>

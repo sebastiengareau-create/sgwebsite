@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sessionElevage } from "@/lib/elevage";
 
-// Marque des événements du registre comme déclarés à Agri-Traçabilité
-// Québec, ou retire la marque : { cles: [...], declare: true | false }
+// Marque des événements du registre comme déclarés à Attestra (anciennement
+// Agri-Traçabilité Québec), ou retire la marque : { cles: [...], declare: true | false }
 export async function POST(request) {
   const session = await sessionElevage();
   if (!session) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });

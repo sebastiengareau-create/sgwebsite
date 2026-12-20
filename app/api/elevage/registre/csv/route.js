@@ -8,8 +8,8 @@ function echapperCsv(valeur) {
   return /[;"\n]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
 }
 
-// Registre en CSV, pour préparer les déclarations à Agri-Traçabilité
-// Québec. GET ?annee=2026 (toutes les années sinon) &aDeclarer=1 (seulement
+// Registre en CSV, pour préparer les déclarations à Attestra (anciennement
+// Agri-Traçabilité Québec). GET ?annee=2026 (toutes les années sinon) &aDeclarer=1 (seulement
 // ce qui reste à déclarer)
 export async function GET(request) {
   if (!(await sessionElevage())) return Response.json({ erreur: "Accès refusé." }, { status: 403 });
