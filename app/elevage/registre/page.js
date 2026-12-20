@@ -6,7 +6,7 @@ import EnTete from "../../components/EnTete";
 import RegistreClient from "./RegistreClient";
 
 // Registre de l'élevage : journal des naissances, arrivées, déplacements,
-// remplacements de boucle et sorties, à déclarer à Agri-Traçabilité Québec
+// remplacements de boucle et sorties, à déclarer à Attestra (anciennement Agri-Traçabilité Québec)
 export default async function Registre() {
   const session = await obtenirSession();
   if (!session) redirect("/login");

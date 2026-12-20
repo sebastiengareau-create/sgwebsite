@@ -178,7 +178,7 @@ on décide quand et à qui une modification s'applique.
   — deux colonnes au bureau), **Élevage** (troupeau de bœuf wagyu, découpe et vente
   de viande, registre de soins avec délai de retrait, saillies, vêlages et lignée
   avec alerte de consanguinité, courbe de poids et gain visé, date d'abattage prévue selon le poids visé, boucle ATQ validée, déplacements et
-  registre à déclarer à Agri-Traçabilité Québec (`lib/registreElevage.js`),
+  registre à déclarer à Attestra, anciennement Agri-Traçabilité Québec (`lib/registreElevage.js`),
   étiquettes à code QR
   des paquets et page publique de traçabilité `/tracabilite/<lot>`,
   `lib/elevage.js` ; Troupeau avec la **ferme illustrée** en tête

@@ -65,7 +65,7 @@ function Bete({ b, x, y, echelle, sens, ciel, href, onOuvrir }) {
           <rect x={-2} y={-6} width={13} height={10.5} rx={4.2} fill={robe} />
           <rect x={8} y={-2.5} width={5.5} height={6.5} rx={2.4} fill={eclaircir(robe, 0.22)} />
           <ellipse cx={0} cy={-6} rx={3.6} ry={1.7} transform="rotate(-24)" fill={robe} />
-          {/* Boucle jaune d'Agri-Traçabilité Québec */}
+          {/* Boucle jaune ATQ (Attestra, anciennement Agri-Traçabilité Québec) */}
           <rect x={-2.2} y={-6.4} width={2.4} height={2.8} rx={0.5} fill="#f5c400" stroke="none" />
           <circle cx={5} cy={-2.6} r={0.95} fill="#fff" opacity={0.75} stroke="none" />
           {taureau && <path d="M3 -6 q-1.5 -3.8 1.6 -5.4 M6.5 -6 q0.2 -3.6 3 -4.4" fill="none" stroke="#e9dcc0" strokeWidth={1.3} />}
