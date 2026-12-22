@@ -235,7 +235,9 @@ on décide quand et à qui une modification s'applique.
   et, ouverte, la **chronologie** de chaque journée (travail vert, dîner
   ambre, pause bleue ; départ non pointé en pointillé). Actif, la paie et
   la productivité prennent les heures de présence au lieu de l'horaire
-  d'ouverture. Pointage de démonstration à
+  d'ouverture — pour tout employé payé à l'heure, quel que soit son rôle
+  (secrétaire, gérant et niveau 4 compris) : sans quart pointé, pas
+  d'heures. Pointage de démonstration à
   charger ou retirer dans Administrateur (employés fictifs, période
   verrouillée, anomalies à régler, `lib/quartsDemo.js`).
   **Copropriété** (syndicat de copropriété : bâtiments (année et
