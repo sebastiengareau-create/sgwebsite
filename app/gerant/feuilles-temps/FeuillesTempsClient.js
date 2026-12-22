@@ -190,6 +190,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
           {verrou
             ? <BoutonAction icone="cadenas" onClick={rouvrir} disabled={occupe}>Rouvrir</BoutonAction>
             : <BoutonAction icone="cadenas" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={verrouiller} disabled={occupe || !terminee} style={{ padding: "10px 16px" }} >Approuver et verrouiller</BoutonAction>}
+          <BoutonAction icone="document" href={`/api/feuilles-temps/pdf?debut=${periode.debut}&fin=${periode.fin}`} target="_blank" style={{ padding: "10px 14px" }}>PDF</BoutonAction>
           <BoutonAction icone="document" href={lienExport("csv")} target="_blank" style={{ padding: "10px 14px" }}>CSV</BoutonAction>
           <BoutonAction icone="document" href={lienExport("xlsx")} target="_blank" style={{ padding: "10px 14px" }}>Excel</BoutonAction>
         </span>
