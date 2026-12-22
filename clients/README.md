@@ -218,7 +218,10 @@ on décide quand et à qui une modification s'applique.
   le total de l'équipe —, puis le détail de chaque employé (jours, quarts
   payés, présence, dîner, pauses, anomalies, semaines) avec son total, et
   les lignes de signature — le sommaire s'arrête au total de l'équipe
-  (`?vue=sommaire`) ; à imprimer ou enregistrer. **Règles de calcul** (arrondi, arrivée avant l'ouverture,
+  (`?vue=sommaire`) ; à imprimer ou enregistrer, ou « Courriel » :
+  envoyé en pièce jointe au courriel entré (cinq au plus, sommaire ou
+  détaillé, message facultatif, dernier courriel retenu sur l'appareil ;
+  POST `/api/feuilles-temps/pdf`, exige l'envoi de courriel configuré). **Règles de calcul** (arrondi, arrivée avant l'ouverture,
   dîner payé) : dîner non payé, la **durée du dîner** réglée (30 min par
   défaut, réglage `quart_diner_minutes` ; « seulement le dîner pointé » = 0)
   est retranchée chaque jour de plus de 5 heures des employés à l'heure,

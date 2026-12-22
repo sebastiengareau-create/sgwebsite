@@ -60,6 +60,8 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
   const [occupe, setOccupe] = useState(false);
   const [debut, setDebut] = useState(periode.debut);
   const [fin, setFin] = useState(periode.fin);
+  // Envoi du rapport de temps par courriel (dernier courriel retenu sur l'appareil)
+  const [envoi, setEnvoi] = useState(null); // { destinataires, vue, message, etat, texte }
 
   const nbJours = Math.round((dateDe(periode.fin) - dateDe(periode.debut)) / 86400000) + 1;
   const allerA = (d, f) => router.push(`/gerant/feuilles-temps?debut=${d}&fin=${f}`);
@@ -86,6 +88,28 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
   }
   const actionPeriode = (corps) => agir("/api/feuilles-temps/periode", "POST", { debut: periode.debut, fin: periode.fin, ...corps });
 
+  function ouvrirEnvoi() {
+    if (envoi) { setEnvoi(null); return; }
+    let destinataires = "";
+    try { destinataires = localStorage.getItem("feuilles-temps-courriel") || ""; } catch {}
+    setEnvoi({ destinataires, vue: "sommaire", message: "", etat: "", texte: "" });
+  }
+  async function envoyerRapport(e) {
+    e.preventDefault();
+    setEnvoi((v) => ({ ...v, etat: "envoi", texte: "" }));
+    try {
+      const reponse = await fetch("/api/feuilles-temps/pdf", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ debut: periode.debut, fin: periode.fin, vue: envoi.vue, destinataires: envoi.destinataires, message: envoi.message }),
+      });
+      const donnees = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) throw new Error(donnees.erreur || "Courriel non envoyé.");
+      try { localStorage.setItem("feuilles-temps-courriel", envoi.destinataires.trim()); } catch {}
+      setEnvoi((v) => ({ ...v, etat: "ok", texte: `✅ Rapport envoyé à ${donnees.destinataires.join(", ")}.` }));
+    } catch (err) {
+      setEnvoi((v) => ({ ...v, etat: "erreur", texte: err.message }));
+    }
+  }
   async function verrouiller() {
     const avertissement = total.anomalies > 0 ? `Il reste ${total.anomalies} anomalie${total.anomalies > 1 ? "s" : ""} signalée${total.anomalies > 1 ? "s" : ""}. ` : "";
     if (!window.confirm(`${avertissement}Approuver et verrouiller la période du ${jourCourt(periode.debut)} au ${jourCourt(periode.fin)} ? Les pointages ne pourront plus être corrigés.`)) return;
@@ -192,9 +216,37 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
             : <BoutonAction icone="cadenas" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={verrouiller} disabled={occupe || !terminee} style={{ padding: "10px 16px" }} >Approuver et verrouiller</BoutonAction>}
           <BoutonAction icone="document" href={`/api/feuilles-temps/pdf?debut=${periode.debut}&fin=${periode.fin}&vue=sommaire`} target="_blank" style={{ padding: "10px 14px" }}>PDF sommaire</BoutonAction>
           <BoutonAction icone="document" href={`/api/feuilles-temps/pdf?debut=${periode.debut}&fin=${periode.fin}`} target="_blank" style={{ padding: "10px 14px" }}>PDF détaillé</BoutonAction>
+          <BoutonAction icone="courriel" onClick={ouvrirEnvoi} style={{ padding: "10px 14px" }}>Courriel</BoutonAction>
           <BoutonAction icone="document" href={lienExport("csv")} target="_blank" style={{ padding: "10px 14px" }}>CSV</BoutonAction>
           <BoutonAction icone="document" href={lienExport("xlsx")} target="_blank" style={{ padding: "10px 14px" }}>Excel</BoutonAction>
         </span>
+        {envoi && (
+          <form onSubmit={envoyerRapport} style={{ flexBasis: "100%", display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "var(--bg)", border: "1px solid var(--border)" }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>Envoyer le rapport de temps du {jourCourt(periode.debut)} au {jourCourt(periode.fin)}</div>
+            <label style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+              Courriel du destinataire (plusieurs : séparés par une virgule)
+              <input type="text" inputMode="email" autoComplete="email" className="champ" style={{ marginBottom: 0, marginTop: 4 }} required placeholder="paie@exemple.ca"
+                value={envoi.destinataires} onChange={(e) => setEnvoi({ ...envoi, destinataires: e.target.value, etat: "", texte: "" })} />
+            </label>
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13.5 }}>
+              {[["sommaire", "Sommaire"], ["detail", "Détaillé"]].map(([cle, libelle]) => (
+                <label key={cle} style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                  <input type="radio" name="vue-rapport" checked={envoi.vue === cle} onChange={() => setEnvoi({ ...envoi, vue: cle, etat: "", texte: "" })} /> {libelle}
+                </label>
+              ))}
+            </div>
+            <label style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+              Message (facultatif)
+              <textarea className="champ" rows={2} style={{ marginBottom: 0, marginTop: 4 }} value={envoi.message} onChange={(e) => setEnvoi({ ...envoi, message: e.target.value })} />
+            </label>
+            {!verrou && <div style={{ fontSize: 12.5, color: "var(--warning, #b26a00)" }}>La période n'est pas encore approuvée : le courriel le mentionne.</div>}
+            {envoi.texte && <div role="status" style={{ fontSize: 13, fontWeight: 600, color: envoi.etat === "erreur" ? "var(--danger)" : "var(--success)" }}>{envoi.texte}</div>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="submit" disabled={envoi.etat === "envoi" || !envoi.destinataires.trim()} style={{ ...styleBouton, padding: "9px 16px", background: FOND_BOUTON, color: "#fff", border: "none" }}>{envoi.etat === "envoi" ? "Envoi…" : "Envoyer"}</button>
+              <button type="button" onClick={() => setEnvoi(null)} style={{ ...styleBouton, padding: "9px 14px" }}>Fermer</button>
+            </div>
+          </form>
+        )}
         {!verrou && !terminee && <span style={{ flexBasis: "100%", fontSize: 12.5, color: "var(--text-muted)" }}>La période s'approuve et se verrouille une fois terminée, le {jourCourt(periode.fin)} passé.</span>}
       </div>
 
