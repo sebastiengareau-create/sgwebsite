@@ -211,13 +211,14 @@ on décide quand et à qui une modification s'applique.
   de temps par période (`/gerant/feuilles-temps`, accès « Employés ») avec
   heures supplémentaires à la semaine, efficacité (présence comparée au temps
   sur les bons), anomalies, corrections consignées, verrouillage et export
-  CSV / Excel, et **rapport de temps pour la paie en PDF** (« PDF » de la
-  barre de la période, `/api/feuilles-temps/pdf`, `lib/pdfFeuillesTemps.js`) :
+  CSV / Excel, et **rapport de temps pour la paie en PDF** (« PDF sommaire »
+  et « PDF détaillé » de la barre de la période, `/api/feuilles-temps/pdf`, `lib/pdfFeuillesTemps.js`) :
   période, approuvée ou non, règles de calcul, sommaire de l'équipe — heures
   payées, régulières, supplémentaires, fériés et prime de chaque employé, et
   le total de l'équipe —, puis le détail de chaque employé (jours, quarts
   payés, présence, dîner, pauses, anomalies, semaines) avec son total, et
-  les lignes de signature ; à imprimer ou enregistrer. **Règles de calcul** (arrondi, arrivée avant l'ouverture,
+  les lignes de signature — le sommaire s'arrête au total de l'équipe
+  (`?vue=sommaire`) ; à imprimer ou enregistrer. **Règles de calcul** (arrondi, arrivée avant l'ouverture,
   dîner payé) : dîner non payé, la **durée du dîner** réglée (30 min par
   défaut, réglage `quart_diner_minutes` ; « seulement le dîner pointé » = 0)
   est retranchée chaque jour de plus de 5 heures des employés à l'heure,
