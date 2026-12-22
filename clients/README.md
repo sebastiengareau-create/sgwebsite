@@ -211,7 +211,14 @@ on décide quand et à qui une modification s'applique.
   de temps par période (`/gerant/feuilles-temps`, accès « Employés ») avec
   heures supplémentaires à la semaine, efficacité (présence comparée au temps
   sur les bons), anomalies, corrections consignées, verrouillage et export
-  CSV / Excel. Pointage **ajouté à la main** (« Ajouter un pointage » de la
+  CSV / Excel. **Règles de calcul** (arrondi, arrivée avant l'ouverture,
+  dîner payé) : dîner non payé, la **durée du dîner** réglée (30 min par
+  défaut, réglage `quart_diner_minutes` ; « seulement le dîner pointé » = 0)
+  est retranchée chaque jour de plus de 5 heures des employés à l'heure,
+  même s'ils ne pointent que l'arrivée et le départ — un dîner pointé plus
+  long est déduit en entier, et le temps entre deux quarts du même jour
+  compte comme dîner pris (`dinerDeduit`, `lib/quartsCalculs.js`, vérifié
+  par `npm run test:quarts`). Pointage **ajouté à la main** (« Ajouter un pointage » de la
   barre de la période — employé, date, type, début et fin — ou « + Ajouter »
   sous un jour), corrigé ou supprimé dans la fenêtre de l'appli, la raison
   toujours demandée (« Supprimer » aussi dans la fenêtre de correction). En tête des feuilles de temps, l'**horodateur mural** sous

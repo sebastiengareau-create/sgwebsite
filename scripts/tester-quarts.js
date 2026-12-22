@@ -20,7 +20,8 @@ const ouverture8 = (jour) => h(jour, "08:00");
 const maintenant = h("2026-11-20", "12:00");
 const quart = (debut, fin, plus = {}) => ({ id: debut, type: "TRAVAIL", debut: h(J, debut), fin: fin ? h(J, fin) : null, ...plus });
 const coupure = (type, debut, fin) => ({ id: type + debut, type, debut: h(J, debut), fin: fin ? h(J, fin) : null });
-const sansArrondi = { arrondiMinutes: 0, calerOuverture: false, dinerPaye: false };
+// Sans arrondi ni dîner déduit d'office : seulement le dîner pointé
+const sansArrondi = { arrondiMinutes: 0, calerOuverture: false, dinerPaye: false, dureeDinerMinutes: 0 };
 
 test("Arrondi au quart d'heure : au plus proche, dans les deux sens", () => {
   assert.equal(arrondirInstant(h(J, "07:53"), 15), h(J, "08:00").getTime());
@@ -113,6 +114,35 @@ test("Totaux d'une période", () => {
   const jours = calculerJours({ quarts: [quart("08:00", "16:00")], entreesBons: [{ debut: h(J, "08:00"), fin: h(J, "14:00") }], reglages: sansArrondi, maintenant });
   const t = totaliser([...jours.values()]);
   egal(t.payees, 8, "payées"); egal(t.efficacite, 0.75, "efficacité");
+});
+
+// ---- Dîner non payé déduit d'office ----
+const diner30 = { ...sansArrondi, dureeDinerMinutes: 30 };
+test("Dîner de 30 min déduit d'office : arrivée et départ seulement", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:30")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 8, "payées"); egal(j.dinerDeduit, 0.5, "dîner déduit");
+});
+test("Dîner pointé plus court que la durée : la journée perd quand même 30 min", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:30"), coupure("DINER", "12:00", "12:15")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 8, "payées"); egal(j.dinerDeduit, 0.5, "dîner déduit");
+});
+test("Dîner pointé plus long : déduit en entier, rien de plus", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:30"), coupure("DINER", "12:00", "12:45")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 7.75, "payées"); egal(j.dinerDeduit, 0.75, "dîner déduit");
+});
+test("Journée de 5 heures ou moins : aucun dîner déduit d'office", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "13:00")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 5, "payées"); egal(j.dinerDeduit, 0, "dîner déduit");
+});
+test("Départ au dîner puis arrivée : le dîner pris entre les deux quarts compte", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "12:00"), quart("12:30", "16:30")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 8, "payées");
+  const court = calculerJours({ quarts: [quart("08:00", "12:00"), quart("12:15", "16:30")], reglages: diner30, maintenant }).get(J);
+  egal(court.payees, 8, "payées (15 min entre les quarts, 15 min déduites)");
+});
+test("Dîner payé : rien n'est déduit, même avec une durée réglée", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:30")], reglages: { ...diner30, dinerPaye: true }, maintenant }).get(J);
+  egal(j.payees, 8.5, "payées"); egal(j.dinerDeduit, 0, "dîner déduit");
 });
 
 // ---- Paie selon la présence : heures supplémentaires à la semaine ----

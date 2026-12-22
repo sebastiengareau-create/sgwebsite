@@ -18,6 +18,7 @@ import {
 
 const FUSEAU = "America/Toronto";
 const LIBELLES_TYPE = { TRAVAIL: "Travail", DINER: "Dîner", PAUSE: "Pause" };
+const DUREES_DINER = [[0, "Seulement le dîner pointé"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 heure"]];
 const ARRONDIS = [[0, "À la minute (aucun arrondi)"], [5, "Aux 5 minutes"], [6, "Aux 6 minutes (dixième d'heure)"], [10, "Aux 10 minutes"], [15, "Au quart d'heure"]];
 const ACTIONS_JOURNAL = { AJOUT: "Ajout", MODIFICATION: "Correction", SUPPRESSION: "Suppression", VERROUILLAGE: "Verrouillage", REOUVERTURE: "Réouverture", PRIME: "Prime" };
 
@@ -508,7 +509,7 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
                 <>
                   <strong>{heures(j.payees)}</strong>{j.enCours && <span style={{ color: "var(--success)" }}> · en cours</span>}
                   <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
-                    {heures(j.bons)} sur bons{j.internes > 0 ? ` · ${heures(j.internes)} internes` : ""}{j.diner > 0 ? ` · dîner ${heures(j.diner)}` : ""}
+                    {heures(j.bons)} sur bons{j.internes > 0 ? ` · ${heures(j.internes)} internes` : ""}{j.dinerDeduit > 0 ? ` · dîner déduit ${heures(j.dinerDeduit)}` : j.diner > 0 ? ` · dîner ${heures(j.diner)}` : ""}
                     {j.efficacite != null && <> · <span style={{ color: teinte.couleur, fontWeight: 700 }}>{pourcent(j.efficacite)}</span></>}
                   </div>
                 </>
@@ -554,8 +555,17 @@ function Reglages({ reglages, agir, occupe }) {
       </label>
       <label style={ligne}>
         <input type="checkbox" checked={valeurs.dinerPaye} onChange={(e) => setValeurs({ ...valeurs, dinerPaye: e.target.checked })} />
-        <span><strong>Dîner payé</strong><br /><span style={{ fontSize: 12, color: "var(--text-muted)" }}>Décoché : le dîner pointé est retranché du temps payé. Les pauses, elles, sont toujours payées.</span></span>
+        <span><strong>Dîner payé</strong><br /><span style={{ fontSize: 12, color: "var(--text-muted)" }}>Décoché : le dîner est retranché du temps payé des employés à l'heure, pointé ou pas (durée ci-dessous). Les pauses, elles, sont toujours payées.</span></span>
       </label>
+      {!valeurs.dinerPaye && (
+        <label style={{ ...ligne, flexDirection: "column", gap: 4 }}>
+          <span style={{ fontWeight: 700 }}>Durée du dîner déduite</span>
+          <select className="champ" style={{ maxWidth: 320 }} value={valeurs.dureeDinerMinutes} onChange={(e) => setValeurs({ ...valeurs, dureeDinerMinutes: Number(e.target.value) })}>
+            {DUREES_DINER.map(([minutes, libelle]) => <option key={minutes} value={minutes}>{libelle}</option>)}
+          </select>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Déduite chaque jour de plus de 5 heures de travail, même si l'employé ne pointe que son arrivée et son départ. Un dîner pointé plus long est déduit en entier.</span>
+        </label>
+      )}
       {change && <button type="button" disabled={occupe} style={{ ...styleBouton, marginTop: 12, background: "var(--accent)", borderColor: "var(--accent)", color: "#221f18" }} onClick={() => agir("/api/feuilles-temps/reglages", "PUT", valeurs)}>Enregistrer les règles</button>}
     </details>
   );
