@@ -165,4 +165,26 @@ test("Présence : payé pour la présence réelle, pas pour l'horaire d'ouvertur
   egal(r.heuresRegulieres, 6.25, "régulières");
 });
 
+const tache = (debut, fin) => ({ debut: h(J, debut), fin: fin ? h(J, fin) : null });
+test("Sans quart : payé selon les poinçons des tâches (bons et internes, ajoutés à la main compris)", () => {
+  const j = calculerJours({ quarts: [], entreesBons: [tache("08:00", "10:00"), tache("09:30", "12:00")], entreesInternes: [tache("13:00", "16:30")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 7.5, "payées (08:00–12:00 et 13:00–16:30, l'heure entre les deux = dîner pris)");
+  egal(j.dinerDeduit, 0, "rien de plus déduit");
+  assert.equal(j.selonTaches, true);
+  assert.equal(j.tranchesTaches.length, 2);
+  assert.deepEqual(j.anomalies.map((a) => [a.code, a.bloquante]), [["SANS_QUART", false]]);
+});
+test("Sans quart : journée de tâches sans pause de plus de 5 h → dîner de 30 min déduit", () => {
+  const j = calculerJours({ quarts: [], entreesBons: [tache("08:00", "12:00"), tache("12:05", "16:00")], reglages: diner30, maintenant }).get(J);
+  egal(j.payees, 7.5, "payées (7,92 h − 25 min manquants pour le dîner)");
+});
+test("Sans quart : tâche en cours aujourd'hui → jour en cours, pas payé à la paie", () => {
+  const j = calculerJours({ quarts: [], entreesBons: [tache("08:00", null)], reglages: sansArrondi, maintenant: h(J, "10:00") }).get(J);
+  assert.equal(j.enCours, true); egal(j.payees, 2, "payées jusqu'à maintenant");
+});
+test("Avec un quart : les poinçons des tâches ne s'ajoutent pas au temps payé", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "12:00")], entreesBons: [tache("08:00", "13:00")], reglages: sansArrondi, maintenant }).get(J);
+  egal(j.payees, 4, "payées selon le quart"); assert.ok(j.anomalies.some((a) => a.code === "TACHE_HORS_QUART"));
+});
+
 console.log(`\n${reussis} tests réussis.`);

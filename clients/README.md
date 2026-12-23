@@ -247,7 +247,12 @@ on décide quand et à qui une modification s'applique.
   la productivité prennent les heures de présence au lieu de l'horaire
   d'ouverture — pour tout employé payé à l'heure, quel que soit son rôle
   (secrétaire, gérant et niveau 4 compris) : sans quart pointé, pas
-  d'heures. Pointage de démonstration à
+  d'heures — sauf un **jour sans quart avec des poinçons de tâche** (bons
+  et tâches internes, faits à l'horodateur ou ajoutés à la main sur le bon) :
+  payé selon ces poinçons réunis, sans arrondi, le temps entre deux
+  poinçons non payé et le dîner déduit comme pour un quart (`selonTaches`,
+  `tranchesTaches`, anomalie non bloquante « Quart non pointé », vérifié par
+  `npm run test:quarts`) ; un jour avec un quart reste payé selon le quart. Pointage de démonstration à
   charger ou retirer dans Administrateur (employés fictifs, période
   verrouillée, anomalies à régler, `lib/quartsDemo.js`).
   **Copropriété** (syndicat de copropriété : bâtiments (année et

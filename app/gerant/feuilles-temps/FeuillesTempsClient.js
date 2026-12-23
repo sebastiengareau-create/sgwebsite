@@ -553,6 +553,13 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
                   )}
                 </div>
               ))}
+              {j.selonTaches && j.tranchesTaches?.length > 0 && (
+                <div style={{ marginBottom: 2 }}>
+                  <span style={{ fontWeight: 700 }}>Poinçons des tâches </span>
+                  <span>{j.tranchesTaches.map((t) => `${heure(t.debut)} – ${heure(t.fin)}`).join(", ")}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: 12 }}> · payés sans quart (ajoute le quart pour payer l'arrivée et le départ réels)</span>
+                </div>
+              )}
               {j.anomalies.map((a, i) => (
                 <div key={i} style={{ color: a.bloquante ? "var(--danger)" : "var(--accent-ombre)", fontSize: 12.5, fontWeight: 600 }}>⚠ {a.texte}</div>
               ))}

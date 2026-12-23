@@ -25,7 +25,7 @@ export default async function NouveauLotPaie() {
       {(await quartsActif()) && (
         <div className="conteneur-page conteneur-formulaire" style={{ paddingBottom: 0 }}>
           <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 14px", fontSize: 13, background: "var(--surface)" }}>
-            🕒 Les heures de tous les employés payés à l'heure, quel que soit leur rôle, viennent de leurs quarts pointés (présence réelle, dîner et arrondi compris) : sans quart, pas d'heures.{" "}
+            🕒 Les heures de tous les employés payés à l'heure, quel que soit leur rôle, viennent de leurs quarts pointés (présence réelle, dîner et arrondi compris) — un jour sans quart, de leurs poinçons sur les bons et les tâches internes ; sans quart ni poinçon, pas d'heures.{" "}
             <Link href="/gerant/feuilles-temps" style={{ fontWeight: 700, color: "var(--accent-ombre)" }}>Approuve et verrouille la feuille de temps</Link> de la période avant de calculer la paie : un départ non pointé compte pour zéro tant qu'il n'est pas corrigé.
           </div>
         </div>
