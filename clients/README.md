@@ -2000,20 +2000,18 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   tuile de son lien (`TitreEntete.js`) ; au téléphone, bouton du menu au
   dégradé de la déclinaison et tiroir rendu dans `<body>` (la bande floutée
   ferait sinon le cadre des éléments fixes).
-- **Page de connexion** (`app/login/LoginForm.js`) : à gauche (en haut au
-  téléphone), la scène de la déclinaison sous le ciel du moment au Québec —
-  atelier du garage, VR et cour de vente du Premium, troupeau de la Ferme,
-  rue de plex de l'Immobilier, condos de la Copropriété ; pour kontrolshop
-  lui-même (profil `marqueGenerique`), le centre de kontrol relié à chaque
-  domaine (`SceneDeclinaison.js`, `SceneKontrolshop.js`,
-  éléments inventés et sans lien, `lib/sceneConnexion.js` : rien n'est lu
-  avant la connexion ; cour de vente sans prix) —, avec la salutation, le
-  nom de l'entreprise en grand au milieu du ciel, une phrase d'accueil
-  (`ACCROCHES`) et la date, soleil ou lune agrandis (`echelle` de
-  `CielIllustre`) ; à droite, la carte de connexion
-  (logo du client, mot de passe à afficher au besoin, bouton dans la couleur
-  de la déclinaison, puis le code de la double vérification), et la
-  signature kontrolshop discrète au bas de la carte.
+- **Page de connexion** (`app/login/LoginForm.js`) : une **photo du métier**
+  sur toute la page (`lib/fondConnexion.js`, `public/connexion/`) — garage et
+  son pont élévateur, route au coucher du soleil du Premium, chemin entre les
+  champs de maïs de la Ferme, rue d'immeubles de briques de l'Immobilier,
+  condos de la Copropriété, immeuble de verre de kontrolshop —, un voile de la
+  couleur de l'installation et, au centre, la carte de connexion (logo et nom
+  du client, mot de passe à afficher au besoin, bouton dans la couleur de la
+  déclinaison, clé d'accès, puis le code de la double vérification), avec la
+  signature kontrolshop discrète au bas. Photos libres de droits (Poly Haven,
+  CC0 : `public/connexion/SOURCES.md`). **Un client peut avoir sa vraie
+  photo** — son atelier, son immeuble : `public/clients/<id>/connexion.jpg`
+  (2400 × 1500 environ), ajoutée à `images` dans son profil.
 - **Portails** (client du garage, locataire, copropriétaire) : en tête,
   la barre de l'entreprise (logo sur tuile, nom, boutons Appeler et Écrire)
   et l'en-tête illustré sous le ciel du moment (`EnTetePortail.js`, sur

@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import LogoClient from "../components/LogoClient";
 import { SignatureKontrolshop } from "../components/LogoKontrolshop";
-import { CielIllustre, VOILES } from "../components/RueIllustree";
-import SceneDeclinaison from "../components/SceneDeclinaison";
+import { Icone } from "../components/StyleSection";
 import { CLIENT } from "@/lib/client";
-import { ACCROCHES } from "@/lib/sceneConnexion";
 import { startAuthentication, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, WebAuthnAbortService } from "@simplewebauthn/browser";
 
-// Page de connexion aux couleurs de la déclinaison : à gauche (en haut au
-// téléphone), la scène de la déclinaison — atelier, VR, ferme, plex ou
-// condos (SceneDeclinaison.js) — sous le ciel du moment au Québec, avec la
-// salutation, le nom de l'entreprise et une phrase d'accueil ; à droite, la
-// carte de connexion (mot de passe, puis code de la double vérification).
-// visuel : { moment, saison, mois, salutation, date, variante } (page.js)
+// Page de connexion : une photo du métier de la déclinaison sur toute la
+// page (lib/fondConnexion.js), un voile de la couleur de l'installation et,
+// au centre, la carte de connexion (mot de passe, puis code de la double
+// vérification).
+// fond : { src, position } de la photo (page.js)
 // dejaConnecte : { nom, accueil } si la session est encore valide (page.js)
 
 // Garde-fou : une page qui refuse l'accès renvoie ici même quand on est
@@ -25,7 +23,7 @@ const DELAI_RETOUR_MS = 15 * 1000;
 // Appareil déjà entré avec sa clé d'accès : elle se relance toute seule
 const CLE_UTILISEE = "cle-acces-utilisee"; // aussi posé par Mon compte (MonCompteClient.js)
 
-export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
+export default function LoginForm({ nomEntreprise, fond, dejaConnecte }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const deconnecteInactivite = searchParams.get("deconnecte") === "inactivite";
@@ -163,7 +161,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
   const carte = etapeCode ? (
     <form onSubmit={validerCode} className="connexion-carte">
       <span className="connexion-logo"><LogoClient alt={nomEntreprise} width={160} height={107} priority /></span>
-      <h2 className="connexion-titre">Vérification</h2>
+      <h1 className="connexion-titre">Vérification</h1>
       <p className="connexion-sous">
         Un code à 6 chiffres vient d&apos;être envoyé à {etapeCode.courriel}. Il est valide 10 minutes.
       </p>
@@ -195,8 +193,8 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
   ) : (
     <form onSubmit={seConnecter} className="connexion-carte">
       <span className="connexion-logo"><LogoClient alt={nomEntreprise} width={160} height={107} priority /></span>
-      <h2 className="connexion-titre">Connexion</h2>
-      <p className="connexion-sous">Content de te revoir !</p>
+      <h1 className="connexion-titre">{nomEntreprise}</h1>
+      <p className="connexion-sous">Connecte-toi pour continuer</p>
 
       {dejaConnecte && (
         <p className="connexion-avis">
@@ -236,27 +234,27 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
           aria-label={voirMotDePasse ? "Cacher le mot de passe" : "Afficher le mot de passe"} title={voirMotDePasse ? "Cacher" : "Afficher"}
           className="connexion-oeil"
         >
-          {voirMotDePasse ? "🙈" : "👁️"}
+          <Icone nom={voirMotDePasse ? "oeilBarre" : "oeil"} taille={19} />
         </button>
       </div>
 
       {erreur && <p role="alert" className="connexion-erreur">{erreur}</p>}
 
       <button type="submit" disabled={chargement} className="connexion-bouton">
-        {chargement ? "Connexion…" : "Se connecter →"}
+        {chargement ? "Connexion…" : "Se connecter"}
       </button>
       {clesPossibles && (
         <>
           <div className="connexion-ou"><span>ou</span></div>
           <button type="button" onClick={() => connecterAvecCle("bouton")} disabled={chargement} className="connexion-bouton-cle">
-            🔑 Se connecter avec une clé d&apos;accès
+            <Icone nom="cle" taille={18} /> Se connecter avec une clé d&apos;accès
           </button>
           <p className="connexion-aide-cle">Face ID, empreinte ou NIP de l&apos;appareil — à créer une fois dans Mon compte.</p>
         </>
       )}
 
       {/* Marque du logiciel — discrète, sous le formulaire du client */}
-      <div style={{ marginTop: 32, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
+      <div style={{ marginTop: 24, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
         <SignatureKontrolshop />
       </div>
     </form>
@@ -264,23 +262,9 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
 
   return (
     <div className="connexion">
-      {/* La scène de la déclinaison sous le ciel du moment au Québec */}
-      <section className="connexion-scene" aria-label={`${visuel.salutation} — ${nomEntreprise}`}>
-        <CielIllustre moment={visuel.moment} saison={visuel.saison} echelle={1.7} />
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: VOILES[visuel.moment] || VOILES.jour }} />
-        {CLIENT.ecranDemo && <span className="connexion-demo">DÉMO</span>}
-        <div className="connexion-accueil">
-          <p className="connexion-salut">{visuel.salutation} 👋</p>
-          <h1 className="connexion-entreprise">{nomEntreprise}</h1>
-          <p className="connexion-accroche">{ACCROCHES[visuel.variante] || ACCROCHES.garage} <span style={{ opacity: 0.85 }}>· {visuel.date}</span></p>
-        </div>
-        <div className="connexion-dessin connexion-dessin-large">
-          <SceneDeclinaison variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={300} cle="large" />
-        </div>
-        <div className="connexion-dessin connexion-dessin-etroit">
-          <SceneDeclinaison variante={visuel.variante} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={150} hauteurMin={90} cle="etroit" />
-        </div>
-      </section>
+      <Image src={fond.src} alt="" fill priority sizes="100vw" quality={75} className="connexion-fond" style={{ objectPosition: fond.position }} />
+      <div className="connexion-voile" aria-hidden="true" />
+      {CLIENT.ecranDemo && <span className="connexion-demo">DÉMO</span>}
       <main className="connexion-zone">{carte}</main>
     </div>
   );

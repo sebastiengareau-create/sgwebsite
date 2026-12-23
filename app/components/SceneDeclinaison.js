@@ -7,8 +7,8 @@ import SceneKontrolshop from "./SceneKontrolshop";
 import { SECTEUR } from "@/lib/marque";
 import { ATELIER_CONNEXION, VENTE_CONNEXION, TROUPEAU_CONNEXION, RUE_IMMOBILIER, RUE_COPROPRIETE, infosRue } from "@/lib/sceneConnexion";
 
-// Scène décorative de la déclinaison (page de connexion, horodateur d'une
-// installation sans atelier) : les mêmes scènes que les tableaux de bord,
+// Scène décorative de la déclinaison (horodateur d'une installation
+// sans atelier) : les mêmes scènes que les tableaux de bord,
 // peuplées d'éléments inventés et sans lien (lib/sceneConnexion.js).
 // « kontrolshop » : le centre de kontrol relié à chaque domaine
 // (SceneKontrolshop.js, profil marqueGenerique). cle : distingue deux scènes
