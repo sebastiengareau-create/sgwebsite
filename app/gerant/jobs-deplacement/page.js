@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { obtenirSession } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { prisma } from "@/lib/prisma";
 import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { peutGererJobsDeplacement } from "@/lib/envois";
@@ -17,7 +18,7 @@ export default async function JobsEnDeplacement(props) {
   if (!session) redirect("/login");
   // Section « Jobs en déplacement » : module actif (Administrateur → Modules)
   // et section accordée au rôle (Paramètres → Rôles et accès)
-  if (!(await peutGererJobsDeplacement(session))) redirect(`/${session.role.toLowerCase()}`);
+  if (!(await peutGererJobsDeplacement(session))) redirect(await pageAccueil(session));
 
   const [bons, employes, envois] = await Promise.all([
     prisma.bonTravail.findMany({

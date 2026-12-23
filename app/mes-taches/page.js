@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { obtenirSession } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { prisma } from "@/lib/prisma";
 import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { jobsDeplacementActif } from "@/lib/envois";
@@ -15,7 +16,7 @@ import { ORDRE_TACHES } from "@/lib/ordreTaches";
 export default async function MesTaches() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
-  if (!(await jobsDeplacementActif())) redirect(`/${session.role.toLowerCase()}`);
+  if (!(await jobsDeplacementActif())) redirect(await pageAccueil(session));
 
   // Ouvrir la page compte comme « vu »
   await prisma.envoiBon.updateMany({

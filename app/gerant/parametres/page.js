@@ -1,4 +1,5 @@
 import { obtenirSession, aAccesSection, peutGererRoles } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import crypto from "crypto";
@@ -30,11 +31,7 @@ import { tachesInternesDuMois } from "@/lib/tachesInternes";
 
 export default async function Parametres() {
   const session = await obtenirSession();
-  if (!(await aAccesSection(session, "parametres"))) {
-    // GERANT est configurable ici aussi — repli sûr si jamais décoché, pour
-    // éviter une boucle vers /gerant si "vue-ensemble" est aussi décoché.
-    redirect(session.role === "GERANT" ? "/secretaire" : "/gerant");
-  }
+  if (!(await aAccesSection(session, "parametres"))) redirect(await pageAccueil(session));
 
   const parametres = await prisma.parametre.findMany();
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));

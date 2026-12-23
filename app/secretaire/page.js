@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { bonsDuQuotidien, moisAnciensBons } from "@/lib/listeBons";
 import EnTete from "../components/EnTete";
 import OperationsTabs from "../components/OperationsTabs";
@@ -16,7 +17,7 @@ export default async function EspaceSecretaire(props) {
   const searchParams = await props.searchParams;
   const session = await obtenirSession();
   if (!session) redirect("/login");
-  if (!(await aAccesSection(session, "operations"))) redirect(`/${session.role.toLowerCase()}`);
+  if (!(await aAccesSection(session, "operations"))) redirect(await pageAccueil(session));
   const filtre = searchParams?.statut;
 
   // Bons du quotidien, plus le nombre de bons facturés de chaque mois passé

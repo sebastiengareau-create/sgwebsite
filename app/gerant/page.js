@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { CLIENT, estVr } from "@/lib/client";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
@@ -68,15 +69,9 @@ export default async function EspaceGerant(props) {
   const searchParams = await props.searchParams;
   const session = await obtenirSession();
   if (!session) redirect("/login");
-  if (!(await aAccesSection(session, "vue-ensemble"))) {
-    // GERANT est maintenant configurable ici aussi (voir aAccesSection) —
-    // s'il n'a pas cette section, on ne peut plus le renvoyer vers /gerant
-    // (boucle infinie), donc /secretaire comme repli sûr dans ce cas précis.
-    // Installation sans vue d'ensemble (sectionsRetirees du profil) : la page
-    // d'arrivée du gérant, son module
-    if (CLIENT.accueilGerant && CLIENT.accueilGerant !== "/gerant" && ["GERANT", "NIVEAU4", "DEVELOPPEUR"].includes(session.role)) redirect(CLIENT.accueilGerant);
-    redirect(session.role === "GERANT" ? "/secretaire" : `/${session.role.toLowerCase()}`);
-  }
+  // Sans la vue d'ensemble (décochée dans Rôles et accès, ou retirée du
+  // profil) : sa page d'arrivée, une section qu'il peut ouvrir
+  if (!(await aAccesSection(session, "vue-ensemble"))) redirect(await pageAccueil(session));
 
   const aujourdhuiStr = dateAujourdhuiQuebec();
   const [anCourant, moisCourantDefaut] = aujourdhuiStr.split("-").map(Number);

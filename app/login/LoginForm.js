@@ -6,7 +6,7 @@ import LogoClient from "../components/LogoClient";
 import { SignatureKontrolshop } from "../components/LogoKontrolshop";
 import { CielIllustre, VOILES } from "../components/RueIllustree";
 import SceneDeclinaison from "../components/SceneDeclinaison";
-import { CLIENT, accueilDuRole } from "@/lib/client";
+import { CLIENT } from "@/lib/client";
 import { ACCROCHES } from "@/lib/sceneConnexion";
 import { startAuthentication, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, WebAuthnAbortService } from "@simplewebauthn/browser";
 
@@ -79,7 +79,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
         return "erreur";
       }
       try { localStorage.setItem(CLE_UTILISEE, "1"); } catch {}
-      entrer(data.role);
+      entrer();
       return "ok";
     } catch (e) {
       const annule = e?.name === "NotAllowedError" || e?.name === "AbortError" || e?.code === "ERROR_CEREMONY_ABORTED";
@@ -108,8 +108,9 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function entrer(role) {
-    router.push(accueilDuRole(role));
+  // « / » mène à sa page d'arrivée selon ses accès (lib/accueil.js)
+  function entrer() {
+    router.push("/");
     router.refresh();
   }
 
@@ -134,7 +135,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
       setEtapeCode({ courriel: data.courriel });
       return;
     }
-    entrer(data.role);
+    entrer();
   }
 
   async function validerCode(e) {
@@ -154,7 +155,7 @@ export default function LoginForm({ nomEntreprise, visuel, dejaConnecte }) {
       if (data.expire) setEtapeCode(null); // retour au mot de passe
       return;
     }
-    entrer(data.role);
+    entrer();
   }
 
   // Carte de droite (ou du bas, au téléphone) : le mot de passe, ou le code

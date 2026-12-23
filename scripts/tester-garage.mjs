@@ -15,6 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
+const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
 const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
@@ -1012,6 +1013,20 @@ test("poinçons oubliés : suspects, puis acceptés tels quels ou corrigés", ()
   assert.equal(estPoinconSuspect(corrige, maintenant), false);
   // sans acceptation, rien ne change
   assert.equal(estPoinconAccepte(long, maintenant), false);
+});
+
+test("page d'arrivée : celle du rôle si elle est permise, sinon la première section permise, jamais une page refusée", () => {
+  assert.equal(choisirAccueil("/immobilier", ["/gerant/fournisseurs", "/immobilier"]), "/immobilier");
+  assert.equal(choisirAccueil("/immobilier", ["/gerant/fournisseurs", "/gerant/comptabilite"]), "/gerant/fournisseurs");
+  assert.equal(choisirAccueil("/secretaire", ["/immobilier"]), "/immobilier"); // secrétaire sans les bons du garage
+  assert.equal(choisirAccueil("/mecanicien", []), "/mon-compte"); // aucune section : Mon compte, ouvert à tous
+  // module inactif par défaut (« actif » requis) ou actif par défaut
+  const section = (cle) => SECTIONS_EMPRUNTABLES.find((x) => x.cle === cle);
+  assert.equal(moduleActif(section("immobilier"), {}), false);
+  assert.equal(moduleActif(section("immobilier"), { module_immobilier: "actif" }), true);
+  assert.equal(moduleActif(section("comptabilite"), {}), true);
+  assert.equal(moduleActif(section("comptabilite"), { module_comptabilite: "inactif" }), false);
+  assert.equal(moduleActif(section("operations"), {}), true);
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

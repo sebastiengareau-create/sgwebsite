@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { prisma } from "@/lib/prisma";
 import { dateAujourdhuiQuebec, limitesJourQuebec, dateQuebecStr, FUSEAU } from "@/lib/temps";
 import EnTete from "../../../../components/EnTete";
@@ -41,7 +42,7 @@ function fmtJour(dateStr) {
 export default async function HistoriqueTachesInternes(props) {
   const searchParams = (await props.searchParams) || {};
   const session = await obtenirSession();
-  if (!(await aAccesSection(session, "parametres"))) redirect(session.role === "GERANT" ? "/secretaire" : "/gerant");
+  if (!(await aAccesSection(session, "parametres"))) redirect(await pageAccueil(session));
 
   const aujourdhui = dateAujourdhuiQuebec();
   const debutStr = DATE_VALIDE.test(searchParams.debut || "") ? searchParams.debut : `${aujourdhui.slice(0, 7)}-01`;

@@ -1,4 +1,5 @@
 import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { pageAccueil } from "@/lib/accueil";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -40,12 +41,9 @@ export default async function EspaceMecanicien() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
   const estGerant = estGerantOuDev(session);
-  if (!(await aAccesSection(session, "horodateur"))) {
-    // MECANICIEN était auparavant toujours autorisé ici sans exception —
-    // s'il n'a plus cette section (décochée dans Rôles et accès), on ne
-    // peut plus le renvoyer vers /mecanicien (boucle infinie).
-    redirect(session.role === "MECANICIEN" ? "/login" : `/${session.role.toLowerCase()}`);
-  }
+  // Sans l'horodateur (décoché dans Rôles et accès, ou retiré du profil) :
+  // sa page d'arrivée, une section qu'il peut ouvrir
+  if (!(await aAccesSection(session, "horodateur"))) redirect(await pageAccueil(session));
 
   // Tous les mécaniciens voient tous les bons non terminés — n'importe qui
   // peut travailler sur n'importe quel bon, dépendant de la tâche.

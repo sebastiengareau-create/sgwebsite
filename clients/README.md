@@ -1431,6 +1431,14 @@ on décide quand et à qui une modification s'applique.
   inactif (`sectionsOffertes`, `lib/sectionsOffertes.js`, mêmes règles que
   le menu). Ce qui est coché pour une section cachée est gardé et revient
   si son module est réactivé.
+- **Page d'arrivée** (`pageAccueil`, `lib/accueil.js`) : après la connexion,
+  ou quand une page est refusée, chacun arrive sur la page de son rôle
+  (`accueilDuRole`, réglage `accueilGerant` du profil) s'il peut l'ouvrir,
+  sinon sur sa première section permise, dans l'ordre du menu — puis
+  Documents, Mes tâches, Notifications, et Mon compte en dernier recours.
+  Mêmes règles que le menu (`lib/sectionsMenu.js`, liste commune), pour ne
+  jamais l'envoyer vers une page qui la renverrait (l'appli se rechargeait
+  en boucle) ; vérifié par `npm run test:garage`.
 - **Sections retirées** (réglage `sectionsRetirees` du profil, vide au
   modèle de base) : sections absentes de l'installation pour tout le monde,
   développeur compris — menu, pages et Paramètres → Rôles et accès

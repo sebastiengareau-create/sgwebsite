@@ -1,7 +1,8 @@
 import { cookies, headers } from "next/headers";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { obtenirSession, COOKIE_NAME } from "@/lib/auth";
-import { accueilDuRole, CLIENT } from "@/lib/client";
+import { pageAccueil } from "@/lib/accueil";
+import { CLIENT } from "@/lib/client";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { VARIANTE_SECTEUR } from "../components/BandeauSection";
 import LoginForm from "./LoginForm";
@@ -21,7 +22,7 @@ export default async function LoginPage() {
   // pendant que la caméra est ouverte, puis rouverte. On le renvoie dans
   // l'appli (LoginForm) au lieu de lui faire retaper son mot de passe.
   const session = await obtenirSession();
-  const dejaConnecte = session ? { nom: session.nom, accueil: accueilDuRole(session.role) } : null;
+  const dejaConnecte = session ? { nom: session.nom, accueil: await pageAccueil(session) } : null;
 
   // Journal (Railway) : avec ou sans témoin de session — dit si le
   // téléphone a perdu sa session ou seulement rouvert la mauvaise page

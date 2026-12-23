@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 import { obtenirSession } from "@/lib/auth";
-import { accueilDuRole } from "@/lib/client";
+import { pageAccueil } from "@/lib/accueil";
 
 export default async function Accueil() {
   const session = await obtenirSession();
-  if (!session) redirect("/login");
-  redirect(accueilDuRole(session.role));
+  redirect(await pageAccueil(session));
 }
