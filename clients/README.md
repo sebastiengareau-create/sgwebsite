@@ -80,6 +80,9 @@ on décide quand et à qui une modification s'applique.
 - **Appliquer** : GitHub → Actions → « Appliquer aux clients » → Run
   workflow, avec le ou les clients (`vr-premium`, `template`, `tous`). Ou
   demander à Claude : « applique à VR Premium ».
+- **Vérifiée d'abord** : l'action fait rouler les tests (ci-dessous) sur la
+  version demandée ; si un seul échoue, rien n'est appliqué. Une version
+  déjà vérifiée ne l'est pas deux fois.
 - **Version** : vide = tout ce qui est dans `main`. Pour n'appliquer que
   jusqu'à une modification précise, donner son numéro de commit — les
   modifications s'appliquent dans l'ordre, on ne peut pas en sauter une.
@@ -87,6 +90,25 @@ on décide quand et à qui une modification s'applique.
   précédent dans Railway. La branche `client/<id>` ne recule jamais.
 - Les migrations de base de données s'appliquent au client quand sa branche
   avance (au démarrage de son déploiement).
+
+## Tests automatiques
+
+À chaque modification envoyée sur GitHub (`.github/workflows/tests.yml`,
+onglet Actions → « Tests ») :
+
+- **Calculs** : toutes les séries `test:*` de `package.json` (une nouvelle
+  série y est prise toute seule).
+- **Appli**, pour chaque profil de `lib/client.js` : construction, base de
+  données neuve (migrations et `prisma/seed.js`), puis les pages ouvertes
+  pour vrai comme le gérant, la secrétaire, le mécanicien et le développeur
+  (`scripts/tester-parcours.mjs`) — réglages de départ, aucune section
+  permise, modules inactifs, puis tous les modules actifs en suivant les
+  liens. Une page qui plante, introuvable, qui tourne en rond ou qui renvoie
+  à la connexion fait échouer le test.
+
+Sur un ordinateur : `npm run test:parcours`, l'appli en marche (`next
+start`), avec une base locale seulement. Nouveau profil : l'ajouter à
+`profils` dans `tests.yml`.
 
 ## Où vit ce qui distingue un client
 
@@ -1151,6 +1173,20 @@ on décide quand et à qui une modification s'applique.
   `npm run test:comptabilite`) plutôt qu'en liste de chiffres — un fichier
   environ trois fois plus petit ; la restauration lit les deux formats, donc
   aussi les anciennes sauvegardes.
+- **Page d'erreur** : une page qui plante est remplacée par une page au logo
+  et à la couleur de l'installation (`app/error.js`,
+  `app/components/PageProbleme.js`) — « Réessayer », « Retour à l'accueil »
+  (pas sur les portails et documents envoyés, où l'on vouvoie :
+  `PAGES_PUBLIQUES`) et une référence qui se retrouve dans le journal de
+  Railway ; page introuvable pareille (`app/not-found.js`) ; toute l'appli
+  en panne : `app/global-error.js`, avec ses propres styles. Page ouverte
+  pendant une mise à jour de l'appli : rechargée toute seule
+  (`useErreurPage.js`). Chaque **plantage est noté** (`lib/plantages.js`,
+  réglage `journal_plantages`, calculs `lib/plantagesCalculs.js` vérifiés par
+  `npm run test:abonnements`) : serveur (`onRequestError`,
+  `instrumentation.js`) et navigateur (`/api/plantages`) — la page, la sorte
+  d'erreur, le nombre de fois et quand, jamais un nom, un montant, un
+  courriel, un identifiant ni un jeton ; lu par le parc des installations.
 - **Notifications** (page `/notifications`) : n'y paraissent, dans « Ce que
   je veux recevoir » et « Qui reçoit quoi », que les types d'avis qui ont un
   sens dans l'installation — sections présentes et modules actifs
@@ -1374,7 +1410,7 @@ on décide quand et à qui une modification s'applique.
   seulement « en ligne » et la base qui répond ; avec, la version qui roule
   (`RAILWAY_GIT_COMMIT_SHA`, branche, message, démarrée le), migrations
   appliquées et en attente, dernière sauvegarde automatique, utilisateurs
-  actifs et modules actifs — jamais de noms, de montants ni de courriels.
+  actifs, modules actifs et plantages des 7 derniers jours — jamais de noms, de montants ni de courriels.
   GitHub (`GITHUB_TOKEN` en lecture seule et `GITHUB_DEPOT` chez kontrolshop)
   compare la version qui roule à `main` : à jour, ou N modifications en
   attente avec leur liste et « Comparer sur GitHub » ; « déploiement en
@@ -1385,7 +1421,9 @@ on décide quand et à qui une modification s'applique.
   fiche du client. Alertes dans la cloche (type `PARC_INSTALLATIONS`, une fois
   par situation, et « de retour en ligne ») : hors ligne depuis 50 minutes,
   base qui ne répond pas, jeton refusé, migration échouée, sauvegarde en
-  échec ou de plus de 48 h, déploiement bloqué — aussi dans « À faire » du
+  échec ou de plus de 48 h, déploiement bloqué, page qui plante (une fois par
+  sorte de plantage et par version, `etatPlantages` ; les plantages de
+  kontrolshop lui-même, tout de suite) — aussi dans « À faire » du
   tableau de bord. Colonnes `branche`, `surveillance`, `jetonSante`, `sante`,
   `horsLigneDepuis` et `alertes` d'`InstallationClientAbo`.
 - **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
@@ -2032,8 +2070,9 @@ on décide quand et à qui une modification s'applique.
   les avance seulement jusqu'à une version de `main` (avance rapide, jamais
   de force), et seulement quand l'utilisateur demande d'appliquer à ce
   client. Le travail se fait toujours vers `main`.
-- Nouveau client : l'ajouter au tableau ci-dessus et à `TOUS` dans
-  `.github/workflows/appliquer-aux-clients.yml`, créer sa branche
+- Nouveau client : l'ajouter au tableau ci-dessus, à `TOUS` dans
+  `.github/workflows/appliquer-aux-clients.yml` et à `profils` dans
+  `.github/workflows/tests.yml`, créer sa branche
   `client/<id>` depuis `main`, et régler son projet Railway sur elle.
 - Chaque nouveau réglage : l'ajouter à `TEMPLATE` dans `lib/client.js` avec
   un commentaire, l'activer dans le profil du client, et le noter dans sa

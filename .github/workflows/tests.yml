@@ -1,0 +1,133 @@
+# Vérifie l'appli à chaque modification envoyée sur GitHub, et avant de
+# l'appliquer à un client (appliquer-aux-clients.yml) : les calculs (scripts
+# test:* de package.json), puis, pour chaque profil, l'appli construite et
+# ouverte pour vrai, comme chaque rôle (scripts/tester-parcours.mjs).
+# Une version déjà vérifiée n'est pas revérifiée. Voir clients/README.md.
+name: Tests
+
+on:
+  push:
+    branches-ignore: ["client/**"]
+  workflow_call:
+    inputs:
+      version:
+        description: "Version à vérifier (numéro de commit, ou origin/main)"
+        type: string
+        required: true
+    outputs:
+      version:
+        description: "Numéro de commit complet de la version vérifiée"
+        value: ${{ jobs.version.outputs.sha }}
+
+permissions:
+  contents: read
+  actions: read
+
+# Une nouvelle modification de la même branche remplace la vérification en cours
+concurrency:
+  group: tests-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Version à vérifier
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.lire.outputs.sha }}
+      deja: ${{ steps.lire.outputs.deja }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: lire
+        env:
+          VERSION: ${{ inputs.version || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --verify "$VERSION^{commit}") || { echo "::error::Version introuvable : $VERSION"; exit 1; }
+          # Déjà vérifiée avec succès sur une branche du dépôt ?
+          nb=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$sha&event=push&status=success" --jq .total_count || echo 0)
+          [ "$nb" -gt 0 ] 2>/dev/null && deja=oui || deja=non
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "deja=$deja" >> "$GITHUB_OUTPUT"
+          echo "$(git log -1 --format='%h %s' "$sha") — déjà vérifiée : $deja" >> "$GITHUB_STEP_SUMMARY"
+
+  calculs:
+    name: Calculs
+    needs: version
+    if: needs.version.outputs.deja != 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Séries de vérification
+        run: |
+          echec=0
+          for t in $(node -p "Object.keys(require('./package.json').scripts).filter((s) => /^test:(?!parcours)/.test(s)).join(' ')"); do
+            echo "::group::$t"
+            npm run -s "$t" || { echec=1; echo "::error::$t a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $echec
+
+  appli:
+    name: Appli (${{ matrix.profils }})
+    needs: version
+    if: needs.version.outputs.deja != 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Tous les profils de lib/client.js, deux par machine
+        profils: ["template demo-premium", "vr-premium demo-ferme", "kontrolshop demo-copropriete", "peter-geneus demo-immobilier"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: essai
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SESSION_SECRET: essai-github-seulement
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Construire l'appli et ouvrir ses pages
+        env:
+          PROFILS: ${{ matrix.profils }}
+        run: |
+          set -euo pipefail
+          for profil in $PROFILS; do
+            export NEXT_PUBLIC_CLIENT="$profil" DATABASE_URL="postgresql://postgres:essai@localhost:5432/${profil//-/_}"
+            echo "::group::$profil — construction et base de données"
+            npx next build
+            npx prisma migrate deploy
+            node prisma/seed.js
+            echo "::endgroup::"
+            if [ ! -f scripts/tester-parcours.mjs ]; then
+              echo "::notice::Version d'avant la vérification des pages : construction et base de données vérifiées seulement"
+              continue
+            fi
+            node node_modules/next/dist/bin/next start > serveur.log 2>&1 &
+            serveur=$!
+            for i in $(seq 60); do curl -sf localhost:3000/api/sante > /dev/null && break; sleep 1; done
+            echo "$profil"
+            npm run -s test:parcours || { echo "::error::$profil : des pages ne s'ouvrent pas"; tail -n 60 serveur.log; exit 1; }
+            kill "$serveur"; wait "$serveur" || true
+          done

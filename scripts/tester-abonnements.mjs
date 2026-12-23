@@ -3,7 +3,8 @@
 // période, fin du service, montants et taxes, état d'une facture, revenu
 // mensuel récurrent, mois payés d'avance d'un nouveau contrat — le texte
 // de la lettre d'entente (lib/ententeAbonnement.js), le parc des
-// installations (lib/parcCalculs.js) et le prélèvement automatique des
+// installations (lib/parcCalculs.js), les plantages notés
+// (lib/plantagesCalculs.js) et le prélèvement automatique des
 // factures (lib/prelevementCalculs.js).
 //
 //   node scripts/tester-abonnements.mjs
@@ -27,6 +28,7 @@ const {
 } = await import("../lib/abonnementsCalculs.js");
 const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.js");
 const parc = await import("../lib/parcCalculs.js");
+const plantages = await import("../lib/plantagesCalculs.js");
 const prel = await import("../lib/prelevementCalculs.js");
 
 let reussis = 0;
@@ -532,6 +534,64 @@ test("Parc : alertes, avis dans la cloche une seule fois et retour en ligne", ()
   assert.ok(jeton.length === 1 && !jeton[0].cloche);
   const sauvegarde = parc.alertesInstallation(installation({ details: details({ sauvegarde: { active: true, le: ilYaMin(4000), ok: true } }) }), T0);
   assert.ok(sauvegarde.some((a) => a.cle === "c1:sauvegarde" && a.cloche));
+});
+
+test("Plantages : page et message notés sans rien qui reconnaisse quelqu'un", () => {
+  assert.equal(plantages.pageDuChemin("/immobilier/baux/cm4x8k2p90001abcd/tal"), "/immobilier/baux/…/tal");
+  assert.equal(plantages.pageDuChemin("/portail-client/abcdefghij?x=denis"), "/portail-client/…");
+  assert.equal(plantages.pageDuChemin("/immobilier/releve-31"), "/immobilier/releve-31");
+  assert.equal(plantages.pageDuChemin("/"), "/");
+  assert.equal(plantages.pageDeLaRoute("/immobilier/baux/[id]/page"), "/immobilier/baux/…");
+  assert.equal(plantages.pageDeLaRoute("/api/bons/[id]/pret/route"), "/api/bons/…/pret");
+  const m = plantages.nettoyerMessage;
+  assert.equal(m("Cannot read properties of undefined (reading 'nom')"), "Cannot read properties of undefined (reading 'nom')");
+  // Prisma met la requête, donc ses valeurs, dans le message : dernière ligne seulement
+  assert.equal(m('\nInvalid `prisma.client.create()` invocation:\n\n{ data: { nom: "Denis Ouellet" } }\n\nUnique constraint failed on the fields: (`courriel`)'), "Unique constraint failed on the fields: (`courriel`)");
+  const sale = m("Envoi à denis.ouellet@example.com (418 555-0142), « Denis Ouellet », \"Denis\", 'Denis Ouellet', https://x.com/portail/abc, jeton a1b2c3d4e5f6a7b8c9d0e1f2");
+  assert.ok(!/denis|ouellet|0142|x\.com|a1b2c3/i.test(sale), sale);
+  assert.ok(m("a ".repeat(500)).length <= 200);
+  assert.ok(plantages.estPagePublique("/payer/abc") && !plantages.estPagePublique("/gerant/paie") && !plantages.estPagePublique("/"));
+});
+
+test("Plantages : redirections, visiteur parti et ancienne version de l'appli ne comptent pas", () => {
+  const erreur = (message, x = {}) => Object.assign(new Error(message), x);
+  assert.ok(plantages.aIgnorer(erreur("NEXT_REDIRECT", { digest: "NEXT_REDIRECT;replace;/login;307;" })));
+  assert.ok(plantages.aIgnorer(erreur("aborted", { code: "ECONNRESET" })));
+  assert.ok(plantages.aIgnorer(erreur("Loading chunk 12 failed", { name: "ChunkLoadError" })));
+  assert.ok(plantages.aIgnorer(erreur('Failed to find Server Action "x"')));
+  assert.ok(!plantages.aIgnorer(erreur("Cannot read properties of null", { digest: "3769587494" })));
+});
+
+test("Plantages : le même ne fait que monter le compte, une nouvelle version repart à zéro", () => {
+  const p = { page: "/gerant/paie", type: "TypeError", message: "x is null", origine: "serveur" };
+  const un = plantages.ajouterPlantage(null, p, { commit: "a", maintenant: T0 });
+  assert.ok(un.nouveau);
+  const deux = plantages.ajouterPlantage(un.journal, p, { commit: "a", nb: 4, maintenant: T0 });
+  assert.ok(!deux.nouveau && deux.journal.length === 1 && deux.journal[0].nb === 5);
+  assert.ok(plantages.ajouterPlantage(deux.journal, p, { commit: "b", maintenant: T0 }).nouveau);
+  assert.equal(plantages.plantagesRecents(deux.journal, "a", T0).length, 1);
+  assert.equal(plantages.plantagesRecents(deux.journal, "b", T0).length, 0);
+  assert.equal(plantages.plantagesRecents(deux.journal, "a", new Date(T0.getTime() + 8 * 86400000)).length, 0);
+  let j = [];
+  for (let i = 0; i < 60; i++) j = plantages.ajouterPlantage(j, { ...p, page: `/p${i}` }, { maintenant: T0 }).journal;
+  assert.equal(j.length, plantages.MAX_PLANTAGES);
+  assert.equal(j[0].page, "/p59");
+});
+
+test("Parc : plantages d'une installation", () => {
+  const un = (x = {}) => ({ empreinte: "e1", page: "/gerant/paie", type: "TypeError", message: "", nb: 3, premierLe: ilYaMin(300), dernierLe: ilYaMin(120), ...x });
+  const avec = (liste, x) => installation({ details: details({ plantages: liste }) }, x);
+  assert.equal(parc.etatPlantages(installation(), T0), null); // version d'avant ce suivi
+  assert.equal(parc.etatPlantages(avec([]), T0).code, "AUCUN");
+  const e = parc.etatPlantages(avec([un(), un({ empreinte: "e2", nb: 1, dernierLe: ilYaMin(4 * 24 * 60) })]), T0);
+  assert.equal(e.code, "RECENTS");
+  assert.equal(e.label, "4 plantages, le dernier il y a 2 h");
+  const alertes = parc.alertesInstallation(avec([un(), un({ empreinte: "e2", dernierLe: ilYaMin(4 * 24 * 60) })]), T0);
+  assert.deepEqual(alertes.map((a) => [a.cle, a.cloche]), [["c1:plantage:e1", true]]);
+  assert.match(alertes[0].texte, /VR Premium : la page \/gerant\/paie plante \(3 fois/);
+  // Notre propre appli s'avise elle-même : pas deux avis
+  assert.equal(parc.alertesInstallation(avec([un()], { locale: true }), T0)[0].cloche, false);
+  assert.equal(parc.etatPlantages(avec([un({ dernierLe: ilYaMin(4 * 24 * 60) })]), T0).code, "ANCIENS");
 });
 
 test("Parc : résumé, phrase et ordre des cartes", () => {

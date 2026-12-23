@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { Pastille, FOND_MARQUE } from "../../components/StyleSection";
-import { etatConnexion, etatVersion, etatSauvegarde, etatMigrations, ilYa, libelleModule, adresseSante, brancheDe, SURVEILLANCES } from "@/lib/parcCalculs";
+import { etatConnexion, etatVersion, etatSauvegarde, etatMigrations, etatPlantages, ilYa, libelleModule, adresseSante, brancheDe, SURVEILLANCES } from "@/lib/parcCalculs";
 import { BoutonTexte, lien, boutonContour, useApi, Erreur } from "../ui";
 
 export const COULEURS_NIVEAU = {
@@ -57,6 +57,27 @@ export function Modifications({ version, lienGithub }) {
   );
 }
 
+// Plantages de la version qui roule, repliés sous leur nombre : la page, la
+// sorte d'erreur et combien de fois
+function Plantages({ liste, quand }) {
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <div style={{ margin: "2px 0 6px 30px" }}>
+      <BoutonTexte onClick={() => setOuvert(!ouvert)}>{ouvert ? "▾ Masquer" : "▸ Voir les pages touchées"}</BoutonTexte>
+      {ouvert && (
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.55, color: "var(--text)", overflowWrap: "anywhere" }}>
+          {liste.map((p) => (
+            <li key={p.empreinte}>
+              <strong>{p.page}</strong> · {p.nb} fois, {ilYa(p.dernierLe, quand)}{p.origine === "navigateur" ? " · dans le navigateur" : ""}
+              <div style={{ color: "var(--text-muted)" }}>{p.type}{p.message ? ` : ${p.message}` : ""}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // Lignes d'état d'une installation
 export function LignesSante({ inst, maintenant, lienGithub }) {
   const quand = new Date(maintenant);
@@ -64,6 +85,7 @@ export function LignesSante({ inst, maintenant, lienGithub }) {
   const v = etatVersion(inst, quand);
   const s = etatSauvegarde(inst, quand);
   const m = etatMigrations(inst);
+  const p = etatPlantages(inst, quand);
   const d = inst.sante?.details;
   const verifiee = inst.sante?.le ? ilYa(inst.sante.le, quand) : null;
   const versionTexte = v.code === "INCONNUE"
@@ -87,6 +109,8 @@ export function LignesSante({ inst, maintenant, lienGithub }) {
       )}
       {s && <Ligne icone="💾" titre="Sauvegarde" niveau={s.niveau}>{s.label}</Ligne>}
       {m && <Ligne icone="🗄️" titre="Base" niveau={m.niveau}>{m.label}</Ligne>}
+      {p && <Ligne icone="⚠️" titre="Plantages" niveau={p.niveau}>{p.label}</Ligne>}
+      {p?.liste.length > 0 && <Plantages liste={p.liste} quand={quand} />}
       {d && (
         <Ligne icone="👥" titre="Utilisation" niveau="neutre">
           {d.utilisateurs != null ? `${d.utilisateurs} utilisateur${d.utilisateurs > 1 ? "s" : ""} actif${d.utilisateurs > 1 ? "s" : ""}` : "—"}

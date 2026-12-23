@@ -1,0 +1,136 @@
+// Ouvre pour vrai les pages de l'appli, comme chaque rôle, et vérifie que
+// personne ne tourne en rond, n'arrive sur une page introuvable ni ne voit
+// une page plantée. Roule sur GitHub à chaque modification, pour chaque
+// profil (.github/workflows/tests.yml).
+//
+//   npm run test:parcours
+//
+// L'appli doit rouler (next start) sur ADRESSE (http://localhost:3000 par
+// défaut), avec la même base (DATABASE_URL) et le même SESSION_SECRET. Les
+// accès et les modules sont changés pendant le test, puis remis : seulement
+// sur une base de cet ordinateur, jamais celle d'un client.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+
+const ADRESSE = (process.env.ADRESSE || "http://localhost:3000").replace(/\/$/, "");
+const SECRET = process.env.SESSION_SECRET;
+assert.ok(SECRET, "SESSION_SECRET manque.");
+assert.ok(["localhost", "127.0.0.1"].includes(new URL(process.env.DATABASE_URL || "postgresql://absente/x").hostname), "DATABASE_URL doit être une base de cet ordinateur (localhost) : ce test change des réglages.");
+assert.ok(["localhost", "127.0.0.1"].includes(new URL(ADRESSE).hostname), "ADRESSE doit être sur cet ordinateur (localhost).");
+
+const prisma = new PrismaClient();
+const MAX_PAGES = 400; // par rôle, en suivant les liens
+const EN_PARALLELE = 6;
+
+const jeton = (u) => {
+  const p = Buffer.from(JSON.stringify(u)).toString("base64url");
+  return `${p}.${crypto.createHmac("sha256", SECRET).update(p).digest("hex")}`;
+};
+
+async function ouvrir(u, chemin) {
+  const r = await fetch(ADRESSE + chemin, { redirect: "manual", headers: u ? { cookie: `garage_session=${jeton(u)}` } : {}, signal: AbortSignal.timeout(30000) });
+  const html = await r.text();
+  // Renvoi : en-tête, ou balise quand la page avait déjà commencé à partir
+  const vers = r.headers.get("location") || html.match(/http-equiv="refresh" content="\d+;url=([^"]+)"/)?.[1] || null;
+  // Erreur du serveur : statut 500, ou marque laissée dans une page déjà partie
+  const plante = r.status >= 500 || /data-dgst="(?!NEXT_|BAILOUT)/.test(html);
+  return { statut: r.status, html, vers: vers?.replace(ADRESSE, "").replace(/&amp;/g, "&") || null, plante, introuvable: r.status === 404 || html.includes("NEXT_HTTP_ERROR_FALLBACK;404") };
+}
+
+// Suit les renvois depuis une page ; null si tout va bien, sinon le problème
+async function suivre(u, depart) {
+  const chemin = [];
+  for (let page = depart; ; ) {
+    if (chemin.includes(page)) return `tourne en rond : ${[...chemin, page].join(" → ")}`;
+    chemin.push(page);
+    const r = await ouvrir(u, page);
+    if (r.plante) return `plante (${r.statut}) : ${chemin.join(" → ")}`;
+    if (r.introuvable) return `introuvable : ${chemin.join(" → ")}`;
+    if (!r.vers) return page.startsWith("/login") ? `renvoyé à la connexion : ${chemin.join(" → ")}` : null;
+    page = r.vers;
+  }
+}
+
+const problemes = [];
+let nb = 0;
+async function verifier(titre, u, pages) {
+  for (let i = 0; i < pages.length; i += EN_PARALLELE) {
+    await Promise.all(pages.slice(i, i + EN_PARALLELE).map(async (p) => {
+      nb += 1;
+      const probleme = await suivre(u, p).catch((e) => `${p} : ${e.message}`);
+      if (probleme) problemes.push(`${titre}, ${u.role} : ${probleme}`);
+    }));
+  }
+}
+
+// Toutes les pages qu'un rôle peut atteindre en cliquant, depuis son accueil
+async function explorer(titre, u, departs) {
+  const vues = new Set(departs);
+  const file = [...departs];
+  while (file.length) {
+    await Promise.all(file.splice(0, EN_PARALLELE).map(async (p) => {
+      nb += 1;
+      const r = await ouvrir(u, p).catch((e) => ({ erreur: e.message }));
+      if (r.erreur || r.plante) return problemes.push(`${titre}, ${u.role} : ${p} plante (${r.erreur || r.statut})`);
+      if (r.introuvable) return problemes.push(`${titre}, ${u.role} : ${p} introuvable`);
+      const liens = [...(r.html.matchAll(/<a [^>]*?href="(\/[^"#]*)"/g))].map((m) => m[1].replace(/&amp;/g, "&"));
+      for (const l of [r.vers, ...liens]) {
+        if (!l || l.startsWith("//") || /^\/(api|login|_next|clients|marque)\b|\.\w{2,4}$/.test(l) || vues.has(l) || vues.size >= MAX_PAGES) continue;
+        vues.add(l);
+        file.push(l);
+      }
+    }));
+  }
+  return vues.size;
+}
+
+const REGLAGES = { OR: [{ cle: { startsWith: "role_defaut_" } }, { cle: { startsWith: "module_" } }] };
+const regler = (valeurs) => prisma.$transaction(Object.entries(valeurs).map(([cle, valeur]) => prisma.parametre.upsert({ where: { cle }, create: { cle, valeur }, update: { valeur } })));
+const ROLES = ["GERANT", "SECRETAIRE", "MECANICIEN"];
+const MODULES = ["calendrier", "comptabilite", "paie", "inspection", "pneus", "productivite", "quarts", "notifications", "documents", "jobs_deplacement", "elevage", "elevage_comptabilite", "copropriete", "copropriete_comptabilite", "immobilier", "immobilier_comptabilite", "abonnements", "abonnements_comptabilite"];
+const ENTREES = ["/", "/gerant", "/secretaire", "/mecanicien", "/gerant/parametres", "/immobilier", "/copropriete", "/elevage", "/abonnements", "/mes-taches"];
+
+const avant = await prisma.parametre.findMany({ where: REGLAGES });
+try {
+  const employes = await Promise.all(ROLES.map(async (role) => {
+    const u = await prisma.user.findFirst({ where: { role, actif: true }, select: { id: true, role: true, nom: true } });
+    assert.ok(u, `Aucun compte ${role} actif : lance d'abord « npm run seed ».`);
+    return u;
+  }));
+  const developpeur = { id: "developpeur", role: "DEVELOPPEUR", nom: "Développeur" };
+  const tous = [...employes, developpeur];
+
+  // 1. Réglages de départ du profil, puis des accès et modules retirés
+  for (const u of tous) await verifier("Réglages de départ", u, ENTREES);
+  await regler(Object.fromEntries(ROLES.map((r) => [`role_defaut_${r}`, ""])));
+  for (const u of employes) await verifier("Aucune section permise", u, ENTREES);
+  await prisma.parametre.deleteMany({ where: { cle: { startsWith: "role_defaut_" } } });
+  await regler(Object.fromEntries(MODULES.map((m) => [`module_${m}`, "inactif"])));
+  for (const u of tous) await verifier("Modules inactifs", u, ENTREES);
+
+  // 2. Tous les modules actifs : chaque page qu'on peut atteindre s'ouvre
+  await regler(Object.fromEntries(MODULES.map((m) => [`module_${m}`, "actif"])));
+  for (const u of [developpeur, ...employes]) {
+    const n = await explorer("Tous les modules", u, ENTREES);
+    console.log(`  ${u.role} : ${n} pages ouvertes`);
+  }
+
+  // 3. Sans connexion : la page de connexion et la santé répondent
+  const connexion = await ouvrir(null, "/login");
+  if (connexion.statut !== 200 || connexion.plante) problemes.push(`Page de connexion : statut ${connexion.statut}`);
+  const sante = await ouvrir(null, "/api/sante");
+  if (sante.statut !== 200) problemes.push(`/api/sante : statut ${sante.statut}`);
+} finally {
+  await prisma.parametre.deleteMany({ where: REGLAGES });
+  await prisma.parametre.createMany({ data: avant });
+  await prisma.$disconnect();
+}
+
+if (problemes.length) {
+  console.error(`\n${problemes.length} problème${problemes.length > 1 ? "s" : ""} :`);
+  for (const p of problemes) console.error(`  ✗ ${p}`);
+  process.exitCode = 1;
+} else {
+  console.log(`\n${nb} pages ouvertes, aucun problème.`);
+}

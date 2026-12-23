@@ -67,7 +67,7 @@ Chaque client a son **propre projet Railway complet** :
    un
    — et `JETON_SANTE`, généré dans kontrolshop (Abonnements → le client →
    « 🛰️ État de son appli » → Générer un jeton) : le parc des installations
-   lit alors sa version, ses migrations, sa sauvegarde et ses modules
+   lit alors sa version, ses migrations, sa sauvegarde, ses modules et ses plantages
    (`/api/sante`, `lib/sante.js`). Sans lui, le parc voit seulement si l'appli
    est en ligne.
 6. Pour Assistant SG, génère une clé Gemini gratuite sur aistudio.google.com

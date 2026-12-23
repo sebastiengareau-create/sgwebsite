@@ -16,4 +16,17 @@ async function register() {
   }
 }
 
-module.exports = { register };
+// Page ou route d'API qui plante : notée sans donnée personnelle, lue par le
+// parc des installations de kontrolshop (lib/plantages.js). Sans attendre
+// l'écriture : la page d'erreur ne doit pas tarder.
+async function onRequestError(erreur, requete, contexte) {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NEXT_PHASE === "phase-production-build") return;
+  try {
+    const { noterErreurServeur } = await import("./lib/plantages");
+    noterErreurServeur(erreur, contexte);
+  } catch (e) {
+    console.error("Plantage non noté :", e?.message || e);
+  }
+}
+
+module.exports = { register, onRequestError };

@@ -1,7 +1,8 @@
 # Applique la version de main (ou une version plus ancienne de main) à un
 # ou plusieurs clients : avance leur branche client/<id>, que leur projet
 # Railway déploie. Lancé à la main seulement — Actions → « Appliquer aux
-# clients » → Run workflow. Voir clients/README.md.
+# clients » → Run workflow. La version est d'abord vérifiée (tests.yml) :
+# si un test échoue, rien n'est appliqué. Voir clients/README.md.
 name: Appliquer aux clients
 
 on:
@@ -17,10 +18,23 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/tests.yml
+    with:
+      version: ${{ inputs.version || 'origin/main' }}
+
   appliquer:
+    needs: tests
+    # Explicite : les tests d'une version déjà vérifiée sont sautés, pas ratés
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +44,13 @@ jobs:
       - name: Avancer les branches des clients
         env:
           CLIENTS: ${{ inputs.clients }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.tests.outputs.version }}
         run: |
           set -euo pipefail
           # Liste des clients — à tenir à jour avec clients/README.md
           TOUS="template vr-premium kontrolshop peter-geneus"
 
-          cible=$(git rev-parse --verify "${VERSION:-origin/main}^{commit}") || { echo "::error::Version introuvable : $VERSION"; exit 1; }
+          cible=$(git rev-parse --verify "$VERSION^{commit}") || { echo "::error::Version introuvable : $VERSION"; exit 1; }
           if ! git merge-base --is-ancestor "$cible" origin/main; then
             echo "::error::Cette version ne fait pas partie de main."; exit 1
           fi

@@ -1504,3 +1504,57 @@ html[data-theme="light"] {
 }
 .bud-deux { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
 @media (min-width: 1100px) { .bud-deux { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+
+/* Page d'erreur et page introuvable (app/components/PageProbleme.js) */
+.page-probleme {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.page-probleme .fiche {
+  width: 100%;
+  max-width: 460px;
+  padding: 32px 28px 26px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--marque, var(--accent));
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.12);
+}
+.page-probleme .logo { height: 56px; margin-bottom: 26px; }
+.page-probleme .tuile {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  color: #fff;
+  background: var(--fond-marque);
+}
+.page-probleme h1 { margin: 16px 0 8px; font-size: 21px; line-height: 1.25; color: var(--text); text-wrap: balance; }
+.page-probleme .texte { font-size: 15px; line-height: 1.55; color: var(--text-muted); text-wrap: pretty; }
+.page-probleme .texte p { margin: 0 0 8px; }
+.page-probleme .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.page-probleme .actions a,
+.page-probleme .actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.page-probleme .actions .principal { border-color: transparent; background: var(--fond-marque); color: #fff; }
+.page-probleme .actions button:disabled { opacity: 0.7; cursor: default; }
+.page-probleme .actions :focus-visible { outline: 3px solid color-mix(in srgb, var(--marque, var(--accent)) 45%, transparent); outline-offset: 2px; }
+.page-probleme .note { margin: 20px 0 0; font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -19,7 +19,8 @@
     "test:comptabilite": "node --no-warnings scripts/tester-comptabilite.mjs",
     "test:memos": "node --no-warnings scripts/tester-memos.mjs",
     "test:documents": "node --no-warnings scripts/tester-documents.mjs",
-    "test:abonnements": "node --no-warnings scripts/tester-abonnements.mjs"
+    "test:abonnements": "node --no-warnings scripts/tester-abonnements.mjs",
+    "test:parcours": "node scripts/tester-parcours.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
