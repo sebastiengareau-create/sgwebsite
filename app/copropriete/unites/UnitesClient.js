@@ -56,19 +56,17 @@ export const champsBatiment = [
 const ONGLETS = [
   { code: "UNITES", label: "Unités" },
   { code: "ESPACES", label: "Stationnements et rangements" },
-  { code: "BATIMENTS", label: "Bâtiments" },
 ];
 
-export default function UnitesClient({ unites, batiments, espaces, soldes, retards = {}, vueRue, demandesDe = {}, visuel, ongletInitial, rappelsFen = {} }) {
+export default function UnitesClient({ unites, batiments, espaces, soldes, retards = {}, demandesDe = {}, ongletInitial, rappelsFen = {} }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.code === ongletInitial) ? ongletInitial : "UNITES");
   return (
     <div className="conteneur-page">
-      <BandeauCopro icone="🏠" titre="Unités" sousTitre="Parties privatives, quotes-parts, stationnements, rangements et bâtiments." />
+      <BandeauCopro icone="🏠" titre="Unités" sousTitre="Parties privatives, quotes-parts, stationnements et rangements." />
       <NavCopro actif="/copropriete/unites" />
       <Onglets options={ONGLETS} valeur={onglet} onChange={setOnglet} />
       {onglet === "UNITES" && <ListeUnites unites={unites} batiments={batiments} soldes={soldes} retards={retards} demandesDe={demandesDe} rappelsFen={rappelsFen} />}
       {onglet === "ESPACES" && <ListeEspaces espaces={espaces} batiments={batiments} unites={unites} />}
-      {onglet === "BATIMENTS" && <ListeBatiments batiments={batiments} vueRue={vueRue} unites={unites} retards={retards} demandesDe={demandesDe} visuel={visuel} rappelsFen={rappelsFen} />}
     </div>
   );
 }
@@ -218,7 +216,7 @@ function ListeEspaces({ espaces, batiments, unites }) {
   );
 }
 
-function ListeBatiments({ batiments, vueRue, unites, retards = {}, demandesDe, visuel, rappelsFen = {} }) {
+export function ListeBatiments({ batiments, vueRue, unites, retards = {}, demandesDe, visuel, rappelsFen = {} }) {
   const [formulaire, setFormulaire] = useState(false);
   const [edition, setEdition] = useState(null);
   // Façade illustrée (une fenêtre par unité) quand il n'y a ni photo ni vue de la rue

@@ -1,16 +1,17 @@
+import { redirect } from "next/navigation";
 import { rappelsFenetres } from "@/lib/memos";
 import { prisma } from "@/lib/prisma";
 import { comptesDesUnites } from "@/lib/copropriete";
 import EnTete from "../../components/EnTete";
 import { exigerAccesCopro, simple } from "../acces";
 import UnitesClient from "./UnitesClient";
-import { vueRueDisponible } from "@/lib/photoBatimentServeur";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 
 export default async function UnitesCopro(props) {
   const searchParams = await props.searchParams;
+  // Les bâtiments ont leur page à eux (ancien onglet de cette page)
+  if (searchParams?.onglet === "BATIMENTS") redirect("/copropriete/batiments");
   const session = await exigerAccesCopro();
-  const [unites, batiments, espaces, comptes, vueRue, demandes] = await Promise.all([
+  const [unites, batiments, espaces, comptes, demandes] = await Promise.all([
     prisma.uniteCopro.findMany({
       include: {
         batiment: { select: { nom: true } },
@@ -23,8 +24,7 @@ export default async function UnitesCopro(props) {
     prisma.espaceCopro.findMany({ include: { unite: { select: { id: true, numero: true, batiment: { select: { nom: true } } } }, batiment: { select: { nom: true } } }, orderBy: [{ type: "asc" }, { numero: "asc" }] }),
     // Solde et retard de chaque unité, comme Charges → Comptes à recevoir
     comptesDesUnites(),
-    vueRueDisponible(),
-    // État de chaque unité sur la façade illustrée des bâtiments
+    // Demandes ouvertes de chaque unité (état sur le plan par étages)
     prisma.demandeCopro.groupBy({ by: ["uniteId"], where: { statut: { in: ["NOUVELLE", "ACCEPTEE", "EN_COURS"] }, uniteId: { not: null } }, _count: true }),
   ]);
   const demandesDe = Object.fromEntries(demandes.map((d) => [d.uniteId, d._count]));
@@ -37,7 +37,7 @@ export default async function UnitesCopro(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <UnitesClient {...simple({ unites, batiments, espaces, soldes, retards, vueRue, demandesDe, rappelsFen: await rappelsFenetres("COPRO", session) })} visuel={momentQuebec()} ongletInitial={searchParams?.onglet} />
+      <UnitesClient {...simple({ unites, batiments, espaces, soldes, retards, demandesDe, rappelsFen: await rappelsFenetres("COPRO", session) })} ongletInitial={searchParams?.onglet} />
     </div>
   );
 }

@@ -27,9 +27,9 @@ export default function BatimentClient({ batiment: b, batiments, soldes, retards
   const habitables = b.unites.filter((u) => u.type === "LOGEMENT" || u.type === "COMMERCIAL").length;
   return (
     <div className="conteneur-page">
-      <div style={{ marginBottom: 10 }}><Retour href="/copropriete/unites?onglet=BATIMENTS">Bâtiments</Retour></div>
+      <div style={{ marginBottom: 10 }}><Retour href="/copropriete/batiments">Bâtiments</Retour></div>
       <BandeauCopro icone="🏢" titre={b.nom} sousTitre={adresseLisible(b) || "Plan par étages, unités, stationnements et rangements du bâtiment."} />
-      <NavCopro actif="/copropriete/unites" />
+      <NavCopro actif="/copropriete/batiments" />
       <PhotoBatiment
         urlApi={`/api/copropriete/batiments/${b.id}/photo`} photoLe={b.photo?.ajouteeLe} adresse={adresseComplete(b)} vueRue={vueRue} hauteur={220}
         illustration={visuel && <FacadeIllustree immeuble={facade} infos={infos} moment={visuel.moment} saison={visuel.saison} hauteur={220} />}
@@ -83,7 +83,7 @@ function Fiche({ batiment: b }) {
         <>
           <Formulaire cadre={false} champs={champsBatiment} initial={valeursDe(b, champsBatiment)} url={`/api/copropriete/batiments/${b.id}`} methode="PATCH" onFini={() => setEdition(false)} />
           <div style={{ marginTop: 10 }}>
-            <BoutonSupprimer url={`/api/copropriete/batiments/${b.id}`} confirmation={`Supprimer ${b.nom} ? Ses unités resteront, sans bâtiment ; ses budgets sont supprimés (les cotisations déjà générées restent).`} onFini={() => router.push("/copropriete/unites?onglet=BATIMENTS")}>Supprimer le bâtiment</BoutonSupprimer>
+            <BoutonSupprimer url={`/api/copropriete/batiments/${b.id}`} confirmation={`Supprimer ${b.nom} ? Ses unités resteront, sans bâtiment ; ses budgets sont supprimés (les cotisations déjà générées restent).`} onFini={() => router.push("/copropriete/batiments")}>Supprimer le bâtiment</BoutonSupprimer>
           </div>
         </>
       ) : (

@@ -455,8 +455,10 @@ on décide quand et à qui une modification s'applique.
   (`.colonnes-tableau`) : comptes à recevoir, demandes, travaux, entretiens,
   bâtiments en lignes compactes (une case par unité), budget, prochaine
   assemblée, documents, automatisations ; cartes des bâtiments (photo, vue de la rue ou façade
-  illustrée) dans Unités → Bâtiments ; **menu** de la Copropriété en
-  icônes sur tuile, libellé dessous (`LIENS_COPRO`, `app/copropriete/ui.js`)
+  illustrée) dans la page **Bâtiments** (`/copropriete/batiments`) ; **menu** de la Copropriété en
+  icônes sur tuile, libellé dessous (`LIENS_COPRO`, `app/copropriete/ui.js` :
+  Accueil, Bâtiments, Unités — avec les stationnements et rangements —,
+  Copropriétaires, Charges, Entretien, Assemblées, Documents, Mémos)
   et choix du troisième niveau en pastilles avec leur nombre
   (`ChoixPuces`) ; **Unités** en **plan par étages** par bâtiment (une case
   par unité colorée selon son état, `app/copropriete/PlanUnites.js`, commun

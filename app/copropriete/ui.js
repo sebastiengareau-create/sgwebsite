@@ -26,6 +26,7 @@ export { Onglets, Statistique, Tableau, cellule, celluleDroite, aujourdhui } fro
 // (.nav-section .nav-copro, app/globals.css)
 export const LIENS_COPRO = [
   { href: "/copropriete", label: "Accueil", icone: "grille" },
+  { href: "/copropriete/batiments", label: "Bâtiments", icone: "immeuble" },
   { href: "/copropriete/unites", label: "Unités", icone: "maison" },
   { href: "/copropriete/coproprietaires", label: "Copropriétaires", icone: "utilisateurs" },
   { href: "/copropriete/finances", label: "Charges", icone: "banque" },

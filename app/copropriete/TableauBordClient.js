@@ -192,7 +192,7 @@ export default function TableauBordClient({ unites, nbCoproprietaires, demandes,
         {rue.length > 0 && (
           <Panneau
             icone="immeuble" teinte={TEINTE_COPRO} titre={rue.length > 1 ? "Mes bâtiments" : "Mon immeuble"} sousTitre={`${unites.length} unité${s(unites.length)} · ${nbCoproprietaires} copropriétaire${s(nbCoproprietaires)}`}
-            droite={<LienPanneau href="/copropriete/unites?onglet=BATIMENTS">Bâtiments</LienPanneau>}
+            droite={<LienPanneau href="/copropriete/batiments">Bâtiments</LienPanneau>}
           >
             {rue.map((b) => <LigneBatiment key={b.id} batiment={b} infos={infos} duCeMois={duCeMois} demandesDe={demandesDe} />)}
           </Panneau>
@@ -328,7 +328,7 @@ function HeroCopro({ visuel, rue, infos, mois, attendu, percu, encaisse, nbUnite
         `🛠️ ${nbDemandes} demande${s(nbDemandes)} ouverte${s(nbDemandes)}`,
         ...(totalAnnuel > 0 ? [`💰 ${argent(totalAnnuel)} / an`] : []),
       ] : []}
-      immeubles={rue} infos={infos} hrefDe={hrefBatiment} plus="/copropriete/unites?onglet=BATIMENTS"
+      immeubles={rue} infos={infos} hrefDe={hrefBatiment} plus="/copropriete/batiments"
     />
   );
 }

@@ -261,8 +261,8 @@ a { color: inherit; }
   .nav-section { display: grid; grid-template-columns: repeat(3, 1fr); overflow-x: visible; }
   .nav-section > a { white-space: normal; }
   /* Copropriété : icône sur tuile et libellé dessous, deux rangées égales
-     sur une tablette (4 colonnes pour 7 ou 8 écrans), une rangée au bureau */
-  .nav-copro { grid-template-columns: repeat(4, 1fr); }
+     sur une tablette (5 colonnes pour 9 écrans), une rangée au bureau */
+  .nav-copro { grid-template-columns: repeat(5, 1fr); }
 }
 .nav-copro > a { min-width: 76px; }
 /* Immobilier : même forme, 15 écrans — trois rangées de cinq sur une
