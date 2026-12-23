@@ -1483,16 +1483,13 @@ on décide quand et à qui une modification s'applique.
   les poinçons du moment et les bons à venir ; carte de chaque bon à la
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
   y tourne. **Bons de commande / Factures** : en tête de l'accueil
-  (`/secretaire`), le **comptoir de service** en coupe sous le ciel du
-  moment (`ComptoirBons.js`, `lib/bonsVisuel.js`, vérifié par
-  `npm run test:garage`) — au mur, le rail où chaque bon ouvert est accroché
-  en fiche (numéro, prénom du client, bande de la couleur de son état : en
-  cours, prêt — client avisé —, en attente, planifié ; point vert quand un
-  chrono tourne ; 12 au bureau, 5 au téléphone), un clic ouvre le bon ; sur
-  le comptoir, la caisse affiche la facturation du jour et la sonnette ;
-  phrase (bons ouverts, en cours, prêts à facturer, facturé aujourd'hui),
-  puces (par état, impayé, soumissions en attente — elles remplacent les
-  compteurs de cette page) et légende ; les onglets suivent, sans le
+  (`/secretaire`), un **bandeau mince** (`BandeauCiel.js`) sous le ciel du
+  moment — phrase (bons ouverts, en cours, prêts à facturer, facturé
+  aujourd'hui, factures impayées ; `lib/bonsVisuel.js`, vérifié par
+  `npm run test:garage`) et facturation du jour, de la semaine et du mois —,
+  puis les onglets et, sur une rangée, Nouveau bon, Facture comptoir, la
+  recherche et le choix Liste ou Tableau ; carte d'un bon marquée « Prêt »,
+  ou « Au travail » quand un chrono tourne ; les onglets sont sans leur
   bandeau (`OperationsTabs bandeau={false}`). Onglets, filtres et vue
   choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
   `StyleSection.js`), cartes de bons à la bande et au fond teinté du statut,
@@ -1549,26 +1546,20 @@ on décide quand et à qui une modification s'applique.
   `lib/pdfBareme.js` : d'où viennent ces temps, puis un travail par ligne —
   fois, temps habituel, fourchette, proposé, dernière fois).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
-  tête, le **bureau des estimés** sous le ciel du moment
-  (`TableauSoumissions.js`, `lib/soumissionsVisuel.js`, vérifié par
-  `npm run test:garage`) — au mur, deux tableaux de liège, « En attente » et
-  « Acceptées », chaque soumission épinglée en fiche (numéro, prénom du
-  client, montant, bande de la couleur de son état ; crochet vert approuvée
-  en ligne, ✕ rouge refusée, enveloppe envoyée — orange à relancer après 7
-  jours sans réponse ; 8 par tableau au bureau, 4 au téléphone) ; un clic
-  sur un tableau le choisit, un clic sur une fiche montre sa soumission
-  surlignée ; la calculatrice du bureau affiche le taux d'acceptation des
-  90 derniers jours. Phrase et puces (en attente, approuvées en ligne, à
-  relancer, à envoyer, acceptées). Puis le **choix En attente / Acceptées /
-  Toutes** (nombre et total de chacune, gardé dans l'adresse `?vue=`) avec
+  tête, le même **bandeau mince** que les Factures (`BandeauCiel.js`), avec
+  la phrase (en attente, approuvées en ligne, acceptées, taux d'acceptation
+  des 90 derniers jours ; `lib/soumissionsVisuel.js`, vérifié par
+  `npm run test:garage`) et la facturation du jour, de la semaine et du mois.
+  Puis, sur une rangée, Nouvelle soumission, le **choix En attente /
+  Acceptées / Toutes** (gardé dans l'adresse `?vue=`) et la recherche, avec
   ses sous-filtres (approuvée en ligne, à relancer, envoyée, à envoyer,
   refusée ; bon créé, facturée, facture annulée — `etatSoumission`,
   `filtrerSoumissions`) : en attente, les approuvées en ligne d'abord, puis
   à relancer, les plus anciennes d'abord ; acceptées, les plus récentes
   d'abord. Cartes à la bande et au fond teinté de leur état, véhicule en
-  vignette (`TuileVehicule`), depuis quand elle attend, « 📧 Relancer » sur
-  une soumission à relancer ; une recherche signale ce qui est dans l'autre
-  vue.
+  vignette (`TuileVehicule`), deux colonnes au bureau, depuis quand elle
+  attend, « Relancer » sur une soumission à relancer ; une recherche signale
+  ce qui est dans l'autre vue.
   **Onglet Factures** (`/secretaire/factures`) : en tête, un **bandeau
   mince** sous le ciel du moment (`BandeauCiel.js`, une centaine de pixels au
   bureau — la grande scène illustrée reste à l'accueil, à la connexion et sur
@@ -1587,7 +1578,9 @@ on décide quand et à qui une modification s'applique.
   « Encaisser » ou « Encaisser le solde » —, les impayées par tranche, la plus
   vieille d'abord (`groupesImpayees`), les autres vues par jour du mois et en
   dossiers des mois passés, chargés à l'ouverture ; au téléphone, chaque
-  ligne se replie en carte.
+  ligne se replie en carte. Choix de la vue, recherche, pastilles et
+  échéancier communs aux Factures, Soumissions, Bons et Comptes à payer :
+  `BarreListe.js`.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
@@ -1918,31 +1911,25 @@ on décide quand et à qui une modification s'applique.
   de la Copropriété ou de l'Immobilier).
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
-  en tête, sous le ciel du moment, le **casier à courrier « À payer »**
-  (`CasierAPayer.js`) — un compartiment par échéance (en retard, d'ici 7
-  jours, d'ici 30 jours, plus tard ou sans échéance ; nombre et total de
-  chacun), chaque facture impayée en enveloppe (fournisseur, montant, jours
-  avant l'échéance ou de retard, timbre à la couleur du fournisseur — la
-  même que sur sa fiche, `couleurFournisseur` ; 4 par compartiment au
-  bureau, 2 au téléphone) ; un clic sur un compartiment choisit sa tranche,
-  un clic sur une enveloppe montre sa facture surlignée ; sur le bureau, le
-  chéquier affiche ce qui a été payé ce mois-ci (un clic : les Payées).
-  Phrase et puces (à payer, en retard, d'ici 7 jours, fournisseurs, payé ce
-  mois-ci), légende des tranches. Puis « Nouvelle dépense », le **choix À
-  payer / Payées / Toutes** (nombre et total de chacune — toutes les
-  payées, la liste n'en montrant que les 50 dernières —, gardé dans
-  l'adresse `?vue=`) avec les tranches d'échéance (`?tranche=`), le **solde
+  en tête, le **bandeau mince** (`BandeauCiel.js`) avec la phrase et trois
+  chiffres (à payer, en retard, payé ce mois-ci). Puis, sur une rangée,
+  « Nouvelle dépense », le **choix À payer / Payées / Toutes** (nombre de
+  chacune — toutes les payées, la liste n'en montrant que les 50
+  dernières —, gardé dans
+  l'adresse `?vue=`) et la recherche (signale ce qui est dans l'autre
+  vue) ; l'**échéancier** (en retard, d'ici 7 jours, d'ici 30 jours, plus
+  tard ou sans échéance ; un clic filtre, `?tranche=`), le **solde
   dû par fournisseur** (entrepôt à sa couleur, barre de ce qu'on lui doit
   dont la part en retard en rouge ; les 3 plus gros, les autres sur
-  demande ; un clic ne montre que ses factures), la recherche (signale ce
-  qui est dans l'autre vue) et les cartes par tranche, la plus urgente
-  d'abord : bande et fond de la couleur de la tranche, entrepôt du
-  fournisseur, échéance, postes, mode et date du paiement d'une payée ;
+  demande ; un clic ne montre que ses factures) et une ligne par facture
+  (`.ligne-facture`, globals.css), par tranche, la plus urgente d'abord :
+  case du paiement groupé, fournisseur, description et postes, date de
+  facture, échéance (mode et date du paiement d'une payée), montant, Payer,
+  Corriger et Supprimer ; le paiement ou la correction s'ouvre dessous ;
   une facture venue de l'Immobilier, de la Copropriété ou de l'Élevage le
-  dit et n'offre que « Payer » (elle se corrige dans son module) ; deux
-  colonnes au bureau, la carte ouverte en paiement ou en correction sur
-  toute la largeur. Le paiement groupé de plusieurs factures d'un même
-  fournisseur reste comme avant.
+  dit et n'offre que « Payer » (elle se corrige dans son module). Le
+  paiement groupé de plusieurs factures d'un même fournisseur reste comme
+  avant.
 - **Remises à payer** (`/gerant/comptabilite/remise-gouvernementale`,
   `lib/remisesGouvernementales.js`) : TPS/TVQ, retenues à la source (ARC,
   Revenu Québec), normes du travail, REER et assurance collective des

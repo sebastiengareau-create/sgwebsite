@@ -17,7 +17,7 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
-const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
+const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
@@ -191,7 +191,7 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
       [["Pièces Rive-Sud", 850, 3, 500, 1], ["Huiles Pro", 600, 2, 0, 0], ["Bureau Plus", 25, 1, 0, 0]]);
   });
 
-  test("comptes à payer : chiffres, phrase et casier de l'en-tête", () => {
+  test("comptes à payer : chiffres et phrase de l'en-tête", () => {
     const r = resumeComptesAPayer(liste, { payees: { n: 57, total: 9000 }, payeMois: { n: 2, total: 200 }, maintenant });
     assert.deepEqual([r.IMPAYEE.n, r.IMPAYEE.total, r.PAYEE.n, r.TOUTES.n, r.fournisseurs], [6, 1475, 57, 63, 3]);
     assert.deepEqual(Object.values(r.tranches).map((x) => [x.n, x.total]), [[1, 500], [2, 500], [1, 400], [2, 75]]);
@@ -200,10 +200,6 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.equal(phraseComptesAPayer(resumeComptesAPayer([liste[6]], { maintenant }), maintenant), "Rien à payer : tous les fournisseurs sont à jour.");
     // Sans le total des payées, celles de la liste
     assert.equal(resumeComptesAPayer(liste, { maintenant }).PAYEE.n, 2);
-    const e = enveloppesCasier(liste, maintenant);
-    assert.deepEqual(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.map((x) => x.id)])), { RETARD: ["a"], SEMAINE: ["b", "c"], MOIS: ["d"], PLUS_TARD: ["e", "f"] });
-    assert.equal(tt(e.RETARD[0].texte), "Pièces Rive-Sud · 500,00 $ · en retard de 5 jours · Facture a");
-    assert.equal(e.PLUS_TARD[1].jours, null);
   });
 }
 

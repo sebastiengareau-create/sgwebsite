@@ -38,7 +38,7 @@ const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await impor
 const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
 const { suggestionReappro } = await import("../lib/reapprovisionnement.js");
 const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
-const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux, depuisLisible } = await import("../lib/soumissionsVisuel.js");
+const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, depuisLisible } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -415,12 +415,7 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.match(phraseSoumissions(resumeSoumissions([], taux, MAINTENANT)), /^Aucune soumission encore/);
   });
 
-  test("soumissions : fiches des deux tableaux", () => {
-    const f = fichesTableaux(liste, taux, MAINTENANT);
-    assert.deepEqual(f.ATTENTE.map((x) => x.court), ["004", "002", "003", "001", "005"]);
-    assert.equal(f.ATTENTE[1].relancer, true);
-    assert.equal(f.ATTENTE[0].client, "Client");
-    assert.equal(f.ACCEPTEE.length, 3);
+  test("soumissions : depuis quand, en mots", () => {
     assert.equal(depuisLisible(0), "aujourd'hui");
     assert.equal(depuisLisible(5), "il y a 5 jours");
   });
