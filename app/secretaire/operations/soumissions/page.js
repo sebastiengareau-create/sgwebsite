@@ -10,7 +10,7 @@ import { momentQuebec } from "@/lib/immobilierVisuel";
 import { reparerEcrituresFacturesSoumissions } from "@/lib/soumissions";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 
-// Accueil des Soumissions : en-tête illustré (le bureau des estimés), choix
+// Accueil des Soumissions : bandeau mince, choix
 // En attente / Acceptées / Toutes (?vue=attente|acceptees|toutes) et liste
 export default async function ListeSoumissions(props) {
   const searchParams = await props.searchParams;
@@ -53,10 +53,11 @@ export default async function ListeSoumissions(props) {
       <EnTete nom={session.nom} role={session.role} />
       <SoumissionsListe
         soumissions={soumissionsAvecFacture} comptesTresorerie={comptesTresorerie} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} nomEntreprise={nomEntreprise}
-        // En-tête illustré : ciel du moment au Québec, salutation par le prénom
-        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        // En-tête : ciel du moment au Québec
+        visuel={momentQuebec()}
         vueInitiale={searchParams?.vue || "attente"}
-        entre={<><OperationsTabs bandeau={false} /><FacturationPeriodes /></>}
+        onglets={<OperationsTabs bandeau={false} />}
+        facturation={<FacturationPeriodes bandeau />}
       />
     </div>
   );

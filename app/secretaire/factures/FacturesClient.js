@@ -21,8 +21,9 @@ import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { libelleVehicule } from "@/lib/vehicules";
-import { Icone, FOND_MARQUE } from "../../components/StyleSection";
+import { Icone } from "../../components/StyleSection";
 import BandeauCiel from "../../components/BandeauCiel";
+import { ChoixVue, ChampRecherche, PuceFiltre, Echeancier } from "../../components/BarreListe";
 import {
   ETATS_FACTURE, VUES_FACTURES, TRANCHES_AGE, ORDRE_TRANCHES, FILTRE_PARTIEL, RETARD_JOURS,
   etatFacture, joursDepuis, soldeFacture, estPartielle, ageLisible,
@@ -221,62 +222,20 @@ export default function FacturesClient({ factures, moisAnciens, comptesTresoreri
           </p>
         )}
 
-        <div className="barre-factures">
-          {/* Choix de la vue : Impayées, Payées, Annulées, Toutes */}
-          <div role="tablist" aria-label="Factures à afficher" className="vues">
-            {["IMPAYEE", "PAYEE", "ANNULEE", "TOUTES"].map((v) => {
-              const actif = vue === v;
-              return (
-                <button key={v} type="button" role="tab" aria-selected={actif} onClick={() => choisirVue(v)} title={`${argent(resume[v].total)}${v === "IMPAYEE" ? " à encaisser" : ""}`}
-                  style={{ background: actif ? FOND_MARQUE : "transparent", color: actif ? "#fff" : "var(--text)" }}>
-                  {VUES_FACTURES[v].libelle} <span style={{ fontWeight: 600, color: actif ? "#fff" : "var(--text-muted)" }}>{resume[v].n}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="recherche">
-            <span aria-hidden="true"><Icone nom="loupe" taille={17} couleur="var(--text-muted)" /></span>
-            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Numéro de facture ou de bon, client…" aria-label="Chercher une facture" />
-          </div>
+        <div className="barre-liste">
+          <ChoixVue
+            label="Factures à afficher" vue={vue} onVue={choisirVue}
+            vues={["IMPAYEE", "PAYEE", "ANNULEE", "TOUTES"].map((v) => ({ cle: v, libelle: VUES_FACTURES[v].libelle, n: resume[v].n, titre: `${argent(resume[v].total)}${v === "IMPAYEE" ? " à encaisser" : ""}` }))}
+          />
+          <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Numéro de facture ou de bon, client…" label="Chercher une facture" />
         </div>
 
-        {/* L'échéancier : la part de chaque tranche d'âge, un clic la filtre */}
         {vue === "IMPAYEE" && resume.IMPAYEE.n > 0 && (
-          <section aria-label="Échéancier des factures impayées" style={{ ...CARTE_GROUPE, padding: "14px 16px 10px", marginBottom: 12 }}>
-            <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, borderRadius: 999, overflow: "hidden", background: "var(--border)" }}>
-              {ORDRE_TRANCHES.filter((t) => resume.tranches[t].total > 0).map((t) => (
-                <span key={t} style={{ flex: `${resume.tranches[t].total} 0 6px`, background: TRANCHES_AGE[t].couleur, opacity: TRANCHES_AGE[filtre] && filtre !== t ? 0.3 : 1 }} />
-              ))}
-            </div>
-            <div className="tranches-factures">
-              {ORDRE_TRANCHES.map((t) => {
-                const { n, total } = resume.tranches[t];
-                const actif = filtre === t;
-                return (
-                  <button key={t} type="button" aria-pressed={actif} disabled={n === 0 && !actif} title={TRANCHES_AGE[t].libelle} onClick={() => basculerFiltre(t)}>
-                    <span className="libelle"><span aria-hidden="true" style={{ background: n ? TRANCHES_AGE[t].couleur : "var(--border)" }} />{TRANCHES_AGE[t].court}</span>
-                    <span className="total">{n ? argent(total, 0) : "—"}</span>
-                    <span className="libelle">{n ? pluriel(n, "facture") : "Aucune"}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {sousFiltres.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 4px" }}>
-                {sousFiltres.map(({ cle, info, n }) => {
-                  const actif = filtre === cle;
-                  return (
-                    <button key={cle} type="button" onClick={() => basculerFiltre(cle)} aria-pressed={actif} title={info.libelle} style={{
-                      padding: "6px 12px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600,
-                      border: `1px solid ${actif ? "transparent" : "var(--border)"}`, background: actif ? FOND_MARQUE : "var(--surface)", color: actif ? "#fff" : "var(--text)",
-                    }}>
-                      {info.court} · {n}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <Echeancier label="Échéancier des factures impayées" ordre={ORDRE_TRANCHES} infos={TRANCHES_AGE} totaux={resume.tranches} filtre={filtre} onFiltre={basculerFiltre}>
+            {sousFiltres.length > 0 && sousFiltres.map(({ cle, info, n }) => (
+              <PuceFiltre key={cle} actif={filtre === cle} onClick={() => basculerFiltre(cle)} titre={info.libelle}>{info.court} · {n}</PuceFiltre>
+            ))}
+          </Echeancier>
         )}
 
         {ailleurs > 0 && (

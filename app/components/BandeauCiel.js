@@ -24,3 +24,18 @@ export default function BandeauCiel({ visuel, titre, phrase, children }) {
     </section>
   );
 }
+
+// Trois petits chiffres à droite du bandeau : [{ libelle, valeur, note, titre }]
+export function ChiffresBandeau({ label, chiffres }) {
+  return (
+    <dl className="chiffres" aria-label={label}>
+      {chiffres.map((c) => (
+        <div key={c.libelle} title={c.titre}>
+          <dt>{c.libelle}</dt>
+          <dd>{c.valeur}</dd>
+          <dd className="note">{c.note}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

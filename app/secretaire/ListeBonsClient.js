@@ -7,6 +7,7 @@ import DossiersParMois, { DossiersParMoisACharger } from "../components/Dossiers
 import { dateBon, bonEstAVenir, regrouperParJour, cleMoisQuebec, heureQuebec, dateCourteQuebec, cleJourQuebec } from "@/lib/regroupementDates";
 import { correspondRecherche } from "@/lib/recherche";
 import { Icone, BoutonPlein, Pastille, FOND_MARQUE } from "../components/StyleSection";
+import { ChampRecherche } from "../components/BarreListe";
 import { separerPiecesSoumission, ligneDePieceSoumission } from "@/lib/piecesSoumission";
 
 const STATUTS = {
@@ -62,7 +63,8 @@ function separerFactures(bons) {
   return { recents: bons.filter((b) => !anciens.includes(b)), anciens };
 }
 
-export default function ListeBonsClient({ bons, moisAnciens, filtreActuel }) {
+// etats : { id: "PRET" | "TRAVAIL" } des bons prêts ou dont un chrono tourne
+export default function ListeBonsClient({ bons, moisAnciens, filtreActuel, etats = {} }) {
   const [recherche, setRecherche] = useState("");
   const [resultats, setResultats] = useState(null); // { q, bons, tronque } — réponse du serveur pour la recherche q
   const [vue, setVue] = useState("tableau"); // "liste" | "tableau"
@@ -106,25 +108,12 @@ export default function ListeBonsClient({ bons, moisAnciens, filtreActuel }) {
   const dossiersACharger = filtre === "TOUS" || filtre === "TERMINE" ? moisACharger : [];
 
   return (
-    <div className="conteneur-page-large" style={{ padding: 16, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
+    <div className="conteneur-page-large" style={{ padding: "12px 16px 90px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div className="barre-liste" style={{ alignItems: "center" }}>
         <BoutonPlein href="/secretaire/nouveau" icone="plus">Nouveau bon</BoutonPlein>
         <BoutonPlein href="/secretaire/comptoir" icone="document">Facture comptoir</BoutonPlein>
-        <div style={{ position: "relative", flex: "1 1 100%", minWidth: 0, order: 3 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-            <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-          </span>
-          <input
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Numéro ou client…"
-            style={{
-              width: "100%", padding: "11px 12px 11px 40px", borderRadius: 12, border: "1px solid var(--border)",
-              background: "var(--surface)", color: "var(--text)", fontSize: 14, boxSizing: "border-box",
-            }}
-          />
-        </div>
-        <div style={{ display: "flex", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, padding: 4, flexShrink: 0, marginLeft: "auto", order: 2 }}>
+        <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Numéro ou client…" label="Chercher un bon" />
+        <div style={{ display: "flex", gap: 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, padding: 4, flexShrink: 0, marginLeft: "auto" }}>
           <BoutonVue actif={vue === "liste"} onClick={() => setVue("liste")} icone="listePlate">Liste</BoutonVue>
           <BoutonVue actif={vue === "tableau"} onClick={() => setVue("tableau")} icone="grille">Tableau</BoutonVue>
         </div>
@@ -155,11 +144,11 @@ export default function ListeBonsClient({ bons, moisAnciens, filtreActuel }) {
           {regrouperParJour(recents, dateClassement).map((g) => (
             <section key={g.cle} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <EnTeteGroupe groupe={g} />
-              {g.elements.map((b) => <CarteBon key={b.id} b={b} />)}
+              {g.elements.map((b) => <CarteBon key={b.id} b={b} etat={etats[b.id]} />)}
             </section>
           ))}
-          <DossiersParMois elements={anciens} obtenirDate={dateFacturation} ouvert={!!q} carte={(b) => <CarteBon key={b.id} b={b} />} />
-          <DossiersParMoisACharger mois={dossiersACharger} charger={chargerMois} carte={(b) => <CarteBon key={b.id} b={b} />} />
+          <DossiersParMois elements={anciens} obtenirDate={dateFacturation} ouvert={!!q} carte={(b) => <CarteBon key={b.id} b={b} etat={etats[b.id]} />} />
+          <DossiersParMoisACharger mois={dossiersACharger} charger={chargerMois} carte={(b) => <CarteBon key={b.id} b={b} etat={etats[b.id]} />} />
           {bonsFiltres.length === 0 && dossiersACharger.length === 0 && (
             <p style={{ color: "var(--text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
               {rechercheEnCours ? "Recherche dans tout l'historique…" : `Aucun bon ${q ? `ne correspond à "${recherche.trim()}"` : "dans cette catégorie"}.`}
@@ -167,13 +156,13 @@ export default function ListeBonsClient({ bons, moisAnciens, filtreActuel }) {
           )}
         </div>
       ) : (
-        <TableauBons bons={bonsRecherches} ouvert={!!q} moisACharger={moisACharger} nombreACharger={nombreACharger} chargerMois={chargerMois} />
+        <TableauBons bons={bonsRecherches} ouvert={!!q} moisACharger={moisACharger} nombreACharger={nombreACharger} chargerMois={chargerMois} etats={etats} />
       )}
     </div>
   );
 }
 
-function TableauBons({ bons, ouvert, moisACharger, nombreACharger, chargerMois }) {
+function TableauBons({ bons, ouvert, moisACharger, nombreACharger, chargerMois, etats }) {
   return (
     <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 8, alignItems: "flex-start" }}>
       {ETAPES.map((cle) => {
@@ -194,11 +183,11 @@ function TableauBons({ bons, ouvert, moisACharger, nombreACharger, chargerMois }
               {regrouperParJour(recents, dateClassement).map((g) => (
                 <div key={g.cle} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <EnTeteGroupe groupe={g} compact />
-                  {g.elements.map((b) => <CarteBonCompacte key={b.id} b={b} />)}
+                  {g.elements.map((b) => <CarteBonCompacte key={b.id} b={b} etat={etats[b.id]} />)}
                 </div>
               ))}
-              <DossiersParMois elements={anciens} obtenirDate={dateFacturation} ouvert={ouvert} compact carte={(b) => <CarteBonCompacte key={b.id} b={b} />} />
-              <DossiersParMoisACharger mois={dossiersACharger} charger={chargerMois} compact carte={(b) => <CarteBonCompacte key={b.id} b={b} />} />
+              <DossiersParMois elements={anciens} obtenirDate={dateFacturation} ouvert={ouvert} compact carte={(b) => <CarteBonCompacte key={b.id} b={b} etat={etats[b.id]} />} />
+              <DossiersParMoisACharger mois={dossiersACharger} charger={chargerMois} compact carte={(b) => <CarteBonCompacte key={b.id} b={b} etat={etats[b.id]} />} />
               {bonsColonne.length === 0 && dossiersACharger.length === 0 && (
                 <p style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic", textAlign: "center", padding: "10px 0" }}>
                   {cle === "PLANIFIE" ? "Aucun bon à venir" : "Vide"}
@@ -212,7 +201,18 @@ function TableauBons({ bons, ouvert, moisACharger, nombreACharger, chargerMois }
   );
 }
 
-function CarteBonCompacte({ b }) {
+// « Prêt » (à remettre au client) ou « Au travail » (un chrono tourne)
+function EtatDuMoment({ etat }) {
+  if (!etat) return null;
+  const pret = etat === "PRET";
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, color: pret ? "var(--success)" : "var(--bleu)" }}>
+      <Icone nom={pret ? "crochet" : "outils"} taille={13} />{pret ? "Prêt" : "Au travail"}
+    </span>
+  );
+}
+
+function CarteBonCompacte({ b, etat }) {
   const infos = infosEtape(etape(b));
   const { taches, premiere } = contenuBon(b);
   return (
@@ -222,6 +222,7 @@ function CarteBonCompacte({ b }) {
         <BanderoleBo bon={b} compact style={{ marginBottom: 6 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{b.comptoir ? "🧾 " : ""}#{b.numero}</span>
+          <EtatDuMoment etat={etat} />
           {b.datePrevue && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12, color: "var(--text-muted)" }}><Icone nom="horloge" taille={13} /> {heureQuebec(b.datePrevue)}</span>}
         </div>
         <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.client.nom}</div>
@@ -238,7 +239,7 @@ function CarteBonCompacte({ b }) {
   );
 }
 
-function CarteBon({ b }) {
+function CarteBon({ b, etat }) {
   const infos = infosEtape(etape(b));
   const date = new Date(dateClassement(b));
   const { taches, premiere, nbPieces } = contenuBon(b);
@@ -250,7 +251,10 @@ function CarteBon({ b }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{b.comptoir ? "🧾 Comptoir " : ""}#{b.numero}</span>
-            <Pastille couleur={infos.color} fond={`${infos.color}22`}>{infos.label}</Pastille>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <EtatDuMoment etat={etat} />
+              <Pastille couleur={infos.color} fond={`${infos.color}22`}>{infos.label}</Pastille>
+            </span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.client.nom}</div>
           {premiere && (

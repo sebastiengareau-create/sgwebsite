@@ -1,13 +1,12 @@
 "use client";
 
-// Comptes à payer : en tête, le casier à courrier illustré (CasierAPayer.js)
-// — les factures des fournisseurs à payer, par échéance —, puis le choix
-// À payer / Payées / Toutes, les tranches d'échéance et le fournisseur
-// (lib/comptesAPayerVisuel.js), le solde dû par fournisseur et les cartes
-// des factures, avec le paiement groupé de plusieurs factures d'un même
-// fournisseur.
+// Comptes à payer : en tête, un bandeau mince (BandeauCiel.js), puis le choix
+// À payer / Payées / Toutes à côté de la recherche, l'échéancier
+// (lib/comptesAPayerVisuel.js), qui filtre la liste, le solde dû par
+// fournisseur et une ligne par facture (.ligne-facture, globals.css), avec
+// le paiement groupé de plusieurs factures d'un même fournisseur.
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import SelecteurCompteMode, { compteParDefaut } from "../../../components/SelecteurCompteMode";
@@ -19,15 +18,15 @@ import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
 import { argent } from "@/lib/format";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
-import HeroRue from "../../../components/HeroRue";
+import BandeauCiel, { ChiffresBandeau } from "../../../components/BandeauCiel";
+import { ChoixVue, ChampRecherche, Echeancier } from "../../../components/BarreListe";
 import { TuileEntrepot } from "../../fournisseurs/ParcFournisseurs";
-import CasierAPayer from "./CasierAPayer";
 import {
-  TRANCHES_ECHEANCE, ORDRE_ECHEANCES, VUES_DEPENSES, ORIGINES_DEPENSE, COULEUR_PAYEE,
-  trancheDepense, couleurDepense, texteEcheance, filtrerDepenses, groupesDepenses,
-  resumeComptesAPayer, phraseComptesAPayer, enveloppesCasier, soldesParFournisseur,
+  TRANCHES_ECHEANCE, ORDRE_ECHEANCES, VUES_DEPENSES, ORIGINES_DEPENSE,
+  trancheDepense, texteEcheance, filtrerDepenses, groupesDepenses,
+  resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur,
 } from "@/lib/comptesAPayerVisuel";
-import { Icone, TEINTES, BoutonPlein, GroupeLiens, Pastille, TitrePanneau, stylePanneau, FOND_MARQUE } from "../../../components/StyleSection";
+import { Icone, TEINTES, BoutonPlein, GroupeLiens, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
 import { formaterQte } from "@/lib/quantites";
 
 export const lienDepense = (id) => `/gerant/comptabilite/comptes-a-payer/${id}`;
@@ -35,18 +34,17 @@ export const lienDepense = (id) => `/gerant/comptabilite/comptes-a-payer/${id}`;
 const VUES_URL = { "a-payer": "IMPAYEE", payees: "PAYEE", toutes: "TOUTES" };
 const URL_DE_VUE = { IMPAYEE: "a-payer", PAYEE: "payees", TOUTES: "toutes" };
 const TRANCHES_URL = { retard: "RETARD", semaine: "SEMAINE", mois: "MOIS", "plus-tard": "PLUS_TARD" };
-// Cartes d'un groupe : deux colonnes au bureau, une au téléphone ; une carte
-// ouverte en paiement ou en correction prend toute la largeur
-const GRILLE_GROUPE = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 360px), 1fr))", gap: 10, alignItems: "start" };
+// Un groupe de la liste (une tranche) : une carte, une ligne par facture
+const CARTE_GROUPE = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" };
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const DATE_CARTE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Toronto" });
 const dateCarte = (d) => DATE_CARTE.format(new Date(d));
 
-// visuel : ciel du moment et prénom ; payees : { n, total } de toutes les
+// visuel : ciel du moment ; payees : { n, total } de toutes les
 // payées ; payeMois : { n, total } des factures payées ce mois-ci ;
 // vueInitiale : a-payer | payees | toutes (?vue=) ; trancheInitiale :
 // retard | semaine | mois | plus-tard (?tranche=, lien « factures échues »)
-export default function ComptesAPayerClient({ fournisseurs, categories, comptesDepense, depenses, tpsTaux, tvqTaux, comptesTresorerie, pieces, categorieInventaireId, fournisseurInitial, lectureFacture = false, visuel = null, nomEntreprise = "", payees = null, payeMois = { n: 0, total: 0 }, vueInitiale = "a-payer", trancheInitiale = "" }) {
+export default function ComptesAPayerClient({ fournisseurs, categories, comptesDepense, depenses, tpsTaux, tvqTaux, comptesTresorerie, pieces, categorieInventaireId, fournisseurInitial, lectureFacture = false, visuel, payees = null, payeMois = { n: 0, total: 0 }, vueInitiale = "a-payer", trancheInitiale = "" }) {
   const router = useRouter();
   const [ongletGestion, setOngletGestion] = useState(null); // null | "fournisseurs" | "categories"
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
@@ -54,7 +52,6 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
   const [depenseEnEdition, setDepenseEnEdition] = useState(null); // id de la dépense en train d'être corrigée
   const [vue, setVue] = useState(TRANCHES_URL[trancheInitiale] ? "IMPAYEE" : VUES_URL[vueInitiale] || "IMPAYEE");
   const [tranche, setTranche] = useState(TRANCHES_URL[trancheInitiale] || ""); // tranche d'échéance des factures à payer
-  const [choisie, setChoisie] = useState(null); // facture montrée depuis le casier
   const [recherche, setRecherche] = useState("");
   const [fournisseurFiltre, setFournisseurFiltre] = useState(fournisseurInitial || null);
   const [tousFournisseurs, setTousFournisseurs] = useState(false);
@@ -64,38 +61,21 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
 
   const impayees = depenses.filter((d) => d.statut === "IMPAYEE");
   const resume = useMemo(() => resumeComptesAPayer(depenses, { payees, payeMois }), [depenses, payees, payeMois]);
-  const enveloppes = useMemo(() => enveloppesCasier(depenses), [depenses]);
+  // Échéancier : celui du fournisseur choisi, sinon de tous
+  const tranches = useMemo(() => (fournisseurFiltre ? resumeComptesAPayer(depenses.filter((d) => d.fournisseurId === fournisseurFiltre)) : resume).tranches, [depenses, fournisseurFiltre, resume]);
   const soldes = useMemo(() => soldesParFournisseur(depenses), [depenses]);
 
   function choisirVue(v) {
     setVue(v);
     setTranche("");
-    setChoisie(null);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("vue", URL_DE_VUE[v]);
       window.history.replaceState(null, "", url);
     } catch {}
   }
-  function choisirTranche(cle) {
-    if (vue !== "IMPAYEE") choisirVue("IMPAYEE");
-    setRecherche("");
-    setChoisie(null);
-    setTranche((t) => (t === cle ? "" : cle));
-  }
-  // Enveloppe du casier : les factures à payer, puis sa carte en vue, surlignée
-  function montrerDepense(id) {
-    if (vue !== "IMPAYEE") choisirVue("IMPAYEE");
-    setTranche("");
-    setRecherche("");
-    setFournisseurFiltre(null);
-    setChoisie(id);
-  }
-  useEffect(() => {
-    if (!choisie) return;
-    const t = setTimeout(() => document.getElementById(`depense-${choisie}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-    return () => clearTimeout(t);
-  }, [choisie, vue]);
+  // Tranche de l'échéancier : un deuxième clic l'enlève
+  const basculerTranche = (cle) => setTranche((t) => (t === cle ? "" : cle));
 
   const terme = recherche.trim().toLowerCase();
   const cherche = (liste) => (terme ? liste.filter((d) => correspondRecherche(terme, d.fournisseur.nom, d.description, d.referenceVersement, d.montant.toFixed(2), d.lignes.map((l) => l.categorieDepense.nom))) : liste);
@@ -103,7 +83,6 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
   const groupes = groupesDepenses(depensesFiltrees);
   const totalFiltre = depensesFiltrees.reduce((s, d) => s + d.montant, 0);
   const nomFournisseurFiltre = fournisseurFiltre && (fournisseurs.find((f) => f.id === fournisseurFiltre)?.nom || soldes.find((f) => f.id === fournisseurFiltre)?.nom);
-  const compteTranche = (t) => cherche(filtrerDepenses(depenses, { vue: "IMPAYEE", tranche: t, fournisseurId: fournisseurFiltre })).length;
   // Recherche : combien sont dans l'autre vue
   const ailleurs = terme && vue !== "TOUTES" ? cherche(filtrerDepenses(depenses, { vue: "TOUTES", fournisseurId: fournisseurFiltre })).filter((d) => d.statut !== vue).length : 0;
 
@@ -136,34 +115,18 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
   // Les boutons et formulaires dans une carte ne doivent pas ouvrir la fiche
   const arreter = (e) => e.stopPropagation();
 
-  function carteDepense(d) {
+  function ligneDepense(d) {
     const payee = d.statut !== "IMPAYEE";
-    const t = trancheDepense(d);
-    const couleur = couleurDepense(d);
+    const enRetard = trancheDepense(d) === "RETARD";
     const origine = ORIGINES_DEPENSE[d.origine];
     const ouverte = depenseAPayer === d.id || depenseEnEdition === d.id;
     const cochee = selection.includes(d.id);
     const cochable = !payee && (!fournisseurSelection || fournisseurSelection.id === d.fournisseurId);
-    const surlignee = choisie === d.id;
     const mode = d.modePaiement && LABEL_MODE_PAIEMENT[d.modePaiement];
     const postes = [...new Set(d.lignes.map((l) => l.categorieDepense.nom))].join(", ");
     return (
-      <div
-        key={d.id} id={`depense-${d.id}`}
-        role="link" tabIndex={0}
-        onClick={() => router.push(lienDepense(d.id))}
-        onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) router.push(lienDepense(d.id)); }}
-        className="carte-lien"
-        style={{
-          position: "relative", overflow: "hidden", cursor: "pointer", borderRadius: 16, padding: "14px 14px 14px 19px", minWidth: 0,
-          gridColumn: ouverte ? "1 / -1" : undefined,
-          background: cochee ? "var(--success-fond)" : `linear-gradient(160deg, color-mix(in srgb, ${couleur} 7%, var(--surface)) 0%, var(--surface) 55%)`,
-          border: `1px solid ${cochee ? "var(--success)" : surlignee ? couleur : t === "RETARD" ? `color-mix(in srgb, ${couleur} 45%, var(--border))` : "var(--border)"}`,
-          boxShadow: surlignee ? `0 0 0 3px color-mix(in srgb, ${couleur} 30%, transparent)` : undefined,
-        }}
-      >
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleur }} />
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+      <article key={d.id} onClick={() => router.push(lienDepense(d.id))} className={`ligne-facture a-payer${ouverte ? " ouverte" : ""}${cochee ? " cochee" : ""}`}>
+        <div className="qui avec-case">
           {!payee && (
             <CaseACocher
               cochee={cochee} desactivee={!cochable}
@@ -171,102 +134,81 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
               onClick={(e) => { e.stopPropagation(); if (cochable) basculerSelection(d); }}
             />
           )}
-          <TuileEntrepot id={d.fournisseurId} taille={44} alerte={t === "RETARD" ? "#d64545" : null} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-muted)" }}>Facture du {dateCarte(d.dateFacture)}</span>
-              <Pastille couleur={couleur} fond={`color-mix(in srgb, ${couleur} 14%, transparent)`}>{texteEcheance(d)}</Pastille>
-            </div>
-            <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.fournisseur.nom}</div>
-            <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {d.description}{postes ? ` · ${postes}` : ""}
-            </div>
+          <div>
+            <Link href={lienDepense(d.id)} onClick={arreter} className="nom">{d.fournisseur.nom}</Link>
+            <span className="detail">{d.description}{postes ? ` · ${postes}` : ""}</span>
           </div>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.45, minWidth: 0 }}>
-            {payee ? (
-              <span style={{ display: "block", color: "var(--success)", fontWeight: 600 }}>
-                ✅ Payée{d.datePaiement ? ` le ${dateCarte(d.datePaiement)}` : ""}{mode ? ` · ${mode}` : ""}
-              </span>
-            ) : (
-              <span style={{ display: "block", fontWeight: t === "RETARD" ? 700 : 500, color: t === "RETARD" ? couleur : "var(--text-muted)" }}>
-                {d.dateEcheance ? `Échéance le ${dateCarte(d.dateEcheance)}` : "Sans échéance"}
-              </span>
-            )}
-            {payee && d.referenceVersement && <span style={{ display: "block" }}>Réf. {d.referenceVersement}</span>}
-            {origine && <span style={{ display: "block", fontWeight: 600 }}>{origine.icone} Vient de {origine.de}</span>}
-          </span>
-          <span style={{ textAlign: "right", marginLeft: "auto" }}>
-            <span style={{ fontSize: 21, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: payee ? "var(--success)" : t === "RETARD" ? couleur : "var(--text)" }}>{argent(d.montant)}</span>
-            <span style={{ display: "block", fontSize: 11.5, color: "var(--text-muted)" }}>{payee ? "payé, taxes incluses" : "à payer, taxes incluses"}</span>
-          </span>
+        <div className="numero">
+          <span>{dateCarte(d.dateFacture)}</span>
+          <span className="detail">Date de facture</span>
         </div>
-        {!ouverte && (
-          <div onClick={arreter} style={{ display: "grid", gridTemplateColumns: `repeat(${(payee ? 0 : 1) + (origine ? 0 : 2)}, minmax(0, 1fr))`, gap: 8, marginTop: 12 }}>
-            {!payee && (
-              <BoutonAction icone="crochet" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={() => setDepenseAPayer(d.id)}>Payer</BoutonAction>
+        <div className="etat">
+          {payee ? (
+            <>
+              <span className="payee"><Icone nom="crochet" taille={14} />Payée{d.datePaiement ? ` le ${dateCarte(d.datePaiement)}` : ""}</span>
+              {(mode || d.referenceVersement) && <span className="detail">{[mode, d.referenceVersement && `réf. ${d.referenceVersement}`].filter(Boolean).join(" · ")}</span>}
+            </>
+          ) : (
+            <>
+              <span className={enRetard ? "retard" : undefined}>{texteEcheance(d)}</span>
+              {enRetard && <span className="detail">Échéance le {dateCarte(d.dateEcheance)}</span>}
+            </>
+          )}
+          {origine && <span className="detail" title={`Elle se corrige dans ${origine.de} ; seul son paiement se fait ici.`}>Vient de {origine.de}</span>}
+        </div>
+        <div className="montant">{argent(d.montant)}</div>
+        <div className="action">
+          {!ouverte && (!payee || !origine) && (
+            <div className="actions" onClick={arreter}>
+              {!payee && <button type="button" onClick={() => setDepenseAPayer(d.id)} aria-label={`Payer ${d.fournisseur.nom}, ${argent(d.montant)}`}>Payer</button>}
+              {!origine && <button type="button" className="icone" title="Corriger" aria-label="Corriger" onClick={() => setDepenseEnEdition(d.id)}><Icone nom="crayon" taille={16} couleur="var(--text-muted)" /></button>}
+              {!origine && <button type="button" className="icone" title="Supprimer" aria-label="Supprimer" onClick={() => supprimerDepense(d.id)}><Icone nom="poubelle" taille={16} couleur="var(--danger)" /></button>}
+            </div>
+          )}
+        </div>
+        {ouverte && (
+          <div className="encaissement" onClick={arreter}>
+            {depenseAPayer === d.id && (
+              <FormulairePaiementDepense depense={d} comptesTresorerie={comptesTresorerie} onTermine={() => { setDepenseAPayer(null); router.refresh(); }} onAnnuler={() => setDepenseAPayer(null)} />
             )}
-            {!origine && <BoutonAction icone="crayon" onClick={() => setDepenseEnEdition(d.id)}>Corriger</BoutonAction>}
-            {!origine && <BoutonAction icone="poubelle" couleur="var(--danger)" onClick={() => supprimerDepense(d.id)}>Supprimer</BoutonAction>}
+            {depenseEnEdition === d.id && (
+              <FormulaireEditionDepense
+                depense={d} fournisseurs={fournisseurs} categories={categories} tpsTaux={tpsTaux} tvqTaux={tvqTaux}
+                onTermine={() => { setDepenseEnEdition(null); router.refresh(); }} onAnnuler={() => setDepenseEnEdition(null)}
+              />
+            )}
           </div>
         )}
-        {origine && !ouverte && (
-          <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "8px 0 0" }}>Elle se corrige dans {origine.de} ; seul son paiement se fait ici.</p>
-        )}
-        {depenseAPayer === d.id && (
-          <div onClick={arreter} style={{ cursor: "default" }}>
-            <FormulairePaiementDepense depense={d} comptesTresorerie={comptesTresorerie} onTermine={() => { setDepenseAPayer(null); router.refresh(); }} onAnnuler={() => setDepenseAPayer(null)} />
-          </div>
-        )}
-        {depenseEnEdition === d.id && (
-          <div onClick={arreter} style={{ cursor: "default" }}>
-            <FormulaireEditionDepense
-              depense={d} fournisseurs={fournisseurs} categories={categories} tpsTaux={tpsTaux} tvqTaux={tvqTaux}
-              onTermine={() => { setDepenseEnEdition(null); router.refresh(); }} onAnnuler={() => setDepenseEnEdition(null)}
-            />
-          </div>
-        )}
-      </div>
+      </article>
     );
   }
 
-  const puces = [
-    resume.IMPAYEE.n > 0 ? `🧾 ${pluriel(resume.IMPAYEE.n, "facture")} à payer` : "✅ Rien à payer",
-    resume.tranches.RETARD.n > 0 && `⏰ ${resume.tranches.RETARD.n} en retard (${argent(resume.tranches.RETARD.total, 0)})`,
-    resume.tranches.SEMAINE.n > 0 && `📅 ${argent(resume.tranches.SEMAINE.total, 0)} d'ici 7 jours`,
-    resume.fournisseurs > 0 && `🏭 ${pluriel(resume.fournisseurs, "fournisseur")}`,
-    resume.payeMois.total > 0.005 && `✅ ${argent(resume.payeMois.total, 0)} payés ce mois-ci`,
-  ].filter(Boolean);
   const soldesMontres = tousFournisseurs ? soldes : soldes.slice(0, 3); // les plus gros soldes ; les autres sur demande
   const plusGrosSolde = Math.max(1, ...soldes.map((f) => f.total));
 
   return (
     <div className="conteneur-page">
       <Link href="/gerant/fournisseurs" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux fournisseurs</Link>
-      {visuel && (
-        <div style={{ marginTop: 8 }}>
-          <HeroRue
-            visuel={visuel} badge="💳 COMPTES À PAYER" phrase={phraseComptesAPayer(resume)} puces={puces}
-            scene={<CasierAPayer enveloppes={enveloppes} resume={resume} tranche={vue === "IMPAYEE" ? tranche : ""} visuel={visuel} nomEntreprise={nomEntreprise}
-              onTranche={choisirTranche} onEnveloppe={montrerDepense} onPayees={() => choisirVue("PAYEE")} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", marginTop: 12, fontSize: 12.5, fontWeight: 600, textShadow: "none" }}>
-              {ORDRE_ECHEANCES.map((t) => (
-                <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ width: 14, height: 9, borderRadius: 2, background: TRANCHES_ECHEANCE[t].couleur, border: "1px solid #fff" }} />{TRANCHES_ECHEANCE[t].court}
-                </span>
-              ))}
-            </div>
-          </HeroRue>
-        </div>
-      )}
+      <div style={{ margin: "8px 0 12px" }}>
+        <BandeauCiel visuel={visuel} titre="Comptes à payer" phrase={phraseComptesAPayer(resume)}>
+          <ChiffresBandeau label="Comptes à payer" chiffres={[
+            { libelle: "À payer", valeur: argent(resume.IMPAYEE.total, 0), note: pluriel(resume.IMPAYEE.n, "facture") },
+            { libelle: "En retard", valeur: argent(resume.tranches.RETARD.total, 0), note: pluriel(resume.tranches.RETARD.n, "facture") },
+            { libelle: "Ce mois-ci", valeur: argent(resume.payeMois.total, 0), note: "payé" },
+          ]} />
+        </BandeauCiel>
+      </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, margin: "14px 0" }}>
+      <div className="barre-liste" style={{ alignItems: "center" }}>
         <BoutonPlein icone={afficherFormulaire ? null : "plus"} onClick={() => setAfficherFormulaire((v) => !v)}>
           {afficherFormulaire ? "Annuler" : "Nouvelle dépense"}
         </BoutonPlein>
-        <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Saisis les factures de tes fournisseurs et note leur paiement — touche une facture pour la voir.</span>
+        <ChoixVue
+          label="Factures à afficher" vue={vue} onVue={choisirVue}
+          vues={["IMPAYEE", "PAYEE", "TOUTES"].map((v) => ({ cle: v, libelle: VUES_DEPENSES[v].libelle, n: resume[v].n, titre: argent(resume[v].total) }))}
+        />
+        <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Fournisseur, poste, montant…" label="Chercher une facture de fournisseur" />
       </div>
 
       {afficherFormulaire && (
@@ -279,61 +221,19 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
         />
       )}
 
-      {/* Choix de la vue : À payer, Payées, Toutes */}
-      <div role="tablist" aria-label="Factures à afficher" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 10 }}>
-        {["IMPAYEE", "PAYEE", "TOUTES"].map((v) => {
-          const V = VUES_DEPENSES[v];
-          const actif = vue === v;
-          const couleur = V.couleur || "var(--marque, var(--accent))";
-          return (
-            <button key={v} type="button" role="tab" aria-selected={actif} onClick={() => choisirVue(v)} className="carte-chiffre-lien" style={{
-              position: "relative", overflow: "hidden", textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "11px 12px 11px 16px", borderRadius: 14, minWidth: 0,
-              border: `1.5px solid ${actif ? "transparent" : "var(--border)"}`,
-              background: actif ? (V.couleur ? `linear-gradient(135deg, ${V.couleur}, color-mix(in srgb, ${V.couleur} 70%, #000))` : FOND_MARQUE) : `linear-gradient(150deg, color-mix(in srgb, ${couleur} 10%, var(--surface)) 0%, var(--surface) 75%)`,
-              color: actif ? "#fff" : "var(--text)", boxShadow: actif ? `0 8px 18px color-mix(in srgb, ${couleur} 35%, transparent)` : "none",
-            }}>
-              {!actif && <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: couleur }} />}
-              <span style={{ display: "block", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{V.libelle}</span>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 24, fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: "tabular-nums", color: actif ? "#fff" : couleur }}>
-                {resume[v].n}<span aria-hidden="true" style={{ fontSize: 15 }}>{V.icone}</span>
-              </span>
-              <span style={{ display: "block", fontSize: 12, fontWeight: 600, opacity: actif ? 0.92 : 1, color: actif ? "#fff" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{argent(resume[v].total, 0)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tranches d'échéance des factures à payer */}
       {vue === "IMPAYEE" && resume.IMPAYEE.n > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-          {["", ...ORDRE_ECHEANCES].map((t) => {
-            const n = t ? compteTranche(t) : cherche(filtrerDepenses(depenses, { vue: "IMPAYEE", fournisseurId: fournisseurFiltre })).length;
-            if (t && n === 0 && tranche !== t) return null;
-            const info = t ? TRANCHES_ECHEANCE[t] : null;
-            const actif = tranche === t;
-            const couleur = info?.couleur || VUES_DEPENSES.IMPAYEE.couleur;
-            return (
-              <button key={t || "tout"} type="button" onClick={() => { setTranche(t); setChoisie(null); }} aria-pressed={actif} title={info?.libelle} style={{
-                display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                border: `1px solid ${actif ? couleur : "var(--border)"}`, background: actif ? couleur : "var(--surface)", color: actif ? "#fff" : "var(--text)",
-              }}>
-                {info ? `${info.icone} ${info.court}` : "Toutes"}
-                <span style={{ fontSize: 11.5, fontWeight: 800, padding: "0 6px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.25)" : `color-mix(in srgb, ${couleur} 16%, var(--surface))`, color: actif ? "#fff" : couleur }}>{n}</span>
-              </button>
-            );
-          })}
-        </div>
+        <Echeancier label="Échéancier des factures à payer" ordre={ORDRE_ECHEANCES} infos={TRANCHES_ECHEANCE} totaux={tranches} filtre={tranche} onFiltre={basculerTranche} />
       )}
 
       {/* Solde dû par fournisseur : un clic ne montre que ses factures */}
       {soldes.length > 0 && vue !== "PAYEE" && (
         <div style={{ ...stylePanneau, marginBottom: 12 }}>
-          <TitrePanneau icone="immeuble" teinte={TEINTES.bleu} titre="Solde dû par fournisseur" sousTitre="Touche un fournisseur pour ne voir que ses factures." />
+          <h2 style={{ fontSize: 13, fontWeight: 700, margin: "0 0 8px" }}>Solde dû par fournisseur</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))", gap: 8 }}>
             {soldesMontres.map((f) => {
               const choisi = fournisseurFiltre === f.id;
               return (
-                <button key={f.id} type="button" onClick={() => { setFournisseurFiltre(choisi ? null : f.id); setChoisie(null); }} aria-pressed={choisi} className="carte-chiffre-lien" style={{
+                <button key={f.id} type="button" onClick={() => { setFournisseurFiltre(choisi ? null : f.id); }} aria-pressed={choisi} className="carte-chiffre-lien" style={{
                   display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", font: "inherit", minWidth: 0,
                   padding: "9px 10px", cursor: "pointer", color: "var(--text)", borderRadius: 12,
                   background: choisi ? "color-mix(in srgb, var(--bleu, #3b74c9) 14%, var(--surface))" : "var(--bg)",
@@ -366,20 +266,10 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
         </div>
       )}
 
-      <div style={{ position: "relative", marginBottom: 12 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-          <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-        </span>
-        <input
-          type="search" placeholder="Fournisseur, description, poste, montant, réf." aria-label="Chercher une facture de fournisseur"
-          value={recherche} onChange={(e) => setRecherche(e.target.value)}
-          style={{ ...champStyle, marginBottom: 0, padding: "11px 12px 11px 40px", fontSize: 14, borderRadius: 12 }}
-        />
-      </div>
       {ailleurs > 0 && (
         <p style={{ fontSize: 13, margin: "0 0 10px", color: "var(--text-muted)" }}>
           {ailleurs} autre{ailleurs > 1 ? "s" : ""} dans {vue === "IMPAYEE" ? "« Payées »" : "« À payer »"} —{" "}
-          <button type="button" onClick={() => choisirVue("TOUTES")} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)" }}>tout voir</button>
+          <button type="button" onClick={() => choisirVue("TOUTES")} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, color: "var(--marque, var(--accent-ombre))", textDecoration: "underline" }}>tout voir</button>
         </p>
       )}
 
@@ -413,15 +303,15 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10, marginBottom: 24 }}>
         {groupes.map((g) => (
-          <div key={g.cle} style={GRILLE_GROUPE}>
-            <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 6, marginTop: 6, padding: "0 2px", flexWrap: "wrap" }}>
-              <span style={{ width: 9, height: 9, borderRadius: 3, background: g.couleur }} />
-              <span style={{ fontSize: 12, fontWeight: 700, color: g.couleur, textTransform: "uppercase", letterSpacing: "0.06em" }}>{g.cle === "PAYEE" && vue !== "TOUTES" ? "Payées récemment" : g.libelle}</span>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>({g.elements.length}) · {argent(g.total)}</span>
-              <span style={{ flex: 1, height: 1, background: "var(--border)", minWidth: 20 }} />
-            </div>
-            {g.elements.map(carteDepense)}
-          </div>
+          <section key={g.cle} style={CARTE_GROUPE}>
+            <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", background: "var(--surface-alt)", fontSize: 13 }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: g.couleur }} />
+              <h2 style={{ fontSize: 13, fontWeight: 700, margin: 0 }}>{g.cle === "PAYEE" && vue !== "TOUTES" ? "Payées récemment" : g.libelle}</h2>
+              <span style={{ color: "var(--text-muted)" }}>{pluriel(g.elements.length, "facture")}</span>
+              <span style={{ marginLeft: "auto", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{argent(g.total)}</span>
+            </header>
+            {g.elements.map(ligneDepense)}
+          </section>
         ))}
         {depensesFiltrees.length === 0 && (
           <div style={{ textAlign: "center", padding: "30px 16px", background: "var(--surface)", border: "1px dashed var(--border)", borderRadius: 16 }}>
@@ -431,7 +321,7 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
             <p style={{ color: "var(--text-muted)", fontSize: 14, margin: 0 }}>
               {depenses.length === 0 ? "Aucune dépense encore — ajoute la première facture d'un fournisseur."
                 : terme ? `Aucune facture ne correspond à « ${recherche.trim()} » ici.`
-                : vue === "IMPAYEE" && !tranche && !fournisseurFiltre ? "🎉 Rien à payer — tous les fournisseurs sont à jour."
+                : vue === "IMPAYEE" && !tranche && !fournisseurFiltre ? "Rien à payer — tous les fournisseurs sont à jour."
                 : "Aucune facture pour ce choix."}
             </p>
           </div>

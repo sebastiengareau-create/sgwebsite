@@ -1,11 +1,11 @@
 "use client";
 
-// Accueil des Soumissions : en tête, le bureau des estimés illustré
-// (TableauSoumissions.js) — les tableaux « En attente » et « Acceptées » —,
-// puis le choix En attente / Acceptées / Toutes avec ses sous-filtres
-// (lib/soumissionsVisuel.js) et les cartes des soumissions.
+// Accueil des Soumissions : en tête, un bandeau mince (BandeauCiel.js), puis
+// le choix En attente / Acceptées / Toutes à côté de la recherche, ses
+// sous-filtres (lib/soumissionsVisuel.js) et les cartes des soumissions, sur
+// deux colonnes au bureau.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QUESTION_BON_NON_FACTURE } from "@/lib/bonsNonFactures";
@@ -17,13 +17,13 @@ import { argent, nombre } from "@/lib/format";
 import { totauxTaches } from "@/lib/approbationCalculs";
 import BoutonTexto from "../../../components/BoutonTexto";
 import { MESSAGES_TEXTO } from "@/lib/textos";
-import { Icone, BoutonPlein, Pastille, FOND_MARQUE } from "../../../components/StyleSection";
-import HeroRue from "../../../components/HeroRue";
+import { Icone, BoutonPlein, Pastille } from "../../../components/StyleSection";
+import BandeauCiel from "../../../components/BandeauCiel";
+import { ChoixVue, ChampRecherche, PuceFiltre } from "../../../components/BarreListe";
 import TuileVehicule from "../../../components/TuileVehicule";
-import TableauSoumissions from "./TableauSoumissions";
 import {
   ETATS_SOUMISSION, VUES_SOUMISSIONS, FILTRE_RELANCER, etatSoumission, vueDe, aRelancer, joursDepuis, depuisLisible, montantSoumission,
-  filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, fichesTableaux,
+  filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions,
 } from "@/lib/soumissionsVisuel";
 
 const VUES_URL = { attente: "ATTENTE", acceptees: "ACCEPTEE", toutes: "TOUTES" };
@@ -34,10 +34,10 @@ const vr = CLIENT.typeVehicules === "vr";
 // Pièces choisies dans l'inventaire (déduites du stock au transfert)
 const aDesPiecesInventaire = (s) => s.taches.some((t) => t.pieces.some((p) => p.pieceId && p.qte > 0));
 
-// visuel : ciel du moment et prénom ; vueInitiale : attente | acceptees |
-// toutes (?vue=) ; entre : les onglets des Opérations et la facturation,
-// rendus par la page entre l'en-tête et la liste
-export default function SoumissionsListe({ soumissions, comptesTresorerie = [], tauxHoraireClient, tpsTaux, tvqTaux, nomEntreprise = "", visuel, vueInitiale = "attente", entre = null }) {
+// visuel : ciel du moment ; vueInitiale : attente | acceptees |
+// toutes (?vue=) ; onglets : ceux des Opérations ; facturation : jour,
+// semaine et mois (FacturationPeriodes), rendus par la page
+export default function SoumissionsListe({ soumissions, comptesTresorerie = [], tauxHoraireClient, tpsTaux, tvqTaux, nomEntreprise = "", visuel, vueInitiale = "attente", onglets = null, facturation = null }) {
   const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [enCoursId, setEnCoursId] = useState(null);
@@ -67,34 +67,18 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
   // vue est gardée dans l'adresse (?vue=) sans recharger la page
   const [vue, setVue] = useState(VUES_URL[vueInitiale] || "ATTENTE");
   const [filtre, setFiltre] = useState("");
-  const [choisie, setChoisie] = useState(null);
   const taux = { tauxHoraire: tauxHoraireClient, tpsTaux, tvqTaux };
   const resume = useMemo(() => resumeSoumissions(soumissions, taux), [soumissions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fiches = useMemo(() => fichesTableaux(soumissions, taux), [soumissions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function choisirVue(v) {
     setVue(v);
     setFiltre("");
-    setChoisie(null);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("vue", URL_DE_VUE[v]);
       window.history.replaceState(null, "", url);
     } catch {}
   }
-  // Fiche du tableau de l'en-tête : sa vue, puis sa carte en vue, surlignée
-  function montrerSoumission(id, v) {
-    if (vue !== "TOUTES" && vue !== v) choisirVue(v);
-    setFiltre("");
-    setRecherche("");
-    setChoisie(id);
-  }
-  useEffect(() => {
-    if (!choisie) return;
-    const t = setTimeout(() => document.getElementById(`soumission-${choisie}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-    return () => clearTimeout(t);
-  }, [choisie, vue]);
-
   const q = recherche.trim().toLowerCase();
   const cherche = (liste) => (q ? liste.filter((s) => correspondRecherche(q, s.clientNom, s.numero)) : liste);
   const filtrees = trierSoumissions(cherche(filtrerSoumissions(soumissions, { vue, filtre })), vue);
@@ -170,111 +154,43 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
     router.refresh();
   }
 
-  const puces = [
-    `⏳ ${resume.ATTENTE.n} en attente`,
-    resume.etats.APPROUVEE > 0 && `✍️ ${resume.etats.APPROUVEE} approuvée${resume.etats.APPROUVEE > 1 ? "s" : ""} en ligne`,
-    resume.relancer > 0 && `⏰ ${resume.relancer} à relancer`,
-    resume.etats.A_ENVOYER > 0 && `📝 ${resume.etats.A_ENVOYER} à envoyer`,
-    `✅ ${resume.ACCEPTEE.n} acceptée${resume.ACCEPTEE.n > 1 ? "s" : ""}`,
-    resume.taux && `📈 ${resume.taux.pourcent} % acceptées (90 jours)`,
-  ].filter(Boolean);
+  const phrase = `${phraseSoumissions(resume)}${resume.taux ? ` ${resume.taux.pourcent} % acceptées depuis 90 jours.` : ""}`;
+  // Sous-filtres de la vue : seulement quand il y a de quoi choisir
+  const sousFiltres = VUES_SOUMISSIONS[vue].filtres
+    .map((f) => ({ f, info: f === "RELANCER" ? FILTRE_RELANCER : ETATS_SOUMISSION[f], n: compteFiltre(f) }))
+    .filter(({ f, n }) => n > 0 || filtre === f);
 
   return (
     <>
-      {visuel && (
-        <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
-          <HeroRue
-            visuel={visuel} badge="📝 SOUMISSIONS" phrase={phraseSoumissions(resume)} puces={puces}
-            scene={<TableauSoumissions fiches={fiches} vue={vue} taux={resume.taux} visuel={visuel} nomEntreprise={nomEntreprise} onVue={choisirVue} onFiche={montrerSoumission} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", marginTop: 12, fontSize: 12.5, fontWeight: 600, textShadow: "none" }}>
-              {["APPROUVEE", "ENVOYEE", "A_ENVOYER", "REFUSEE", "BON"].map((e) => (
-                <span key={e} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ width: 14, height: 9, borderRadius: 2, background: ETATS_SOUMISSION[e].couleur, border: "1px solid #fff" }} />{ETATS_SOUMISSION[e].court}
-                </span>
-              ))}
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: 14, height: 9, borderRadius: 2, background: FILTRE_RELANCER.couleur, border: "1px solid #fff" }} />{FILTRE_RELANCER.court}
-              </span>
-            </div>
-          </HeroRue>
-        </div>
-      )}
-      {entre}
-    <div className="conteneur-page-large" style={{ padding: 16, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
+      <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauCiel visuel={visuel} titre="Soumissions" phrase={phrase}>{facturation}</BandeauCiel>
+      </div>
+      {onglets}
+    <div className="conteneur-page-large" style={{ padding: "12px 16px 90px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div className="barre-liste" style={{ alignItems: "center" }}>
         <BoutonPlein href="/secretaire/operations/soumissions/nouvelle" icone="plus">Nouvelle soumission</BoutonPlein>
-        <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Estimés à donner avant de commencer les travaux.</span>
-        <Link href="/secretaire/bareme-temps" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none" }}>
-          📏 Barème de l&apos;atelier
-        </Link>
-      </div>
-
-      {/* Choix de la vue : En attente, Acceptées, Toutes */}
-      <div role="tablist" aria-label="Soumissions à afficher" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 10 }}>
-        {["ATTENTE", "ACCEPTEE", "TOUTES"].map((v) => {
-          const V = VUES_SOUMISSIONS[v];
-          const actif = vue === v;
-          const couleur = V.couleur || "var(--marque, var(--accent))";
-          return (
-            <button key={v} type="button" role="tab" aria-selected={actif} onClick={() => choisirVue(v)} className="carte-chiffre-lien" style={{
-              position: "relative", overflow: "hidden", textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "11px 12px 11px 16px", borderRadius: 14, minWidth: 0,
-              border: `1.5px solid ${actif ? "transparent" : "var(--border)"}`,
-              background: actif ? (V.couleur ? `linear-gradient(135deg, ${V.couleur}, color-mix(in srgb, ${V.couleur} 70%, #000))` : FOND_MARQUE) : `linear-gradient(150deg, color-mix(in srgb, ${couleur} 10%, var(--surface)) 0%, var(--surface) 75%)`,
-              color: actif ? "#fff" : "var(--text)", boxShadow: actif ? `0 8px 18px color-mix(in srgb, ${couleur} 35%, transparent)` : "none",
-            }}>
-              {!actif && <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: couleur }} />}
-              <span style={{ display: "block", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{V.libelle}</span>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 24, fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: "tabular-nums", color: actif ? "#fff" : couleur }}>
-                {resume[v].n}<span aria-hidden="true" style={{ fontSize: 15 }}>{V.icone}</span>
-              </span>
-              <span style={{ display: "block", fontSize: 12, fontWeight: 600, opacity: actif ? 0.92 : 1, color: actif ? "#fff" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{argent(resume[v].total, 0)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Sous-filtres de la vue, et la recherche */}
-      {VUES_SOUMISSIONS[vue].filtres.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-          {["", ...VUES_SOUMISSIONS[vue].filtres].map((f) => {
-            const n = f ? compteFiltre(f) : resume[vue].n;
-            if (f && n === 0 && filtre !== f) return null;
-            const info = f === "RELANCER" ? FILTRE_RELANCER : f ? ETATS_SOUMISSION[f] : null;
-            const actif = filtre === f;
-            const couleur = info?.couleur || VUES_SOUMISSIONS[vue].couleur;
-            return (
-              <button key={f || "tout"} type="button" onClick={() => setFiltre(f)} aria-pressed={actif} title={info?.libelle} style={{
-                display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                border: `1px solid ${actif ? couleur : "var(--border)"}`, background: actif ? couleur : "var(--surface)", color: actif ? "#fff" : "var(--text)",
-              }}>
-                {info ? `${info.icone} ${info.court}` : "Toutes"}
-                <span style={{ fontSize: 11.5, fontWeight: 800, padding: "0 6px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.25)" : `color-mix(in srgb, ${couleur} 16%, var(--surface))`, color: actif ? "#fff" : couleur }}>{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <div style={{ position: "relative", marginBottom: 12 }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-          <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-        </span>
-        <input
-          value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Client ou numéro…"
-          aria-label="Chercher une soumission"
-          style={{ width: "100%", padding: "11px 12px 11px 40px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, boxSizing: "border-box" }}
+        <ChoixVue
+          label="Soumissions à afficher" vue={vue} onVue={choisirVue}
+          vues={["ATTENTE", "ACCEPTEE", "TOUTES"].map((v) => ({ cle: v, libelle: VUES_SOUMISSIONS[v].libelle, n: resume[v].n, titre: argent(resume[v].total) }))}
         />
+        <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Client ou numéro…" label="Chercher une soumission" />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 12 }}>
+        {sousFiltres.map(({ f, info, n }) => (
+          <PuceFiltre key={f} actif={filtre === f} onClick={() => setFiltre(filtre === f ? "" : f)} titre={info.libelle}>{info.court} · {n}</PuceFiltre>
+        ))}
+        <Link href="/secretaire/bareme-temps" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 2px", color: "var(--text)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
+          <Icone nom="horloge" taille={15} couleur="var(--marque, var(--accent))" /> Barème de l&apos;atelier
+        </Link>
       </div>
       {ailleurs > 0 && (
         <p style={{ fontSize: 13, margin: "0 0 10px", color: "var(--text-muted)" }}>
           {ailleurs} autre{ailleurs > 1 ? "s" : ""} dans {vue === "ATTENTE" ? "« Acceptées »" : "« En attente »"} —{" "}
-          <button type="button" onClick={() => choisirVue("TOUTES")} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)" }}>tout voir</button>
+          <button type="button" onClick={() => choisirVue("TOUTES")} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, color: "var(--marque, var(--accent-ombre))", textDecoration: "underline" }}>tout voir</button>
         </p>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 440px), 1fr))", gap: 12, alignItems: "start" }}>
         {filtrees.map((s) => {
           const totalTemps = s.taches.reduce((sum, t) => sum + t.tempsEstime, 0);
           const totalEstime = montantSoumission(s, taux);
@@ -290,21 +206,19 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
           const age = etat.vue !== "ATTENTE" ? null
             : etatSoumission(s) === "ENVOYEE" && s.envoyeeLe ? `Envoyée ${depuisLisible(joursDepuis(s.envoyeeLe))}${relancer ? " — à relancer" : ""}`
             : `En attente depuis ${jours === 0 ? "aujourd'hui" : jours === 1 ? "hier" : `${jours} jours`}`;
-          const surlignee = choisie === s.id;
 
           return (
-            <article key={s.id} id={`soumission-${s.id}`} style={{
+            <article key={s.id} style={{
               position: "relative", overflow: "hidden", borderRadius: 16, padding: "14px 16px 14px 20px", minWidth: 0,
               background: `linear-gradient(160deg, color-mix(in srgb, ${couleur} 7%, var(--surface)) 0%, var(--surface) 55%)`,
-              border: `1px solid ${surlignee ? couleur : "var(--border)"}`,
-              boxShadow: surlignee ? `0 0 0 3px color-mix(in srgb, ${couleur} 30%, transparent)` : "0 1px 2px rgba(0,0,0,0.04)",
-              transition: "box-shadow 0.3s",
+              border: "1px solid var(--border)",
+              boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
             }}>
               <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleur }} />
               <Link href={`/secretaire/operations/soumissions/${s.id}/modifier`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {s.vehiculeId ? <TuileVehicule cle={s.vehiculeId} vr={vr} taille={46} /> : (
-                    <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 21, background: `color-mix(in srgb, ${couleur} 15%, var(--surface))` }}>{etat.icone}</span>
+                    <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", background: `color-mix(in srgb, ${couleur} 15%, var(--surface))` }}><Icone nom="document" taille={21} couleur={couleur} /></span>
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -321,7 +235,7 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
                     {age && <span style={{ display: "block", fontWeight: relancer ? 700 : 500, color: relancer ? FILTRE_RELANCER.couleur : "var(--text-muted)" }}>{age}</span>}
                   </span>
                   <span style={{ textAlign: "right", marginLeft: "auto" }}>
-                    <span style={{ fontSize: 21, fontWeight: 800, color: etat.vue === "ACCEPTEE" ? "var(--success)" : "var(--accent-ombre)", fontVariantNumeric: "tabular-nums" }}>{argent(totalEstime)}</span>
+                    <span style={{ fontSize: 21, fontWeight: 800, color: etat.vue === "ACCEPTEE" ? "var(--success)" : "var(--text)", fontVariantNumeric: "tabular-nums" }}>{argent(totalEstime)}</span>
                     <span style={{ display: "block", fontSize: 11.5, color: "var(--text-muted)" }}>estimé, taxes incluses</span>
                   </span>
                 </div>
@@ -339,7 +253,7 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
                   )}
                   {peutRemettreEnAttente && (
                     <button onClick={() => remettreEnAttente(s)} disabled={enCoursId === s.id} style={{ ...boutonSoumission, flex: "1 1 180px", color: "var(--text-muted)" }}>
-                      ↩ Remettre en attente
+                      Remettre en attente
                     </button>
                   )}
                 </div>
@@ -365,10 +279,10 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
                   <Link href={`/secretaire/operations/soumissions/${s.id}/imprimer`} target="_blank" style={boutonSoumission}>
                     <Icone nom="imprimante" taille={17} couleur="var(--accent-ombre)" /> Imprimer
                   </Link>
-                  <BoutonEnvoiCourriel url={`/api/soumissions/${s.id}/envoyer`} courrielDefaut={s.client?.courriel} libelle={relancer ? "📧 Relancer" : "📧 Envoyer"} style={boutonSoumission} />
-                  <BoutonTexto telephone={s.clientTelephone || s.client?.telephone} message={() => messageTexto(s)} style={boutonSoumission} type="LIEN" clientId={s.clientId || undefined} title="Texto au client avec le lien pour consulter et approuver la soumission" />
+                  <BoutonEnvoiCourriel url={`/api/soumissions/${s.id}/envoyer`} courrielDefaut={s.client?.courriel} libelle={relancer ? "Relancer" : "Courriel"} style={boutonSoumission} />
+                  <BoutonTexto telephone={s.clientTelephone || s.client?.telephone} libelle="Texto" message={() => messageTexto(s)} style={boutonSoumission} type="LIEN" clientId={s.clientId || undefined} title="Texto au client avec le lien pour consulter et approuver la soumission" />
                   <button onClick={() => copierLien(s)} title="Copier le lien où le client approuve et signe en ligne (à envoyer par texto)" style={boutonSoumission}>
-                    🔗 Lien
+                    Lien
                   </button>
                   <button onClick={(e) => supprimer(s.id, e)} aria-label="Supprimer la soumission" style={{ ...boutonSoumission, color: "var(--danger)" }}>
                     <Icone nom="poubelle" taille={17} /> Supprimer
@@ -395,7 +309,7 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
           );
         })}
         {filtrees.length === 0 && (
-          <div style={{ textAlign: "center", padding: "30px 16px", background: "var(--surface)", border: "1px dashed var(--border)", borderRadius: 16 }}>
+          <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "30px 16px", background: "var(--surface)", border: "1px dashed var(--border)", borderRadius: 16 }}>
             <span style={{ display: "inline-flex", width: 52, height: 52, borderRadius: 14, background: "rgba(232,163,61,0.16)", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
               <Icone nom="crayon" taille={26} couleur="var(--accent-ombre)" />
             </span>

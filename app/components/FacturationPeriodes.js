@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { dateAujourdhuiQuebec, limitesJourQuebec, limitesMoisQuebec } from "@/lib/temps";
 import { argent, nombre } from "@/lib/format";
 import { CarteChiffre } from "./StyleSection";
+import { ChiffresBandeau } from "./BandeauCiel";
 
 function decalerJours(dateStr, delta) {
   const [an, mois, jour] = dateStr.split("-").map(Number);
@@ -82,18 +83,13 @@ export default async function FacturationPeriodes({ bandeau = false }) {
 
   if (bandeau) {
     return (
-      <dl className="chiffres" aria-label="Facturation">
-        {cartes.map((c) => {
-          const variation = c.precedent > 0 ? Math.round(((c.valeur - c.precedent) / c.precedent) * 100) : null;
-          return (
-            <div key={c.label} title={`${c.label} — ${argent(c.precedent, 0)} ${c.comparaison}`}>
-              <dt>{c.court}</dt>
-              <dd>{argent(c.valeur, 0)}</dd>
-              <dd className="note">facturé{variation !== null && ` ${variation >= 0 ? "▲" : "▼"} ${nombre(Math.abs(variation), 0)} %`}</dd>
-            </div>
-          );
-        })}
-      </dl>
+      <ChiffresBandeau label="Facturation" chiffres={cartes.map((c) => {
+        const variation = c.precedent > 0 ? Math.round(((c.valeur - c.precedent) / c.precedent) * 100) : null;
+        return {
+          libelle: c.court, valeur: argent(c.valeur, 0), titre: `${c.label} — ${argent(c.precedent, 0)} ${c.comparaison}`,
+          note: `facturé${variation !== null ? ` ${variation >= 0 ? "▲" : "▼"} ${nombre(Math.abs(variation), 0)} %` : ""}`,
+        };
+      })} />
     );
   }
 

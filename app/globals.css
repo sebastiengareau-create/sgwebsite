@@ -343,25 +343,25 @@ a { color: inherit; }
   .bandeau-ciel .chiffres > div { min-width: 116px; padding: 8px 14px; }
 }
 
-/* Onglet Factures : choix de la vue et recherche sur une rangée */
-.barre-factures { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.barre-factures .vues { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); flex: 1 1 340px; min-width: 0; }
-.barre-factures .vues button { flex: 1 1 auto; padding: 9px 8px; border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.barre-factures .recherche { position: relative; flex: 1 1 260px; }
-.barre-factures .recherche > span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; }
-.barre-factures .recherche input { width: 100%; height: 100%; min-height: 42px; padding: 0 12px 0 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; box-sizing: border-box; }
+/* Liste épurée (BarreListe.js) : bouton, choix de la vue et recherche sur une rangée */
+.barre-liste { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.barre-liste .vues { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); flex: 1 1 340px; min-width: 0; }
+.barre-liste .vues button { flex: 1 1 auto; padding: 9px 8px; border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.barre-liste .recherche { position: relative; flex: 1 1 260px; }
+.barre-liste .recherche > span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; }
+.barre-liste .recherche input { width: 100%; height: 100%; min-height: 42px; padding: 0 12px 0 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; box-sizing: border-box; }
 
-/* Échéancier des impayées : une case par tranche d'âge */
-.tranches-factures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px -8px 0; }
-.tranches-factures button { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.tranches-factures button:hover:not(:disabled) { background: var(--surface-alt); }
-.tranches-factures button:disabled { cursor: default; color: var(--text-muted); }
-.tranches-factures button[aria-pressed="true"] { border-color: var(--marque, var(--accent)); background: var(--surface-alt); }
-.tranches-factures .libelle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
-.tranches-factures .libelle > span { width: 8px; height: 8px; border-radius: 999px; }
-.tranches-factures .total { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Échéancier : une case par tranche */
+.tranches-echeance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px -8px 0; }
+.tranches-echeance button { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.tranches-echeance button:hover:not(:disabled) { background: var(--surface-alt); }
+.tranches-echeance button:disabled { cursor: default; color: var(--text-muted); }
+.tranches-echeance button[aria-pressed="true"] { border-color: var(--marque, var(--accent)); background: var(--surface-alt); }
+.tranches-echeance .libelle { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.tranches-echeance .libelle > span { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; }
+.tranches-echeance .total { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 700px) {
-  .tranches-factures .total { font-size: 18px; }
+  .tranches-echeance .total { font-size: 18px; }
 }
 
 /* Une facture par ligne : au téléphone, client et montant, puis le détail et
@@ -403,8 +403,19 @@ a { color: inherit; }
     grid-template-areas: "qui numero etat montant action";
   }
   .ligne-facture > .numero { text-align: left; }
+  .ligne-facture.a-payer { grid-template-columns: minmax(0, 1fr) 110px minmax(0, 210px) 120px 190px; }
   .ligne-facture > .action:empty { display: block; }
 }
+
+/* Comptes à payer : case du paiement groupé devant le nom, et Payer suivi
+   des petits boutons Corriger et Supprimer */
+.ligne-facture .avec-case { display: flex; align-items: center; gap: 12px; }
+.ligne-facture .avec-case > div { min-width: 0; }
+.ligne-facture .avec-case > div > * { display: block; }
+.ligne-facture .actions { display: flex; gap: 6px; justify-content: flex-end; }
+.ligne-facture .actions button { flex: 1 1 auto; }
+.ligne-facture .actions button.icone { flex: 0 0 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: var(--border); }
+.ligne-facture.cochee, .ligne-facture.cochee:hover { background: var(--success-fond); }
 
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */
