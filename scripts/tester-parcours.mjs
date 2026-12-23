@@ -12,6 +12,8 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { pagesOffertes } from "../lib/rechercheRapideCalculs.js";
+import { SECTIONS_EMPRUNTABLES } from "../lib/sectionsMenu.js";
 
 const ADRESSE = (process.env.ADRESSE || "http://localhost:3000").replace(/\/$/, "");
 const SECRET = process.env.SESSION_SECRET;
@@ -85,6 +87,56 @@ async function explorer(titre, u, departs) {
   return vues.size;
 }
 
+const api = (u, chemin, options = {}) => fetch(ADRESSE + chemin, { ...options, headers: u ? { cookie: `garage_session=${jeton(u)}` } : {}, signal: AbortSignal.timeout(60000) });
+
+// Recherche rapide (Ctrl+K) : répond pour tous les types, et chaque fiche ou
+// page qu'elle offre à ce rôle s'ouvre — jamais un renvoi vers une autre page
+const RECHERCHES = ["tremblay", "facture tremblay", "TST101", "2026", "facture 1", "bon 1", "101", "bt 1", "pneus", "gerant", "or", "les", "555", "fr", "logement 2", "unite 1", "%_'\"\\\\ $1", "œuf é"];
+async function verifierRecherche(titre, u) {
+  const offertes = new Set();
+  for (const q of RECHERCHES) {
+    const r = await api(u, `/api/recherche?q=${encodeURIComponent(q)}`);
+    const data = await r.json().catch(() => null);
+    if (r.status !== 200 || !data?.groupes || data.incomplet) { problemes.push(`${titre}, ${u.role} : la recherche « ${q} » a échoué (${r.status}${data?.incomplet ? ", un type en panne" : ""})`); continue; }
+    data.groupes.forEach((g) => g.resultats.forEach((x) => offertes.add(x.href)));
+  }
+  const fiches = offertes.size;
+  // Liens du menu de gauche, d'après une page ouverte à tous
+  const { html } = await ouvrir(u, "/mon-compte");
+  const menu = SECTIONS_EMPRUNTABLES.filter((s) => html.includes(`href="${s.href}"`));
+  pagesOffertes(menu, { gerant: ["GERANT", "NIVEAU4", "DEVELOPPEUR"].includes(u.role) }).forEach((p) => offertes.add(p.href));
+  const liste = [...offertes];
+  for (let i = 0; i < liste.length; i += EN_PARALLELE) {
+    await Promise.all(liste.slice(i, i + EN_PARALLELE).map(async (p) => {
+      nb += 1;
+      const r = await ouvrir(u, p).catch((e) => ({ erreur: e.message }));
+      if (r.erreur || r.plante || r.introuvable || r.vers) problemes.push(`${titre}, ${u.role} : la recherche offre ${p}, qui ${r.vers ? `renvoie à ${r.vers}` : r.introuvable ? "est introuvable" : `plante (${r.erreur || r.statut})`}`);
+    }));
+  }
+  console.log(`  ${u.role} : ${fiches} fiches et ${liste.length - fiches} pages offertes par la recherche`);
+}
+
+// Une fiche de chaque sorte au garage (l'atelier de démonstration ne se charge
+// pas par-dessus les bons du départ) → fonction qui les retire
+async function fichesGarage() {
+  const nom = "Tremblay Essai-Recherche";
+  const client = await prisma.client.create({ data: { nom, telephone: "(450) 555-0101" } });
+  const [vehicule, aVendre] = await Promise.all(["TST 101", "TST 102"].map((plaque) => prisma.vehicule.create({ data: { clientId: client.id, annee: 2026, marque: "Honda", modele: "Civic", plaque } })));
+  const fournisseur = await prisma.fournisseur.create({ data: { nom } });
+  const f = { fournisseurId: fournisseur.id };
+  const creees = [
+    ["depense", await prisma.depense.create({ data: { ...f, description: nom, montant: 10, dateFacture: new Date() } })],
+    ["commandeFournisseur", await prisma.commandeFournisseur.create({ data: { ...f, numero: "CMD-TREMBLAY" } })],
+    ["soumission", await prisma.soumission.create({ data: { numero: "SOU-TREMBLAY", clientId: client.id, clientNom: nom, vehiculeId: vehicule.id } })],
+    ["rendezVous", await prisma.rendezVous.create({ data: { clientId: client.id, clientNom: nom, date: new Date(), motif: "Essai" } })],
+    ["jeuPneus", await prisma.jeuPneus.create({ data: { numero: "PN-TREMBLAY", clientId: client.id, vehiculeId: vehicule.id, saison: "HIVER" } })],
+    ["vehiculeVente", await prisma.vehiculeVente.create({ data: { numero: "VAV-TREMBLAY", vehiculeId: aVendre.id } })],
+    ["vehicule", vehicule], ["vehicule", aVendre], ["fournisseur", fournisseur], ["client", client],
+  ];
+  return async () => { for (const [table, { id }] of creees) await prisma[table].deleteMany({ where: { id } }); };
+}
+
+const DEMOS = ["immobilier", "copropriete", "elevage"]; // données de démonstration (Administrateur)
 const REGLAGES = { OR: [{ cle: { startsWith: "role_defaut_" } }, { cle: { startsWith: "module_" } }] };
 const regler = (valeurs) => prisma.$transaction(Object.entries(valeurs).map(([cle, valeur]) => prisma.parametre.upsert({ where: { cle }, create: { cle, valeur }, update: { valeur } })));
 const ROLES = ["GERANT", "SECRETAIRE", "MECANICIEN"];
@@ -116,7 +168,21 @@ try {
     console.log(`  ${u.role} : ${n} pages ouvertes`);
   }
 
-  // 3. Sans connexion : la page de connexion et la santé répondent
+  // 3. Recherche rapide, avec des fiches de chaque module
+  const chargees = [];
+  const retirerFiches = await fichesGarage();
+  for (const d of DEMOS) if ((await api(developpeur, `/api/administrateur/${d}-demo`, { method: "POST" })).ok) chargees.push(d);
+  try {
+    for (const u of [developpeur, ...employes]) await verifierRecherche("Recherche rapide", u);
+    await regler(Object.fromEntries(ROLES.map((r) => [`role_defaut_${r}`, ""])));
+    for (const u of employes) await verifierRecherche("Recherche sans section permise", u);
+    if ((await api(null, "/api/recherche?q=tremblay")).status !== 401) problemes.push("La recherche répond sans connexion");
+  } finally {
+    await retirerFiches();
+    for (const d of chargees) await api(developpeur, `/api/administrateur/${d}-demo`, { method: "DELETE" });
+  }
+
+  // 4. Sans connexion : la page de connexion et la santé répondent
   const connexion = await ouvrir(null, "/login");
   if (connexion.statut !== 200 || connexion.plante) problemes.push(`Page de connexion : statut ${connexion.statut}`);
   const sante = await ouvrir(null, "/api/sante");

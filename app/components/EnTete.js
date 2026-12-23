@@ -2,7 +2,7 @@ import LogoClient from "./LogoClient";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
 import { lireParametres } from "@/lib/parametres";
-import { obtenirSession, obtenirFicheSession, aAccesSection, nomAffichageRole, CLES_MODULES } from "@/lib/auth";
+import { obtenirSession, obtenirFicheSession, aAccesSection, estGerantOuDev, nomAffichageRole, CLES_MODULES } from "@/lib/auth";
 import MenuHamburger from "./MenuHamburger";
 import { versionEnLigne } from "@/lib/version";
 import BarreLaterale from "./BarreLaterale";
@@ -12,6 +12,7 @@ import AssistantSG from "./AssistantSG";
 import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { destinatairesPermis } from "@/lib/documentsServeur";
 import TitreEntete from "./TitreEntete";
+import RechercheRapide from "./RechercheRapide";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { accesTextos } from "@/lib/textosAuto";
 import { SECTIONS_EMPRUNTABLES, moduleActif } from "@/lib/sectionsMenu";
@@ -98,6 +99,7 @@ export default async function EnTete({ nom, role }) {
           <TitreEntete liens={liens} nom={nom} role={labelRole} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <RechercheRapide liens={liens} gerant={estGerantOuDev(session)} personne={session?.id || ""} />
           <AssistantSG />
           {estEmploye && <Cloche nonLuesInitial={nbNonLues} />}
         </div>

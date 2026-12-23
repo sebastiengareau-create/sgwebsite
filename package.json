@@ -20,6 +20,7 @@
     "test:memos": "node --no-warnings scripts/tester-memos.mjs",
     "test:documents": "node --no-warnings scripts/tester-documents.mjs",
     "test:abonnements": "node --no-warnings scripts/tester-abonnements.mjs",
+    "test:recherche": "node --no-warnings scripts/tester-recherche.mjs",
     "test:parcours": "node scripts/tester-parcours.mjs"
   },
   "dependencies": {

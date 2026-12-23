@@ -1173,6 +1173,26 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   `npm run test:comptabilite`) plutôt qu'en liste de chiffres — un fichier
   environ trois fois plus petit ; la restauration lit les deux formats, donc
   aussi les anciennes sauvegardes.
+- **Recherche rapide** (toutes les pages, bande du haut ;
+  `app/components/RechercheRapide.js`) : « Rechercher… », **Ctrl+K** (⌘K sur
+  Mac) ou la loupe au téléphone — un nom, un téléphone, une plaque, un NIV,
+  un numéro de bon ou de facture, cherché partout à la fois
+  (`/api/recherche`, `lib/rechercheRapide.js`) dans les seules sections que
+  la personne peut ouvrir (mêmes règles que le menu ; à l'horodateur seul,
+  les bons pas encore facturés) : clients, véhicules, bons, factures,
+  soumissions, rendez-vous, pièces, commandes, fournisseurs, comptes à
+  payer, pneus, employés ; locataires, immeubles, logements, réparations,
+  demandes de location ; copropriétaires, occupants, bâtiments, unités,
+  demandes et bons de travail ; troupeau ; abonnements et leurs factures.
+  Accents, majuscules, tirets et espaces confondus ; un mot de type en tête
+  le précise (« facture 4 », « unité 101 ») ; le plus pertinent d'abord, cinq
+  par type, avec l'état de chacun. Aussi les **pages** et ce qu'on peut
+  **créer**, par leur nom (`PAGES`, `lib/rechercheRapideCalculs.js` — y
+  ajouter une nouvelle page). Flèches et Entrée, Ctrl+Entrée dans un nouvel
+  onglet ; vide, les six dernières fiches ouvertes d'ici, gardées sur
+  l'appareil pour cette personne. Les mémos n'y sont pas cherchés. Vérifiée
+  par `npm run test:recherche`, et par `npm run test:parcours` : chaque
+  résultat offert à un rôle s'ouvre.
 - **Page d'erreur** : une page qui plante est remplacée par une page au logo
   et à la couleur de l'installation (`app/error.js`,
   `app/components/PageProbleme.js`) — « Réessayer », « Retour à l'accueil »
