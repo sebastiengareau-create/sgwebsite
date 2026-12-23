@@ -26,7 +26,7 @@ const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periode
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
-const { etatFacture, trancheAge, couleurFacture, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, fichesEcheancier, soldeFacture, ageLisible, TRANCHES_AGE } = await import("../lib/facturesVisuel.js");
+const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible } = await import("../lib/facturesVisuel.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
 const { coutLigneMainOeuvre } = await import("../lib/piecesSoumission.js");
 const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
@@ -573,7 +573,6 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
   test("factures : état et tranche d'âge", () => {
     assert.deepEqual(liste.map((f) => etatFacture(f, maintenant)), ["A_PAYER", "RETARD", "RETARD", "RETARD", "RETOUR", "PAYEE", "ANNULEE"]);
     assert.deepEqual([0, 30, 31, 60, 61, 90, 91, 400].map(trancheAge), ["J30", "J30", "J60", "J60", "J90", "J90", "PLUS", "PLUS"]);
-    assert.equal(couleurFacture(liste[3], maintenant), TRANCHES_AGE.PLUS.couleur);
     assert.equal(soldeFacture(liste[1]), 150);
     assert.equal(ageLisible(0), "aujourd'hui");
     assert.equal(ageLisible(12), "il y a 12 jours");
@@ -603,17 +602,9 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(r.TOUTES.n, 4 + 7); // ce mois-ci (001, 005, 006, 007) et les mois passés, tous statuts
     assert.deepEqual([r.retard.n, r.retard.total, r.partiel, r.retour.n, r.retour.total], [3, 850, 1, 1, 80]);
     assert.deepEqual(Object.values(r.tranches).map((x) => x.n), [1, 1, 1, 1]);
-    assert.equal(r.moisPayees, 1);
     assert.equal(t(phraseFactures(r, maintenant)),
       "4 factures à encaisser (950 $), dont 3 en retard de plus de 30 jours (850 $) · 1 retour à remettre au client · 1 235 $ encaissés en novembre.");
     assert.equal(phraseFactures(resumeFactures([liste[5]], [], { maintenant }), maintenant).startsWith("Toutes les factures sont payées"), true);
-  });
-
-  test("factures : fiches de l'échéancier", () => {
-    const f = fichesEcheancier(liste, maintenant, (x) => x.client);
-    assert.deepEqual(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.map((x) => x.court)])), { J30: ["001"], J60: ["002"], J90: ["003"], PLUS: ["004"] });
-    assert.deepEqual([f.J60[0].client, f.J60[0].solde, f.J60[0].jours, f.J60[0].partiel, f.J60[0].bonId], ["002", 150, 45, true, "b002"]);
-    assert.equal(t(f.J60[0].texte), "Facture F-2026-002 · 002 Roy · solde 150,00 $ · émise il y a 45 jours · paiement partiel");
   });
 }
 

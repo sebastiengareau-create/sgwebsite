@@ -327,6 +327,85 @@ a { color: inherit; }
   }
 }
 
+/* En-tête mince d'une section (BandeauCiel.js) : titre et phrase, puis les
+   chiffres — à droite dès la tablette, dessous au téléphone */
+.bandeau-ciel { position: relative; display: grid; gap: 12px; padding: 14px 18px; color: #fff; }
+.bandeau-ciel h1 { margin: 0 0 2px; font-size: 20px; line-height: 1.25; color: #fff; }
+.bandeau-ciel p { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: pretty; }
+.bandeau-ciel .chiffres { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: rgba(14, 10, 38, 0.62); }
+.bandeau-ciel .chiffres > div { padding: 8px 10px; min-width: 0; }
+.bandeau-ciel .chiffres > div + div { border-left: 1px solid rgba(255, 255, 255, 0.16); }
+.bandeau-ciel dt, .bandeau-ciel .note { font-size: 12px; white-space: nowrap; }
+.bandeau-ciel dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bandeau-ciel dd.note { font-weight: 500; }
+@media (min-width: 1000px) {
+  .bandeau-ciel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .bandeau-ciel .chiffres > div { min-width: 116px; padding: 8px 14px; }
+}
+
+/* Onglet Factures : choix de la vue et recherche sur une rangée */
+.barre-factures { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.barre-factures .vues { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); flex: 1 1 340px; min-width: 0; }
+.barre-factures .vues button { flex: 1 1 auto; padding: 9px 8px; border: none; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.barre-factures .recherche { position: relative; flex: 1 1 260px; }
+.barre-factures .recherche > span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; }
+.barre-factures .recherche input { width: 100%; height: 100%; min-height: 42px; padding: 0 12px 0 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; box-sizing: border-box; }
+
+/* Échéancier des impayées : une case par tranche d'âge */
+.tranches-factures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px -8px 0; }
+.tranches-factures button { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.tranches-factures button:hover:not(:disabled) { background: var(--surface-alt); }
+.tranches-factures button:disabled { cursor: default; color: var(--text-muted); }
+.tranches-factures button[aria-pressed="true"] { border-color: var(--marque, var(--accent)); background: var(--surface-alt); }
+.tranches-factures .libelle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.tranches-factures .libelle > span { width: 8px; height: 8px; border-radius: 999px; }
+.tranches-factures .total { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) {
+  .tranches-factures .total { font-size: 18px; }
+}
+
+/* Une facture par ligne : au téléphone, client et montant, puis le détail et
+   le bouton ; au bureau, une seule rangée en colonnes. L'encaissement s'ouvre
+   dessous, sur toute la largeur. */
+.ligne-facture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "qui montant" "etat numero" "action action";
+  align-items: center;
+  gap: 6px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ligne-facture:hover, .ligne-facture.ouverte { background: var(--surface-alt); }
+.ligne-facture > div { min-width: 0; }
+.ligne-facture > .qui { grid-area: qui; }
+.ligne-facture > .numero { grid-area: numero; text-align: right; font-variant-numeric: tabular-nums; }
+.ligne-facture > .etat { grid-area: etat; }
+.ligne-facture > .montant { grid-area: montant; text-align: right; white-space: nowrap; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ligne-facture > .montant.annulee { color: var(--text-muted); text-decoration: line-through; }
+.ligne-facture > .action { grid-area: action; }
+.ligne-facture > .action:empty { display: none; }
+.ligne-facture > .encaissement { grid-column: 1 / -1; cursor: default; }
+.ligne-facture .qui > *, .ligne-facture .numero > *, .ligne-facture .etat > * { display: block; }
+.ligne-facture .nom { font-size: 15px; font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-facture .nom:hover { text-decoration: underline; }
+.ligne-facture .detail { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.ligne-facture .qui .detail { white-space: nowrap; }
+.ligne-facture .retard { font-weight: 600; color: var(--danger); }
+.ligne-facture .etat > .payee { display: flex; align-items: center; gap: 5px; color: var(--success); font-weight: 600; }
+.ligne-facture .action button { width: 100%; min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--marque, var(--accent)) 60%, var(--border)); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; }
+.ligne-facture .action button:hover { background: color-mix(in srgb, var(--marque, var(--accent)) 12%, var(--surface)); }
+@media (min-width: 1000px) {
+  .ligne-facture {
+    grid-template-columns: minmax(0, 1fr) 110px minmax(0, 250px) 120px 160px;
+    grid-template-areas: "qui numero etat montant action";
+  }
+  .ligne-facture > .numero { text-align: left; }
+  .ligne-facture > .action:empty { display: block; }
+}
+
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */
 .ligne-rendement {

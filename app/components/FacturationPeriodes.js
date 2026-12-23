@@ -32,7 +32,9 @@ async function sommeFacturee(debut, fin) {
   return r._sum.totalAvecTaxes || 0;
 }
 
-export default async function FacturationPeriodes() {
+// bandeau : en trois petits chiffres pour l'en-tête mince (BandeauCiel.js),
+// au lieu des trois cartes
+export default async function FacturationPeriodes({ bandeau = false }) {
   const aujourdHui = dateAujourdhuiQuebec();
   const [an, mois, jourNum] = aujourdHui.split("-").map(Number);
 
@@ -73,10 +75,27 @@ export default async function FacturationPeriodes() {
   ]);
 
   const cartes = [
-    { label: "Facturation du jour", valeur: jourActuel, precedent: jourPrecedent, teinte: "var(--bleu)", comparaison: "hier" },
-    { label: "Facturation de la semaine", valeur: semaineActuelle, precedent: semainePrecedente, teinte: "var(--accent)", comparaison: "semaine dernière" },
-    { label: "Facturation du mois", valeur: moisActuel, precedent: moisPrecedent, teinte: "var(--success)", comparaison: "mois dernier" },
+    { label: "Facturation du jour", court: "Aujourd'hui", valeur: jourActuel, precedent: jourPrecedent, teinte: "var(--bleu)", comparaison: "hier" },
+    { label: "Facturation de la semaine", court: "Cette semaine", valeur: semaineActuelle, precedent: semainePrecedente, teinte: "var(--accent)", comparaison: "semaine dernière" },
+    { label: "Facturation du mois", court: "Ce mois-ci", valeur: moisActuel, precedent: moisPrecedent, teinte: "var(--success)", comparaison: "mois dernier" },
   ];
+
+  if (bandeau) {
+    return (
+      <dl className="chiffres" aria-label="Facturation">
+        {cartes.map((c) => {
+          const variation = c.precedent > 0 ? Math.round(((c.valeur - c.precedent) / c.precedent) * 100) : null;
+          return (
+            <div key={c.label} title={`${c.label} — ${argent(c.precedent, 0)} ${c.comparaison}`}>
+              <dt>{c.court}</dt>
+              <dd>{argent(c.valeur, 0)}</dd>
+              <dd className="note">facturé{variation !== null && ` ${variation >= 0 ? "▲" : "▼"} ${nombre(Math.abs(variation), 0)} %`}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    );
+  }
 
   return (
     <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "16px 16px 0" }}>

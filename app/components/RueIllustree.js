@@ -526,7 +526,7 @@ export function FacadeIllustree({ immeuble, infos, moment, saison, hauteur = 150
 
 // Ciel du moment : dégradé, soleil ou lune, étoiles, nuages, neige qui tombe
 // echelle : taille du soleil et de la lune (ex. 1.7 sur la grande page de connexion)
-export function CielIllustre({ moment, saison, echelle = 1 }) {
+export function CielIllustre({ moment, saison, echelle = 1, avecAstre = true }) {
   const ciel = cielDe(moment, saison);
   const alea = graine(`ciel-${moment}`);
   const etoiles = moment === "nuit" ? Array.from({ length: 46 }, () => [alea() * 1000, alea() * 260, 0.5 + alea() * 1.3, 0.4 + alea() * 0.6]) : [];
@@ -548,8 +548,8 @@ export function CielIllustre({ moment, saison, echelle = 1 }) {
           </g>
         ))}
       </svg>
-      {astre && <div style={{ position: "absolute", left: astre.left, top: astre.top, width: astre.taille * echelle, height: astre.taille * echelle, marginLeft: (-astre.taille * echelle) / 2, marginTop: (-astre.taille * echelle) / 2, borderRadius: "50%", background: astre.fond }} />}
-      {moment === "nuit" && <div style={{ position: "absolute", left: "86%", top: 26 * echelle, width: 34 * echelle, height: 34 * echelle, marginLeft: echelle > 1 ? -17 * echelle : 0, borderRadius: "50%", boxShadow: `inset ${10 * echelle}px ${-5 * echelle}px 0 0 #f4eed4`, filter: `drop-shadow(0 0 ${10 * echelle}px rgba(244,238,212,0.45))`, transform: "rotate(-18deg)" }} />}
+      {avecAstre && astre && <div style={{ position: "absolute", left: astre.left, top: astre.top, width: astre.taille * echelle, height: astre.taille * echelle, marginLeft: (-astre.taille * echelle) / 2, marginTop: (-astre.taille * echelle) / 2, borderRadius: "50%", background: astre.fond }} />}
+      {avecAstre && moment === "nuit" && <div style={{ position: "absolute", left: "86%", top: 26 * echelle, width: 34 * echelle, height: 34 * echelle, marginLeft: echelle > 1 ? -17 * echelle : 0, borderRadius: "50%", boxShadow: `inset ${10 * echelle}px ${-5 * echelle}px 0 0 #f4eed4`, filter: `drop-shadow(0 0 ${10 * echelle}px rgba(244,238,212,0.45))`, transform: "rotate(-18deg)" }} />}
       {saison === "hiver" && <div className="neige-immo" />}
     </div>
   );
