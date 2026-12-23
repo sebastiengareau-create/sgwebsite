@@ -1587,7 +1587,7 @@ on décide quand et à qui une modification s'applique.
   « Encaisser » ou « Encaisser le solde » —, les impayées par tranche, la plus
   vieille d'abord (`groupesImpayees`), les autres vues par jour du mois et en
   dossiers des mois passés, chargés à l'ouverture ; au téléphone, chaque
-  ligne se replie en carte. Sans emojis : icônes au trait.
+  ligne se replie en carte.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
