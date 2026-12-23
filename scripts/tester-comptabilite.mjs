@@ -568,4 +568,41 @@ test("budget : un mois pas encore commencé est « à venir », jamais défavora
   assert.equal(b.resultat.parMois[3].etat, "A_VENIR");
 });
 
+// ---------- Comptes clients à recevoir : paiements partiels déduits ----------
+// Les vraies fonctions (Vue d'ensemble et fermeture, prévisions, liste de
+// fermeture) roulent sur une fausse base : une somme n'est donnée que pour les
+// champs demandés, comme le fait Prisma.
+{
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const FACTURES = [
+    { totalAvecTaxes: 928.35, montantPaye: 300 }, // paiement partiel
+    { totalAvecTaxes: 1174.49, montantPaye: 0 },
+    { totalAvecTaxes: -80, montantPaye: 0 }, // retour : à remettre au client
+  ];
+  const agreger = async ({ _sum = {} } = {}) => ({
+    _count: FACTURES.length,
+    _sum: Object.fromEntries(Object.keys(_sum).map((c) => [c, FACTURES.reduce((s, f) => s + (f[c] || 0), 0)])),
+  });
+  const modele = (nom) => ({
+    findMany: async () => [], findUnique: async () => null, findFirst: async () => null, count: async () => 0,
+    aggregate: nom === "facture" ? agreger : async () => ({ _sum: {}, _count: 0 }),
+  });
+  const chemin = require.resolve("../lib/prisma.js");
+  require.cache[chemin] = { id: chemin, filename: chemin, loaded: true, exports: { prisma: new Proxy({}, { get: (_, nom) => modele(nom) }) } };
+  const { calculerResumeFermeture } = require("../lib/rapportsComptables.js");
+  const { calculerPrevisionTresorerie } = require("../lib/previsions.js");
+  const { obtenirChecklist } = require("../lib/checklistFermeture.js");
+  const resume = await calculerResumeFermeture({ debut: new Date("2026-12-01"), fin: new Date("2026-12-31") });
+  const prevision = await calculerPrevisionTresorerie();
+  const checklist = await obtenirChecklist(2026, 12);
+
+  test("comptes clients : le solde dû, paiements partiels déduits, partout pareil", () => {
+    assert.equal(resume.clientsARecevoir, 1722.84); // 628,35 + 1 174,49 − 80
+    assert.equal(prevision.clientsARecevoir, 1722.84);
+    assert.equal(prevision.liquiditesProjetees, 1722.84);
+    assert.equal(t(checklist.informatifs.find((i) => i.cle === "clients_a_recevoir").valeur).replace(/\u202f/g, " "), "1 722,84 $ (3)");
+  });
+}
+
 console.log(`\n${reussis} tests réussis`);
