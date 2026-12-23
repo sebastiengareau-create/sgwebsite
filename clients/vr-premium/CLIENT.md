@@ -217,7 +217,9 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   **Bon, À prévoir, Majeur, N/A**. Pneus et freins en %, batteries en V.
   Sur le bon, « 📋 Inspection sommaire — … » sous « Ajouter une tâche… » en
   fait une tâche que le mécanicien ouvre de son horodateur, avec son chrono.
-- `images` — logo et icônes dans `public/clients/vr-premium/`.
+- `images` — logo et icônes dans `public/clients/vr-premium/`, et
+  `connexion.jpg` : la photo de leur atelier derrière la page de connexion
+  (cadrée par `positionConnexion`).
 
 - `secteurMarque: "premium"` — la marque du logiciel en **déclinaison
   Premium** : logo kontrolshop métal or (`public/marque/kontrolshop-metal-premium.png`)

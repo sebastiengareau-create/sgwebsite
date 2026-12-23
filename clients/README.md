@@ -2011,7 +2011,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   signature kontrolshop discrète au bas. Photos libres de droits (Poly Haven,
   CC0 : `public/connexion/SOURCES.md`). **Un client peut avoir sa vraie
   photo** — son atelier, son immeuble : `public/clients/<id>/connexion.jpg`
-  (2400 × 1500 environ), ajoutée à `images` dans son profil.
+  (2400 × 1500 environ), ajoutée à `images` dans son profil et cadrée par
+  `positionConnexion` ; retirer d'abord les données de la photo (GPS) — ex.
+  VR Premium.
 - **Portails** (client du garage, locataire, copropriétaire) : en tête,
   la barre de l'entreprise (logo sur tuile, nom, boutons Appeler et Écrire)
   et l'en-tête illustré sous le ciel du moment (`EnTetePortail.js`, sur
