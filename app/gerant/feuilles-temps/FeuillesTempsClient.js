@@ -52,7 +52,9 @@ const FOND_BOUTON = FOND_MARQUE;
 const ROLES = { MECANICIEN: "Mécanicien", SECRETAIRE: "Secrétaire", GERANT: "Gérant", NIVEAU4: "Niveau 4", DEVELOPPEUR: "Développeur" };
 
 // visuel : ciel du moment et prénom ; heure : « 14:05 » au chargement
-export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui, visuel, heure, nomEntreprise }) {
+// (renommée heureChargement : « heure » est aussi la fonction qui formate
+// les heures — la masquer empêchait Corriger et Supprimer de s'ouvrir)
+export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui, visuel, heure: heureChargement, nomEntreprise }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(null); // employé déployé
   const [formulaire, setFormulaire] = useState(null); // quart en correction ou en ajout
@@ -192,7 +194,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
       {visuel && (
         <HeroRue
           visuel={visuel} badge="🕒 FEUILLES DE TEMPS" phrase={phraseFeuilles({ debut: periode.debut, fin: periode.fin, totaux: total, nbEmployes: feuilles.length, etat })} puces={puces}
-          scene={<HorodateurMural cartes={cartesPointage(feuilles, normales)} etat={etat} heure={heure} visuel={visuel} nomEntreprise={nomEntreprise} onEmploye={ouvrirEmploye} />}
+          scene={<HorodateurMural cartes={cartesPointage(feuilles, normales)} etat={etat} heure={heureChargement} visuel={visuel} nomEntreprise={nomEntreprise} onEmploye={ouvrirEmploye} />}
         />
       )}
 
