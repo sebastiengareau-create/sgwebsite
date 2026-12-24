@@ -6,11 +6,10 @@ import EnTete from "../../../components/EnTete";
 import OperationsTabs from "../../../components/OperationsTabs";
 import FacturationPeriodes from "../../../components/FacturationPeriodes";
 import SoumissionsListe from "./SoumissionsListe";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 import { reparerEcrituresFacturesSoumissions } from "@/lib/soumissions";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 
-// Accueil des Soumissions : bandeau mince, choix
+// Accueil des Soumissions : bandeau photo (BandeauPhoto.js), choix
 // En attente / Acceptées / Toutes (?vue=attente|acceptees|toutes) et liste
 export default async function ListeSoumissions(props) {
   const searchParams = await props.searchParams;
@@ -53,8 +52,6 @@ export default async function ListeSoumissions(props) {
       <EnTete nom={session.nom} role={session.role} />
       <SoumissionsListe
         soumissions={soumissionsAvecFacture} comptesTresorerie={comptesTresorerie} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} nomEntreprise={nomEntreprise}
-        // En-tête : ciel du moment au Québec
-        visuel={momentQuebec()}
         vueInitiale={searchParams?.vue || "attente"}
         onglets={<OperationsTabs bandeau={false} />}
         facturation={<FacturationPeriodes bandeau />}

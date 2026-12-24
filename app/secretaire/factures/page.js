@@ -4,14 +4,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { limitesMoisQuebec } from "@/lib/temps";
 import { cleMoisQuebec } from "@/lib/regroupementDates";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 import EnTete from "../../components/EnTete";
 import OperationsTabs from "../../components/OperationsTabs";
 import FacturationPeriodes from "../../components/FacturationPeriodes";
 import FacturesClient from "./FacturesClient";
 
-// Onglet Factures : bandeau mince avec la facturation du jour, de la semaine
+// Onglet Factures : bandeau photo (BandeauPhoto.js) avec la facturation du jour, de la semaine
 // et du mois, choix Impayées / Payées / Annulées / Toutes
 // (?vue=impayees|payees|annulees|toutes), échéancier des impayées et liste
 export default async function ListeFactures(props) {
@@ -47,7 +46,6 @@ export default async function ListeFactures(props) {
       <FacturesClient
         factures={factures} moisAnciens={moisAnciens} comptesTresorerie={comptesTresorerie}
         encaisse={encaisse._sum.montant || 0}
-        visuel={momentQuebec()} // ciel du moment au Québec
         vueInitiale={searchParams?.vue || "impayees"}
         onglets={<OperationsTabs bandeau={false} />}
         facturation={<FacturationPeriodes bandeau />}

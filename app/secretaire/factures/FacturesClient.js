@@ -1,7 +1,7 @@
 "use client";
 
-// Onglet Factures de Bons de commande / Factures : en tête, un bandeau mince
-// (BandeauCiel.js), puis le choix Impayées / Payées / Annulées / Toutes et la
+// Onglet Factures de Bons de commande / Factures : en tête, les factures les
+// plus anciennes à encaisser à côté du terminal (BandeauPhoto.js), puis le choix Impayées / Payées / Annulées / Toutes et la
 // recherche, l'échéancier des impayées par âge (lib/facturesVisuel.js), qui
 // filtre la liste, et une ligne par facture (.ligne-facture, globals.css).
 //
@@ -22,7 +22,7 @@ import { argent } from "@/lib/format";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { libelleVehicule } from "@/lib/vehicules";
 import { Icone } from "../../components/StyleSection";
-import BandeauCiel from "../../components/BandeauCiel";
+import BandeauPhoto from "../../components/BandeauPhoto";
 import { ChoixVue, ChampRecherche, PuceFiltre, Echeancier } from "../../components/BarreListe";
 import {
   ETATS_FACTURE, VUES_FACTURES, TRANCHES_AGE, ORDRE_TRANCHES, FILTRE_PARTIEL, RETARD_JOURS,
@@ -34,15 +34,16 @@ const VUES_URL = { impayees: "IMPAYEE", payees: "PAYEE", annulees: "ANNULEE", to
 const URL_DE_VUE = { IMPAYEE: "impayees", PAYEE: "payees", ANNULEE: "annulees", TOUTES: "toutes" };
 const DATE_LONGUE = { timeZone: "America/Toronto", day: "numeric", month: "long", year: "numeric" };
 const DATE_COURTE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", timeZone: "America/Toronto" });
+const MOIS_LONG = new Intl.DateTimeFormat("fr-CA", { month: "long", timeZone: "America/Toronto" });
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 // Un groupe de la liste (une tranche, un jour) : une carte, une ligne par facture
 const CARTE_GROUPE = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" };
 
-// visuel : ciel du moment ; encaisse : paiements reçus ce mois-ci ;
+// encaisse : paiements reçus ce mois-ci ;
 // vueInitiale : impayees | payees | annulees | toutes (?vue=) ; onglets : ceux
 // des Opérations ; facturation : jour, semaine et mois (FacturationPeriodes),
 // rendus par la page
-export default function FacturesClient({ factures, moisAnciens, comptesTresorerie, encaisse = 0, visuel, vueInitiale = "impayees", onglets = null, facturation = null }) {
+export default function FacturesClient({ factures, moisAnciens, comptesTresorerie, encaisse = 0, vueInitiale = "impayees", onglets = null, facturation = null }) {
   const router = useRouter();
   const [vue, setVue] = useState(VUES_URL[vueInitiale] || "IMPAYEE");
   const [filtre, setFiltre] = useState(""); // sous-filtre des impayées : tranche d'âge, PARTIEL ou RETOUR
@@ -209,10 +210,26 @@ export default function FacturesClient({ factures, moisAnciens, comptesTresoreri
     .map(([cle, info]) => ({ cle, info, n: factures.filter((x) => correspondFiltre(x, cle)).length }))
     .filter(({ cle, n }) => n > 0 || filtre === cle);
 
+  // Bandeau : les factures à encaisser, la plus ancienne d'abord, et ce qui
+  // est entré ce mois-ci sur l'écran du terminal
+  const papiers = groupesImpayees(factures).filter((g) => g.cle !== "RETOUR").flatMap((g) => g.elements).slice(0, 3).map((f) => {
+    const retard = etatFacture(f) === "RETARD";
+    const jours = joursDepuis(f.dateEmission);
+    const montant = argent(soldeFacture(f));
+    return {
+      id: f.id, href: `/bons/${f.bon.id}`, entete: "Facture", numero: f.numero, nom: nomClientBon(f.bon) || "Sans client", montant,
+      detail: libelleVehicule(f.bon.vehicule) || `Bon ${f.bon.numero}`,
+      tampon: retard ? `En retard · ${jours} j` : estPartielle(f) ? "Solde à payer" : null, couleur: retard ? "#c02f2f" : FILTRE_PARTIEL.couleur,
+      note: retard ? null : `Émise ${ageLisible(jours)}`,
+      texte: `Facture ${f.numero} · ${nomClientBon(f.bon)} · ${montant} à encaisser · émise ${ageLisible(jours)}`,
+    };
+  });
+  const terminal = <><span>Encaissé</span><b>{argent(resume.encaisse, 0)}</b><span>en {MOIS_LONG.format(new Date())}</span></>;
+
   return (
     <>
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
-        <BandeauCiel visuel={visuel} titre="Factures" phrase={phraseFactures(resume)}>{facturation}</BandeauCiel>
+        <BandeauPhoto decor="factures" titre="Factures" phrase={phraseFactures(resume)} papiers={papiers} ecrans={{ ecran: terminal }}>{facturation}</BandeauPhoto>
       </div>
       {onglets}
       <div className="conteneur-page-large" style={{ padding: "12px 16px 90px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>

@@ -1,6 +1,7 @@
 "use client";
 
-// Comptes à payer : en tête, un bandeau mince (BandeauCiel.js), puis le choix
+// Comptes à payer : en tête, les enveloppes à payer, la plus urgente
+// d'abord (BandeauPhoto.js), puis le choix
 // À payer / Payées / Toutes à côté de la recherche, l'échéancier
 // (lib/comptesAPayerVisuel.js), qui filtre la liste, le solde dû par
 // fournisseur et une ligne par facture (.ligne-facture, globals.css), avec
@@ -16,14 +17,14 @@ import SelectProvince from "../../../components/SelectProvince";
 import { PROVINCE_DEFAUT, adresseComplete } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { correspondRecherche } from "@/lib/recherche";
-import { argent } from "@/lib/format";
+import { argent, nombre } from "@/lib/format";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
-import BandeauCiel, { ChiffresBandeau } from "../../../components/BandeauCiel";
+import BandeauPhoto, { ChiffresBandeau } from "../../../components/BandeauPhoto";
 import { ChoixVue, ChampRecherche, Echeancier } from "../../../components/BarreListe";
 import { TuileEntrepot } from "../../fournisseurs/ParcFournisseurs";
 import {
   TRANCHES_ECHEANCE, ORDRE_ECHEANCES, VUES_DEPENSES, ORIGINES_DEPENSE,
-  trancheDepense, texteEcheance, filtrerDepenses, groupesDepenses,
+  joursAvant, trancheDepense, texteEcheance, trierParUrgence, prochaineEcheance, filtrerDepenses, groupesDepenses,
   resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur,
 } from "@/lib/comptesAPayerVisuel";
 import { Icone, TEINTES, BoutonPlein, GroupeLiens, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
@@ -38,13 +39,15 @@ const TRANCHES_URL = { retard: "RETARD", semaine: "SEMAINE", mois: "MOIS", "plus
 const CARTE_GROUPE = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" };
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const DATE_CARTE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Toronto" });
+const MOIS_CALENDRIER = new Intl.DateTimeFormat("fr-CA", { month: "long", timeZone: "America/Toronto" });
+const JOUR_CALENDRIER = new Intl.DateTimeFormat("fr-CA", { day: "numeric", timeZone: "America/Toronto" });
 const dateCarte = (d) => DATE_CARTE.format(new Date(d));
 
-// visuel : ciel du moment ; payees : { n, total } de toutes les
+// payees : { n, total } de toutes les
 // payées ; payeMois : { n, total } des factures payées ce mois-ci ;
 // vueInitiale : a-payer | payees | toutes (?vue=) ; trancheInitiale :
 // retard | semaine | mois | plus-tard (?tranche=, lien « factures échues »)
-export default function ComptesAPayerClient({ fournisseurs, categories, comptesDepense, depenses, tpsTaux, tvqTaux, comptesTresorerie, pieces, categorieInventaireId, fournisseurInitial, lectureFacture = false, visuel, payees = null, payeMois = { n: 0, total: 0 }, vueInitiale = "a-payer", trancheInitiale = "" }) {
+export default function ComptesAPayerClient({ fournisseurs, categories, comptesDepense, depenses, tpsTaux, tvqTaux, comptesTresorerie, pieces, categorieInventaireId, fournisseurInitial, lectureFacture = false, payees = null, payeMois = { n: 0, total: 0 }, vueInitiale = "a-payer", trancheInitiale = "" }) {
   const router = useRouter();
   const [ongletGestion, setOngletGestion] = useState(null); // null | "fournisseurs" | "categories"
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
@@ -187,17 +190,32 @@ export default function ComptesAPayerClient({ fournisseurs, categories, comptesD
   const soldesMontres = tousFournisseurs ? soldes : soldes.slice(0, 3); // les plus gros soldes ; les autres sur demande
   const plusGrosSolde = Math.max(1, ...soldes.map((f) => f.total));
 
+  // Bandeau : les factures à payer, la plus urgente d'abord, la prochaine
+  // échéance sur le calendrier (aujourd'hui s'il n'y en a pas) et le total dû
+  const enveloppes = [...impayees].sort(trierParUrgence).slice(0, 4).map((d) => {
+    const echeance = texteEcheance(d);
+    const jours = joursAvant(d.dateEcheance);
+    return {
+      id: d.id, href: lienDepense(d.id), genre: "enveloppe", nom: d.fournisseur?.nom || "Fournisseur", detail: d.description,
+      montant: argent(d.montant, d.montant >= 10000 ? 0 : 2), // sans les cents, pour laisser sa place au tampon
+      tampon: jours !== null && jours < 0 ? `Retard · ${-jours} j` : echeance, couleur: TRANCHES_ECHEANCE[trancheDepense(d)].couleur, texte: `${d.fournisseur?.nom || ""} · ${d.description} · ${argent(d.montant)} · ${echeance}`,
+    };
+  });
+  const prochaine = prochaineEcheance(depenses);
+  const jourCalendrier = new Date(prochaine?.dateEcheance || Date.now());
+  const calendrier = <><span className="mois">{MOIS_CALENDRIER.format(jourCalendrier)}</span><b>{JOUR_CALENDRIER.format(jourCalendrier)}</b><span>{prochaine ? "Prochaine échéance" : "Aujourd'hui"}</span></>;
+
   return (
     <div className="conteneur-page">
       <Link href="/gerant/fournisseurs" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux fournisseurs</Link>
       <div style={{ margin: "8px 0 12px" }}>
-        <BandeauCiel visuel={visuel} titre="Comptes à payer" phrase={phraseComptesAPayer(resume)}>
+        <BandeauPhoto decor="payer" titre="Comptes à payer" phrase={phraseComptesAPayer(resume)} papiers={enveloppes} ecrans={{ calendrier, lcd: nombre(resume.IMPAYEE.total, 2) }}>
           <ChiffresBandeau label="Comptes à payer" chiffres={[
             { libelle: "À payer", valeur: argent(resume.IMPAYEE.total, 0), note: pluriel(resume.IMPAYEE.n, "facture") },
             { libelle: "En retard", valeur: argent(resume.tranches.RETARD.total, 0), note: pluriel(resume.tranches.RETARD.n, "facture") },
             { libelle: "Ce mois-ci", valeur: argent(resume.payeMois.total, 0), note: "payé" },
           ]} />
-        </BandeauCiel>
+        </BandeauPhoto>
       </div>
 
       <div className="barre-liste" style={{ alignItems: "center" }}>

@@ -8,9 +8,8 @@ import ComptesAPayerClient from "./ComptesAPayerClient";
 import { lectureFactureConfiguree } from "@/lib/lectureFacture";
 import { limitesMoisQuebec } from "@/lib/temps";
 import { cleMoisQuebec } from "@/lib/regroupementDates";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 
-// Comptes à payer : bandeau mince (BandeauCiel.js), échéancier, choix À payer / Payées / Toutes
+// Comptes à payer : bandeau photo (BandeauPhoto.js), échéancier, choix À payer / Payées / Toutes
 // (?vue=a-payer|payees|toutes, ?tranche=retard|semaine|mois|plus-tard) et
 // liste
 
@@ -62,8 +61,6 @@ export default async function ComptesAPayer(props) {
         lectureFacture={lectureFactureConfiguree()}
         payees={{ n: payees._count, total: payees._sum.montant || 0 }}
         payeMois={{ n: payeMois._count, total: payeMois._sum.montant || 0 }}
-        // En-tête : ciel du moment au Québec
-        visuel={momentQuebec()}
         vueInitiale={typeof searchParams?.vue === "string" ? searchParams.vue : "a-payer"}
         trancheInitiale={typeof searchParams?.tranche === "string" ? searchParams.tranche : ""}
       />

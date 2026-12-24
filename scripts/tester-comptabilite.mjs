@@ -17,7 +17,7 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
-const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
+const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
@@ -169,6 +169,12 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     dep("g", { statut: "PAYEE", montant: 80, datePaiement: le(-2) }),
     dep("h", { statut: "PAYEE", montant: 120, datePaiement: le(-1) }),
   ];
+
+  test("comptes à payer : prochaine échéance au calendrier du bandeau", () => {
+    // ni les échues, ni les payées, ni celles sans échéance
+    assert.equal(prochaineEcheance(liste, maintenant).id, "b"); // due aujourd'hui
+    assert.equal(prochaineEcheance([dep("z", { dateEcheance: le(-1), montant: 10 }), dep("y", { dateEcheance: null, montant: 10 }), dep("x", { statut: "PAYEE", dateEcheance: le(3), montant: 10 })], maintenant), null);
+  });
 
   test("comptes à payer : tranches d'échéance", () => {
     assert.deepEqual([-3, 0, 7, 8, 30, 31, null].map(trancheJours), ["RETARD", "SEMAINE", "SEMAINE", "MOIS", "MOIS", "PLUS_TARD", "PLUS_TARD"]);

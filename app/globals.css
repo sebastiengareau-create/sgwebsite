@@ -327,21 +327,83 @@ a { color: inherit; }
   }
 }
 
-/* En-tête mince d'une section (BandeauCiel.js) : titre et phrase, puis les
-   chiffres — à droite dès la tablette, dessous au téléphone */
-.bandeau-ciel { position: relative; display: grid; gap: 12px; padding: 14px 18px; color: #fff; }
-.bandeau-ciel h1 { margin: 0 0 2px; font-size: 20px; line-height: 1.25; color: #fff; }
-.bandeau-ciel p { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: pretty; }
-.bandeau-ciel .chiffres { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: rgba(14, 10, 38, 0.62); }
-.bandeau-ciel .chiffres > div { padding: 8px 10px; min-width: 0; }
-.bandeau-ciel .chiffres > div + div { border-left: 1px solid rgba(255, 255, 255, 0.16); }
-.bandeau-ciel dt, .bandeau-ciel .note { font-size: 12px; white-space: nowrap; }
-.bandeau-ciel dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bandeau-ciel dd.note { font-weight: 500; }
-@media (min-width: 1000px) {
-  .bandeau-ciel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .bandeau-ciel .chiffres > div { min-width: 116px; padding: 8px 14px; }
+/* En-tête d'une liste (BandeauPhoto.js) : une image réaliste où les vraies
+   données sont imprimées sur les papiers. Selon la largeur du bandeau (et non
+   de l'écran, le menu en prend une part) : l'image étroite au-dessus du texte
+   au téléphone, à droite du texte ensuite, puis l'image large. */
+.bandeau-photo { container-type: inline-size; position: relative; overflow: hidden; border-radius: 16px; background: #151a24; color: #fff; box-shadow: 0 8px 24px rgba(20, 22, 34, 0.16); }
+.bandeau-photo .decor { position: absolute; top: 0; right: 0; height: 220px; transform-origin: 100% 0; }
+.bandeau-photo .decor.etroit { width: 1100px; transform: scale(0.75); }
+.bandeau-photo .decor.large { width: 1380px; display: none; }
+.bandeau-photo .decor img { display: block; width: 100%; height: 100%; }
+.bandeau-photo .voile { position: absolute; inset: 0; display: none; pointer-events: none; }
+/* sous l'image, sans la couvrir : ses papiers se touchent */
+.bandeau-photo .texte { position: relative; box-sizing: border-box; margin-top: 165px; padding: 14px 16px; }
+.bandeau-photo h1 { margin: 0 0 3px; font-size: 20px; line-height: 1.25; color: #fff; }
+.bandeau-photo p { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: pretty; color: rgba(255, 255, 255, 0.92); }
+.bandeau-photo .chiffres { margin: 12px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 460px; border-radius: 12px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); }
+.bandeau-photo .chiffres > div { padding: 7px 9px; min-width: 0; }
+.bandeau-photo .chiffres > div + div { border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.bandeau-photo dt, .bandeau-photo dd.note { font-size: 12px; font-weight: 500; white-space: nowrap; color: rgba(255, 255, 255, 0.86); }
+.bandeau-photo dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container (min-width: 880px) {
+  .bandeau-photo .decor.etroit { transform: scale(0.9); }
+  .bandeau-photo .voile { display: block; background: linear-gradient(90deg, rgba(14, 17, 26, 0.94) calc(100% - 720px), rgba(14, 17, 26, 0.72) calc(100% - 520px), rgba(14, 17, 26, 0) calc(100% - 420px)); }
+  .bandeau-photo .texte { display: flex; flex-direction: column; justify-content: center; min-height: 198px; width: calc(100% - 440px); margin-top: 0; padding: 12px 16px 12px 20px; }
+  .bandeau-photo p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 }
+@container (min-width: 1150px) {
+  .bandeau-photo .decor.etroit { display: none; }
+  .bandeau-photo .decor.large { display: block; }
+  .bandeau-photo .voile { background: linear-gradient(90deg, rgba(14, 17, 26, 0.94) 0, rgba(14, 17, 26, 0.88) calc(100% - 900px), rgba(14, 17, 26, 0) calc(100% - 740px)); }
+  .bandeau-photo .texte { min-height: 220px; width: calc(100% - 825px); }
+}
+
+/* Un papier de l'image : son texte à l'encre (multiply : les ombres et le
+   grain du papier restent), couché sur la feuille par matrix3d */
+.bandeau-photo .papier { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.25em; overflow: hidden; padding: 1em 1.1em; color: #20262f; line-height: 1.25; text-decoration: none; mix-blend-mode: multiply; outline: none; transition: background-color 0.15s ease; }
+.bandeau-photo .papier:hover { background: color-mix(in srgb, var(--marque, var(--accent)) 14%, transparent); }
+.bandeau-photo .papier:focus-visible { box-shadow: inset 0 0 0 3px var(--marque, var(--accent)); }
+.bandeau-photo .papier > * { flex-shrink: 0; }
+.bandeau-photo .papier strong, .bandeau-photo .papier .detail, .bandeau-photo .papier .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.bandeau-photo .papier strong { font-size: 1.4em; font-weight: 800; line-height: 1.15; }
+.bandeau-photo .papier .detail, .bandeau-photo .papier .note { font-size: 1.05em; color: #4a5462; }
+.bandeau-photo .papier .haut { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; padding-bottom: 0.45em; margin-bottom: 0.3em; border-bottom: 1.5px solid #20262f; font-size: 1em; white-space: nowrap; }
+.bandeau-photo .papier .haut > span { font-weight: 700; color: #4a5462; }
+.bandeau-photo .papier .montant { font-size: 1.95em; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.bandeau-photo .papier .tampon { align-self: flex-start; padding: 0.2em 0.55em; border: 0.16em solid currentColor; border-radius: 0.35em; font-size: 1.1em; font-weight: 800; white-space: nowrap; transform: rotate(-3deg); }
+/* Facture ou soumission : l'état au tampon, sous le montant */
+.bandeau-photo .papier.lettre { padding: 1.2em 1.4em; }
+.bandeau-photo .papier.lettre .detail, .bandeau-photo .papier.lettre .note { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.bandeau-photo .papier.lettre .montant { margin-top: 0.25em; }
+.bandeau-photo .papier.lettre .tampon { margin-top: 0.35em; }
+/* Planchette d'un bon : le numéro en gros, l'état en bas */
+.bandeau-photo .papier.planchette { padding: 0.7em 0.8em; gap: 0.15em; }
+.bandeau-photo .papier.planchette .haut { font-size: 0.95em; }
+.bandeau-photo .papier.planchette .haut b { font-size: 1.5em; line-height: 1; }
+.bandeau-photo .papier.planchette strong { font-size: 1.2em; }
+.bandeau-photo .papier.planchette .detail, .bandeau-photo .papier.planchette .note { font-size: 0.96em; }
+.bandeau-photo .papier.planchette .detail { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.bandeau-photo .papier.planchette .tampon { margin-top: auto; font-size: 1em; }
+.bandeau-photo .etroit .papier.planchette { padding-bottom: 1.85em; }
+/* Enveloppe d'un fournisseur (le timbre est dans l'image) */
+.bandeau-photo .papier.enveloppe { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; gap: 0 0.6em; padding: 0.8em 1em; }
+.bandeau-photo .papier.enveloppe strong, .bandeau-photo .papier.enveloppe .detail { grid-column: 1 / -1; display: block; margin-right: 2.4em; white-space: nowrap; text-overflow: ellipsis; }
+.bandeau-photo .papier.enveloppe strong { font-size: 1.18em; }
+.bandeau-photo .etroit .papier.enveloppe strong { font-size: 1.08em; }
+.bandeau-photo .papier.enveloppe .montant { align-self: end; font-size: 1.7em; }
+.bandeau-photo .papier.enveloppe .tampon { align-self: end; justify-self: end; font-size: 0.98em; }
+/* Écran du terminal ou du téléphone, calendrier, calculatrice */
+.bandeau-photo .ecran { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; color: #dfe9f7; text-align: center; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+.bandeau-photo .ecran.ecran span { font-size: 0.82em; }
+.bandeau-photo .ecran.ecran b { font-size: 1.35em; color: #7ff0b0; font-variant-numeric: tabular-nums; }
+.bandeau-photo .ecran.ecran .anneau { width: 4.2em; height: 4.2em; margin-bottom: 0.3em; }
+.bandeau-photo .ecran.ecran .anneau circle { fill: none; stroke-width: 4; stroke-linecap: round; }
+.bandeau-photo .ecran.calendrier { justify-content: flex-start; gap: 0; color: #4a5462; font-size: 1em; }
+.bandeau-photo .ecran.calendrier .mois { height: 26%; margin-top: 3%; color: #fff; font-size: 1.15em; font-weight: 700; display: flex; align-items: center; }
+.bandeau-photo .ecran.calendrier b { font-size: 3.9em; line-height: 1.05; font-weight: 800; color: #20262f; }
+.bandeau-photo .ecran.calendrier span:last-child { font-size: 0.86em; font-weight: 600; }
+.bandeau-photo .ecran.lcd { align-items: flex-end; padding: 0 0.4em; color: #1c241c; font-family: ui-monospace, monospace; font-weight: 700; }
 
 /* Liste épurée (BarreListe.js) : bouton, choix de la vue et recherche sur une rangée */
 .barre-liste { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }

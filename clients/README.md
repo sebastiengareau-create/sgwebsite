@@ -1559,8 +1559,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   les poinçons du moment et les bons à venir ; carte de chaque bon à la
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
   y tourne. **Bons de commande / Factures** : en tête de l'accueil
-  (`/secretaire`), un **bandeau mince** (`BandeauCiel.js`) sous le ciel du
-  moment — phrase (bons ouverts, en cours, prêts à facturer, facturé
+  (`/secretaire`), le **bandeau photo** (`BandeauPhoto.js`, voir plus bas) :
+  les bons ouverts sur les planchettes devant l'atelier, un de chaque état
+  d'abord (`choisirFiches`) — phrase (bons ouverts, en cours, prêts à facturer, facturé
   aujourd'hui, factures impayées ; `lib/bonsVisuel.js`, vérifié par
   `npm run test:garage`) et facturation du jour, de la semaine et du mois —,
   puis les onglets et, sur une rangée, Nouveau bon, Facture comptoir, la
@@ -1622,7 +1623,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   `lib/pdfBareme.js` : d'où viennent ces temps, puis un travail par ligne —
   fois, temps habituel, fourchette, proposé, dernière fois).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
-  tête, le même **bandeau mince** que les Factures (`BandeauCiel.js`), avec
+  tête, le **bandeau photo** (`BandeauPhoto.js`) : les soumissions en attente
+  prêtes à signer et le taux d'acceptation sur l'écran du téléphone, avec
   la phrase (en attente, approuvées en ligne, acceptées, taux d'acceptation
   des 90 derniers jours ; `lib/soumissionsVisuel.js`, vérifié par
   `npm run test:garage`) et la facturation du jour, de la semaine et du mois.
@@ -1636,10 +1638,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   vignette (`TuileVehicule`), deux colonnes au bureau, depuis quand elle
   attend, « Relancer » sur une soumission à relancer ; une recherche signale
   ce qui est dans l'autre vue.
-  **Onglet Factures** (`/secretaire/factures`) : en tête, un **bandeau
-  mince** sous le ciel du moment (`BandeauCiel.js`, une centaine de pixels au
-  bureau — la grande scène illustrée reste à l'accueil, à la connexion et sur
-  les portails) avec la phrase (à encaisser, en retard de plus de 30 jours,
+  **Onglet Factures** (`/secretaire/factures`) : en tête, le **bandeau
+  photo** (`BandeauPhoto.js`) : les factures à encaisser, la plus ancienne
+  d'abord, à côté du terminal qui affiche l'encaissé du mois, avec la phrase (à encaisser, en retard de plus de 30 jours,
   retours à remettre, encaissé ce mois-ci sans le crédit client appliqué ni
   le coûtant d'un véhicule à vendre) et la facturation du jour, de la semaine
   et du mois (`FacturationPeriodes bandeau`). Puis le **choix Impayées /
@@ -1657,6 +1658,13 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   ligne se replie en carte. Choix de la vue, recherche, pastilles et
   échéancier communs aux Factures, Soumissions, Bons et Comptes à payer :
   `BarreListe.js`.
+  **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures et
+  Comptes à payer) : une image réaliste de la situation, environ 220 pixels de
+  haut, où les vraies données de l'installation sont imprimées sur les
+  papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
+  papiers (`public/bandeaux/`, sources et façon de les refaire :
+  `public/bandeaux/SOURCES.md`), une version étroite au téléphone et à la
+  tablette ; position des papiers et des écrans dans `lib/decorsBandeaux.js`.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
@@ -1987,7 +1995,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   de la Copropriété ou de l'Immobilier).
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
-  en tête, le **bandeau mince** (`BandeauCiel.js`) avec la phrase et trois
+  en tête, le **bandeau photo** (`BandeauPhoto.js`) — les enveloppes à payer,
+  la plus urgente d'abord, la prochaine échéance au calendrier et le total dû
+  sur la calculatrice — avec la phrase et trois
   chiffres (à payer, en retard, payé ce mois-ci). Puis, sur une rangée,
   « Nouvelle dépense », le **choix À payer / Payées / Toutes** (nombre de
   chacune — toutes les payées, la liste n'en montrant que les 50
