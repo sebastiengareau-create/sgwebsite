@@ -689,7 +689,7 @@ a { color: inherit; }
 @media (min-width: 1100px) {
   .titre-entete-nom { font-size: 19px; }
 }
-/* Boutons ronds de la bande (assistant, cloche) */
+/* Boutons ronds de la bande (cloche) */
 .entete-app .bouton-3d-sombre {
   border-radius: 50% !important;
   background: var(--surface);

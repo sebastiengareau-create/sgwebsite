@@ -70,13 +70,12 @@ Chaque client a son **propre projet Railway complet** :
    lit alors sa version, ses migrations, sa sauvegarde, ses modules et ses plantages
    (`/api/sante`, `lib/sante.js`). Sans lui, le parc voit seulement si l'appli
    est en ligne.
-6. Pour Assistant SG, génère une clé Gemini gratuite sur aistudio.google.com
-   (une par client) et ajoute `GEMINI_API_KEY` + `GEMINI_MODEL` (voir le
-   `.env` local pour la valeur recommandée du modèle). La même clé sert à
-   la lecture automatique des factures de fournisseurs (Comptes à payer →
-   Nouvelle dépense → « 📷 Remplir à partir d'une photo ») ; sans clé, le
-   bouton n'apparaît pas. `GEMINI_MODEL_FACTURES` change le modèle utilisé
-   pour cette lecture (voir `lib/lectureFacture.js`).
+6. Pour la lecture automatique des factures de fournisseurs (Comptes à
+   payer → Nouvelle dépense → « 📷 Remplir à partir d'une photo »), génère
+   une clé Gemini gratuite sur aistudio.google.com (une par client) et
+   ajoute `GEMINI_API_KEY` ; sans clé, le bouton n'apparaît pas.
+   `GEMINI_MODEL_FACTURES` change le modèle utilisé, au besoin (voir
+   `lib/lectureFacture.js`).
 7. Section « Jobs en déplacement » : à activer dans Administrateur →
    Modules. Les employés sont avertis gratuitement par notification sur
    leur téléphone (rien à configurer — voir `lib/notifications.js`), sinon

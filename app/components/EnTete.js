@@ -8,7 +8,6 @@ import { versionEnLigne } from "@/lib/version";
 import BarreLaterale from "./BarreLaterale";
 import MinuteurInactivite from "./MinuteurInactivite";
 import Cloche from "./Cloche";
-import AssistantSG from "./AssistantSG";
 import { STATUTS_ACTIFS } from "@/lib/statutsEnvoi";
 import { destinatairesPermis } from "@/lib/documentsServeur";
 import TitreEntete from "./TitreEntete";
@@ -100,7 +99,6 @@ export default async function EnTete({ nom, role }) {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <RechercheRapide liens={liens} gerant={estGerantOuDev(session)} personne={session?.id || ""} />
-          <AssistantSG />
           {estEmploye && <Cloche nonLuesInitial={nbNonLues} />}
         </div>
       </div>
