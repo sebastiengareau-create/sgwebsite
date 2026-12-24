@@ -559,6 +559,10 @@ test("Plantages : redirections, visiteur parti et ancienne version de l'appli ne
   assert.ok(plantages.aIgnorer(erreur("aborted", { code: "ECONNRESET" })));
   assert.ok(plantages.aIgnorer(erreur("Loading chunk 12 failed", { name: "ChunkLoadError" })));
   assert.ok(plantages.aIgnorer(erreur('Failed to find Server Action "x"')));
+  // Robot qui envoie un en-tête de navigation fabriqué (lib de Next)
+  assert.ok(plantages.aIgnorer(erreur("The router state header was sent but could not be parsed.")));
+  assert.ok(plantages.aIgnorer(erreur("Multiple router state headers were sent. This is not allowed.")));
+  assert.ok(plantages.aIgnorer(erreur("The router state header was too large.")));
   assert.ok(!plantages.aIgnorer(erreur("Cannot read properties of null", { digest: "3769587494" })));
 });
 
