@@ -20,10 +20,12 @@ const FUSEAU = "America/Toronto";
 const LIBELLES_TYPE = { TRAVAIL: "Travail", DINER: "Dîner", PAUSE: "Pause" };
 const DUREES_DINER = [[0, "Seulement le dîner pointé"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 heure"]];
 const ARRONDIS = [[0, "À la minute (aucun arrondi)"], [5, "Aux 5 minutes"], [6, "Aux 6 minutes (dixième d'heure)"], [10, "Aux 10 minutes"], [15, "Au quart d'heure"]];
-const ACTIONS_JOURNAL = { AJOUT: "Ajout", MODIFICATION: "Correction", SUPPRESSION: "Suppression", VERROUILLAGE: "Verrouillage", REOUVERTURE: "Réouverture", PRIME: "Prime" };
+const ACTIONS_JOURNAL = { AJOUT: "Ajout", MODIFICATION: "Correction", SUPPRESSION: "Suppression", VERROUILLAGE: "Verrouillage", REOUVERTURE: "Réouverture", PRIME: "Prime", PAYE: "Temps payé ajusté" };
 
 const nombre = (n) => (Number(n) || 0).toLocaleString("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const heures = (n) => `${nombre(n)} h`;
+// « 30 min », « 1 h 15 »
+const minutesLisibles = (n) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${String(n % 60).padStart(2, "0")}` : ""}`);
 const pourcent = (ratio) => (ratio == null ? "—" : `${Math.round(ratio * 100)} %`);
 const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString("fr-CA", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(" h ", ":") : "en cours");
 // Champ <input type="datetime-local">, en heure du Québec
@@ -131,11 +133,30 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
       debut: pourChamp(quart.debut), fin: quart.fin ? pourChamp(quart.fin) : pourChamp(quart.debut),
     });
   }
+  // Temps payé d'un quart, sans toucher au pointage ; `finProposee` : la fin
+  // de la dernière tâche, sinon le temps payé actuel
+  function ajusterPaye(quart, jour, finProposee = null) {
+    setErreur("");
+    setFormulaire({
+      id: quart.id, employeId: quart.employeId, type: quart.type, paye: true, dejaAjuste: quart.payeAjuste,
+      avant: { debut: pourChamp(quart.debutPaye), fin: pourChamp(quart.finPaye) },
+      derniereTache: quart.derniereTache ? pourChamp(quart.derniereTache) : null,
+      resume: `${jourLong(jour)}, pointé ${heure(quart.debut)} – ${heure(quart.fin)}`,
+      debut: pourChamp(quart.debutPaye), fin: pourChamp(finProposee || quart.finPaye),
+      raison: finProposee ? "Payé jusqu'à la fin de la dernière tâche" : "",
+    });
+  }
+  async function revenirAuCalcul() {
+    if (!formulaire.raison.trim()) { setErreur("Inscris la raison."); return; }
+    if (await agir(`/api/quarts/${formulaire.id}`, "PATCH", { paye: null, raison: formulaire.raison })) setFormulaire(null);
+  }
   async function enregistrerQuart(e) {
     e.preventDefault();
-    const { id, employeId, type, debut: d, fin: f, raison, suppression } = formulaire;
+    const { id, employeId, type, debut: d, fin: f, raison, suppression, paye } = formulaire;
     if (!employeId) { setErreur("Choisis l'employé."); return; }
-    const reussi = suppression
+    const reussi = paye
+      ? await agir(`/api/quarts/${id}`, "PATCH", { paye: { debut: d, fin: f }, raison })
+      : suppression
       ? await agir(`/api/quarts/${id}`, "DELETE", { raison })
       : id
         ? await agir(`/api/quarts/${id}`, "PATCH", { debut: d, fin: f, raison })
@@ -155,7 +176,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
     const fermeture = `${jour}T${horaireDu(jour).fermeture}`;
     setErreur("");
     setFormulaire({
-      id: quart.id, employeId: quart.employeId, type: quart.type, raison: "",
+      id: quart.id, employeId: quart.employeId, type: quart.type, raison: "", perdAjustement: quart.payeAjuste,
       resume: `${LIBELLES_TYPE[quart.type]} ${jourLong(jour)}, ${heure(quart.debut)} – ${heure(quart.fin)}`,
       debut, fin: quart.fin ? pourChamp(quart.fin) : fermeture > debut ? fermeture : debut,
     });
@@ -282,7 +303,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
           <CarteEmploye
             key={f.employe.id} feuille={f} periode={periode} aujourdhui={aujourdhui} normales={normales} ouverte={ouvert === f.employe.id}
             basculer={() => setOuvert(ouvert === f.employe.id ? null : f.employe.id)}
-            verrou={verrou} occupe={occupe} actionPeriode={actionPeriode} corriger={corriger} supprimer={supprimer} ajouter={ajouter}
+            verrou={verrou} occupe={occupe} actionPeriode={actionPeriode} corriger={corriger} supprimer={supprimer} ajouter={ajouter} ajusterPaye={ajusterPaye}
           />
         ))}
       </div>
@@ -312,7 +333,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={fermerFormulaire}>
           <form onSubmit={enregistrerQuart} onClick={(e) => e.stopPropagation()} style={{ ...stylePanneau, marginBottom: 0, width: "100%", maxWidth: 420, maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ fontSize: 17, fontWeight: 800, color: formulaire.suppression ? "var(--danger)" : "var(--text)" }}>
-              {formulaire.suppression ? "Supprimer ce pointage ?" : formulaire.id ? `Corriger — ${LIBELLES_TYPE[formulaire.type]}` : "Ajouter un pointage"}
+              {formulaire.paye ? "Ajuster le temps payé" : formulaire.suppression ? "Supprimer ce pointage ?" : formulaire.id ? `Corriger — ${LIBELLES_TYPE[formulaire.type]}` : "Ajouter un pointage"}
             </div>
             {formulaire.choisirEmploye ? (
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Employé
@@ -326,6 +347,12 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
                 {employes.find((e) => e.id === formulaire.employeId)?.nom || feuilles.find((f) => f.employe.id === formulaire.employeId)?.employe.nom}
                 {formulaire.resume ? ` · ${formulaire.resume}` : ""}
               </div>
+            )}
+            {formulaire.paye && (
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Le pointage reste tel quel : seul le temps payé change, à la minute près. Le dîner se déduit comme d'habitude.</div>
+            )}
+            {formulaire.perdAjustement && !formulaire.suppression && (
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--accent-ombre)" }}>⚠ Le temps payé de ce quart a été ajusté : corriger le pointage le recalcule.</div>
             )}
             {!formulaire.suppression && (
               <>
@@ -341,24 +368,28 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
                     <input type="date" className="champ" required max={aujourdhui} value={formulaire.debut.slice(0, 10)} onChange={(e) => changerDate(e.target.value)} />
                   </label>
                 )}
-                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Début
+                <label style={{ fontSize: 12.5, fontWeight: 700 }}>{formulaire.paye ? "Payé à partir de" : "Début"}
                   <input type="datetime-local" className="champ" required value={formulaire.debut} onChange={(e) => setFormulaire({ ...formulaire, debut: e.target.value })} />
                 </label>
-                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Fin
+                <label style={{ fontSize: 12.5, fontWeight: 700 }}>{formulaire.paye ? "Payé jusqu'à" : "Fin"}
                   <input type="datetime-local" className="champ" required value={formulaire.fin} onChange={(e) => setFormulaire({ ...formulaire, fin: e.target.value })} />
                 </label>
+                {formulaire.paye && <BilanPaye formulaire={formulaire} setFormulaire={setFormulaire} />}
               </>
             )}
             <label style={{ fontSize: 12.5, fontWeight: 700 }}>Raison (consignée au journal)
               <input
                 type="text" className="champ" required maxLength={200}
-                placeholder={formulaire.suppression ? "Ex. pointage en double" : formulaire.id ? "Ex. départ non pointé, confirmé avec l'employé" : "Ex. oubli de pointer, horaire confirmé"}
+                placeholder={formulaire.paye ? "Ex. aucune tâche après 15:30" : formulaire.suppression ? "Ex. pointage en double" : formulaire.id ? "Ex. départ non pointé, confirmé avec l'employé" : "Ex. oubli de pointer, horaire confirmé"}
                 value={formulaire.raison} onChange={(e) => setFormulaire({ ...formulaire, raison: e.target.value })}
               />
             </label>
             {erreur && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{erreur}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              {formulaire.id && !formulaire.suppression && (
+              {formulaire.paye && formulaire.dejaAjuste && (
+                <button type="button" disabled={occupe} style={{ ...styleBouton, marginRight: "auto" }} onClick={revenirAuCalcul}>Revenir au calcul</button>
+              )}
+              {formulaire.id && !formulaire.suppression && !formulaire.paye && (
                 <button type="button" disabled={occupe} style={{ ...styleBouton, color: "var(--danger)", marginRight: "auto" }} onClick={() => { setErreur(""); setFormulaire({ ...formulaire, suppression: true }); }}>Supprimer</button>
               )}
               <button type="button" style={styleBouton} onClick={fermerFormulaire}>Annuler</button>
@@ -370,6 +401,31 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
         </div>
       )}
     </div>
+  );
+}
+
+// Dans la fenêtre du temps payé : la fin de la dernière tâche d'un clic, et
+// ce que l'ajustement change
+function BilanPaye({ formulaire, setFormulaire }) {
+  const { debut, fin, avant, derniereTache } = formulaire;
+  const minutes = (d, f) => Math.round((new Date(`${f}:00Z`) - new Date(`${d}:00Z`)) / 60000);
+  const duree = debut && fin ? minutes(debut, fin) : 0;
+  const ecart = duree - minutes(avant.debut, avant.fin);
+  const heureDe = (champ) => champ.slice(11, 16);
+  return (
+    <>
+      {derniereTache && derniereTache !== fin && derniereTache > debut && (
+        <button type="button" style={{ ...styleBouton, alignSelf: "flex-start" }} onClick={() => setFormulaire({ ...formulaire, fin: derniereTache })}>Fin de la dernière tâche : {heureDe(derniereTache)}</button>
+      )}
+      {duree > 0 && (
+        <div role="status" style={{ fontSize: 13, padding: "8px 10px", borderRadius: 9, background: "var(--bg)", border: "1px solid var(--border)" }}>
+          Payé {heureDe(debut)} – {heureDe(fin)}{" "}
+          <strong>{ecart === 0 ? "(même durée)" : `(${minutesLisibles(Math.abs(ecart))} de ${ecart < 0 ? "moins" : "plus"})`}</strong>
+          <span style={{ color: "var(--text-muted)" }}> · actuellement {heureDe(avant.debut)} – {heureDe(avant.fin)}</span>
+          {derniereTache && fin < derniereTache && <div style={{ color: "var(--danger)", fontWeight: 600 }}>⚠ Une tâche se termine à {heureDe(derniereTache)}, après la fin payée.</div>}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -406,7 +462,7 @@ function RubanJours({ jours, couleur = "var(--success)", hauteur = 64, compact =
 // période et sa jauge vers les heures normales, ses jours en ruban, ses
 // chiffres (régulières, supplémentaires, fériés, bons, internes, efficacité,
 // prime) ; ouverte, chaque jour en chronologie
-function CarteEmploye({ feuille: f, periode, aujourdhui, normales, ouverte, basculer, verrou, occupe, actionPeriode, corriger, supprimer, ajouter }) {
+function CarteEmploye({ feuille: f, periode, aujourdhui, normales, ouverte, basculer, verrou, occupe, actionPeriode, corriger, supprimer, ajouter, ajusterPaye }) {
   const couleur = couleurRole(f.employe.role);
   const teinte = teinteEfficacite(f.total.efficacite);
   const enCours = f.jours.some((j) => j.enCours);
@@ -479,7 +535,7 @@ function CarteEmploye({ feuille: f, periode, aujourdhui, normales, ouverte, basc
 
       {ouverte && (
         <div style={{ marginTop: 12, padding: "4px 12px 12px", borderRadius: 12, background: "var(--bg)" }}>
-          <DetailEmploye feuille={f} verrou={verrou} occupe={occupe} corriger={corriger} supprimer={supprimer} ajouter={ajouter} />
+          <DetailEmploye feuille={f} verrou={verrou} occupe={occupe} corriger={corriger} supprimer={supprimer} ajouter={ajouter} ajusterPaye={ajusterPaye} />
         </div>
       )}
     </article>
@@ -518,7 +574,7 @@ function Chronologie({ jour, fenetre }) {
 
 // Détail d'un employé : chaque jour de la période en chronologie, ses
 // pointages à corriger, puis ses semaines
-function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }) {
+function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter, ajusterPaye }) {
   const fenetre = fenetreChronologie(feuille.jours);
   return (
     <div>
@@ -541,7 +597,10 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
                   <span style={{ fontWeight: q.type === "TRAVAIL" ? 700 : 400, color: q.type === "TRAVAIL" ? "var(--text)" : "var(--text-muted)" }}>
                     {LIBELLES_TYPE[q.type]} {heure(q.debut)} – {heure(q.fin)}
                   </span>
-                  {q.type === "TRAVAIL" && q.debutPaye && (heure(q.debutPaye) !== heure(q.debut) || (q.fin && heure(q.finPaye) !== heure(q.fin))) && (
+                  {q.type === "TRAVAIL" && q.payeAjuste && (
+                    <span style={{ color: "var(--accent-ombre)", fontSize: 12, fontWeight: 700 }}>payé {heure(q.debutPaye)} – {heure(q.finPaye)} · ajusté par {q.payeAjustePar}</span>
+                  )}
+                  {q.type === "TRAVAIL" && !q.payeAjuste && q.debutPaye && (heure(q.debutPaye) !== heure(q.debut) || (q.fin && heure(q.finPaye) !== heure(q.fin))) && (
                     <span style={{ color: "var(--text-muted)", fontSize: 12 }}>payé {heure(q.debutPaye)} – {heure(q.finPaye)}</span>
                   )}
                   {q.ouvertAuto && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>arrivée non pointée (ouvert par une tâche)</span>}
@@ -549,9 +608,16 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter }
                   {q.modifiePar && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>corrigé par {q.modifiePar}{q.debutOriginal ? ` (pointé ${heure(q.debutOriginal)} – ${heure(q.finOriginal)})` : ""}</span>}
                   {!verrou && (
                     <>
+                      {q.type === "TRAVAIL" && q.fin && <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12 }} disabled={occupe} onClick={() => ajusterPaye(q, j.dateStr)}>Ajuster le temps payé</button>}
                       <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12 }} disabled={occupe} onClick={() => corriger(q, j.dateStr)}>Corriger</button>
                       <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12, color: "var(--danger)" }} disabled={occupe} onClick={() => supprimer(q)}>Supprimer</button>
                     </>
+                  )}
+                  {!verrou && q.payeApresTaches > 0 && !q.payeAjuste && (
+                    <span style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-muted)" }}>
+                      Dernière tâche terminée à {heure(q.derniereTache)}, payé {minutesLisibles(q.payeApresTaches)} après.
+                      <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12 }} disabled={occupe} onClick={() => ajusterPaye(q, j.dateStr, q.derniereTache)}>Payer jusqu'à {heure(q.derniereTache)}</button>
+                    </span>
                   )}
                 </div>
               ))}
@@ -604,7 +670,7 @@ function Reglages({ reglages, agir, occupe }) {
   return (
     <details style={stylePanneau}>
       <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 800 }}>Règles de calcul</summary>
-      <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>Les heures pointées sont toujours gardées telles quelles : ces règles ne touchent que le temps payé. À choisir au départ, et à annoncer aux employés.</p>
+      <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>Les heures pointées sont toujours gardées telles quelles : ces règles ne touchent que le temps payé (sauf celui que tu as ajusté toi-même). À choisir au départ, et à annoncer aux employés.</p>
       <label style={{ ...ligne, flexDirection: "column", gap: 4 }}>
         <span style={{ fontWeight: 700 }}>Arrondi des pointages</span>
         <select className="champ" style={{ maxWidth: 320 }} value={valeurs.arrondiMinutes} onChange={(e) => setValeurs({ ...valeurs, arrondiMinutes: Number(e.target.value) })}>

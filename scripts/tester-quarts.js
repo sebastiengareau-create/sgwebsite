@@ -187,4 +187,31 @@ test("Avec un quart : les poinçons des tâches ne s'ajoutent pas au temps payé
   egal(j.payees, 4, "payées selon le quart"); assert.ok(j.anomalies.some((a) => a.code === "TACHE_HORS_QUART"));
 });
 
+// ---- Temps payé ajusté par le gérant ----
+const regles15 = { arrondiMinutes: 15, calerOuverture: true, dinerPaye: false, dureeDinerMinutes: 30 };
+const finTaches = { entreesBons: [{ debut: h(J, "08:00"), fin: h(J, "12:00") }, { debut: h(J, "12:30"), fin: h(J, "15:30") }] };
+test("Payé jusqu'à 16 h, dernière tâche à 15 h 30 : l'écart de 30 min est signalé", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:02")], ...finTaches, reglages: regles15, ouvertureDuJour: ouverture8, maintenant }).get(J);
+  egal(j.payees, 7.5, "payées"); assert.equal(j.quarts[0].payeApresTaches, 30); assert.equal(j.quarts[0].payeAjuste, false);
+  assert.equal(j.quarts[0].derniereTache.getTime(), h(J, "15:30").getTime());
+});
+test("Temps payé ajusté à 15 h 30 : une demi-heure de moins, le pointage et la présence restent", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:00", { payeDebut: h(J, "08:00"), payeFin: h(J, "15:30") })], ...finTaches, reglages: regles15, ouvertureDuJour: ouverture8, maintenant }).get(J);
+  egal(j.payees, 7, "payées"); egal(j.presence, 8, "présence"); egal(j.dinerDeduit, 0.5, "dîner déduit");
+  assert.equal(j.quarts[0].payeAjuste, true); assert.equal(j.quarts[0].payeApresTaches, 0);
+  assert.equal(j.quarts[0].fin.getTime(), h(J, "16:00").getTime()); assert.equal(j.anomalies.length, 0);
+});
+test("Temps payé ajusté : à la minute près, ni arrondi ni calé sur l'ouverture, plus long que le pointage au besoin", () => {
+  const j = calculerJours({ quarts: [quart("07:45", "12:00", { payeDebut: h(J, "07:40"), payeFin: h(J, "12:10") })], reglages: regles15, ouvertureDuJour: ouverture8, maintenant }).get(J);
+  egal(j.payees, 4.5, "payées");
+});
+test("Temps payé ajusté : le dîner pointé est déduit une seule fois", () => {
+  const j = calculerJours({ quarts: [quart("08:00", "16:00", { payeDebut: h(J, "08:00"), payeFin: h(J, "15:30") }), coupure("DINER", "12:00", "12:45")], reglages: regles15, maintenant }).get(J);
+  egal(j.payees, 6.75, "payées"); egal(j.dinerDeduit, 0.75, "dîner déduit");
+});
+test("Quart en cours : tâche en cours, rien de signalé après la dernière tâche", () => {
+  const j = calculerJours({ quarts: [quart("08:00", null)], entreesBons: [{ debut: h(J, "08:00"), fin: h(J, "09:00") }], reglages: regles15, maintenant: h(J, "11:00") }).get(J);
+  assert.equal(j.quarts[0].payeApresTaches, 0);
+});
+
 console.log(`\n${reussis} tests réussis.`);

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
-import { accesFeuillesTemps, periodeVerrouillee, journaliser, decrireQuart } from "@/lib/quarts";
+import { accesFeuillesTemps, periodeVerrouillee, journaliser, decrireQuart, decrirePaye, quartsPayesDuJour } from "@/lib/quarts";
 import { dateHeureLocaleVersUTC, dateQuebecStr } from "@/lib/temps";
 
 const FORMAT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -18,14 +18,55 @@ async function preparer(props) {
   return { session, quart };
 }
 
+// Temps payé d'un quart de travail ajusté par le gérant, sans toucher au
+// pointage : { paye: { debut, fin } }, ou { paye: null } pour revenir au
+// calcul. Consigné au journal comme une correction.
+async function ajusterPaye(session, quart, paye, raison) {
+  const erreur = (texte, status = 400) => NextResponse.json({ erreur: texte }, { status });
+  if (quart.type !== "TRAVAIL") return erreur("Le temps payé s'ajuste sur un quart de travail.");
+  if (!quart.fin) return erreur("Le départ n'est pas pointé : corrige d'abord le pointage.", 409);
+  if (!raison) return erreur("Inscris la raison de l'ajustement.");
+  const jour = dateQuebecStr(quart.debut);
+  const duJour = await quartsPayesDuJour(quart.employeId, jour);
+  const avant = duJour.find((q) => q.id === quart.id);
+  const ancienne = avant?.debutPaye ? `${decrirePaye(avant.debutPaye, avant.finPaye)}${avant.payeAjuste ? " (ajusté)" : ""}` : null;
+  const consigner = async (data, nouvelle) => {
+    await prisma.$transaction(async (tx) => {
+      await tx.quart.update({ where: { id: quart.id }, data });
+      await journaliser(session, { quartId: quart.id, employe: quart.employe, jour, action: "PAYE", ancienne, nouvelle, raison }, tx);
+    });
+    return NextResponse.json({ ok: true });
+  };
+
+  if (paye === null) {
+    if (!quart.payeDebut) return NextResponse.json({ ok: true });
+    return consigner({ payeDebut: null, payeFin: null, payeAjustePar: null }, "Temps payé calculé selon le pointage et les règles");
+  }
+  if (!FORMAT.test(paye?.debut || "") || !FORMAT.test(paye?.fin || "")) return erreur("Heures invalides.");
+  const payeDebut = dateHeureLocaleVersUTC(paye.debut);
+  const payeFin = dateHeureLocaleVersUTC(paye.fin);
+  if (payeFin <= payeDebut) return erreur("La fin doit être après le début.");
+  if (dateQuebecStr(payeDebut) !== jour) return erreur("Le temps payé commence le même jour que le quart.");
+  if (payeFin - payeDebut > 24 * 3600000) return erreur("Le temps payé ne peut pas dépasser 24 heures.");
+  // Rien n'a changé
+  if (avant?.debutPaye?.getTime() === payeDebut.getTime() && avant?.finPaye?.getTime() === payeFin.getTime()) return NextResponse.json({ ok: true });
+  // Jamais payé deux fois : pas par-dessus le temps payé d'un autre quart du jour
+  if (duJour.some((q) => q.id !== quart.id && q.debutPaye && payeDebut < q.finPaye && payeFin > q.debutPaye)) {
+    return erreur("Ce temps payé chevauche celui d'un autre quart de la journée.", 409);
+  }
+  return consigner({ payeDebut, payeFin, payeAjustePar: session.nom }, decrirePaye(payeDebut, payeFin));
+}
+
 // Correction d'un quart par le gérant : heures de début et de fin. Chaque
 // correction est consignée (qui, quand, ancienne et nouvelle valeur, raison) ;
-// les heures d'origine du pointage restent sur le quart.
+// les heures d'origine du pointage restent sur le quart. Un temps payé ajusté
+// revient au calcul : il valait pour les anciennes heures.
 export async function PATCH(request, props) {
   const { reponse, session, quart } = await preparer(props);
   if (reponse) return reponse;
 
-  const { debut, fin, raison } = await request.json();
+  const { debut, fin, raison, paye } = await request.json();
+  if (paye !== undefined) return ajusterPaye(session, quart, paye, String(raison || "").trim());
   if (!FORMAT.test(debut || "") || !FORMAT.test(fin || "")) return NextResponse.json({ erreur: "Heures invalides." }, { status: 400 });
   if (!String(raison || "").trim()) return NextResponse.json({ erreur: "Inscris la raison de la correction." }, { status: 400 });
   const debutUTC = dateHeureLocaleVersUTC(debut);
@@ -41,7 +82,7 @@ export async function PATCH(request, props) {
     const corrige = await tx.quart.update({
       where: { id: quart.id },
       data: {
-        debut: debutUTC, fin: finUTC, fermeAuto: false,
+        debut: debutUTC, fin: finUTC, fermeAuto: false, payeDebut: null, payeFin: null, payeAjustePar: null,
         // Heures d'origine : gardées à la première correction seulement
         ...(quart.modifiePar || quart.ajoutePar ? {} : { debutOriginal: quart.debut, finOriginal: quart.fin }),
         modifiePar: session.nom, modifieLe: new Date(),

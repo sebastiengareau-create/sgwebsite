@@ -1355,6 +1355,11 @@ model Quart {
   modifiePar    String?
   modifieLe     DateTime?
   ajoutePar     String? // quart entré à la main par le gérant
+  // Temps payé ajusté par le gérant (quart de travail) : payé de … à …, sans
+  // arrondi, au lieu du calcul ; le pointage reste tel quel. Vides = calculé.
+  payeDebut     DateTime?
+  payeFin       DateTime?
+  payeAjustePar String?
   creeLe        DateTime  @default(now())
 
   @@index([employeId, debut])
@@ -1369,7 +1374,7 @@ model CorrectionQuart {
   employeId  String? // employé concerné ; vide pour un verrouillage de période
   employeNom String?
   jour       String // "AAAA-MM-JJ" (Québec) du quart, ou début de la période
-  action     String // "AJOUT" | "MODIFICATION" | "SUPPRESSION" | "VERROUILLAGE" | "REOUVERTURE" | "PRIME"
+  action     String // "AJOUT" | "MODIFICATION" | "SUPPRESSION" | "VERROUILLAGE" | "REOUVERTURE" | "PRIME" | "PAYE" (temps payé ajusté)
   ancienne   String? // valeur avant, en clair (heure du Québec)
   nouvelle   String? // valeur après
   raison     String?

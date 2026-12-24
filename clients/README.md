@@ -253,7 +253,17 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   par `npm run test:quarts`). Pointage **ajouté à la main** (« Ajouter un pointage » de la
   barre de la période — employé, date, type, début et fin — ou « + Ajouter »
   sous un jour), corrigé ou supprimé dans la fenêtre de l'appli, la raison
-  toujours demandée (« Supprimer » aussi dans la fenêtre de correction). En tête des feuilles de temps, l'**horodateur mural** sous
+  toujours demandée (« Supprimer » aussi dans la fenêtre de correction).
+  **Temps payé ajusté** (« Ajuster le temps payé » sur un quart terminé) :
+  payé de … à …, à la minute près, sans toucher au pointage
+  (`Quart.payeDebut`, `payeFin`, `payeAjustePar` ; PATCH `/api/quarts/<id>`
+  avec `paye`) — ni arrondi ni calage sur l'ouverture, le dîner déduit comme
+  d'habitude, raison obligatoire au journal, « Revenir au calcul » ;
+  « Dernière tâche terminée à 15:30, payé 30 min après » avec « Payer
+  jusqu'à 15:30 » dès 10 minutes d'écart (`payeApresTaches`,
+  `lib/quartsCalculs.js`, vérifié par `npm run test:quarts`) ; corriger le
+  pointage annule l'ajustement ; repris par la paie, les exports et le PDF
+  (« ajusté »). En tête des feuilles de temps, l'**horodateur mural** sous
   le ciel du moment (`HorodateurMural.js`, `lib/quartsVisuel.js`, vérifié
   par `npm run test:garage`) — l'horloge à pointer et le râtelier des
   cartes de pointage, une par employé (couleur de son rôle, heures payées
