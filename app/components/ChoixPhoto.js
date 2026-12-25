@@ -9,17 +9,20 @@ import { useRef, useState } from "react";
 // via capture) ou « Choisir une photo » ; à l'ordinateur, le sélecteur de
 // fichiers s'ouvre directement.
 //
-// Usage : const photo = useChoixPhoto((fichiers) => …, { multiple });
+// pdf : un PDF est aussi accepté (facture d'un fournisseur).
+//
+// Usage : const photo = useChoixPhoto((fichiers) => …, { multiple, pdf });
 //         <button onClick={photo.ouvrir}>📷</button> … {photo.element}
-export function useChoixPhoto(onFichiers, { multiple = false } = {}) {
+export function useChoixPhoto(onFichiers, { multiple = false, pdf = false } = {}) {
   const cameraRef = useRef(null);
   const galerieRef = useRef(null);
+  const pdfRef = useRef(null);
   const [menu, setMenu] = useState(false);
 
   function ouvrir() {
     const tactile = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
     if (tactile) setMenu(true);
-    else galerieRef.current?.click();
+    else (pdf ? pdfRef : galerieRef).current?.click();
   }
 
   function choisir(ref) {
@@ -37,6 +40,7 @@ export function useChoixPhoto(onFichiers, { multiple = false } = {}) {
     <>
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={recevoir} />
       <input ref={galerieRef} type="file" accept="image/*" multiple={multiple} style={{ display: "none" }} onChange={recevoir} />
+      {pdf && <input ref={pdfRef} type="file" accept="application/pdf,image/*" multiple={multiple} style={{ display: "none" }} onChange={recevoir} />}
       {menu && (
         <div
           onClick={() => setMenu(false)}
@@ -51,6 +55,7 @@ export function useChoixPhoto(onFichiers, { multiple = false } = {}) {
               <button type="button" onClick={() => choisir(galerieRef)} style={{ ...optionStyle, borderTop: "1px solid var(--border)" }}>
                 🖼️ Choisir {multiple ? "des photos" : "une photo"}
               </button>
+              {pdf && <button type="button" onClick={() => choisir(pdfRef)} style={{ ...optionStyle, borderTop: "1px solid var(--border)" }}>📄 Choisir un PDF</button>}
             </div>
             <button type="button" onClick={() => setMenu(false)} style={{ ...optionStyle, borderRadius: 12, border: "1px solid var(--border)", fontWeight: 700 }}>
               Annuler

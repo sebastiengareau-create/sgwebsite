@@ -1709,9 +1709,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   1280 px d'écran, en panneau à la tablette, plein écran au téléphone. En
   bas, les **douze derniers mois** : facturé par mois, moyenne et délai de
   paiement (jours entre l'émission et le dernier paiement, factures payées
-  depuis un an). Calculs vérifiés par `npm run test:garage`. Choix de la vue,
-  recherche et pastilles communs aux Soumissions, Bons et Comptes à payer :
-  `BarreListe.js`.
+  depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
+  commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures et
   Comptes à payer) : une image réaliste de la situation, environ 220 pixels de
   haut, où les vraies données de l'installation sont imprimées sur les
@@ -2048,27 +2047,37 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   de la Copropriété ou de l'Immobilier).
 - **Comptes à payer** (`/gerant/comptabilite/comptes-a-payer`,
   `lib/comptesAPayerVisuel.js`, vérifié par `npm run test:comptabilite`) :
-  en tête, le **bandeau photo** (`BandeauPhoto.js`) — les enveloppes à payer,
-  la plus urgente d'abord, la prochaine échéance au calendrier et le total dû
-  sur la calculatrice — avec la phrase et trois
-  chiffres (à payer, en retard, payé ce mois-ci). Puis, sur une rangée,
-  « Nouvelle dépense », le **choix À payer / Payées / Toutes** (nombre de
-  chacune — toutes les payées, la liste n'en montrant que les 50
-  dernières —, gardé dans
-  l'adresse `?vue=`) et la recherche (signale ce qui est dans l'autre
-  vue) ; l'**échéancier** (en retard, d'ici 7 jours, d'ici 30 jours, plus
-  tard ou sans échéance ; un clic filtre, `?tranche=`), le **solde
-  dû par fournisseur** (entrepôt à sa couleur, barre de ce qu'on lui doit
-  dont la part en retard en rouge ; les 3 plus gros, les autres sur
-  demande ; un clic ne montre que ses factures) et une ligne par facture
-  (`.ligne-facture`, globals.css), par tranche, la plus urgente d'abord :
-  case du paiement groupé, fournisseur, description et postes, date de
-  facture, échéance (mode et date du paiement d'une payée), montant, Payer,
-  Corriger et Supprimer ; le paiement ou la correction s'ouvre dessous ;
-  une facture venue de l'Immobilier, de la Copropriété ou de l'Élevage le
-  dit et n'offre que « Payer » (elle se corrige dans son module). Le
-  paiement groupé de plusieurs factures d'un même fournisseur reste comme
-  avant.
+  sur le modèle des Bons de commande. En tête, le **bandeau photo**
+  (`BandeauPhoto.js`) — les enveloppes à payer, la plus urgente d'abord, la
+  prochaine échéance au calendrier et le total dû sur la calculatrice —, la
+  phrase et deux boutons : « Nouvelle dépense » et « Photo d'une facture »
+  (le formulaire s'ouvre avec la photo ou le PDF, lu tout de suite si la
+  lecture automatique est configurée). Puis **quatre cartes** (à payer, en
+  retard, d'ici 7 jours, payé ce mois-ci à côté des cinq mois d'avant ; un
+  clic filtre la liste) et le **tableau par échéance** : en retard, d'ici
+  7 jours, d'ici 30 jours, plus tard ou sans échéance, avec le total de
+  chaque colonne et une image par genre de dépense (`vignetteDepense`,
+  `lib/visuelBon.js`). Autres vues : **Liste** (`?vue=toutes`, ou
+  `?tranche=retard|semaine|mois|plus-tard`) et **Payées** (`?vue=payees`),
+  classées par mois, chaque mois passé chargé à son ouverture
+  (`lib/tableauDepenses.js`). Pastilles : le solde dû aux trois plus gros
+  fournisseurs, les autres sur demande (`?fournisseur=`). La recherche
+  passe par le serveur : tout l'historique, payées comprises. À droite,
+  l'**aperçu** (`ApercuDepense.js`, `?voir=`) : où la facture en est de son
+  échéance, la facture reçue, ses postes, les taxes à récupérer et les
+  **autres factures dues au même fournisseur**, à cocher pour les payer
+  d'un coup ; Payer (mode, compte, référence), Corriger, Supprimer. Une
+  facture venue de l'Immobilier, de la Copropriété, de l'Élevage ou des
+  Abonnements le dit et n'offre que « Payer ». Au bas : Fournisseurs,
+  Postes de dépenses et le rapport chronologique.
+  **Facture gardée** (`FichierDepense`, `lib/fichiersDepense.js`) : la
+  photo ou le PDF du fournisseur reste avec la dépense — jusqu'à 10 pages,
+  ajoutées à la saisie, dans l'aperçu ou sur la fiche ; un clic l'ouvre en
+  grand. Une photo est redressée et réduite à 2000 px (quelques centaines
+  de Ko) ; un PDF reste tel quel, 12 Mo au maximum. Servie seulement à qui
+  a la section Fournisseurs ; supprimer la dépense l'efface aussi. Comme
+  les autres photos, elle est dans la sauvegarde téléchargée à la main,
+  pas dans celle envoyée par courriel.
 - **Remises à payer** (`/gerant/comptabilite/remise-gouvernementale`,
   `lib/remisesGouvernementales.js`) : TPS/TVQ, retenues à la source (ARC,
   Revenu Québec), normes du travail, REER et assurance collective des

@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { posterDepenseRecue, posterDepensePayee, verifierPeriodeModifiable } from "@/lib/comptabilite";
+import { apercuDepense } from "@/lib/tableauDepenses";
+
+// La facture au complet, pour l'aperçu des Comptes à payer
+export async function GET(request, props) {
+  if (!(await aAccesSection(await obtenirSession(), "fournisseurs"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const depense = await apercuDepense((await props.params).id);
+  return depense ? NextResponse.json(depense) : NextResponse.json({ erreur: "Dépense introuvable." }, { status: 404 });
+}
 
 // Voir app/api/depenses/route.js : ancre une date-seule à midi UTC pour
 // qu'elle retombe sur le même jour civil peu importe le fuseau d'affichage.

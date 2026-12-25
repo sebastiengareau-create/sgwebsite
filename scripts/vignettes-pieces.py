@@ -1,4 +1,5 @@
-# Génère les vignettes de pièces des cartes de l'accueil des Bons
+# Génère les vignettes de pièces et de dépenses des cartes (Bons, Soumissions,
+# Comptes à payer)
 # (public/pieces/*.webp, lib/visuelBon.js) : pneu, frein, huile, auvent…
 # Objets 3D modelés ici et rendus par Blender (Cycles) ; seule la clé vient de
 # Poly Haven (CC0, voir public/pieces/SOURCES.md). Mêmes matières et même
@@ -6,13 +7,13 @@
 #
 #   pip install bpy pillow numpy      (Python de la même version que bpy)
 #   python3 scripts/vignettes-pieces.py tout public/pieces
-#       les seize vignettes — environ une demi-minute chacune ; celles
+#       les vingt-trois vignettes — environ une demi-minute chacune ; celles
 #       déjà dans le dossier ne sont pas refaites
 #   python3 scripts/vignettes-pieces.py frein essai.webp
 #       une seule
 import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, urllib.request
 
-PIECES = ["pneu", "frein", "huile", "batterie", "suspension", "echappement", "essuie", "diagnostic", "inspection", "cle", "auvent", "clim", "propane", "chauffe-eau", "pompe", "scellant"]
+PIECES = ["pneu", "frein", "huile", "batterie", "suspension", "echappement", "essuie", "diagnostic", "inspection", "cle", "auvent", "clim", "propane", "chauffe-eau", "pompe", "scellant", "electricite", "loyer", "telecom", "assurance", "essence", "colis", "facture"]
 if len(sys.argv) < 3 or sys.argv[1] not in ["tout", *PIECES]:
     sys.exit("Usage : voir le début de scripts/vignettes-pieces.py")
 OBJ, SORTIE = sys.argv[1:3]
@@ -303,6 +304,90 @@ elif OBJ == "scellant":
     for r in (.44, .52, .60, .67): tournee([(r, -.2405), (r + .008, -.2405)], matiere("l%s" % r, (.62, .62, .60), .6), T((.52, -.22, .71)) @ R(0, 0, -34), 96)
     boite((.9, .46, .02), ruban, .006, T((1.02, -.60, .012)) @ R(0, 0, -34))
     sol(); cadre((-1.0, -7.4, 2.8), (.16, 0, 1.12), 3.0)
+elif OBJ == "electricite":
+    lumieres(.8); P = T((-.12, 0, .06)) @ R(0, 9, 0) @ R(90, 0, 0); al = acier(.24, (.72, .72, .74))
+    tournee([(0, 0), (.11, 0), (.15, .04), (.20, .10)], noir(.4), P, 64)
+    tournee([(.20, .10)] + [(.275 + .024 * math.sin(k / 6 * math.pi * 2), .12 + k * .0115) for k in range(37)] + [(.29, .56)], al, P, 96)
+    tournee([(.29, .55), (.33, .58), (.36, .66), (.44, .86), (.50, .96)], matiere("col", (.86, .86, .85), .35, 0, .4), P, 96)
+    g = [(.50, .96), (.60, 1.14), (.69, 1.34), (.735, 1.56)] + [(.735 * math.cos(k / 14 * math.pi / 2), 1.56 + .70 * math.sin(k / 14 * math.pi / 2)) for k in range(1, 15)]
+    tournee(g, matiere("verre", hexa("#ffc95e"), .14, 0, 1, hexa("#ffa51f"), .42), P, 128)
+    sol(); cadre((-1.1, -7.4, 2.7), (.06, 0, 1.12), 2.75)
+elif OBJ == "loyer":
+    lumieres(); laiton = matiere("laiton", (.72, .50, .17), .24, 1); ac = acier(.22)
+    def plaque(contours, ep, m, M):
+        c = bpy.data.curves.new("p", "CURVE"); c.dimensions, c.fill_mode, c.extrude, c.bevel_depth, c.bevel_resolution = "2D", "BOTH", ep / 2, .012, 3
+        for pts in contours:
+            s = c.splines.new("POLY"); s.points.add(len(pts) - 1); s.use_cyclic_u = True
+            for q, v in zip(s.points, pts): q.co = (*v, 0, 1)
+        c.materials.append(m); o = bpy.data.objects.new("p", c); col.objects.link(o); o.matrix_world = M
+    def rond(r, x=0, y=0, n=48): return [(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    def cle(m, M, dents):
+        tete = [(.40 * math.cos(a), .40 * math.sin(a)) for a in [math.radians(18 + k * 324 / 40) for k in range(41)]]
+        lame = [(1.62, -.12), (1.74, -.02), (1.66, .09)]
+        for k, d in enumerate(dents): lame += [(1.56 - k * .17, .12), (1.49 - k * .17, .12 - d)]
+        plaque([tete + lame + [(.62, .13)], rond(.095, -.20, 0)], .055, m, M)
+        plaque([[(.70, -.03), (1.52, -.03), (1.52, .0), (.70, .0)]], .066, matiere("rainure", (.30, .21, .08) if m is laiton else (.3, .3, .31), .4, 1), M)
+    A = Vector((-.62, .52, .10))
+    cle(laiton, T(A) @ R(0, 0, -20) @ T((.38, 0, .02)), [.07, .12, .05, .10, .04]); cle(ac, T(A) @ R(0, 3, -62) @ T((.38, 0, .11)), [.10, .05, .12, .06, .09])
+    courbe3([A + Vector((.26 * math.cos(2 * math.pi * k / 60), .26 * math.sin(2 * math.pi * k / 60), .05 + .03 * math.sin(4 * math.pi * k / 60))) for k in range(60)], .028, ac, True)
+    maison = [(-.36, -.40), (.36, -.40), (.36, .10), (.48, .10), (0, .56), (-.48, .10), (-.36, .10)]
+    plaque([maison, rond(.055, 0, .36)], .10, matiere("maison", hexa("#c2571f"), .42, 0, .4), T(A) @ R(0, 0, 128) @ T((0, -.62, 0)))
+    M = T(A) @ R(0, 0, 128) @ T((0, -.62, 0)); plaque([[(-.10, -.40), (.10, -.40), (.10, -.10), (-.10, -.10)]], .125, matiere("porte", (.93, .90, .84), .5), M)
+    sol(); cadre((-.5, -4.8, 6.2), (-.02, -.05, .05), 2.75)
+elif OBJ == "telecom":
+    lumieres(); P = R(0, 0, -24); bl = matiere("boitier", (.86, .87, .88), .32, 0, .4); n = noir(.38)
+    boite((2.1, 1.25, .34), bl, .10, P @ T((0, 0, .24)), 6); boite((1.9, 1.05, .05), n, .02, P @ T((0, 0, .06)))
+    for k in range(9): boite((.07, .62, .012), matiere("fente", (.35, .36, .38), .6), .005, P @ T((-.56 + k * .14, .12, .412)))
+    for k, h in enumerate(["#2fd07a", "#2fd07a", "#36a3ff", "#2fd07a", "#8a9099"]): boite((.10, .02, .05), matiere("del%d" % k, hexa(h), .3, 0, 0, hexa(h), 3 if k < 4 else 0), .008, P @ T((-.36 + k * .18, -.622, .24)))
+    for x, i in ((-.86, -10), (0, 0), (.86, 10)):
+        G = P @ T((x, .60, .30)); tournee([(0, -.12), (.10, -.12), (.10, .12), (0, .12)], n, G @ R(0, 0, 90), 32); boite((.15, .075, 1.45), n, .035, G @ R(0, i, 0) @ T((0, 0, .78)))
+    sol(); cadre((-1.0, -7.2, 3.6), (.0, .1, .82), 2.95)
+elif OBJ == "assurance":
+    lumieres(1.1); P = T((.10, 0, .27)) @ R(10, 24, 0); NB, N, K = 8, 160, 22; m1 = matiere("toile1", hexa("#1f4f9c"), .55); m2 = matiere("toile2", hexa("#2f6fc4"), .55); pts = []; f1 = []; f2 = []
+    for j in range(K + 1):
+        u = j / K; a = u * math.radians(74)
+        for i in range(N):
+            th = 2 * math.pi * i / N; s = abs(math.sin(th * NB / 2)); r = 1.32 * math.sin(a) / math.sin(math.radians(74)) * (1 - .075 * s * u ** 2); z = 1.35 + .95 * math.cos(a) - .62 * 0 + .06 * s * u ** 3
+            pts.append((r * math.cos(th), r * math.sin(th), z))
+    for j in range(K):
+        for i in range(N): (f1 if (i * NB // N) % 2 else f2).append((j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i))
+    for f, m in ((f1, m1), (f2, m2)):
+        o = maille(pts, f, m, True); o.matrix_world = P; o.modifiers.new("ep", "SOLIDIFY").thickness = .012
+    for b in range(NB):
+        th = 2 * math.pi * b / NB; q = [P @ Vector((1.32 * math.sin(a) / math.sin(math.radians(74)) * math.cos(th) * 1.003, 1.32 * math.sin(a) / math.sin(math.radians(74)) * math.sin(th) * 1.003, 1.352 + .95 * math.cos(a))) for a in [math.radians(74) * k / 45 for k in range(46)]]
+        courbe3(q, .011, acier(.3)); tournee([(0, 0), (.028, 0), (.028, .08), (0, .08)], acier(.25), T(q[-1]) @ R(90, 0, 0), 16)
+    courbe3([P @ Vector((0, 0, z)) for z in (.10, .8, 1.6, 2.32)], .032, acier(.2)); tournee([(0, 0), (.05, 0), (.03, .12), (.012, .2), (0, .2)], noir(.4), P @ T((0, 0, 2.28)) @ R(90, 0, 0), 24)
+    courbe3([P @ Vector(q) for q in [(0, 0, .42), (0, 0, .12), (.03, 0, -.02), (.14, 0, -.11), (.27, 0, -.08), (.33, 0, .04)]], .062, matiere("bois", hexa("#8a5a33"), .3, 0, .6))
+    sol(); cadre((-.9, -7.6, 1.9), (.42, 0, 1.34), 3.25)
+elif OBJ == "essence":
+    lumieres(); P = R(0, 0, -28); r = matiere("rouge", hexa("#c5221b"), .36, 0, .35); rf = matiere("rf", hexa("#a81a14"), .4, 0, .3); n = noir(.42); j = matiere("jaune", hexa("#e6b422"), .4)
+    boite((1.62, .84, 1.52), r, .16, P @ T((0, 0, .77)), 8)
+    for a in (43, -43): boite((1.72, .05, .13), rf, .02, P @ T((0, -.418, .76)) @ R(0, a, 0))
+    boite((.52, .06, .40), rf, .03, P @ T((0, -.424, .76))); boite((.44, .07, .10), matiere("et", (.93, .93, .9), .45), .01, P @ T((0, -.436, .76)))
+    courbe3([P @ Vector(q) for q in [(-.62, 0, 1.46), (-.60, 0, 1.72), (-.44, 0, 1.84), (.02, 0, 1.84), (.18, 0, 1.72), (.20, 0, 1.46)]], .085, r)
+    G = P @ T((.56, 0, 1.50)); tournee([(.20, 0), (.20, .06), (.17, .08), (.17, .10)], r, G @ R(90, 0, 0), 48); tournee([(.0, .08)] + [(.205 + .008 * math.cos(k * math.pi), .08 + k * .012) for k in range(15)] + [(.18, .28), (0, .28)], n, G @ R(90, 0, 0), 48)
+    courbe3([P @ Vector(q) for q in [(.56, 0, 1.74), (.60, 0, 1.92), (.78, 0, 2.06), (1.04, 0, 2.12)]], .062, j)
+    sol(); cadre((-1.0, -7.4, 2.9), (.08, 0, 1.02), 3.0)
+elif OBJ == "colis":
+    lumieres(); ca = matiere("carton", hexa("#b98a55"), .82); cf = matiere("carton2", hexa("#a67843"), .85); ru = matiere("ruban", hexa("#d9b98a"), .25, 0, .5); bl = matiere("etiquette", (.93, .93, .91), .6); gr = matiere("gris", (.10, .10, .11), .6)
+    def colis(d, P, eti=True):
+        x, y, z = d; boite(d, ca, .025, P @ T((0, 0, z / 2))); boite((x * 1.003, .16, .008), ru, .003, P @ T((0, 0, z + .003)))
+        for s in (-1, 1): boite((.008, .16, z * .30), ru, .003, P @ T((s * (x / 2 + .003), 0, z * .85)))
+        boite((x * .99, .012, .006), cf, .002, P @ T((0, .0, z + .008)))
+        if eti:
+            boite((x * .36, .008, z * .42), bl, .003, P @ T((x * .22, -y / 2 - .004, z * .56)))
+            for k in range(4): boite((x * (.28 if k % 2 else .22), .008, .028), gr if k == 0 else matiere("g%d" % k, (.45, .45, .47), .6), .002, P @ T((x * .21, -y / 2 - .008, z * .70 - k * .085)))
+            for k in range(13): boite((.012 + .008 * (k * 7 % 3), .008, .11), gr, .001, P @ T((x * .10 + k * .036, -y / 2 - .008, z * .41)))
+    colis((2.0, 1.3, 1.02), R(0, 0, -26)); colis((1.12, .82, .60), T((-.16, .10, 1.03)) @ R(0, 0, -6), False)
+    sol(); cadre((-1.2, -7.2, 3.6), (.0, 0, .78), 3.05)
+elif OBJ == "facture":
+    lumieres(); P = T((0, 0, 1.10)) @ R(-15, 0, -20); bl = matiere("feuille", (.92, .92, .90), .7); gris = matiere("gris", hexa("#9aa0a8"), .6); fo = matiere("fonce", hexa("#2f3742"), .55); or_ = matiere("or", hexa("#e08a1e"), .5); vert = matiere("vert", hexa("#2f9e57"), .5)
+    for k, (dx, a) in enumerate([(.10, 5), (.05, 2.4), (0, 0)]): boite((1.56, .014, 2.06), bl if k == 2 else matiere("f%d" % k, (.78, .78, .77), .75), .005, P @ T((dx, .05 - k * .025, 0)) @ R(0, a, 0))
+    f = -.012
+    boite((.52, .012, .17), or_, .02, P @ T((-.42, f, .80))); boite((.40, .012, .06), fo, .01, P @ T((.48, f, .84))); boite((.28, .012, .045), gris, .01, P @ T((.54, f, .73)))
+    for k in range(5): z = .42 - k * .20; boite((.72 - (k * 5 % 3) * .12, .012, .052), gris, .01, P @ T((-.32 - (k * 5 % 3) * .06, f, z))); boite((.24, .012, .052), gris, .01, P @ T((.56, f, z)))
+    boite((1.32, .012, .016), fo, .004, P @ T((0, f, -.57))); boite((.72, .012, .19), vert, .03, P @ T((.32, f, -.76))); boite((.42, .02, .055), matiere("b", (.95, .95, .95), .5), .01, P @ T((.40, f - .004, -.76)))
+    sol(); cadre((-1.0, -7.2, 2.4), (.03, 0, 1.08), 2.75)
 elif OBJ in ("cle", "inspection"):
     lumieres(); nom = {"cle": "combination_wrench", "inspection": "clipboard"}[OBJ]
     def pose_modele(nom, M, taille):

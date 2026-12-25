@@ -113,15 +113,18 @@ async function verifierRecherche(titre, u) {
       if (r.erreur || r.plante || r.introuvable || r.vers) problemes.push(`${titre}, ${u.role} : la recherche offre ${p}, qui ${r.vers ? `renvoie à ${r.vers}` : r.introuvable ? "est introuvable" : `plante (${r.erreur || r.statut})`}`);
     }));
   }
-  // Aperçus d'une facture et d'un bon, ouvert ou facturé : ils répondent à qui
-  // peut ouvrir la page, à personne d'autre
+  // Aperçus d'une facture, d'un bon (ouvert ou facturé) et d'une facture de
+  // fournisseur : ils répondent à qui peut ouvrir la page, à personne d'autre ;
+  // la photo de cette facture aussi
   const { id: factureId } = await prisma.facture.findUnique({ where: { numero: "FAC-TREMBLAY" }, select: { id: true } });
   const bons = await prisma.bonTravail.findMany({ where: { numero: { in: ["BON-TREMBLAY", "BON-TREMBLAY-2"] } }, select: { id: true } });
-  for (const [page, adresse] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`])]) {
+  const depense = await prisma.depense.findFirst({ where: { fournisseur: { nom: "Tremblay Essai-Recherche" } }, select: { id: true, fichiers: { select: { id: true } } } });
+  const aPayer = "/gerant/comptabilite/comptes-a-payer";
+  for (const [page, adresse, champ = "totaux"] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`]), [aPayer, `/api/depenses/${depense.id}`, "fichiers"], [aPayer, `/api/depenses/fichiers/${depense.fichiers[0].id}`, null]]) {
     const permis = !(await ouvrir(u, page)).vers;
     const apercu = await api(u, adresse);
     const detail = await apercu.json().catch(() => null);
-    if (apercu.status !== (permis ? 200 : 403) || (permis && !detail?.totaux)) problemes.push(`${titre}, ${u.role} : l'aperçu ${adresse} répond ${apercu.status}, page ${page} ${permis ? "permise" : "refusée"}`);
+    if (apercu.status !== (permis ? 200 : 403) || (permis && champ && !detail?.[champ])) problemes.push(`${titre}, ${u.role} : l'aperçu ${adresse} répond ${apercu.status}, page ${page} ${permis ? "permise" : "refusée"}`);
   }
   console.log(`  ${u.role} : ${fiches} fiches et ${liste.length - fiches} pages offertes par la recherche`);
 }
@@ -140,7 +143,7 @@ async function fichesGarage() {
   const ouvert = await prisma.bonTravail.create({ data: { numero: "BON-TREMBLAY-2", clientId: client.id, vehiculeId: vehicule.id, statut: "EN_COURS", problemes: { create: { description: "Essai" } } }, include: { problemes: true } });
   const creees = [
     ["probleme", ouvert.problemes[0]], ["bonTravail", ouvert], ["facture", facture], ["probleme", bon.problemes[0]], ["bonTravail", bon],
-    ["depense", await prisma.depense.create({ data: { ...f, description: nom, montant: 10, dateFacture: new Date() } })],
+    ["depense", await prisma.depense.create({ data: { ...f, description: nom, montant: 10, dateFacture: new Date(), fichiers: { create: { nom: "facture.pdf", typeMime: "application/pdf", taille: 8, donnees: Buffer.from("%PDF-1.4") } } } })],
     ["commandeFournisseur", await prisma.commandeFournisseur.create({ data: { ...f, numero: "CMD-TREMBLAY" } })],
     ["soumission", await prisma.soumission.create({ data: { numero: "SOU-TREMBLAY", clientId: client.id, clientNom: nom, vehiculeId: vehicule.id } })],
     ["rendezVous", await prisma.rendezVous.create({ data: { clientId: client.id, clientNom: nom, date: new Date(), motif: "Essai" } })],

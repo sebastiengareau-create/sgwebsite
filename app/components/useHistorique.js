@@ -8,19 +8,22 @@ import { useEffect, useRef, useState } from "react";
 
 // Réponse du serveur à la recherche q (GET adresse?recherche=…), null tant
 // qu'elle n'est pas arrivée ; {} si le serveur ne répond pas : la page s'en
-// tient alors à ce qu'elle a déjà
-export function useRechercheServeur(q, adresse) {
-  const [reponse, setReponse] = useState(null); // { q, donnees }
+// tient alors à ce qu'elle a déjà. filtre (« &fournisseur=… ») : ajouté à la
+// demande, qui part alors même sans mots cherchés ; version : augmente après
+// un changement, pour relire
+export function useRechercheServeur(q, adresse, { filtre = "", version = 0 } = {}) {
+  const [reponse, setReponse] = useState(null); // { demande, donnees }
+  const demande = q || filtre ? `${adresse}?recherche=${encodeURIComponent(q)}${filtre}` : null;
   useEffect(() => {
-    if (!q) return;
+    if (!demande) return;
     let annule = false;
-    const recevoir = (donnees) => { if (!annule) setReponse({ q, donnees }); };
+    const recevoir = (donnees) => { if (!annule) setReponse({ demande, donnees }); };
     const minuterie = setTimeout(() => {
-      fetch(`${adresse}?recherche=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : {})).then(recevoir, () => recevoir({}));
-    }, 300);
+      fetch(demande).then((r) => (r.ok ? r.json() : {})).then(recevoir, () => recevoir({}));
+    }, q ? 300 : 0);
     return () => { annule = true; clearTimeout(minuterie); };
-  }, [q, adresse]);
-  return q && reponse?.q === q ? reponse.donnees : null;
+  }, [demande, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return demande && reponse?.demande === demande ? reponse.donnees : null;
 }
 
 // Mois passés déjà demandés (GET adresse?mois=AAAA-MM) ; lire : ce qu'on tire

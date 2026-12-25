@@ -335,9 +335,6 @@ a { color: inherit; }
 .bandeau-photo .bouton-bandeau:hover { filter: brightness(1.08); }
 .bandeau-photo .bouton-bandeau .fleche { display: inline-flex; transform: rotate(90deg); transition: transform 0.15s ease; }
 .bandeau-photo .bouton-bandeau[aria-expanded="true"] .fleche { transform: rotate(-90deg); }
-.bandeau-photo .chiffres { margin: 12px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 460px; border-radius: 12px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); }
-.bandeau-photo .chiffres > div { padding: 7px 9px; min-width: 0; }
-.bandeau-photo .chiffres > div + div { border-left: 1px solid rgba(255, 255, 255, 0.14); }
 .bandeau-photo dt, .bandeau-photo dd.note { font-size: 12px; font-weight: 500; white-space: nowrap; color: rgba(255, 255, 255, 0.86); }
 .bandeau-photo dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @container (min-width: 880px) {
@@ -414,71 +411,6 @@ a { color: inherit; }
 .barre-liste .recherche > span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; }
 .barre-liste .recherche input { width: 100%; height: 100%; min-height: 42px; padding: 0 12px 0 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; box-sizing: border-box; }
 
-/* Échéancier : une case par tranche */
-.tranches-echeance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px -8px 0; }
-.tranches-echeance button { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.tranches-echeance button:hover:not(:disabled) { background: var(--surface-alt); }
-.tranches-echeance button:disabled { cursor: default; color: var(--text-muted); }
-.tranches-echeance button[aria-pressed="true"] { border-color: var(--marque, var(--accent)); background: var(--surface-alt); }
-.tranches-echeance .libelle { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
-.tranches-echeance .libelle > span { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; }
-.tranches-echeance .total { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-@media (min-width: 700px) {
-  .tranches-echeance .total { font-size: 18px; }
-}
-
-/* Une facture par ligne : au téléphone, client et montant, puis le détail et
-   le bouton ; au bureau, une seule rangée en colonnes. L'encaissement s'ouvre
-   dessous, sur toute la largeur. */
-.ligne-facture {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "qui montant" "etat numero" "action action";
-  align-items: center;
-  gap: 6px 16px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  font-size: 13px;
-  cursor: pointer;
-}
-.ligne-facture:hover, .ligne-facture.ouverte { background: var(--surface-alt); }
-.ligne-facture > div { min-width: 0; }
-.ligne-facture > .qui { grid-area: qui; }
-.ligne-facture > .numero { grid-area: numero; text-align: right; font-variant-numeric: tabular-nums; }
-.ligne-facture > .etat { grid-area: etat; }
-.ligne-facture > .montant { grid-area: montant; text-align: right; white-space: nowrap; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ligne-facture > .action { grid-area: action; }
-.ligne-facture > .action:empty { display: none; }
-.ligne-facture > .encaissement { grid-column: 1 / -1; cursor: default; }
-.ligne-facture .qui > *, .ligne-facture .numero > *, .ligne-facture .etat > * { display: block; }
-.ligne-facture .nom { font-size: 15px; font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ligne-facture .nom:hover { text-decoration: underline; }
-.ligne-facture .detail { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
-.ligne-facture .qui .detail { white-space: nowrap; }
-.ligne-facture .retard { font-weight: 600; color: var(--danger); }
-.ligne-facture .etat > .payee { display: flex; align-items: center; gap: 5px; color: var(--success); font-weight: 600; }
-.ligne-facture .action button { width: 100%; min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--marque, var(--accent)) 60%, var(--border)); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; }
-.ligne-facture .action button:hover { background: color-mix(in srgb, var(--marque, var(--accent)) 12%, var(--surface)); }
-@media (min-width: 1000px) {
-  .ligne-facture {
-    grid-template-columns: minmax(0, 1fr) 110px minmax(0, 250px) 120px 160px;
-    grid-template-areas: "qui numero etat montant action";
-  }
-  .ligne-facture > .numero { text-align: left; }
-  .ligne-facture.a-payer { grid-template-columns: minmax(0, 1fr) 110px minmax(0, 210px) 120px 190px; }
-  .ligne-facture > .action:empty { display: block; }
-}
-
-/* Comptes à payer : case du paiement groupé devant le nom, et Payer suivi
-   des petits boutons Corriger et Supprimer */
-.ligne-facture .avec-case { display: flex; align-items: center; gap: 12px; }
-.ligne-facture .avec-case > div { min-width: 0; }
-.ligne-facture .avec-case > div > * { display: block; }
-.ligne-facture .actions { display: flex; gap: 6px; justify-content: flex-end; }
-.ligne-facture .actions button { flex: 1 1 auto; }
-.ligne-facture .actions button.icone { flex: 0 0 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: var(--border); }
-.ligne-facture.cochee, .ligne-facture.cochee:hover { background: var(--success-fond); }
-
 /* ---------- Onglet Factures (app/secretaire/factures) ---------- */
 /* Menu d'un bouton du bandeau photo (MenuBandeau.js) */
 .menu-bandeau { position: absolute; z-index: 25; width: 330px; max-width: calc(100% - 32px); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28); }
@@ -498,11 +430,12 @@ a { color: inherit; }
 .factures-cartes button.carte:hover, .factures-cartes a.carte:hover { border-color: color-mix(in srgb, var(--marque) 55%, var(--border)); }
 .factures-cartes .carte[aria-pressed="true"] { border-color: var(--marque); box-shadow: inset 0 0 0 1px var(--marque); }
 .factures-cartes .rond { flex: 0 0 42px; height: 42px; border-radius: 12px; display: none; align-items: center; justify-content: center; }
-.factures-cartes .dit { flex: 1 1 auto; min-width: 0; display: grid; }
+/* le montant reste entier : le texte passe à la ligne, puis les barres s'amincissent */
+.factures-cartes .dit { flex: 1 1000 auto; min-width: min-content; display: grid; }
 .factures-cartes .titre { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .factures-cartes .dit > b { font-size: 19px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .factures-cartes .note { font-size: 12px; color: var(--text-muted); }
-.factures-cartes .mini { flex: 0 0 auto; display: none; align-items: flex-end; gap: 3px; height: 40px; }
+.factures-cartes .mini { flex: 0 1 auto; min-width: 0; display: none; align-items: flex-end; gap: 3px; height: 40px; }
 .factures-cartes .mini i { width: 8px; border-radius: 3px 3px 0 0; }
 @container (min-width: 600px) {
   .factures-cartes .carte { padding: 13px 14px; }
@@ -732,7 +665,7 @@ a { color: inherit; }
   .tableau-bons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .colonne { display: grid; padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
   .colonne h2 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 5px 4px 3px; font-size: 14px; }
-  .colonne h2 b { margin-left: auto; min-width: 22px; padding: 1px 0; border-radius: 99px; text-align: center; font-size: 12.5px; background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+  .colonne h2 b { margin-left: auto; min-width: 22px; box-sizing: border-box; padding: 1px 5px; border-radius: 99px; text-align: center; font-size: 12.5px; background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
   .carte-atelier { grid-template-columns: 52px minmax(0, 1fr); gap: 6px 9px; padding: 8px 9px 9px 8px; }
   .carte-atelier .photo { grid-row: auto; width: 52px; height: 52px; }
   .carte-atelier .travail { grid-column: 1 / -1; }
@@ -859,6 +792,106 @@ a { color: inherit; }
 .sou-apercu .liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
 .sou-apercu .liens button { padding: 4px 2px; border: 0; background: none; font-family: inherit; font-size: 12.5px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
 .sou-apercu .liens .rouge { color: var(--danger); }
+
+/* ---------- Comptes à payer (app/gerant/comptabilite/comptes-a-payer) ---------- */
+/* Même tableau et même aperçu que les Bons de commande */
+.nouvelle-depense { max-width: 760px; margin: 0 auto 14px; }
+/* Solde dû par fournisseur, en pastilles : une rangée qui défile au téléphone */
+.puces.dus button { max-width: 100%; }
+.puces.dus button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.puces.dus em { font-style: normal; font-size: 11px; }
+@container (max-width: 689.9px) {
+  .puces.dus { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .puces.dus::-webkit-scrollbar { display: none; }
+  .puces.dus > button { flex: 0 0 auto; max-width: 78%; }
+}
+.colonne > .somme { display: none; }
+@container (min-width: 690px) {
+  .colonne > .somme { display: block; margin: -7px 4px 0; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+}
+@container (min-width: 600px) { .dep-liste .rang { grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr) 92px 128px; } }
+@container (min-width: 800px) { .dep-liste .rang { grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr) 66px 92px 128px; } }
+
+.dep-apercu .vehicule { grid-template-columns: 104px minmax(0, 1fr); }
+.dep-apercu .cliche img { width: 84px; height: 84px; object-fit: contain; }
+/* De la date de la facture à son échéance ; en retard, le trait marque l'échéance */
+.dep-apercu .cours { margin: 0 16px 13px; font-size: 12px; }
+.dep-apercu .cours > i { display: block; position: relative; height: 7px; margin-bottom: 7px; border-radius: 9px; background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+.dep-apercu .cours > i > u { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--c); }
+.dep-apercu .cours > i > b { position: absolute; top: -4px; width: 3px; height: 15px; margin-left: -1px; border-radius: 3px; background: var(--text); }
+.dep-apercu .cours > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; color: var(--text-muted); }
+.dep-apercu .cours strong { color: color-mix(in srgb, var(--c) 82%, var(--text)); }
+.dep-apercu .lignes > div { grid-template-columns: minmax(0, 1fr) 44px 80px; }
+.dep-apercu .lignes > div:not(.tete):not(.titre) > :first-child { padding-left: 12px; }
+.dep-apercu .lignes a { color: inherit; text-decoration: none; }
+.dep-apercu .lignes a:hover { text-decoration: underline; }
+.dep-apercu .totaux > .comprises { color: var(--text-muted); font-size: 12.5px; }
+/* Les autres factures du même fournisseur, à payer d'un coup */
+.dep-apercu .ensemble { margin: 12px 16px 0; max-height: 318px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden auto; font-size: 13px; }
+.dep-apercu .ensemble h3 { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 12px; background: var(--surface-alt); font-size: 12.5px; }
+.dep-apercu .ensemble h3 button { padding: 0; border: 0; background: none; font: inherit; color: var(--marque); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.dep-apercu .ensemble > label, .dep-apercu .ensemble > button { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: center; width: 100%; min-height: 44px; box-sizing: border-box; padding: 5px 12px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dep-apercu .ensemble > button { grid-template-columns: minmax(0, 1fr) auto; }
+.dep-apercu .ensemble > button:hover { background: var(--surface-alt); }
+.dep-apercu .ensemble > label:has(:checked) { background: color-mix(in srgb, #2f9e57 9%, var(--surface)); }
+.dep-apercu .ensemble input { width: 18px; height: 18px; margin: 0; accent-color: #2f8f4f; }
+.dep-apercu .ensemble span { min-width: 0; overflow-wrap: anywhere; }
+.dep-apercu .ensemble small { display: block; font-size: 12px; color: var(--text-muted); }
+.dep-apercu .ensemble small.danger { color: var(--danger); }
+.dep-apercu .ensemble b { font-variant-numeric: tabular-nums; }
+.dep-apercu .autres { grid-template-columns: 1fr 1fr; }
+.dep-apercu .autres.seule { grid-template-columns: 1fr; }
+.dep-apercu .revenir.rouge { color: var(--danger); }
+.dep-apercu > .corriger { padding: 0 16px 16px; }
+
+/* Formulaires d'une dépense (FormulairesDepense.js) : une ligne passe sur deux
+   rangées dans un cadre étroit (aperçu, téléphone) */
+.ligne-poste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ligne-poste > :first-child { flex: 1 1 240px; width: auto; min-width: 0; }
+.ligne-poste > :nth-child(2) { flex: 1 1 130px; width: auto; min-width: 0; }
+.ligne-poste > :nth-child(3) { flex: 0 0 96px; }
+.ligne-poste > button { width: 30px; height: 36px; padding: 0; border: 0; background: none; color: var(--danger); font-size: 14px; cursor: pointer; }
+.total-depense { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--marque, var(--accent)) 12%, var(--surface)); font-size: 13.5px; font-weight: 700; }
+.total-depense b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.valider-depense { display: flex; gap: 8px; }
+.valider-depense button { flex: 1; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-muted); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.valider-depense button:first-child { flex: 2; border: 0; background: var(--fond-marque); color: #fff; font-size: 14.5px; font-weight: 700; }
+.valider-depense button:first-child:hover { filter: brightness(1.06); }
+.valider-depense button:disabled { opacity: 0.6; cursor: wait; }
+
+/* La facture reçue, en photo ou en PDF (FichiersDepense.js) */
+.jointes { display: flex; flex-wrap: wrap; gap: 8px; }
+.dep-apercu .jointes { margin: 0 16px 13px; }
+.jointes .page { position: relative; display: block; width: 84px; height: 108px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgba(20, 20, 30, 0.14); }
+.jointes .page > a { display: block; width: 100%; height: 100%; text-decoration: none; }
+.jointes .page:hover { border-color: var(--marque); }
+.jointes img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.jointes .feuille { display: grid; align-content: center; justify-items: center; gap: 6px; width: 100%; height: 100%; box-sizing: border-box; padding: 8px 6px; text-align: center; color: #3a4049; }
+.jointes .feuille b { padding: 2px 7px; border-radius: 5px; background: #c5322b; color: #fff; font-size: 11.5px; letter-spacing: 0.03em; }
+.jointes .feuille small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; overflow-wrap: anywhere; font-size: 10.5px; line-height: 1.25; }
+.jointes .page > button { position: absolute; top: 0; right: 0; width: 30px; height: 30px; padding: 0 0 4px 4px; border: 0; border-radius: 0 0 0 12px; background: rgba(15, 18, 26, 0.62); color: #fff; font-size: 12px; cursor: pointer; }
+.jointes .ajouter { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 84px; min-height: 108px; padding: 6px; border: 1.5px dashed color-mix(in srgb, var(--marque, var(--accent)) 55%, var(--border)); border-radius: 8px; background: none; color: var(--text-muted); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.jointes .ajouter:hover { background: color-mix(in srgb, var(--marque, var(--accent)) 7%, var(--surface)); }
+.jointes .ajouter.seul { flex: 1 1 100%; flex-direction: row; gap: 9px; min-height: 46px; border-radius: 10px; color: var(--text); font-size: 13px; }
+.jointes .ajouter:disabled { opacity: 0.6; cursor: wait; }
+.jointes > p { flex: 1 1 100%; margin: 0; padding: 8px 10px; border-radius: 9px; background: var(--danger-fond); color: var(--danger); font-size: 12.5px; font-weight: 600; }
+
+/* Paiement d'une ou de plusieurs factures (FormulairePaiementDepense.js) */
+.payer-depense { display: grid; gap: 9px; padding: 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.payer-depense .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.payer-depense .modes button { min-height: 38px; padding: 0 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.payer-depense .modes button[aria-pressed="true"] { border-color: var(--marque, var(--accent)); box-shadow: inset 0 0 0 1px var(--marque, var(--accent)); background: color-mix(in srgb, var(--marque, var(--accent)) 11%, var(--surface)); font-weight: 700; }
+.payer-depense .champs { display: grid; grid-template-columns: 1.25fr 1fr; gap: 7px; }
+.payer-depense .champs > * { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 0 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; }
+.payer-depense > h3 { margin: 0; font-size: 13px; }
+.payer-depense > p { margin: 0; color: var(--danger); font-size: 12.5px; font-weight: 600; }
+.payer-depense .confirmer { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 0; border-radius: 10px; background: #2b8049; color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.payer-depense .confirmer:hover { filter: brightness(1.06); }
+.payer-depense .confirmer:disabled { opacity: 0.6; cursor: wait; }
+.payer-depense .annuler { justify-self: center; padding: 4px 8px; border: 0; background: none; font-family: inherit; font-size: 12.5px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+.gestion { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.gestion > * { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.gestion > :hover, .gestion > [aria-expanded="true"] { border-color: var(--marque); }
 
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */
