@@ -29,7 +29,9 @@ const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periode
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
 const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
-const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible } = await import("../lib/facturesVisuel.js");
+const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible,
+  echeanceFacture, joursRetard, ordonnerImpayees, facturationAnnee, variation } = await import("../lib/facturesVisuel.js");
+const { lignesFacture, totauxFacture } = await import("../lib/apercuFacture.js");
 const { deplacerTache, ordreDesLignes, ORDRE_TACHES } = await import("../lib/ordreTaches.js");
 const { coutLigneMainOeuvre } = await import("../lib/piecesSoumission.js");
 const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
@@ -641,9 +643,73 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
     assert.equal(r.TOUTES.n, 4 + 7); // ce mois-ci (001, 005, 006, 007) et les mois passés, tous statuts
     assert.deepEqual([r.retard.n, r.retard.total, r.partiel, r.retour.n, r.retour.total], [3, 850, 1, 1, 80]);
     assert.deepEqual(Object.values(r.tranches).map((x) => x.n), [1, 1, 1, 1]);
-    assert.equal(t(phraseFactures(r, maintenant)),
-      "4 factures à encaisser (950 $), dont 3 en retard de plus de 30 jours (850 $) · 1 retour à remettre au client · 1 235 $ encaissés en novembre.");
-    assert.equal(phraseFactures(resumeFactures([liste[5]], [], { maintenant }), maintenant).startsWith("Toutes les factures sont payées"), true);
+    // Qui relancer en premier : la plus ancienne ; sinon la prochaine échéance
+    const premiere = ordonnerImpayees(liste, maintenant)[0];
+    assert.equal(t(phraseFactures(r, premiere, "Julie Côté", maintenant)),
+      `À relancer en premier : Julie Côté, 400 $ en retard de ${joursRetard(premiere, maintenant)} jours · 1 retour à remettre au client.`);
+    const seule = [liste[0]];
+    assert.match(t(phraseFactures(resumeFactures(seule, [], { maintenant }), seule[0], "Jean Roy", maintenant)), /^Aucune facture en retard. Prochaine échéance : Jean Roy, 100 \$ le \d+ décembre\.$/);
+    assert.equal(phraseFactures(resumeFactures([liste[5]], [], { maintenant }), undefined, "", maintenant), "Toutes les factures sont payées.");
+    assert.equal(phraseFactures(resumeFactures([], [], { maintenant }), undefined, "", maintenant), "Aucune facture pour le moment.");
+  });
+
+  test("factures : échéance à 30 jours, en jours du calendrier", () => {
+    const ids = (l) => l.map((x) => x.id);
+    // Émise le 31 octobre à 22 h (déjà le 1er novembre à Londres)
+    const f = { statut: "IMPAYEE", totalAvecTaxes: 10, montantPaye: 0, dateEmission: new Date("2026-11-01T02:00:00Z") };
+    assert.equal(echeanceFacture(f).toISOString().slice(0, 10), "2026-11-30");
+    const le = (jour) => new Date(`${jour}T23:30:00-05:00`);
+    assert.deepEqual([joursRetard(f, le("2026-11-30")), etatFacture(f, le("2026-11-30"))], [0, "A_PAYER"]);
+    assert.deepEqual([joursRetard(f, le("2026-12-01")), etatFacture(f, le("2026-12-01"))], [1, "RETARD"]);
+    // La liste de travail : la plus ancienne d'abord, le retour à la fin ; « En retard » filtre toutes les tranches de plus de 30 jours
+    assert.deepEqual(ids(ordonnerImpayees(filtrerFactures(liste, { vue: "IMPAYEE" }, maintenant), maintenant)), ["004", "003", "002", "001", "005"]);
+    assert.deepEqual(ids(filtrerFactures(liste, { vue: "IMPAYEE", filtre: "RETARD" }, maintenant)).sort(), ["002", "003", "004"]);
+  });
+
+  test("factures : douze derniers mois et variation", () => {
+    const mois = (cle, total) => ({ cle, statuts: { PAYEE: { nombre: 1, total }, ANNULEE: { nombre: 1, total: 999 } } });
+    const a = facturationAnnee(liste, [mois("2026-10", 600), mois("2026-02", 400), mois("2025-11", 5000)], maintenant);
+    const novembre = resumeFactures(liste, [], { maintenant }).moisCourant.total;
+    assert.deepEqual([a.mois.length, a.mois[0].cle, a.mois[11]], [12, "2025-12", { cle: "2026-11", total: novembre }]);
+    assert.equal(a.total, 1000 + novembre); // sans les annulées ni novembre 2025
+    assert.equal(a.moyenne, Math.round((a.total / 10) * 100) / 100); // depuis février, premier mois facturé
+    assert.deepEqual(facturationAnnee([], [], maintenant).moyenne, 0);
+    assert.deepEqual([variation(150, 100), variation(50, 100), variation(50, 0)], [50, -50, null]);
+  });
+}
+
+{
+  // Aperçu d'une facture : mêmes lignes que la facture imprimée
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const piece = (nom, numero, qte, prix, plus = {}) => ({ piece: { nom, numero }, qte, prix, ...plus });
+  const tache = (description, plus = {}) => ({ description, categorieRevenu: "MAIN_OEUVRE", pieces: [], entreesTemps: [], ...plus });
+  const facture = { tauxHoraireUtilise: 100, totalMaterielAtelier: 0, totalFacture: 0, tpsMontant: 0, tvqMontant: 0, totalAvecTaxes: 0 };
+  const somme = (lignes) => Math.round(lignes.reduce((s, l) => s + (l.montant || 0), 0) * 100) / 100;
+  const vue = (lignes) => lignes.map((l) => [l.titre || l.libelle, l.qte, l.montant === undefined ? undefined : Math.round(l.montant * 100) / 100].filter((x) => x !== undefined));
+  const freins = tache("Freins avant", { entreesTemps: [{ debut: "2026-11-30T14:00:00Z", fin: "2026-11-30T15:30:00Z" }, { debut: "2026-11-30T16:00:00Z", fin: null }], notes: "Disques usés", pieces: [piece("Plaquettes", "PF-1", 2, 40)] });
+  const pose = tache("Pose de pneus", { categorieRevenu: "PIECES", factureQte: 4, facturePrixUnitaire: 25 });
+
+  test("aperçu de facture : travaux, notes, pièces et prix fixes", () => {
+    const lignes = lignesFacture({ problemes: [freins, pose] }, { ...facture, totalMaterielAtelier: 12.5 }, {});
+    assert.deepEqual(vue(lignes).map((l) => l.map((x) => (typeof x === "string" ? t(x) : x))), [["Freins avant", "1h30", 150], ["Disques usés"], ["PF-1 — Plaquettes", "2", 80], ["Pose de pneus", "4", 100], [lignes.at(-1).titre, 12.5]]);
+    assert.equal(lignes[1].note, true);
+    assert.equal(somme(lignes), 342.5); // le sous-total de la facture
+  });
+
+  test("aperçu de facture : pièces dans leur section (comptoir, réglage)", () => {
+    const vente = tache("Vente au comptoir", { pieces: [piece("Filtre", "FH-1", 1, 12.99)] });
+    assert.deepEqual(vue(lignesFacture({ comptoir: true, problemes: [vente] }, facture, {})), [["Pièces"], ["FH-1 — Filtre", "1", 12.99]]);
+    assert.deepEqual(vue(lignesFacture({ problemes: [freins] }, facture, { piecesEnHautDuBon: true })).map((l) => l[0]), ["Freins avant", "Disques usés", "Pièces", "PF-1 — Plaquettes"]);
+  });
+
+  test("aperçu de facture : retour, escompte et taxes", () => {
+    const retour = lignesFacture({ problemes: [tache("Retour", { pieces: [piece("Alternateur", "ALT-1", -1, 200, { retourDeId: "x", retourFacture: "FAC-002", defectueuse: true })] })] }, facture, {});
+    assert.equal(retour[1].libelle, "Retour : ALT-1 — Alternateur (facture FAC-002) — défectueuse");
+    assert.equal(retour[1].montant, -200);
+    const x = totauxFacture({ escomptePourcent: 10 }, { ...facture, totalFacture: 90, escompteApplique: 10, tpsMontant: 4.5, tvqMontant: 8.98, totalAvecTaxes: 103.48 });
+    assert.deepEqual([x.sousTotal, x.escompte.montant, x.taxes, x.total], [100, 10, true, 103.48]);
+    const interne = totauxFacture({ vehiculeVenteId: "v" }, { ...facture, totalFacture: 90, totalAvecTaxes: 90 });
+    assert.deepEqual([interne.sousTotal, interne.escompte, interne.taxes], [90, null, false]);
   });
 }
 

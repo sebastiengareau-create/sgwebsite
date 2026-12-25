@@ -3,8 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
 import { verifierPeriodeModifiable } from "@/lib/comptabilite";
 import { enregistrerPaiements, retirerPaiements, soldeFacture } from "@/lib/paiementsFactures";
+import { apercuDeFacture } from "@/lib/listeFactures";
 import { erreurPourReponse } from "@/lib/transactionsBancaires";
 import { MODE_PAIEMENT_COUTANT } from "@/lib/vehiculesAVendre";
+
+// Aperçu d'une facture, à côté de la liste des factures
+export async function GET(request, props) {
+  const { id } = await props.params;
+  const session = await obtenirSession();
+  if (!(await aAccesSection(session, "operations"))) {
+    return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  }
+  const apercu = await apercuDeFacture(id);
+  if (!apercu) return NextResponse.json({ erreur: "Facture introuvable." }, { status: 404 });
+  return NextResponse.json(apercu);
+}
 
 // Changement de statut. « PAYEE » encaisse le solde en un seul paiement
 // (les paiements multiples passent par ./paiements) ; « IMPAYEE » retire

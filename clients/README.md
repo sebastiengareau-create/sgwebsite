@@ -1197,8 +1197,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   Accents, majuscules, tirets et espaces confondus ; un mot de type en tête
   le précise (« facture 4 », « unité 101 ») ; le plus pertinent d'abord, cinq
   par type, avec l'état de chacun. Aussi les **pages** et ce qu'on peut
-  **créer**, par leur nom (`PAGES`, `lib/rechercheRapideCalculs.js` — y
-  ajouter une nouvelle page). Flèches et Entrée, Ctrl+Entrée dans un nouvel
+  **créer** (bon, soumission, facture comptoir, client, pièce, pièce à
+  scanner, rendez-vous…), par leur nom (`PAGES`,
+  `lib/rechercheRapideCalculs.js` — y ajouter une nouvelle page) ; offert
+  d'emblée à l'ouverture, ce qui remplace l'ancien bouton « + » flottant. Flèches et Entrée, Ctrl+Entrée dans un nouvel
   onglet ; vide, les six dernières fiches ouvertes d'ici, gardées sur
   l'appareil pour cette personne. Les mémos n'y sont pas cherchés. Vérifiée
   par `npm run test:recherche`, et par `npm run test:parcours` : chaque
@@ -1639,25 +1641,32 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   vignette (`TuileVehicule`), deux colonnes au bureau, depuis quand elle
   attend, « Relancer » sur une soumission à relancer ; une recherche signale
   ce qui est dans l'autre vue.
-  **Onglet Factures** (`/secretaire/factures`) : en tête, le **bandeau
-  photo** (`BandeauPhoto.js`) : les factures à encaisser, la plus ancienne
-  d'abord, à côté du terminal qui affiche l'encaissé du mois, avec la phrase (à encaisser, en retard de plus de 30 jours,
-  retours à remettre, encaissé ce mois-ci sans le crédit client appliqué ni
-  le coûtant d'un véhicule à vendre) et la facturation du jour, de la semaine
-  et du mois (`FacturationPeriodes bandeau`). Puis le **choix Impayées /
-  Payées / Annulées / Toutes** (gardé dans l'adresse `?vue=`) à côté de la
-  recherche, qui signale ce qui est dans les autres vues ; pour les
-  impayées, l'**échéancier** — barre de la part de chaque tranche d'âge
-  (0–30 jours, 31–60, 61–90, plus de 90), nombre et solde de chacune, un clic
-  la filtre — et les sous-filtres paiement partiel et à remettre
-  (`lib/facturesVisuel.js`, vérifié par `npm run test:garage`). La liste :
-  une ligne par facture (`.ligne-facture`, globals.css) — client, bon et
-  véhicule, numéro et date, depuis quand elle attend ou son paiement, montant,
-  « Encaisser » ou « Encaisser le solde » —, les impayées par tranche, la plus
-  vieille d'abord (`groupesImpayees`), les autres vues par jour du mois et en
-  dossiers des mois passés, chargés à l'ouverture ; au téléphone, chaque
-  ligne se replie en carte. Choix de la vue, recherche, pastilles et
-  échéancier communs aux Factures, Soumissions, Bons et Comptes à payer :
+  **Onglet Factures** (`/secretaire/factures`) : tout sur une page. En tête,
+  le **bandeau photo** (`BandeauFactures.js`) : les factures à encaisser, la
+  plus ancienne d'abord, à côté du terminal qui affiche l'encaissé du mois ;
+  la phrase dit qui relancer en premier, et « **Nouvelle facture** » offre la
+  facture comptoir ou les bons prêts à facturer. **Quatre chiffres**
+  (`ChiffresFactures.js`) : facturé ce mois et encaissé ce mois (avec les six
+  derniers mois et l'écart avec le mois passé), à encaisser et en retard — un
+  clic sur ces deux-là filtre la liste. Encaissé : sans le crédit client
+  appliqué ni le coûtant d'un véhicule à vendre. **La liste**
+  (`FacturesClient.js`) : le choix Impayées / Payées / Annulées / Toutes
+  (gardé dans l'adresse `?vue=`), la recherche, qui signale ce qui est dans
+  les autres vues, et pour les impayées des pastilles : âge depuis
+  l'émission (0–30 jours, 31–60, 61–90, plus de 90), paiement partiel, à
+  remettre. **Échéance** : 30 jours après l'émission (`RETARD_JOURS`,
+  `lib/facturesVisuel.js`), en rouge une fois passée. Les impayées, la plus
+  ancienne d'abord ; les autres vues, ce mois-ci puis un dossier par mois
+  passé, chargé à l'ouverture. **Un clic sur une facture ouvre son aperçu**
+  (`ApercuFacture.js`, `GET /api/factures/<id>`) : client, véhicule, lignes,
+  totaux, paiements — les mêmes lignes et montants que la facture imprimée
+  (`lib/apercuFacture.js`, à garder pareil à `lib/pdfFacture.js`) —, avec
+  Encaisser, Envoyer, Imprimer et Ouvrir le bon. À droite de la liste dès
+  1280 px d'écran, en panneau à la tablette, plein écran au téléphone. En
+  bas, les **douze derniers mois** : facturé par mois, moyenne et délai de
+  paiement (jours entre l'émission et le dernier paiement, factures payées
+  depuis un an). Calculs vérifiés par `npm run test:garage`. Choix de la vue,
+  recherche et pastilles communs aux Soumissions, Bons et Comptes à payer :
   `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures et
   Comptes à payer) : une image réaliste de la situation, environ 220 pixels de
@@ -1677,8 +1686,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   `.conteneur-page` (et `-large`) s'élargit jusqu'à 1400 px dès 1200 px
   d'écran, comme le Calendrier — formulaires et réglages gardent 820 px
   (`.conteneur-formulaire`, globals.css) ; choix actifs (onglets,
-  filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre ; bouton
-  « + » flottant et ses choix aussi (`.bouton-flottant .bouton-3d`).
+  filtres) sur `--fond-marque` (globals.css), au lieu de l'ambre.
 - **NIV scanné au téléphone** (formulaire du véhicule, `ChampsVehicule.js`) :
   bouton « 📷 Scanner » à côté du NIV — ouvre d'abord la plaquette du
   pare-brise (bande à viser, plus bas), avec « Lire plutôt le code-barres de

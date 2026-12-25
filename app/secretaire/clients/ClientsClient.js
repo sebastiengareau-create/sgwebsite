@@ -34,7 +34,7 @@ export default function ClientsClient({ clients, peutImporter, nouveauInitial, n
   // Ville choisie dans l'en-tête (un village), ou null
   const [ville, setVille] = useState(null);
 
-  // « Nouveau client » du bouton « + » (?nouveau=1) : ouvre le formulaire,
+  // « Nouveau client » de la recherche rapide (?nouveau=1) : ouvre le formulaire,
   // puis retire le paramètre de l'adresse.
   useEffect(() => {
     if (!nouveauInitial) return;

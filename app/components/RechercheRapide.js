@@ -18,6 +18,7 @@ import { motsRecherche } from "@/lib/recherche";
 // cette personne, et ce qu'on peut créer.
 const DELAI = 180; // ms après la dernière lettre
 const NB_RECENTS = 6;
+const NB_CREER = 8; // bon, soumission, facture comptoir, client, pièce, scan, rendez-vous, pneus
 
 function lireRecents(cle) {
   try {
@@ -110,7 +111,7 @@ function Fenetre({ liens, gerant, personne, onFermer }) {
   // recherche passent devant les fiches ; les autres, à la fin.
   const groupes = useMemo(() => {
     if (!q) {
-      const creer = pages.filter((p) => p.creer).slice(0, 6);
+      const creer = pages.filter((p) => p.creer).slice(0, NB_CREER);
       return [
         { titre: "Ouvertes récemment", lignes: recents.map((r) => deFiche(r.type, r)), effacer: true },
         creer.length ? { titre: "Créer", lignes: creer.map(dePage) } : { titre: "Aller à", lignes: pages.slice(0, 8).map(dePage) },
