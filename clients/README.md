@@ -1874,19 +1874,42 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   d'aujourd'hui ; choix de vue et de jour dans la couleur de la
   déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
   avec la vignette du véhicule une fois le bon créé.
-- **Inventaire** (`/secretaire/inventaire`) : en tête, le **magasin de
-  pièces** en coupe sous le ciel du moment (`MagasinPieces.js`,
-  `lib/inventaireVisuel.js`, vérifié par `npm run test:garage`) — un rayon
-  par catégorie, la plus garnie d'abord (6 au bureau, 3 au téléphone), ses
-  boîtes à l'étiquette de la couleur de la catégorie (`COULEURS_CATEGORIES`,
-  dans l'ordre de la liste des catégories), rouges avec « ! » pour la part
-  de ses pièces à leur minimum ou moins, sa plaque (nom, pièces, « N bas ») ;
-  un clic sur un rayon montre ses pièces dans la liste ; dehors, le camion
-  du fournisseur avec le nombre de pièces en commande, qui ouvre les
-  commandes ; plafonniers allumés le soir. Phrase (stock, valeur, sous le
-  minimum dont déjà en commande), puces et bouton « Voir les N sous le
-  minimum ». Liste filtrée par rayon ou stock bas (puces à retirer),
-  catégorie de chaque pièce dans sa couleur, pièce basse bordée de rouge.
+- **Inventaire** (`/secretaire/inventaire`, `lib/inventaireVisuel.js`,
+  vérifié par `npm run test:garage`) : sur le modèle des Bons de commande.
+  En tête, le **bandeau photo** (`BandeauPhoto.js`) — une tablette du
+  magasin, des boîtes à l'étiquette des trois pièces les plus pressées
+  (numéro, emplacement, ce qui reste, minimum) ; celles d'un atelier de VR
+  pour la déclinaison VR —, la phrase et deux boutons : « Nouvelle pièce »
+  et « Scanner » (le scan ouvre l'aperçu de la pièce ; un code inconnu
+  s'associe à une pièce). Puis **quatre cartes** (valeur du stock par
+  catégorie, à commander, en commande, vendu ce mois-ci à côté des cinq
+  mois d'avant ; un clic filtre la liste) et le **tableau** : à commander,
+  en commande, reçues (7 jours), dorment (6 mois sans vente) — une pièce
+  dans une seule colonne, la plupart dans aucune. Chaque carte montre la
+  photo de la pièce, sinon l'image de son genre (`vignettePiece`,
+  `lib/visuelBon.js`), et la jauge de son stock : ce qui est en route en
+  hachuré, le minimum au trait. À commander : la suggestion des Commandes
+  (`lib/reapprovisionnement.js`), sauf pour une pièce sans minimum ni
+  rythme de vente, à 0 parce qu'on ne la garde pas (`suggestionSuivie`).
+  Autres vues : **Liste** (tri retenu sur l'appareil, pièces désactivées,
+  étiquettes en lot) et **Kits**. Pastilles par catégorie ; une recherche
+  (description, numéros, code-barres, emplacement) passe toujours par la
+  liste. À droite, l'**aperçu** (`ApercuPiece.js`, `?voir=`,
+  `GET /api/inventaire/<id>`, `lib/tableauInventaire.js`) : stock, ventes
+  des six derniers mois et combien de temps il en reste, prix, coûtant et
+  marge, derniers mouvements, et les **autres pièces à commander chez le
+  même fournisseur**, à cocher pour une seule commande. « Commander »
+  ajoute au brouillon ouvert chez ce fournisseur, ou en commence un : rien
+  ne part sans être vérifié sur la commande. Aussi : recevoir la commande,
+  imprimer les étiquettes des pièces reçues, ajuster le stock, changer le
+  prix, corriger la fiche, prendre ou reprendre la photo. Au bas :
+  commandes, étiquettes, kit, recherche chez les fournisseurs, rapports,
+  catégories (gérant). L'écart avec le grand livre ne s'affiche en haut que
+  s'il y en a un (`AlignementInventaire.js`).
+  **Photo d'une pièce** (`photoPiece`, activée partout, `lib/photoPiece.js`) :
+  une par pièce, facultative, prise dans « Nouvelle pièce », dans l'aperçu
+  ou sur la fiche ; elle remplace l'image générique. Les cartes et la liste
+  reçoivent une petite version (`?mini=1`).
 - **Pièces vendues en fraction** (`Piece.fraction`, `lib/quantites.js`,
   vérifié par `npm run test:garage`) : case « Se vend en fraction » sur la
   fiche d'une pièce — sa quantité se met au dixième (½ tube de graisse :

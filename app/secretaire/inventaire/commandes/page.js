@@ -2,7 +2,7 @@ import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { quantitesEnCommande } from "@/lib/commandesFournisseurs";
-import { suggestionReappro, ventesRecentes } from "@/lib/reapprovisionnement";
+import { fournisseurPropose, suggestionReappro, ventesRecentes } from "@/lib/reapprovisionnement";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { limitesMoisQuebec } from "@/lib/temps";
 import { cleMoisQuebec } from "@/lib/regroupementDates";
@@ -42,14 +42,10 @@ export default async function CommandesFournisseurs(props) {
   const suggestions = pieces
     .map((p) => ({ piece: p, s: suggestionReappro(p, { enCommande: enCommande[p.id] || 0, vendu: venduParPiece[p.id] || 0, jours }) }))
     .filter(({ s }) => s)
-    .map(({ piece, s }) => {
-      const moinsCher = [...piece.fournisseurs].filter((f) => f.coutant != null).sort((a, b) => a.coutant - b.coutant)[0];
-      return {
-        pieceId: piece.id, nom: piece.nom, numero: piece.numero, stock: piece.qte, qteMin: piece.qteMin,
-        enCommande: enCommande[piece.id] || 0, ...s,
-        fournisseurId: piece.fournisseurId || moinsCher?.fournisseurId || null,
-      };
-    })
+    .map(({ piece, s }) => ({
+      pieceId: piece.id, nom: piece.nom, numero: piece.numero, stock: piece.qte, qteMin: piece.qteMin,
+      enCommande: enCommande[piece.id] || 0, ...s, fournisseurId: fournisseurPropose(piece),
+    }))
     .sort((a, b) => (a.joursRestants ?? 9999) - (b.joursRestants ?? 9999) || a.nom.localeCompare(b.nom));
 
   return (

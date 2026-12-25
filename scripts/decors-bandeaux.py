@@ -4,6 +4,8 @@
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
 # déclinaison VR, un motorisé modelé ici (bons-vr) ; mêmes planchettes.
+# L'Inventaire aussi : une tablette de pièces d'auto (inventaire) ou de VR
+# (inventaire-vr), prises des vignettes (vignettes-pieces.py) ; mêmes boîtes.
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -18,7 +20,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -685,10 +687,111 @@ def payer():
         stylo(1316, 110, 82)
 
 
+# ---------- Inventaire : une tablette du magasin de pièces ----------
+VIGNETTES = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vignettes-pieces.py"), encoding="utf-8").read()
+
+
+def objet(nom, pose):
+    """Un objet des vignettes (scripts/vignettes-pieces.py), posé sur la tablette."""
+    portee = dict(globals())
+    debut = VIGNETTES.index("# ---------- Matières et formes communes")
+    exec(VIGNETTES[debut:VIGNETTES.index('if OBJ == "pneu"')], portee)
+    portee.update(lumieres=lambda *a: None, sol=lambda *a: None, cadre=lambda *a: None)
+    corps = VIGNETTES[VIGNETTES.index(f'if OBJ == "{nom}":'):]
+    corps = corps[corps.index("\n") + 1:]
+    fin = min(i for i in (corps.find("\nelif OBJ"), corps.find("\n\n\n#")) if i > 0)
+    avant = set(col.objects)
+    exec("if True:\n" + corps[:fin], portee)
+    bpy.context.view_layer.update()
+    for o in set(col.objects) - avant:
+        if o.is_shadow_catcher:
+            bpy.data.objects.remove(o)
+        else:
+            o.matrix_world = pose @ o.matrix_world
+
+
+def carton(teinte):
+    m = matiere("carton", teinte, .82, reflet=.2)
+    arbre = m.node_tree
+    grain = arbre.nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 38, 6
+    rampe = arbre.nodes.new("ShaderNodeValToRGB")
+    rampe.color_ramp.elements[0].color = (*[c * .8 for c in teinte], 1)
+    rampe.color_ramp.elements[1].color = (*[min(1, c * 1.14) for c in teinte], 1)
+    arbre.links.new(grain.outputs[0], rampe.inputs[0])
+    arbre.links.new(rampe.outputs[0], arbre.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def inventaire():
+    vr = SCENE.endswith("vr")
+    atelier(150, .5)
+    d, angle, haut = 2.7, math.radians(46), .30
+    camera((0, -d, haut), (0, 0, 0), angle, math.hypot(d, haut), 1.5)
+    px = 2 * d * math.tan(angle / 2) / L
+    X = lambda x: (x - L / 2) * px
+    Z = lambda y: (H / 2 - y) * px
+    acier, montant = matiere("tablette", (.50, .52, .55), .34, .85), matiere("montant", (.10, .115, .14), .42, .3)
+    base = Z(196)
+    fond, bleu, rouge, blanc = [carton(c) for c in ((.42, .27, .145), (.50, .335, .19), (.36, .22, .115))], matiere("bac bleu", hexa("#1f5fa8"), .42), matiere("bac rouge", hexa("#b8322a"), .42), matiere("boite blanche", (.72, .72, .70), .6)
+    # la tablette, son rebord perforé et celle du dessus
+    for z, y0 in ((base, -.055), (Z(-9), .02)):
+        boite((3.6, .62, .012), acier, .003, T((0, y0 + .31, z - .006)))
+        boite((3.6, .012, .046), acier, .004, T((0, y0, z - .021)))
+    for k in range(60):
+        boite((.026, .004, .009), montant, .002, T((-1.75 + k * .06, -.0625, base - .023)))
+    # derrière : l'autre rangée du magasin, dans le flou
+    r = random.Random(4)
+    for z in (-1.05, -.52, .0, .52):
+        boite((6, .5, .03), acier, .004, T((0, 2.1, z)))
+        x = -2.6
+        while x < 2.6:
+            l, h = r.uniform(.16, .38), r.uniform(.20, .42)
+            m = r.choice((*fond, *fond, bleu, rouge, blanc))
+            boite((l, .4, h), m, .008, T((x + l / 2, 2.1, z + .015 + h / 2)) @ R(0, 0, r.uniform(-3, 3)), 2)
+            if m not in (bleu, rouge) and r.random() < .7:
+                boite((l * .5, .004, h * .4), papier(), .001, T((x + l / 2, 1.895, z + h * .55)), 2)
+            x += l + r.uniform(.015, .06)
+    for x in (-1.55, -.35, .85, 2.0):
+        boite((.05, .05, 3), montant, .005, T((x, 1.82, 0)))
+    maille([(-4, 2.7, -2), (4, 2.7, -2), (4, 2.7, 2), (-4, 2.7, 2)], [(0, 1, 2, 3)], matiere("mur", (.42, .43, .45), .8))
+    # les boîtes et leurs étiquettes
+    ruban = matiere("ruban", (.58, .45, .27), .28, vernis=.35)
+    if ETROIT:
+        places, el, eh = [(1006, 190, 150, 1.6), (1206, 184, 164, -1.4)], 172, 122
+    else:
+        places, el, eh = [(806, 160, 146, 1.8), (974, 158, 132, -1.2), (1142, 160, 154, 1)], 144, 102
+    for i, (cx, l, h, rz) in enumerate(places):
+        l, h, p = l * px, h * px, .34
+        pose = T((X(cx), 0, base + h / 2)) @ R(0, 0, rz) @ T((0, p / 2, 0))
+        boite((l, p, h), fond[i % 3], .004, pose, 3)
+        boite((.045, p + .0016, h + .0016), ruban, .003, pose, 2)
+        boite((l * .98, .0012, .0014), montant, .0003, pose @ T((0, -p / 2 - .0002, h / 2 - .012)), 1)
+        if i < N:
+            q = pose @ T((0, -p / 2 - .0016, h / 2 - .02 * 1 - eh * px / 2)) @ R(90, 0, 0)
+            boite((el * px, eh * px, .001), papier(), .0004, q, 2)
+            PAPIERS.append(rectangle(q, el * px, eh * px, .0006))
+    # les pièces
+    E = lambda k: Matrix.Scale(k, 4)
+    if vr:
+        if ETROIT:
+            objet("propane", T((X(830), .13, base)) @ E(.152)); objet("scellant", T((X(1342), .06, base)) @ E(.115))
+        else:
+            objet("propane", T((X(646), .12, base)) @ E(.15)); objet("pompe", T((X(1318), .17, base)) @ E(.135))
+    elif ETROIT:
+        objet("frein", T((X(832), .10, base)) @ E(.14)); objet("huile", T((X(1376), .08, base)) @ E(.135))
+    else:
+        objet("frein", T((X(640), .10, base)) @ E(.138)); objet("huile", T((X(1296), .07, base)) @ E(.13))
+    lampe((-1.0, -2.9, 1.25), (.35, 0, 0), 1.0, 150, (1, .965, .92))
+    lampe((2.3, -1.4, .9), (.5, 0, 0), .8, 14, (.84, .91, 1))
+    lampe((-.9, .9, 1.5), (-.6, 2.4, -.1), 1.4, 75, (1, .94, .86))
+    lampe((1.3, .9, 1.5), (1.2, 2.4, -.1), 1.4, 75, (1, .94, .86))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

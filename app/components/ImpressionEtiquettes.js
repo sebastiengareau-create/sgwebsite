@@ -9,11 +9,12 @@ const CLE_FORMAT = "etiquettes_format";
 // Réglages d'impression d'étiquettes (format Zebra ou Avery 5160, nombre de
 // copies, position de départ sur une feuille entamée), puis ouverture du PDF
 // dans un nouvel onglet, prêt à imprimer.
-// pieces : [{ id, qte }]. uneSeule : fiche d'une pièce (nombre de copies libre).
-export default function ImpressionEtiquettes({ pieces, uneSeule = false, onFermer }) {
+// pieces : [{ id, qte }]. uneSeule : fiche d'une pièce (nombre de copies
+// libre) ; nombreInitial : copies proposées (ex. les pièces reçues).
+export default function ImpressionEtiquettes({ pieces, uneSeule = false, nombreInitial = 1, onFermer }) {
   const [format, setFormat] = useState(FORMATS_ETIQUETTES[0].code);
-  const [modeCopies, setModeCopies] = useState("une"); // "une" | "stock" | "nombre"
-  const [nombre, setNombre] = useState("1");
+  const [modeCopies, setModeCopies] = useState(nombreInitial > 1 ? "nombre" : "une"); // "une" | "stock" | "nombre"
+  const [nombre, setNombre] = useState(String(nombreInitial));
   const [depart, setDepart] = useState("1");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");

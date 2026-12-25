@@ -20,11 +20,11 @@ const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
-const { vignetteTravail, vignetteDepense, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
+const { vignetteTravail, vignetteDepense, vignettePiece, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
-const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
+const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour, rdvDeplacable, heureDepot, dateLocaleDepot, libelleHeure } = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
@@ -44,7 +44,7 @@ const { totalAvantTaxesBon } = await import("../lib/totalBon.js");
 const { arrondirQte, lireQte, qteOuMinimum, formaterQte, stockSuffit, montantLigne } = await import("../lib/quantites.js");
 const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await import("../lib/kits.js");
 const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
-const { suggestionReappro } = await import("../lib/reapprovisionnement.js");
+const { suggestionReappro, suggestionSuivie, fournisseurPropose, coutPrevu } = await import("../lib/reapprovisionnement.js");
 const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
 const { COLONNES: COLONNES_SOU, etatSoumission, estAcceptee, dansFiltre, montantSoumission, trierSoumissions, suiviSoumission, joursAttente, resumeSoumissions, tauxAcceptation, phraseSoumissions, moyenEnvoi } = await import("../lib/soumissionsVisuel.js");
 
@@ -257,28 +257,125 @@ test("calendrier : glisser-déposer — heure arrondie au quart d'heure, bornée
   assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "TERMINE", facture: { statut: "ANNULEE" } } }), true);
 });
 
-test("inventaire : un rayon par catégorie, boîtes proportionnelles, rouges pour les pièces basses", () => {
-  const categories = [{ code: "PIECE", nom: "Pièces" }, { code: "HUILE", nom: "Huiles" }, { code: "PNEU", nom: "Pneus" }];
-  const p = (categorie, qte, qteMin, coutant = 10) => ({ categorie, qte, qteMin, coutant });
-  const pieces = [
-    ...Array.from({ length: 24 }, (_, i) => p("PIECE", 5, i < 6 ? 5 : 1)), // 6 à leur minimum
-    ...Array.from({ length: 6 }, () => p("HUILE", 10, 2, 8)),
-    p("PNEU", 0, 2, 120),
-  ];
-  const rayons = rayonsInventaire(pieces, categories, { boites: 12 });
-  assert.deepEqual(rayons.map((r) => [r.code, r.nb, r.bas, r.boites, r.rouges]), [["PIECE", 24, 6, 12, 3], ["HUILE", 6, 0, 3, 0], ["PNEU", 1, 1, 1, 1]]);
-  assert.equal(rayons[0].nom, "Pièces");
-  assert.equal(rayons[1].valeur, 480);
-  assert.equal(rayons[0].couleur, couleurCategorie("PIECE", categories));
-  assert.equal(couleurCategorie("INCONNUE", categories), COULEUR_AUTRE);
+const PIECE = { id: "p", nom: "Filtre", actif: true, qte: 5, qteMin: 0, qteMax: null, coutant: 10, prix: 25, emplacement: "A-01", fournisseurs: [] };
+const FIN_ANNEE = new Date("2026-12-25T12:00:00Z");
+const ilYA = (jours) => new Date(FIN_ANNEE - jours * 86400000);
+// Une pièce telle que la page la reçoit (lib/tableauInventaire.js)
+function pieceMontree(piece, faits = {}) {
+  const p = { ...PIECE, ...piece };
+  const { etat, suggestion, sansVente } = situationPiece(p, faits, FIN_ANNEE);
+  return { ...p, ...(etat && { etat }), ...(faits.attendue && { attendue: { envoyee: 0, brouillon: 0, valeur: 0, le: null, ...faits.attendue } }), ...(suggestion && { suggestion: { ...suggestion, cout: p.coutant } }), ...(sansVente && { sansVente }), ...(faits.recue && { recue: { qte: faits.recue, le: ilYA(faits.recueIlYA || 1) } }) };
+}
+
+test("inventaire : la colonne de chaque pièce", () => {
+  const etat = (piece, faits) => pieceMontree(piece, faits).etat;
+  assert.equal(etat({ qte: 2, qteMin: 4 }), "COMMANDER");
+  assert.equal(etat({ qte: 4, qteMin: 4 }), "COMMANDER"); // à son minimum
+  assert.equal(etat({ qte: 2, qteMin: 4 }, { attendue: { envoyee: 8 } }), "ROUTE");
+  assert.equal(etat({ qte: 2, qteMin: 4 }, { attendue: { brouillon: 8 } }), "ROUTE");
+  assert.equal(etat({ qte: 0, qteMin: 4 }, { attendue: { envoyee: 1 } }), "COMMANDER"); // pas assez en route
+  assert.equal(etat({}, { recue: 3, derniereReception: ilYA(1) }), "RECUE");
+  assert.equal(etat({}, { derniereVente: ilYA(200) }), "DORT");
+  assert.equal(etat({}, { premierMouvement: ilYA(200) }), "DORT"); // jamais vendue
+  assert.equal(etat({}, { derniereVente: ilYA(200), derniereReception: ilYA(30) }), undefined); // rachetée il y a peu
+  assert.equal(etat({}, { premierMouvement: ilYA(100) }), undefined);
+  assert.equal(etat({ qte: 0 }, { derniereVente: ilYA(400) }), undefined); // rien d'immobilisé
+  assert.equal(etat({ qte: 0, qteMin: 4, actif: false }), undefined);
+  assert.equal(etat({ qte: 30 }, { vendu: 300, jours: 90 }), "COMMANDER"); // 9 jours de ventes en stock
 });
 
-test("inventaire : phrase de l'en-tête", () => {
+test("inventaire : à 0 sans minimum ni rythme de vente, rien à commander", () => {
+  const options = { vendu: 0, jours: 90 };
+  assert.equal(suggestionSuivie({ ...PIECE, qte: 0 }, options), null);
+  assert.ok(suggestionReappro({ ...PIECE, qte: 0 }, options)); // la page des commandes la propose encore
+  assert.ok(suggestionSuivie({ ...PIECE, qte: 0, qteMin: 1 }, options));
+  assert.ok(suggestionSuivie({ ...PIECE, qte: -1 }, options));
+  assert.ok(suggestionSuivie({ ...PIECE, qte: 0 }, { vendu: 12, jours: 90 }));
+});
+
+test("inventaire : fournisseur, coût et quantité proposés", () => {
+  const fournisseurs = [{ fournisseurId: "a", coutant: 12 }, { fournisseurId: "b", coutant: 9 }, { fournisseurId: "c", coutant: null }];
+  assert.equal(fournisseurPropose({ fournisseurId: "a", fournisseurs }), "a");
+  assert.equal(fournisseurPropose({ fournisseurs }), "b");
+  assert.equal(fournisseurPropose({ fournisseurs: [] }), null);
+  assert.equal(coutPrevu({ coutant: 10, fournisseurs }, "a"), 12);
+  assert.equal(coutPrevu({ coutant: 10, fournisseurs }, "c"), 10);
+  assert.equal(quantiteACommander(pieceMontree({ qte: 2, qteMin: 4, qteMax: 12 })), 10);
+  assert.equal(quantiteACommander(pieceMontree({ qte: 5, qteMin: 2, qteMax: 12 })), 7); // jusqu'au maximum
+  assert.equal(quantiteACommander(pieceMontree({ qte: 7.5, qteMin: 2, qteMax: 12 })), 5); // des unités entières
+  assert.equal(quantiteACommander(pieceMontree({ qte: 5 })), 1);
+});
+
+test("inventaire : ordre des colonnes, total et pièce montrée d'abord", () => {
+  const pieces = [
+    pieceMontree({ id: "assez", qte: 9 }), pieceMontree({ id: "dort", qte: 4 }, { derniereVente: ilYA(300) }), pieceMontree({ id: "bas", qte: 3, qteMin: 4, qteMax: 5 }),
+    pieceMontree({ id: "vide", qte: 0, qteMin: 4, qteMax: 6 }), pieceMontree({ id: "route", qte: 0, qteMin: 2 }, { attendue: { envoyee: 6, valeur: 60, le: ilYA(4) } }), pieceMontree({ id: "brouillon", qte: 0, qteMin: 2 }, { attendue: { brouillon: 6, valeur: 60 } }),
+  ];
+  assert.deepEqual(piecesEtat(pieces, "COMMANDER").map((p) => p.id), ["vide", "bas"]);
+  assert.deepEqual(piecesEtat(pieces, "ROUTE").map((p) => p.id), ["brouillon", "route"]);
+  assert.equal(totalEtat(piecesEtat(pieces, "COMMANDER"), "COMMANDER"), 80); // 6 et 2 à 10 $
+  assert.equal(totalEtat(piecesEtat(pieces, "DORT"), "DORT"), 40);
+  assert.equal(premierePiece(pieces).id, "vide");
+  assert.equal(premierePiece([pieces[0]]).id, "assez");
+  assert.equal(premierePiece([]), null);
+  assert.equal(phraseInventaire(pieces).replace(/\u00a0/g, " "), "2 pièces à commander, dont 1 épuisée. 2 autres sont déjà en commande.");
+  assert.equal(phraseInventaire([pieces[2]]), "1 pièce à commander.");
+  assert.match(phraseInventaire([pieces[0]]), /^Rien à commander pour l'instant\. Toutes/);
+  assert.match(phraseInventaire([]), /^Aucune pièce/);
+});
+
+test("inventaire : ce que disent la carte et l'aperçu", () => {
   const t = (x) => x.replace(/\u00a0/g, " ");
-  assert.equal(t(phraseInventaire({ nbPieces: 31, valeur: 1250, bas: 7, basEnCommande: 2 })), "31 pièces en stock pour 1 250,00 $ · 7 sous leur minimum, dont 2 déjà en commande.");
-  assert.equal(t(phraseInventaire({ nbPieces: 1, valeur: 10, bas: 1, basEnCommande: 0 })), "1 pièce en stock pour 10,00 $ · 1 sous son minimum.");
-  assert.equal(t(phraseInventaire({ nbPieces: 4, valeur: 40, bas: 0 })), "4 pièces en stock pour 40,00 $ · rien sous le minimum.");
-  assert.match(phraseInventaire({ nbPieces: 0 }), /^Aucune pièce/);
+  const argent = (n) => `${n} $`, dateCourte = (d) => new Date(d).toISOString().slice(0, 10);
+  const texte = (p) => t(texteStock(p, { argent, dateCourte }));
+  const bas = pieceMontree({ qte: 1, qteMin: 4, qteMax: 8 });
+  assert.deepEqual(basCarte(bas, argent), { gauche: "minimum 4", droite: "Reste 1", alerte: true });
+  assert.equal(texte(bas), "7 de plus pour faire le plein");
+  assert.equal(basCarte(pieceMontree({ qte: 0, qteMin: 4 }, { attendue: { envoyee: 1 } }), argent).gauche, "1 en route");
+  const route = pieceMontree({ qte: 0, qteMin: 2 }, { attendue: { envoyee: 6, le: ilYA(4) } });
+  assert.deepEqual(basCarte(route, argent), { gauche: "épuisée", droite: "+ 6 en route" });
+  assert.equal(texte(route), "+ 6 commandées le 2026-12-21");
+  const brouillon = pieceMontree({ qte: 1, qteMin: 2 }, { attendue: { brouillon: 6 } });
+  assert.equal(basCarte(brouillon, argent).gauche, "pas envoyée");
+  assert.equal(etatApercu(brouillon).texte, "Commande à envoyer");
+  assert.equal(basCarte(pieceMontree({}, { recue: 4, derniereReception: ilYA(1) }), argent).gauche, "ranger : A-01");
+  const dort = pieceMontree({ qte: 4 }, { derniereVente: ilYA(300) });
+  assert.deepEqual(basCarte(dort, argent), { gauche: "depuis 9 mois", droite: "40 $" });
+  assert.equal(etatApercu(dort).texte, "9 mois sans vente");
+  assert.equal(etatApercu(pieceMontree({}, { premierMouvement: ilYA(300) })).texte, "Jamais vendue");
+  assert.equal(etatApercu(pieceMontree({})).texte, "En stock");
+  assert.equal(etatApercu(pieceMontree({ qte: 0 })).texte, "Épuisée");
+  assert.equal(etatApercu({ ...PIECE, actif: false }).texte, "Désactivée");
+  assert.equal(margePiece(100, 60), 40);
+  assert.equal(margePiece(100, 0), null); // coûtant inconnu
+  assert.equal(margePiece(0, 60), null);
+});
+
+test("inventaire : jauge du stock et rythme des ventes", () => {
+  assert.deepEqual(jaugeStock(pieceMontree({ qte: 2, qteMin: 4, qteMax: 16 }, { attendue: { envoyee: 8 } })), { stock: 12.5, route: 50, min: 25, haut: 16 });
+  assert.deepEqual(jaugeStock(pieceMontree({ qte: -2, qteMin: 4 })), { stock: 0, route: 0, min: 80, haut: 5 });
+  assert.deepEqual(jaugeStock(pieceMontree({ qte: 0 })), { stock: 0, route: 0, min: null, haut: 1 });
+  const mois = [2, 0, 1, 3, 2, 4].map((qte) => ({ qte }));
+  const zero = mois.map(() => ({ qte: 0 }));
+  const dit = (p, r, m = mois) => { const { titre, suite } = texteRythme(pieceMontree(p), r, m); return `${titre} ${suite}`.replace(/\u00a0/g, " "); };
+  assert.equal(dit({ qte: 6 }, { vendu: 9, jours: 90 }), "Environ 3 par mois Il en reste pour environ 2 mois.");
+  assert.equal(dit({ qte: 1 }, { vendu: 9, jours: 90 }), "Environ 3 par mois Il en reste pour environ 10 jours.");
+  assert.equal(dit({ qte: 0 }, { vendu: 9, jours: 90 }), "Environ 3 par mois Il n'en reste plus.");
+  assert.equal(dit({ qte: 400 }, { vendu: 9, jours: 90 }), "Environ 3 par mois Il en reste pour plus de deux ans.");
+  assert.equal(dit({}, { vendu: 1, jours: 90 }, [...zero.slice(1), { qte: 1 }]), "1 vendue en six mois.");
+  assert.equal(dit({}, { vendu: 0, jours: 90 }, zero), "Aucune vente ces six derniers mois.");
+});
+
+test("inventaire : la couleur d'une catégorie, et l'image d'une pièce sans photo", () => {
+  const categories = [{ code: "PIECE", nom: "Pièces" }, { code: "HUILE", nom: "Huiles" }];
+  assert.notEqual(couleurCategorie("PIECE", categories), couleurCategorie("HUILE", categories));
+  assert.equal(couleurCategorie("INCONNUE", categories), COULEUR_AUTRE);
+  const attendues = { "Filtre à huile": "huile", "Filtre à air": "filtre", "Bougie d'allumage iridium": "bougie", "Courroie d'accessoires": "courroie", "Lave-glace −40 °C": "liquide", "Antigel plomberie": "liquide", "Liquide de frein DOT 4": "liquide", "Plaquettes de frein avant": "frein", "Pneu d'hiver 205/55R16": "pneu", "Batterie 12 V": "batterie", "Ampoule H11": "electricite", "Vis 10 mm": "colis" };
+  for (const [nom, image] of Object.entries(attendues)) assert.equal(vignettePiece(nom, "Pièces"), image, nom);
+  assert.equal(vignettePiece("LT225/75R16", "Pneus"), "pneu"); // d'après sa catégorie
+  assert.equal(vignettePiece("Toile d'auvent 18 pi", "Pièces", true), "auvent");
+  assert.equal(vignettePiece("Pompe à eau 12 V", "Pièces", true), "pompe");
+  for (const nom of new Set(Object.values(attendues))) assert.ok(existsSync(new URL(`../public${imageTravail(nom)}`, import.meta.url)), nom);
 });
 
 test("équipe : ce que fait chacun en ce moment, le chrono d'un bon d'abord", () => {
@@ -500,9 +597,10 @@ test("bons : une photo du modèle seulement quand le titre dit la même auto, av
   assert.equal(new URL(adresseRecherche({ marque: "Ford", modele: 'F-150 "XLT"' }, 2020)).searchParams.get("gsrsearch"), 'intitle:"2020 Ford F-150 XLT" filetype:bitmap');
 });
 
-test("bandeaux photo : un motorisé sur l'image des Bons de la déclinaison VR seulement", () => {
+test("bandeaux photo : l'image des Bons et de l'Inventaire suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
+  assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
   for (const decor of ["factures", "soumissions", "payer"]) assert.equal(imageDecor(decor, "etroit", 1, true), imageDecor(decor, "etroit", 1));
 });
 

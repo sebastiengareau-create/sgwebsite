@@ -71,7 +71,8 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   tâche », avec confirmation. La fin est l'heure du clic, comme si
   l'employé l'avait arrêté à l'horodateur ; le temps se corrige ensuite au
   besoin (✏️). Pas sur un bon facturé (`/api/entrees-temps/<id>/arreter`).
-- `photoPiece: true` — sur la **fiche d'une pièce d'inventaire** (onglet
+- `photoPiece: true` (maintenant par défaut, partout) — dans l'aperçu de
+  l'Inventaire et sur la **fiche d'une pièce d'inventaire** (onglet
   Résumé), une **photo de référence** facultative, une seule par pièce, pour
   les pièces où c'est utile : « 📷 Prendre une photo » (caméra, photothèque
   ou fichiers), puis « Reprendre » ou « Retirer ». Le même encadré est en
