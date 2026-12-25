@@ -12,7 +12,7 @@
 // l'ouverture — voir lib/listeFactures.js. La recherche passe par le serveur
 // pour couvrir tout l'historique.
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { nomClientBon } from "@/lib/nomClient";
 import { cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
@@ -23,6 +23,7 @@ import OperationsTabs from "../../components/OperationsTabs";
 import { DossiersParMoisACharger } from "../../components/DossiersParMois";
 import { Icone } from "../../components/StyleSection";
 import { ChoixVue, ChampRecherche } from "../../components/BarreListe";
+import { useMoisCharges, useRechercheServeur } from "../../components/useHistorique";
 import {
   ETATS_FACTURE, VUES_FACTURES, TRANCHES_AGE, ORDRE_TRANCHES, FILTRE_PARTIEL, RETARD_JOURS,
   dateFacture, echeanceFacture, estPartielle, estRetour, etatFacture, facturationAnnee, filtrerFactures, joursRetard, ordonnerImpayees, resumeFactures, soldeFacture,
@@ -42,13 +43,11 @@ export default function FacturesClient({ factures, moisAnciens, chiffres, compte
   const [vue, setVue] = useState(VUES_URL[vueInitiale] || "IMPAYEE");
   const [filtre, setFiltre] = useState(""); // sous-filtre des impayées : RETARD, tranche d'âge, PARTIEL ou RETOUR
   const [recherche, setRecherche] = useState("");
-  const [resultats, setResultats] = useState(null); // { q, factures, tronque } — réponse du serveur pour la recherche q
   const [choix, setChoix] = useState(null); // facture choisie ; sinon la première de la liste
   const [ouvert, setOuvert] = useState(false); // aperçu par-dessus la page (petit écran)
   const [encaissement, setEncaissement] = useState(false);
   const [message, setMessage] = useState(null); // après un paiement : { id, texte, alerte }
   const [version, setVersion] = useState(0); // augmente après un paiement : recharge l'aperçu et les dossiers ouverts
-  const moisCharges = useRef(new Map()); // cle du mois → promesse de ses factures
 
   const encaisse = chiffres.encaisse[5].total;
   const resume = useMemo(() => resumeFactures(factures, moisAnciens, { encaisse }), [factures, moisAnciens, encaisse]);
@@ -59,18 +58,10 @@ export default function FacturesClient({ factures, moisAnciens, chiffres, compte
   const q = recherche.trim().toLowerCase();
 
   // Recherche : les factures déjà chargées sont filtrées tout de suite, puis
-  // le serveur répond avec tout l'historique.
-  useEffect(() => {
-    if (!q) return;
-    let annule = false;
-    const minuterie = setTimeout(() => {
-      fetch(`/api/factures?recherche=${encodeURIComponent(q)}`)
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => { if (!annule) setResultats({ q, factures: d.factures, tronque: d.tronque }); })
-        .catch(() => { if (!annule) setResultats({ q, factures: null }); });
-    }, 300);
-    return () => { annule = true; clearTimeout(minuterie); };
-  }, [q]);
+  // le serveur répond avec tout l'historique
+  const serveur = useRechercheServeur(q, "/api/factures");
+  const { chargerMois, oublier } = useMoisCharges("/api/factures", (d) => d.factures);
+  const chargerDossier = (cle) => chargerMois(cle).then((liste) => (vue === "TOUTES" ? liste : liste.filter((f) => f.statut === vue)));
 
   // L'aperçu suit la liste : la première, jusqu'à ce qu'on en choisisse une
   function filtrer(v, f = "") {
@@ -86,16 +77,6 @@ export default function FacturesClient({ factures, moisAnciens, chiffres, compte
   }
   const basculerFiltre = (cle) => filtrer("IMPAYEE", vue === "IMPAYEE" && filtre === cle ? "" : cle);
 
-  function chargerMois(cle) {
-    if (!moisCharges.current.has(cle)) {
-      const promesse = fetch(`/api/factures?mois=${cle}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => d.factures);
-      promesse.catch(() => moisCharges.current.delete(cle));
-      moisCharges.current.set(cle, promesse);
-    }
-    return moisCharges.current.get(cle).then((liste) => (vue === "TOUTES" ? liste : liste.filter((f) => f.statut === vue)));
-  }
-
-  const serveur = q && resultats?.q === q ? resultats : null;
   const rechercheEnCours = !!q && !serveur;
   const source = !q ? factures : serveur?.factures || factures.filter((f) => correspondRecherche(q, f.numero, nomClientBon(f.bon), f.bon.client.nom, f.bon.numero));
   const trouvees = filtrerFactures(source, { vue, filtre });
@@ -151,7 +132,7 @@ export default function FacturesClient({ factures, moisAnciens, chiffres, compte
     });
     setChoix(f);
     setEncaissement(false);
-    moisCharges.current.clear();
+    oublier();
     setVersion((v) => v + 1);
     router.refresh();
     return null;
@@ -234,7 +215,7 @@ export default function FacturesClient({ factures, moisAnciens, chiffres, compte
               <h2 className="mois">{libelleMois(moisCourant)}<span>{liste.length}</span><b>{argent(totalListe)}</b></h2>
             )}
             {liste.map(ligne)}
-            <DossiersParMoisACharger key={vue} mois={dossiers} charger={chargerMois} carte={ligne} version={version} plat />
+            <DossiersParMoisACharger key={vue} mois={dossiers} charger={chargerDossier} carte={ligne} version={version} plat />
             {serveur?.tronque && <p className="note">Seules les {serveur.factures.length} factures les plus récentes qui correspondent sont affichées — précise la recherche pour en trouver une plus ancienne.</p>}
             {rechercheEnCours && liste.length === 0 && <p className="note">Recherche dans tout l&apos;historique…</p>}
             {vue === "IMPAYEE" && liste.length > 0 && !q && <p className="note">Échéance : {RETARD_JOURS} jours après l&apos;émission.</p>}

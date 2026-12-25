@@ -29,7 +29,7 @@ export async function POST(request, props) {
     await notifier("SOUMISSION_REPONSE", {
       titre: `Soumission #${soumission.numero} refusée`,
       corps: `${soumission.clientNom} a refusé la soumission en ligne.${note ? ` « ${note} »` : ""}`,
-      url: "/secretaire/operations/soumissions",
+      url: `/secretaire/operations/soumissions?voir=${soumission.id}`,
       tag: `soumission-${soumission.id}`,
     });
     return NextResponse.json({ ok: true });
@@ -60,7 +60,7 @@ export async function POST(request, props) {
   await notifier("SOUMISSION_REPONSE", {
     titre: `Soumission #${soumission.numero} approuvée${partiel}`,
     corps: `${nom} a approuvé et signé la soumission en ligne.${note ? ` « ${note} »` : ""}`,
-    url: "/secretaire/operations/soumissions",
+    url: `/secretaire/operations/soumissions?voir=${soumission.id}`,
     tag: `soumission-${soumission.id}`,
   });
   return NextResponse.json({ ok: true });

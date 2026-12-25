@@ -63,6 +63,6 @@ export async function POST(request, props) {
     return NextResponse.json({ erreur: "Échec de l'envoi : " + e.message }, { status: 500 });
   }
 
-  await prisma.soumission.update({ where: { id: soumission.id }, data: { envoyeeLe: new Date() } });
+  await prisma.soumission.update({ where: { id: soumission.id }, data: { envoyeeLe: new Date(), envoyeeA: destinataire } });
   return NextResponse.json({ ok: true, destinataire });
 }

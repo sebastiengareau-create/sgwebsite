@@ -24,7 +24,7 @@ function Decor({ decor, variante, papiers, ecrans }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={imageDecor(decor, variante, montres.length, estVr)} alt="" width={l} height={h} loading="lazy" decoding="async" />
       {montres.map((p, i) => (
-        <Link key={p.id} href={p.href} className={`papier ${p.genre || "lettre"}`} title={p.texte} aria-label={p.texte} style={surLImage(d.papier, d.papiers[i])}>
+        <Link key={p.id} href={p.href} onClick={p.onClick} className={`papier ${p.genre || "lettre"}`} title={p.texte} aria-label={p.texte} style={surLImage(d.papier, d.papiers[i])}>
           <Papier {...p} />
         </Link>
       ))}
@@ -53,7 +53,7 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur })
 // decor : bons | factures | soumissions | payer ; papiers : [{ id, href,
 // texte (au survol et pour les lecteurs d'écran), genre (planchette,
 // lettre, enveloppe), entete, numero, nom, detail, note, montant, tampon,
-// couleur }], les plus pressants d'abord ; papiersEtroit : ceux de l'image
+// couleur, onClick }], les plus pressants d'abord ; papiersEtroit : ceux de l'image
 // étroite s'ils diffèrent ; ecrans : { ecran, calendrier, lcd } ; children :
 // les chiffres (ChiffresBandeau)
 export default function BandeauPhoto({ decor, titre, phrase, papiers = [], papiersEtroit = papiers, ecrans = {}, children }) {

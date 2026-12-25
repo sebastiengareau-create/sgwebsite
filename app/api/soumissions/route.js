@@ -3,6 +3,22 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { lireVehiculeSoumission, adresseClientSoumission, tachesSoumissionPourPrisma } from "@/lib/soumissions";
 import { prochainNumeroSoumission, creerAvecNumero } from "@/lib/numerotation";
+import { rechercherSoumissions, soumissionsAccepteesDuMois } from "@/lib/tableauSoumissions";
+
+// Accueil des Soumissions : contenu d'un dossier de mois passé, parmi les
+// acceptées (?mois=YYYY-MM), ou recherche dans tout l'historique (?recherche=…)
+export async function GET(request) {
+  if (!(await aAccesSection(await obtenirSession(), "operations"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const { searchParams } = new URL(request.url);
+  const mois = searchParams.get("mois");
+  const recherche = searchParams.get("recherche")?.trim();
+  if (mois) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mois)) return NextResponse.json({ erreur: "Mois invalide." }, { status: 400 });
+    return NextResponse.json({ acceptees: await soumissionsAccepteesDuMois(mois) });
+  }
+  if (recherche) return NextResponse.json(await rechercherSoumissions(recherche));
+  return NextResponse.json({ erreur: "Préciser un mois ou une recherche." }, { status: 400 });
+}
 
 export async function POST(request) {
   const session = await obtenirSession();

@@ -12,13 +12,12 @@ import { argent } from "@/lib/format";
 import { compresserImage } from "@/lib/images";
 import { POSITIONS_ARRIVEE } from "@/lib/photosArrivee";
 import { ETATS_BON, duree, etapeDe, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
-import { GENRES_VEHICULE, imageGenre } from "@/lib/visuelBon";
 import { etatFacture, soldeFacture } from "@/lib/facturesVisuel";
 import { BoutonsAvisPret, etatAvisPret } from "../components/AvisPret";
 import { useChoixPhoto } from "../components/ChoixPhoto";
 import { useDetailApercu, usePanneauApercu } from "../components/usePanneauApercu";
 import { Icone } from "../components/StyleSection";
-import { usePhotoModele } from "./usePhotoModele";
+import FicheVehicule, { DerniereVisite } from "./FicheVehicule";
 
 const CLASSES = { PLANIFIE: "planifie", ATTENTE: "attente", COURS: "retour", TRAVAIL: "retour", PRET: "payee", FACTURE: "annulee" };
 export function StatutBon({ etat }) {
@@ -123,7 +122,7 @@ function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
         )}
         <Travaux d={d} maintenant={maintenant} />
         <Totaux d={d} />
-        {d.derniere && <p className="derniere"><Icone nom="horloge" taille={14} /><span>Dernière visite : <Link href={`/bons/${d.derniere.id}`}>{jourBon(d.derniere.date)} {new Date(d.derniere.date).getFullYear()}</Link>{d.derniere.travail && ` — ${d.derniere.travail}`}</span></p>}
+        <DerniereVisite visite={d.derniere} />
       </div>
 
       <div className="pied">
@@ -158,13 +157,11 @@ function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
   );
 }
 
-// Le client et son véhicule. La photo : celle prise à l'arrivée (ou à une
-// visite précédente), sinon celle du même modèle, sinon le dessin de son genre
+// Le client et son véhicule, avec la prise de photo tant que le bon est ouvert
 function Vehicule({ d, onChange }) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
-  const { photo, vehicule: v } = d;
-  const modele = usePhotoModele(photo ? null : v);
+  const { photo } = d;
   const modifiable = d.etat !== "FACTURE" && !d.comptoir;
   const choisir = useChoixPhoto(async ([fichier]) => {
     setErreur("");
@@ -182,38 +179,15 @@ function Vehicule({ d, onChange }) {
     }
   });
   const bouton = (texte) => <button type="button" className={texte ? "ajout" : "prendre"} onClick={choisir.ouvrir} disabled={envoi} aria-label="Ajouter une photo du véhicule" title="Ajouter une photo du véhicule"><Icone nom="camera" taille={texte ? 13 : 15} couleur="#fff" />{texte && (envoi ? "Envoi…" : texte)}</button>;
-  const tel = d.client.telephone;
 
-  /* eslint-disable @next/next/no-img-element */
   return (
     <>
-      <div className={`vehicule${photo || v ? "" : " sans-photo"}`}>
-        {(photo || v) && (
-          <span className="cliche">
-            {photo ? (
-              <a href={photo.src} target="_blank" rel="noopener noreferrer" title="Voir la photo en grand"><img src={photo.src} alt="Véhicule du client" /><small>{photo.ici ? "Photo d'arrivée" : `Photo du ${jourBon(photo.prise)}`}</small></a>
-            ) : modele.photo ? (
-              <><img src={modele.photo.src} alt="" referrerPolicy="no-referrer" onError={modele.oublier} /><small>Photo du modèle</small></>
-            ) : (
-              <img className="genre" src={imageGenre(v.genre)} alt="" title={`Dessin générique : ${GENRES_VEHICULE[v.genre]}`} />
-            )}
-            {modifiable && !photo?.ici && bouton(photo || modele.photo ? null : "Ajouter une photo")}
-          </span>
-        )}
-        <div>
-          <b>{d.client.nom}</b>
-          {tel && <a href={`tel:${tel.replace(/[^\d+]/g, "")}`}>{tel}</a>}
-          <b>{v ? v.libelle || "Véhicule à préciser" : d.comptoir ? "Facture comptoir" : "Sans véhicule"}</b>
-          {v?.detail && <span>{v.detail}</span>}
-          {d.interne && <span>Bon interne, véhicule à vendre</span>}
-        </div>
-      </div>
-      {!photo && modele.photo && <p className="credit">Un véhicule du même modèle, pas celui du client. Photo : <a href={modele.photo.page} target="_blank" rel="noopener noreferrer">{modele.photo.auteur}</a>, {modele.photo.licence}, Wikimedia Commons</p>}
+      <FicheVehicule client={d.client} vehicule={d.vehicule} photo={photo} sans={d.comptoir ? "Facture comptoir" : "Sans véhicule"} note={d.interne && "Bon interne, véhicule à vendre"}
+        bouton={modifiable && !photo?.ici ? (illustre) => bouton(illustre ? null : "Ajouter une photo") : null} />
       {erreur && <p className="refus" role="alert" style={{ margin: "0 16px 10px" }}>{erreur}</p>}
       {choisir.element}
     </>
   );
-  /* eslint-enable @next/next/no-img-element */
 }
 
 // Les travaux et leurs pièces, comme sur la facture. Un travail est coché

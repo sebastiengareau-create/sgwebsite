@@ -12,7 +12,7 @@
 // chargent à l'ouverture (lib/listeBons.js). La recherche passe par le serveur
 // pour couvrir tout l'historique.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
 import { estVr } from "@/lib/client";
@@ -26,6 +26,7 @@ import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
 import OperationsTabs from "../components/OperationsTabs";
 import { DossiersParMoisACharger } from "../components/DossiersParMois";
 import { ChampRecherche } from "../components/BarreListe";
+import { useMoisCharges, useRechercheServeur } from "../components/useHistorique";
 import { BoutonPlein, Icone } from "../components/StyleSection";
 import { StatutFacture } from "./factures/ApercuFacture";
 import BandeauBons from "./BandeauBons";
@@ -53,13 +54,11 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   const [filtre, setFiltre] = useState(""); // liste : une étape, TRAVAUX (pas encore prêts) ou tout
   const [colonne, setColonne] = useState(colonneInitiale || COLONNES.find((c) => c === "COURS" && cartes.some((x) => colonneDe(x.etat) === c)) || (cartes[0] ? colonneDe(cartes[0].etat) : "COURS")); // téléphone : une étape à la fois
   const [recherche, setRecherche] = useState("");
-  const [resultats, setResultats] = useState(null); // { q, bons, tronque } — réponse du serveur pour la recherche q
   const [choix, setChoix] = useState(null); // bon choisi ; sinon celui de l'aperçu chargé avec la page
   const [ouvert, setOuvert] = useState(false); // aperçu par-dessus la page (petit écran)
   const [message, setMessage] = useState(null); // après une action : { id, texte, alerte }
   const [version, setVersion] = useState(0); // augmente après une action : recharge l'aperçu et les dossiers ouverts
   const [maintenant, setMaintenant] = useState(() => new Date(heure)); // les chronos avancent à l'écran
-  const moisCharges = useRef(new Map()); // cle du mois → promesse de ses bons
 
   useEffect(() => {
     setMaintenant(new Date());
@@ -76,29 +75,9 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   const q = recherche.trim().toLowerCase();
 
   // Recherche : les bons déjà chargés sont filtrés tout de suite, puis le
-  // serveur répond avec tout l'historique.
-  useEffect(() => {
-    if (!q) return;
-    let annule = false;
-    const minuterie = setTimeout(() => {
-      fetch(`/api/bons?recherche=${encodeURIComponent(q)}`)
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => { if (!annule) setResultats({ q, bons: d.bons, tronque: d.tronque }); })
-        .catch(() => { if (!annule) setResultats({ q, bons: null }); });
-    }, 300);
-    return () => { annule = true; clearTimeout(minuterie); };
-  }, [q]);
-
-  function chargerMois(cle) {
-    if (!moisCharges.current.has(cle)) {
-      const promesse = fetch(`/api/bons?mois=${cle}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => d.bons.map(bonFacture));
-      promesse.catch(() => moisCharges.current.delete(cle));
-      moisCharges.current.set(cle, promesse);
-    }
-    return moisCharges.current.get(cle);
-  }
-
-  const serveur = q && resultats?.q === q ? resultats : null;
+  // serveur répond avec tout l'historique
+  const serveur = useRechercheServeur(q, "/api/bons");
+  const { chargerMois, oublier } = useMoisCharges("/api/bons", (d) => d.bons.map(bonFacture));
   const trouves = serveur?.bons && new Set(serveur.bons.map((b) => b.id));
   const correspond = (c) => !q || trouves?.has(c.id) || correspondRecherche(q, c.numero, c.client, c.dossier, c.vehicule, c.plaque);
   const ouverts = cartes.filter(correspond);
@@ -133,7 +112,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   function change(texte, alerte = false) {
     setChoix(affiche);
     setMessage(texte ? { id: affiche.id, texte, alerte } : null);
-    moisCharges.current.clear();
+    oublier();
     setVersion((v) => v + 1);
     router.refresh();
   }

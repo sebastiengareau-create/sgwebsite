@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { lireVehiculeSoumission, adresseClientSoumission, tachesSoumissionPourPrisma } from "@/lib/soumissions";
 import { REPONSE_VIDE } from "@/lib/approbationSoumission";
+import { apercuSoumission } from "@/lib/tableauSoumissions";
+
+// Une soumission au complet, pour l'aperçu à côté du tableau
+export async function GET(request, props) {
+  const { id } = await props.params;
+  if (!(await aAccesSection(await obtenirSession(), "operations"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const apercu = await apercuSoumission(id);
+  return apercu ? NextResponse.json(apercu) : NextResponse.json({ erreur: "Soumission introuvable." }, { status: 404 });
+}
 
 export async function PUT(request, props) {
   const params = await props.params;
@@ -24,6 +33,7 @@ export async function PUT(request, props) {
   // diff partiel) — les anciennes sont supprimées en cascade avec la tâche.
   await prisma.tacheSoumission.deleteMany({ where: { soumissionId: params.id } });
 
+  const avant = await prisma.soumission.findUnique({ where: { id: params.id }, select: { reponseClient: true } });
   const soumission = await prisma.soumission.update({
     where: { id: params.id },
     data: {
@@ -35,8 +45,10 @@ export async function PUT(request, props) {
       // Pièces de l'inventaire : liées seulement — le stock n'est touché
       // qu'au transfert en bon ou en facture
       taches: { create: tachesPrisma },
-      // Le client avait répondu à une autre version : sa réponse ne vaut plus
+      // Le client avait répondu à une autre version : sa réponse ne vaut plus,
+      // et celle-ci est à lui envoyer
       ...REPONSE_VIDE,
+      ...(avant?.reponseClient && { envoyeeLe: null, envoyeeA: null }),
     },
   });
 

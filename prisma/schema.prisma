@@ -1044,7 +1044,8 @@ model Soumission {
   // secret de la page publique, puis sa réponse. La réponse ne change pas le
   // statut : c'est l'atelier qui transforme ensuite la soumission en bon.
   jetonClient      String?           @unique
-  envoyeeLe        DateTime? // dernier envoi du lien par courriel
+  envoyeeLe        DateTime? // dernier envoi au client (courriel, texto ou lien remis)
+  envoyeeA         String? // l'adresse courriel, « texto » ou « lien »
   reponseClient    String? // "APPROUVEE" | "REFUSEE" — vide tant que le client n'a pas répondu
   reponseLe        DateTime?
   signataireNom    String? // nom entré par le client en signant

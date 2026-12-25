@@ -357,6 +357,7 @@ a { color: inherit; }
   .bandeau-photo .texte:has(.bouton-bandeau) { width: calc(100% - 790px); }
   .bandeau-photo .texte:has(.bouton-bandeau) h1 { font-size: 24px; }
   .bandeau-photo .texte:has(.bouton-bandeau) p { font-size: 15px; max-width: 34em; }
+  .bandeau-photo .texte:has(.rangee) p { max-width: 27em; }
 }
 
 /* Un papier de l'image : son texte à l'encre (multiply : les ombres et le
@@ -820,6 +821,44 @@ a { color: inherit; }
   .tableau-bons { flex: 1 1 auto; }
   .bon-apercu, .bon-apercu.ouvert { grid-row: 1; align-self: start; }
 }
+
+/* ---------- Accueil des Soumissions (app/secretaire/operations/soumissions) ---------- */
+/* Même tableau et même aperçu que les Bons de commande */
+.bandeau-photo .rangee { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.bandeau-photo a.bouton-bandeau { text-decoration: none; }
+.bandeau-photo .bouton-bandeau.second { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+.bandeau-photo .second .long { margin-left: -4px; }
+@media (max-width: 480px) { .bandeau-photo .second .long { display: none; } }
+/* Jours d'attente avant de relancer */
+.carte-atelier .jours i { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; background: none; }
+.carte-atelier .jours u { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+.carte-atelier .jours u.passe { background: var(--c); }
+.sou-apercu .signee { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; margin: 0 16px 12px; padding: 10px 12px; border-radius: 11px; background: var(--success-fond); font-size: 13px; }
+.sou-apercu .signee b { display: block; overflow-wrap: anywhere; }
+.sou-apercu .signee small { font-size: 12.5px; color: var(--text-muted); }
+.sou-apercu .signee img { display: block; width: 104px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; }
+.sou-apercu .signee i { grid-column: 1 / -1; font-size: 12.5px; overflow-wrap: anywhere; }
+.sou-apercu .avis.refusee { background: var(--danger-fond); }
+.sou-apercu .avis span { min-width: 0; overflow-wrap: anywhere; }
+.sou-apercu .lignes.simple > div:not(.tete):not(.titre) > :first-child { padding-left: 12px; }
+.sou-apercu .lignes > .non { grid-template-columns: 1fr; font-weight: 400; color: var(--text-muted); }
+.sou-apercu .lignes .non .tache > span { text-decoration: line-through; }
+.sou-apercu .lignes .non em { font-style: normal; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.sou-apercu .totaux .retirer { margin-left: 8px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+.sou-apercu .duo { display: flex; flex-wrap: wrap; gap: 8px; }
+.sou-apercu .duo > button, .sou-apercu .envois > .principal { flex: 1 1 0; width: auto; min-width: 0; font-size: 14px; }
+.sou-apercu .duo > :only-child { font-size: 15px; }
+.sou-apercu .contour { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border-radius: 11px; border: 1.5px solid var(--marque); background: var(--surface); color: var(--text); font-family: inherit; font-weight: 700; cursor: pointer; }
+.sou-apercu .contour:disabled { opacity: 0.5; cursor: not-allowed; }
+.sou-apercu .dire { margin: 0; font-size: 13px; font-weight: 600; }
+.sou-apercu .autres:has(> :only-child) { grid-template-columns: 1fr; }
+.sou-apercu .aide { overflow-wrap: anywhere; }
+.sou-apercu .aide a { color: inherit; }
+.sou-apercu .oui { margin: 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+.sou-apercu .oui button, .sou-apercu .aide button { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); text-decoration: underline; cursor: pointer; }
+.sou-apercu .liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+.sou-apercu .liens button { padding: 4px 2px; border: 0; background: none; font-family: inherit; font-size: 12.5px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+.sou-apercu .liens .rouge { color: var(--danger); }
 
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */
