@@ -6,6 +6,15 @@ import { dateHeureLocaleVersUTC } from "@/lib/temps";
 import { lireKilometrage } from "@/lib/vehicules";
 import { bonEstVerrouille, MESSAGE_BON_VERROUILLE, remettreLigneEnStock } from "@/lib/bons";
 import { annulerRetourHorsInventaire } from "@/lib/retours";
+import { apercuDuBon } from "@/lib/tableauBons";
+
+// Un bon au complet, pour l'aperçu à côté du tableau (/secretaire)
+export async function GET(request, props) {
+  const { id } = await props.params;
+  if (!(await aAccesSection(await obtenirSession(), "operations"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const apercu = await apercuDuBon(id);
+  return apercu ? NextResponse.json(apercu) : NextResponse.json({ erreur: "Bon introuvable." }, { status: 404 });
+}
 
 export async function PATCH(request, props) {
   const params = await props.params;

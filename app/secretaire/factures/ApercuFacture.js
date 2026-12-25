@@ -6,7 +6,7 @@
 // encaisser, envoyer, imprimer, ouvrir le bon. Styles : .facture-apercu,
 // globals.css.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { argent } from "@/lib/format";
 import { nomClientBon } from "@/lib/nomClient";
@@ -15,6 +15,7 @@ import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { dateFacture, echeanceFacture, etatFacture, joursRetard, soldeFacture } from "@/lib/facturesVisuel";
 import BoutonEnvoiCourriel from "../../components/BoutonEnvoiCourriel";
 import FormulaireEncaissement from "../../components/FormulaireEncaissement";
+import { usePanneauApercu, useDetailApercu } from "../../components/usePanneauApercu";
 import { Icone } from "../../components/StyleSection";
 
 const STATUTS = {
@@ -43,54 +44,16 @@ const BOUTON = {
 // ouvert : montré par-dessus la page, sur un petit écran ; encaissement :
 // formulaire ouvert ; version : augmente après un paiement ; message : { texte, alerte }
 export default function ApercuFacture({ facture, initial, comptesTresorerie, ouvert, encaissement, version, message, onEncaissement, onEncaisser, onFermer }) {
-  const cadre = useRef(null), fermer = useRef(null), pied = useRef(null);
-  const charges = useRef(new Map(initial ? [[initial.id, initial]] : []));
-  const [detail, setDetail] = useState(initial);
-  const [erreur, setErreur] = useState(false);
-  const [essai, setEssai] = useState(0);
-  const [superpose, setSuperpose] = useState(false);
-
-  // Déjà vu : montré tout de suite, puis relu. Celui de la page est tout neuf.
-  const premier = useRef(!!initial);
-  useEffect(() => {
-    if (premier.current && facture.id === initial?.id) { premier.current = false; return; }
-    premier.current = false;
-    const controleur = new AbortController();
-    setErreur(false);
-    if (charges.current.has(facture.id)) setDetail(charges.current.get(facture.id));
-    fetch(`/api/factures/${facture.id}`, { signal: controleur.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((d) => { charges.current.set(d.id, d); setDetail(d); })
-      .catch((e) => { if (e.name !== "AbortError") setErreur(true); });
-    return () => controleur.abort();
-  }, [facture.id, version, essai]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pied = useRef(null);
+  const { cadre, fermer, superpose } = usePanneauApercu(ouvert, onFermer);
+  const { detail: d, erreur, reessayer } = useDetailApercu(facture.id, `/api/factures/${facture.id}`, initial, version);
 
   // Encaisser depuis la liste : le formulaire est au bas de l'aperçu, parfois
   // sous le bord de l'écran
   useEffect(() => {
     if (encaissement) pied.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [encaissement, facture.id, detail?.id]);
+  }, [encaissement, facture.id, d?.id]);
 
-  // Par-dessus la page (petit écran) : elle ne défile pas derrière, Échap ferme
-  useEffect(() => {
-    if (!ouvert) return;
-    const avant = document.body.style.overflow;
-    const parDessus = () => !!cadre.current && getComputedStyle(cadre.current).position === "fixed";
-    const ajuster = () => { setSuperpose(parDessus()); document.body.style.overflow = parDessus() ? "hidden" : avant; };
-    const touche = (e) => { if (e.key === "Escape" && parDessus()) onFermer(); };
-    ajuster();
-    if (parDessus()) fermer.current?.focus({ preventScroll: true });
-    window.addEventListener("resize", ajuster);
-    document.addEventListener("keydown", touche);
-    return () => {
-      setSuperpose(false);
-      document.body.style.overflow = avant;
-      window.removeEventListener("resize", ajuster);
-      document.removeEventListener("keydown", touche);
-    };
-  }, [ouvert]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const d = detail?.id === facture.id ? detail : null;
   const f = d || facture;
   const etat = etatFacture(f);
   const solde = soldeFacture(f);
@@ -124,7 +87,7 @@ export default function ApercuFacture({ facture, initial, comptesTresorerie, ouv
           </div>
           {d ? <Detail d={d} aEncaisser={aEncaisser} solde={solde} /> : (
             <p className="attente" role="status">
-              {erreur ? <>La facture n&apos;a pas pu être chargée. <button type="button" onClick={() => setEssai((n) => n + 1)}>Réessayer</button></> : "Chargement de la facture…"}
+              {erreur ? <>La facture n&apos;a pas pu être chargée. <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement de la facture…"}
             </p>
           )}
         </div>

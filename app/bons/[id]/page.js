@@ -41,7 +41,7 @@ export default async function DetailBonPage(props) {
         vehicule: true,
         vehiculeVente: { select: { id: true, numero: true } },
         // Positions seulement : les images se chargent sur demande
-        photosArrivee: CLIENT.photosArrivee ? { select: { id: true, position: true, ajouteeLe: true } } : false,
+        photosArrivee: { select: { id: true, position: true, ajouteeLe: true } },
         problemes: {
           orderBy: ORDRE_TACHES,
           include: {

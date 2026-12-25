@@ -1560,20 +1560,47 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   véhicule sur le pont avec le mécanicien quand un chrono est en marche —,
   les poinçons du moment et les bons à venir ; carte de chaque bon à la
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
-  y tourne. **Bons de commande / Factures** : en tête de l'accueil
-  (`/secretaire`), le **bandeau photo** (`BandeauPhoto.js`, voir plus bas) :
-  les bons ouverts sur les planchettes devant l'atelier — une auto, ou un
-  motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de chaque état
-  d'abord (`choisirFiches`) — phrase (bons ouverts, en cours, prêts à facturer, facturé
-  aujourd'hui, factures impayées ; `lib/bonsVisuel.js`, vérifié par
-  `npm run test:garage`) et facturation du jour, de la semaine et du mois —,
-  puis les onglets et, sur une rangée, Nouveau bon, Facture comptoir, la
-  recherche et le choix Liste ou Tableau ; carte d'un bon marquée « Prêt »,
-  ou « Au travail » quand un chrono tourne ; les onglets sont sans leur
-  bandeau (`OperationsTabs bandeau={false}`). Onglets, filtres et vue
-  choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
-  `StyleSection.js`), cartes de bons à la bande et au fond teinté du statut,
-  qui se soulèvent au survol, colonnes du tableau teintées de leur statut.
+  y tourne. **Bons de commande / Factures** (`/secretaire`) : tout sur une
+  page, comme l'onglet Factures. En tête, le **bandeau photo**
+  (`BandeauBons.js`) : les bons ouverts sur les planchettes devant l'atelier —
+  une auto, ou un motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de
+  chaque étape d'abord (`choisirPlanchettes`) ; la phrase dit quoi facturer et
+  qui attend depuis le plus longtemps, et « **Nouveau bon** » offre aussi la
+  soumission et la facture comptoir. **Quatre chiffres** (`ChiffresBons.js`,
+  avec taxes) : soumissions en attente ou approuvées, travaux ouverts, bons
+  prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
+  derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**
+  (`BonsClient.js`) : quatre étapes — Planifié, En attente, En cours, Prêt —,
+  une à la fois au téléphone ; chaque carte montre la pièce du travail
+  (`public/pieces/`, choisie d'après ses mots par `lib/visuelBon.js`, avec
+  auvent, climatiseur, propane… pour les VR), le client, le travail, le
+  véhicule, le temps fait sur le temps prévu, « Pièce à recevoir » s'il y a un
+  B/O, et le montant. Aussi en **Liste** (avec des pastilles par étape) et
+  **Facturés** (ce mois-ci, puis un dossier par mois passé) ; la recherche
+  trouve un numéro, un client ou un véhicule, dans tout l'historique.
+  **Temps et montant prévus** (`lib/suiviBon.js`) : le temps de la soumission
+  acceptée, sinon le temps habituel de l'atelier (`lib/baremeTemps.js`) ; tant
+  qu'un des travaux est au temps inconnu, le montant est celui à ce jour. Un
+  bon prêt montre toujours le montant exact de sa facture. **Un clic sur un
+  bon ouvre son aperçu** (`ApercuBon.js`, `GET /api/bons/<id>`,
+  `lib/tableauBons.js`), à droite du tableau dès 1280 px d'écran, en panneau à
+  la tablette, plein écran au téléphone : client, véhicule, étapes, temps,
+  travaux et pièces comme sur la facture, dépôts reçus, dernière visite — avec
+  Marquer prêt, Facturer (bloqué avec la raison si une pièce est à recevoir ou
+  si un chrono tourne), Aviser, Imprimer et Ouvrir le bon. **Photo du
+  véhicule**, jamais celle d'un autre sans le dire : 1. celle prise à
+  l'arrivée, sinon à une visite précédente du même véhicule ; 2. sinon une
+  photo libre du même modèle sur Wikimedia Commons (`lib/photoModele.js`),
+  marquée « Photo du modèle », avec son auteur — cherchée par le navigateur
+  avec la marque, le modèle et l'année seulement, gardée un mois sur
+  l'appareil ; 3. sinon, au moindre doute, le dessin de son genre
+  (`public/vehicules/`). « Ajouter une photo » dans toutes les versions ; les
+  cinq cases de l'arrivée restent au profil `photosArrivee`, et paraissent sur
+  la fiche d'un bon qui a déjà une photo. Calculs et textes
+  (`lib/bonsVisuel.js`) vérifiés par `npm run test:garage`. Onglets, filtres
+  et vue choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
+  `StyleSection.js`) ; les onglets sont sans leur bandeau
+  (`OperationsTabs bandeau={false}`).
   **Fiche d'un bon** (`/bons/<id>`, `app/bons/ScenesBon.js`) : en tête, le
   véhicule du bon dessiné comme dans l'atelier (même dessin, même couleur)
   sous le ciel du moment — à sa porte, monté sur le pont avec le mécanicien
@@ -1584,13 +1611,13 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   « ✅ Marquer prêt » sous les étapes d'un bon pas encore facturé, en
   avisant le client par courriel ou par texto (« véhicule prêt », qui marque
   aussi le bon prêt), ou sans l'aviser ; une fois prêt, la **carte
-  « Véhicule prêt — aviser le client »** (bordure verte, `CarteVehiculePret`
-  et `BoutonsAvisPret`, `app/bons/BonDetailClient.js`) : « Par courriel » et
-  « Par texto » côte à côte, l'état de l'avis dessous (« Client pas encore
+  « Véhicule prêt — aviser le client »** (bordure verte, `CarteVehiculePret`,
+  `app/bons/BonDetailClient.js`, et `BoutonsAvisPret`, `AvisPret.js`) :
+  « Par courriel » et « Par texto » côte à côte, l'état de l'avis dessous (« Client pas encore
   avisé », ou par quel moyen, le … à …, `etatAvisPret`), depuis quand il est
   prêt et « Remettre en cours » — la même carte sous la facture d'un bon
   facturé ; un chrono qui
-  repart sur le bon le remet en cours ; prêt aussi sur le rail du comptoir,
+  repart sur le bon le remet en cours ; prêt aussi au tableau des bons,
   dans la cour de l'atelier illustré et chez le client ; l'avis après la
   facturation reste dans la section Facture — et ses
   chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
