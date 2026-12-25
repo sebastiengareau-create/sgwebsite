@@ -111,16 +111,6 @@ a { color: inherit; }
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--accent-ombre), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
-/* Bouton « + » flottant (BoutonFlottantNouveau.js) et ses choix : dans la
-   couleur de la déclinaison (--marque, app/layout.js), texte blanc */
-.bouton-flottant .bouton-3d {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--marque, var(--accent)) 72%, #fff), var(--marque, var(--accent)));
-  color: #fff;
-  box-shadow: 0 3px 0 color-mix(in srgb, var(--marque, var(--accent)) 60%, #000), 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 35%, transparent);
-}
-.bouton-flottant .bouton-3d:active {
-  box-shadow: 0 0 0 color-mix(in srgb, var(--marque, var(--accent)) 60%, #000), 0 2px 6px rgba(0, 0, 0, 0.3);
-}
 .bouton-3d-sombre {
   background: linear-gradient(180deg, var(--border), var(--surface));
   color: var(--text);
@@ -341,6 +331,10 @@ a { color: inherit; }
 .bandeau-photo .texte { position: relative; box-sizing: border-box; margin-top: 165px; padding: 14px 16px; }
 .bandeau-photo h1 { margin: 0 0 3px; font-size: 20px; line-height: 1.25; color: #fff; }
 .bandeau-photo p { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: pretty; color: rgba(255, 255, 255, 0.92); }
+.bandeau-photo .bouton-bandeau { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--fond-marque); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.bandeau-photo .bouton-bandeau:hover { filter: brightness(1.08); }
+.bandeau-photo .bouton-bandeau .fleche { display: inline-flex; transform: rotate(90deg); transition: transform 0.15s ease; }
+.bandeau-photo .bouton-bandeau[aria-expanded="true"] .fleche { transform: rotate(-90deg); }
 .bandeau-photo .chiffres { margin: 12px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 460px; border-radius: 12px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); }
 .bandeau-photo .chiffres > div { padding: 7px 9px; min-width: 0; }
 .bandeau-photo .chiffres > div + div { border-left: 1px solid rgba(255, 255, 255, 0.14); }
@@ -357,6 +351,12 @@ a { color: inherit; }
   .bandeau-photo .decor.large { display: block; }
   .bandeau-photo .voile { background: linear-gradient(90deg, rgba(14, 17, 26, 0.94) 0, rgba(14, 17, 26, 0.88) calc(100% - 900px), rgba(14, 17, 26, 0) calc(100% - 740px)); }
   .bandeau-photo .texte { min-height: 220px; width: calc(100% - 825px); }
+}
+/* Sans chiffres (Factures) : la place libre va au titre et à la phrase */
+@container (min-width: 1150px) {
+  .bandeau-photo .texte:has(.bouton-bandeau) { width: calc(100% - 790px); }
+  .bandeau-photo .texte:has(.bouton-bandeau) h1 { font-size: 24px; }
+  .bandeau-photo .texte:has(.bouton-bandeau) p { font-size: 15px; max-width: 34em; }
 }
 
 /* Un papier de l'image : son texte à l'encre (multiply : les ombres et le
@@ -446,7 +446,6 @@ a { color: inherit; }
 .ligne-facture > .numero { grid-area: numero; text-align: right; font-variant-numeric: tabular-nums; }
 .ligne-facture > .etat { grid-area: etat; }
 .ligne-facture > .montant { grid-area: montant; text-align: right; white-space: nowrap; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ligne-facture > .montant.annulee { color: var(--text-muted); text-decoration: line-through; }
 .ligne-facture > .action { grid-area: action; }
 .ligne-facture > .action:empty { display: none; }
 .ligne-facture > .encaissement { grid-column: 1 / -1; cursor: default; }
@@ -478,6 +477,205 @@ a { color: inherit; }
 .ligne-facture .actions button { flex: 1 1 auto; }
 .ligne-facture .actions button.icone { flex: 0 0 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: var(--border); }
 .ligne-facture.cochee, .ligne-facture.cochee:hover { background: var(--success-fond); }
+
+/* ---------- Onglet Factures (app/secretaire/factures) ---------- */
+/* Menu de « Nouvelle facture », par-dessus le bandeau (BandeauFactures.js) */
+.menu-nouvelle-facture { position: absolute; z-index: 25; width: 330px; max-width: calc(100% - 32px); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28); }
+.menu-nouvelle-facture a { display: flex; align-items: center; gap: 12px; padding: 10px 11px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.menu-nouvelle-facture a:hover, .menu-nouvelle-facture a:focus-visible { background: color-mix(in srgb, var(--marque) 11%, var(--surface)); outline: none; }
+.menu-nouvelle-facture a > span:nth-of-type(1) { flex: 1 1 auto; min-width: 0; }
+.menu-nouvelle-facture b, .menu-nouvelle-facture small { display: block; }
+.menu-nouvelle-facture b { font-size: 14px; }
+.menu-nouvelle-facture small { margin-top: 1px; font-size: 12px; color: var(--text-muted); }
+
+/* Quatre chiffres : 2 × 2 au téléphone, côte à côte au bureau */
+.factures-cartes { container-type: inline-size; margin-bottom: 12px; }
+.factures-cartes .grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.factures-cartes .carte { display: flex; align-items: center; gap: 12px; min-width: 0; box-sizing: border-box; padding: 11px; text-align: left; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; }
+.factures-cartes button.carte { cursor: pointer; }
+.factures-cartes button.carte:hover { border-color: color-mix(in srgb, var(--marque) 55%, var(--border)); }
+.factures-cartes .carte[aria-pressed="true"] { border-color: var(--marque); box-shadow: inset 0 0 0 1px var(--marque); }
+.factures-cartes .rond { flex: 0 0 42px; height: 42px; border-radius: 12px; display: none; align-items: center; justify-content: center; }
+.factures-cartes .dit { flex: 1 1 auto; min-width: 0; display: grid; }
+.factures-cartes .titre { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.factures-cartes .dit > b { font-size: 19px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.factures-cartes .note { font-size: 12px; color: var(--text-muted); }
+.factures-cartes .mini { flex: 0 0 auto; display: none; align-items: flex-end; gap: 3px; height: 40px; }
+.factures-cartes .mini i { width: 8px; border-radius: 3px 3px 0 0; }
+@container (min-width: 600px) {
+  .factures-cartes .carte { padding: 13px 14px; }
+  .factures-cartes .rond, .factures-cartes .mini { display: flex; }
+  .factures-cartes .dit > b { font-size: 22px; }
+}
+@container (min-width: 960px) { .factures-cartes .grille { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 960px) and (max-width: 1150px) {
+  .factures-cartes .carte { padding: 12px 11px; gap: 9px; }
+  .factures-cartes .rond { flex-basis: 34px; height: 34px; }
+  .factures-cartes .dit > b { font-size: 19px; }
+  .factures-cartes .note { letter-spacing: -0.01em; }
+  .factures-cartes .mini { gap: 2px; }
+  .factures-cartes .mini i { width: 5px; }
+}
+
+/* La liste et les douze mois, l'aperçu à droite dès qu'il y a la place ; sur
+   un petit écran, il s'ouvre par-dessus. Réglé sur la fenêtre : un conteneur
+   (@container) retiendrait l'aperçu dans la page sur certains téléphones. */
+.factures-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.factures-liste { container-type: inline-size; min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.factures-liste .barre-liste { gap: 8px; margin: 0; padding: 10px; }
+.factures-liste .barre-liste .vues { padding: 3px; border: 0; background: var(--bg); }
+.factures-liste .barre-liste .vues button { padding: 9px 4px; font-size: 12.5px; }
+.factures-liste .barre-liste .recherche { flex-basis: 200px; }
+.factures-liste .puces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 10px; font-size: 12.5px; color: var(--text-muted); }
+.factures-liste .puces > span { padding: 0 2px; }
+.factures-liste .puces button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.factures-liste .puces b { color: var(--text); font-variant-numeric: tabular-nums; }
+.factures-liste .puces i { width: 8px; height: 8px; border-radius: 99px; }
+.factures-liste .puces button[aria-pressed="true"] { border-color: var(--marque); background: color-mix(in srgb, var(--marque) 11%, var(--surface)); box-shadow: inset 0 0 0 1px var(--marque); }
+.factures-liste .note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); }
+.factures-liste .note button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--marque); text-decoration: underline; cursor: pointer; }
+.factures-liste .vide { padding: 34px 16px; border-top: 1px solid var(--border); text-align: center; }
+.factures-liste .vide span { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 14px; }
+.factures-liste .vide p { margin: 10px 0 0; font-size: 14px; color: var(--text-muted); }
+.factures-liste .mois { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--surface-alt); font-size: 13px; font-weight: 700; }
+.factures-liste .mois > span:not(.chevron-dossier) { padding: 1px 8px; border-radius: 999px; background: var(--bg); font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.factures-liste .mois > b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.factures-liste summary.mois { cursor: pointer; list-style: none; user-select: none; background: var(--surface); }
+.factures-liste summary.mois:hover, .factures-liste details[open] > summary.mois { background: var(--surface-alt); }
+.factures-liste .chevron-dossier { font-size: 10px; color: var(--text-muted); }
+
+/* Une facture par rangée : au téléphone, client et montant, puis numéro et
+   statut ; dès que la liste a la place, des colonnes sous un en-tête. Toute
+   la rangée ouvre l'aperçu (le nom, étendu par ::after). */
+.factures-liste .rang { position: relative; display: grid; align-items: center; gap: 4px 12px; padding: 11px 14px; border-top: 1px solid var(--border); font-size: 13px; }
+.factures-liste .rang small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.factures-liste .rang > .num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.factures-liste .rang > .num i { font-style: normal; }
+.factures-liste .rang > .qui { min-width: 0; }
+.factures-liste .rang > .qui button { display: block; max-width: 100%; padding: 0; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: inherit; font-size: 14.5px; font-weight: 700; color: var(--text); text-align: left; cursor: pointer; outline: none; }
+.factures-liste .rang > .qui button::after { content: ""; position: absolute; inset: 0; }
+.factures-liste .rang > .qui button:focus-visible::after { box-shadow: inset 0 0 0 2px var(--marque); }
+.factures-liste .rang > .montant { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.factures-liste .rang > .montant b { font-size: 14.5px; }
+.factures-liste .rang > .montant.annulee b { color: var(--text-muted); text-decoration: line-through; }
+.factures-liste .rang > .retard { font-weight: 600; color: var(--danger); }
+.factures-liste .rang:not(.tete):hover { background: var(--surface-alt); }
+@container (max-width: 599.9px) {
+  .factures-liste .rang { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "qui montant" "num etat"; }
+  .factures-liste .rang > .qui { grid-area: qui; }
+  .factures-liste .rang > .montant { grid-area: montant; }
+  .factures-liste .rang > .num { grid-area: num; }
+  .factures-liste .rang > .etat { grid-area: etat; justify-self: end; }
+  .factures-liste .rang > .date, .factures-liste .rang > .echeance, .factures-liste .rang > .action, .factures-liste .rang.tete { display: none; }
+}
+@container (min-width: 600px) {
+  .factures-liste .barre-liste .vues button { padding: 9px 8px; font-size: 13px; }
+  .factures-liste .rang { grid-template-columns: 66px minmax(0, 1fr) 64px 94px 104px 86px; gap: 10px; padding: 8px 14px; }
+  .factures-liste .rang > .num { color: var(--text); font-weight: 600; }
+  .factures-liste .rang > .num i { display: none; }
+  .factures-liste .rang > .action button { position: relative; z-index: 1; width: 100%; min-height: 34px; padding: 0; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--marque) 55%, var(--border)); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .factures-liste .rang > .action button:hover { background: color-mix(in srgb, var(--marque) 12%, var(--surface)); }
+  .factures-liste .rang.tete { background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--text-muted); }
+}
+@container (min-width: 600px) and (max-width: 799.9px) { .factures-liste .rang > .date { display: none; } }
+@container (min-width: 800px) { .factures-liste .rang { grid-template-columns: 70px minmax(0, 1fr) 62px 66px 98px 104px 88px; } }
+
+.facture-statut { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.facture-statut.retard { color: var(--danger); background: var(--danger-fond); }
+.facture-statut.attente { color: var(--avertissement); background: var(--avertissement-fond); }
+.facture-statut.payee { color: color-mix(in srgb, var(--success) 85%, var(--text)); background: var(--success-fond); }
+.facture-statut.retour { color: var(--bleu); background: var(--bleu-fond); }
+.facture-statut.annulee { color: var(--text-muted); background: var(--bg); }
+
+/* Aperçu de la facture (ApercuFacture.js) : au téléphone, tout l'écran ; à la
+   tablette, un panneau à droite ; au bureau, à côté de la liste. Le haut et
+   les boutons restent en vue, le milieu défile. */
+.facture-voile { position: fixed; inset: 0; z-index: 57; background: rgba(12, 12, 14, 0.5); }
+.facture-apercu { display: none; flex-direction: column; box-sizing: border-box; background: var(--surface); color: var(--text); overflow: hidden; }
+.facture-apercu.ouvert { display: flex; position: fixed; inset: 0; z-index: 58; }
+.facture-apercu > header { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 13px 16px; background: #151a24; color: #fff; border-bottom: 3px solid var(--marque); }
+.facture-apercu > header > div { flex: 1 1 auto; min-width: 0; }
+.facture-apercu h2 { margin: 0; font-size: 17px; }
+.facture-apercu > header > div span { font-size: 12.5px; color: rgba(255, 255, 255, 0.82); }
+.facture-apercu > header .facture-statut { background: #fff; }
+.facture-apercu > header .retard { color: #b23f2c; background: #fbe7e4; }
+.facture-apercu > header .attente { color: #7d5a05; background: #fdf0d5; }
+.facture-apercu > header .payee { color: #2b7134; background: #e3f3e4; }
+.facture-apercu > header .retour { color: #2b5c9e; background: #e4edf9; }
+.facture-apercu > header .annulee { color: #55524a; background: #eceae4; }
+.facture-apercu .fermer { flex-shrink: 0; width: 42px; height: 42px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 16px; cursor: pointer; }
+.facture-apercu > .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.facture-apercu .message { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; background: var(--success-fond); font-size: 13px; font-weight: 600; }
+.facture-apercu .message.alerte { background: var(--avertissement-fond); }
+.facture-apercu .message svg { flex-shrink: 0; }
+.facture-apercu .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 13px 16px; font-size: 13.5px; }
+.facture-apercu .infos > div { min-width: 0; overflow-wrap: anywhere; }
+.facture-apercu .infos b, .facture-apercu .infos span, .facture-apercu .infos a { display: block; }
+.facture-apercu .infos span, .facture-apercu .infos a { margin-top: 1px; font-size: 12.5px; color: var(--text-muted); text-decoration: none; }
+.facture-apercu .infos a:hover { text-decoration: underline; }
+.facture-apercu .attente:not(.facture-statut) { margin: 0; padding: 40px 16px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--text-muted); }
+.facture-apercu .attente button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--marque); text-decoration: underline; cursor: pointer; }
+.facture-apercu .lignes { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.facture-apercu .lignes > div { display: grid; grid-template-columns: minmax(0, 1fr) 48px 86px; gap: 8px; padding: 5px 16px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.facture-apercu .lignes > div > :first-child { overflow-wrap: anywhere; }
+.facture-apercu .lignes > div > :not(:first-child) { text-align: right; white-space: nowrap; }
+.facture-apercu .lignes > .tete { padding-block: 6px; background: var(--surface-alt); border-block: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.facture-apercu .lignes > .titre { padding-top: 9px; font-weight: 700; }
+.facture-apercu .lignes > div:not(.tete):not(.titre) > :first-child { padding-left: 12px; color: var(--text-muted); }
+.facture-apercu .lignes > .note { grid-template-columns: 1fr; padding-top: 0; font-size: 12.5px; font-style: italic; white-space: pre-line; }
+.facture-apercu .totaux { padding: 8px 16px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.facture-apercu .totaux > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.facture-apercu .totaux > div > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.facture-apercu .totaux > div > :last-child { white-space: nowrap; flex-shrink: 0; }
+.facture-apercu .totaux > .total { margin-top: 5px; padding-top: 7px; border-top: 1px solid var(--border); font-size: 15px; font-weight: 700; }
+.facture-apercu .totaux > .solde { align-items: center; margin: 7px -6px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--marque) 13%, var(--surface)); font-size: 16px; font-weight: 800; }
+.facture-apercu .totaux > .solde.payee { background: var(--success-fond); font-size: 14px; }
+.facture-apercu > .pied { flex-shrink: 0; max-height: 62%; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.facture-apercu .principal { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fond-marque); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.facture-apercu .principal:hover { filter: brightness(1.06); }
+.facture-apercu .autres { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; }
+.facture-apercu .autres:not(:has(> button)) { grid-template-columns: 1fr 1.25fr; }
+.facture-apercu .autres > div { grid-column: 1 / -1; order: 1; } /* adresse du courriel, sous les trois boutons */
+@media (min-width: 640px) {
+  .facture-apercu.ouvert { left: auto; width: 440px; box-shadow: -18px 0 50px rgba(0, 0, 0, 0.3); }
+}
+@media (min-width: 1280px) {
+  .factures-grille { grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto 1fr; }
+  .factures-grille.sans-apercu { grid-template-columns: minmax(0, 1fr); }
+  .facture-apercu, .facture-apercu.ouvert { grid-column: 2; grid-row: 1 / span 2; display: flex; position: sticky; inset: auto; top: 76px; z-index: 1; width: auto; max-height: calc(100vh - 90px); border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
+  .factures-grille > .factures-liste, .factures-grille > .factures-annee { grid-column: 1; }
+  .facture-apercu .fermer { display: none; }
+  .factures-liste .rang[aria-current], .factures-liste .rang[aria-current]:hover { background: color-mix(in srgb, var(--marque) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--marque); }
+}
+@media (min-width: 1410px) { .factures-grille:not(.sans-apercu) { grid-template-columns: minmax(0, 1fr) 392px; } }
+/* « Texte plus gros » grossit la page, pas la hauteur de la fenêtre */
+@media (min-width: 1280px) { html[data-taille="grand"] .facture-apercu { max-height: calc(100vh / 1.18 - 90px); } }
+
+/* Douze derniers mois : montant écrit sur le mois en cours et le plus haut,
+   les autres au survol */
+.factures-annee { container-type: inline-size; min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.factures-annee header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 0; }
+.factures-annee h2 { margin: 0; font-size: 15px; }
+.factures-annee header a { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--marque); }
+.factures-annee .corps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 10px 14px 14px; }
+.factures-annee .barres { display: flex; align-items: flex-end; }
+.factures-annee .barres > span { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.factures-annee .barres i { width: 72%; max-width: 26px; border-radius: 4px 4px 0 0; }
+.factures-annee .barres small { width: 100%; padding-top: 4px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); text-align: center; }
+.factures-annee .barres em { height: 17px; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; visibility: hidden; }
+.factures-annee .barres .montre em, .factures-annee .barres > span:hover em { visibility: visible; }
+.factures-annee .barres:hover > .montre:not(:hover) em { visibility: hidden; }
+.factures-annee dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; margin: 0; }
+.factures-annee dl > div { padding: 0 8px; border-left: 1px solid var(--border); }
+.factures-annee dl > div:first-child { padding-left: 0; border: 0; }
+.factures-annee dt { font-size: 11.5px; color: var(--text-muted); }
+.factures-annee dd { margin: 3px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container (min-width: 600px) {
+  .factures-annee dl > div, .factures-annee dl > div:first-child { padding: 0 12px; border-left: 1px solid var(--border); }
+  .factures-annee dt { font-size: 12.5px; }
+  .factures-annee dd { font-size: 19px; }
+}
+@container (min-width: 800px) { .factures-annee .corps { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; } }
 
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */
@@ -635,7 +833,7 @@ a { color: inherit; }
     overflow-y: auto;
     z-index: 30;
   }
-  body:has(.barre-laterale) { padding-left: 232px; --marge-bulle-gauche: 248px; }
+  body:has(.barre-laterale) { padding-left: 232px; }
   .cacher-sur-bureau { display: none !important; }
   .seulement-bureau { display: block !important; }
 }
@@ -975,7 +1173,7 @@ a { color: inherit; }
 }
 
 @media print {
-  .barre-laterale, .bouton-flottant { display: none !important; }
+  .barre-laterale { display: none !important; }
   body:has(.barre-laterale) { padding-left: 0; }
 }
 

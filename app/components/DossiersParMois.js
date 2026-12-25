@@ -22,13 +22,14 @@ export default function DossiersParMois({ elements, obtenirDate, carte, ouvert, 
 // donne que [{ cle, nombre, resume? }], et `charger(cle)` va chercher les
 // éléments du mois à la première ouverture du dossier. Changer `version`
 // (ex. après avoir marqué une facture payée) recharge les dossiers déjà ouverts.
-export function DossiersParMoisACharger({ mois, charger, carte, compact, couleur = "#6FA96B", version }) {
+// `plat` : une rangée de la liste, sans carte ni marge (onglet Factures).
+export function DossiersParMoisACharger({ mois, charger, carte, compact, couleur = "#6FA96B", version, plat }) {
   return mois.map((m) => (
-    <DossierACharger key={m.cle} cleMois={m.cle} nombre={m.nombre} resume={m.resume} charger={charger} carte={carte} compact={compact} couleur={couleur} version={version} />
+    <DossierACharger key={m.cle} cleMois={m.cle} nombre={m.nombre} resume={m.resume} charger={charger} carte={carte} compact={compact} couleur={couleur} version={version} plat={plat} />
   ));
 }
 
-function DossierACharger({ cleMois, nombre, resume, charger, carte, compact, couleur, version }) {
+function DossierACharger({ cleMois, nombre, resume, charger, carte, compact, couleur, version, plat }) {
   const [elements, setElements] = useState(null);
   const [erreur, setErreur] = useState(false);
   const versionChargee = useRef(version);
@@ -48,7 +49,7 @@ function DossierACharger({ cleMois, nombre, resume, charger, carte, compact, cou
   }
 
   return (
-    <Dossier libelle={libelleMois(cleMois)} nombre={nombre} resume={resume} compact={compact} couleur={couleur} onToggle={ouvrir}>
+    <Dossier libelle={libelleMois(cleMois)} nombre={nombre} resume={resume} compact={compact} couleur={couleur} plat={plat} onToggle={ouvrir}>
       {elements ? elements.map(carte) : (
         <p style={{ fontSize: 12, color: erreur ? "var(--danger)" : "var(--text-muted)", textAlign: "center", padding: "6px 0", margin: 0 }}>
           {erreur ? "Chargement impossible — referme et rouvre le dossier pour réessayer." : "Chargement…"}
@@ -58,7 +59,15 @@ function DossierACharger({ cleMois, nombre, resume, charger, carte, compact, cou
   );
 }
 
-function Dossier({ libelle, nombre, resume, compact, couleur, open, onToggle, children }) {
+function Dossier({ libelle, nombre, resume, compact, couleur, open, onToggle, plat, children }) {
+  if (plat) {
+    return (
+      <details open={open} onToggle={onToggle} className="dossier-mois plat">
+        <summary className="mois"><span className="chevron-dossier" aria-hidden="true">▶</span>{libelle}<span>{nombre}</span><b>{resume}</b></summary>
+        {children}
+      </details>
+    );
+  }
   return (
     <details open={open} onToggle={onToggle} className="dossier-mois" style={{ marginTop: compact ? 2 : 4, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: compact ? "6px 8px" : "8px 10px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", alignItems: "center", gap: 6, userSelect: "none", fontSize: compact ? 12 : 13, fontWeight: 700 }}>

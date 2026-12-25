@@ -61,6 +61,14 @@ verifier("pages : seulement sous un lien du menu de la personne", () => {
   assert.ok(pagesOffertes([lien("/gerant/rapports")], { gerant: true }).some((p) => p.href === "/gerant/rapports/rentabilite"));
 });
 
+verifier("créer : tout ce qu'offrait le bouton « + », selon les sections permises", () => {
+  const creer = (...hrefs) => pagesOffertes(hrefs.map(lien)).filter((p) => p.creer).map((p) => p.label);
+  assert.deepEqual(creer("/secretaire", "/secretaire/clients", "/secretaire/inventaire").slice(0, 6),
+    ["Nouveau bon de travail", "Nouvelle soumission", "Facture comptoir", "Nouveau client", "Nouvelle pièce", "Scanner une pièce"]);
+  assert.deepEqual(creer("/secretaire/inventaire"), ["Nouvelle pièce", "Scanner une pièce"]);
+  assert.deepEqual(creer("/mecanicien"), []);
+});
+
 verifier("pages réservées à un profil", () => {
   const a = (client) => pagesOffertes(MENU, { client }).map((p) => p.href);
   assert.ok(!a({}).includes("/abonnements/parc") && !a({}).includes("/secretaire/inventaire/vehicules"));
@@ -70,7 +78,7 @@ verifier("pages réservées à un profil", () => {
 verifier("chaque page offerte existe, une seule fois, avec un nom", () => {
   const pages = pagesOffertes([...MENU, { href: "/gerant/documents", label: "Documents", icone: "document", groupe: "Finances" }], { gerant: true, client: { parcInstallations: true, vehiculesAVendre: true } });
   assert.equal(new Set(pages.map((p) => p.href)).size, pages.length);
-  for (const p of pages) assert.ok(p.label && p.icone && existsSync(new URL(`../app${p.href}/page.js`, import.meta.url)), p.href);
+  for (const p of pages) assert.ok(p.label && p.icone && existsSync(new URL(`../app${p.href.split("?")[0]}/page.js`, import.meta.url)), p.href);
 });
 
 verifier("chercher une page : par son nom ou ses autres noms, sans accents", () => {
@@ -80,6 +88,7 @@ verifier("chercher une page : par son nom ou ses autres noms, sans accents", () 
   assert.equal(chercherPages("tvq", pages)[0].href, "/gerant/comptabilite/rapports/tps-tvq");
   assert.equal(chercherPages("nouveau bon", pages)[0].href, "/secretaire/nouveau");
   assert.equal(chercherPages("devis", pages).length > 0, true);
+  assert.equal(chercherPages("scan", pages)[0].href, "/secretaire/inventaire?scanner=1");
   assert.deepEqual(chercherPages("zzz", pages), []);
   assert.deepEqual(chercherPages("  ", pages), []);
 });

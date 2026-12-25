@@ -1,7 +1,6 @@
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { lireParametre, lireParametres } from "@/lib/parametres";
-import { obtenirSession, obtenirFicheSession, aAccesSection } from "@/lib/auth";
-import BoutonFlottantNouveau from "./components/BoutonFlottantNouveau";
+import { obtenirSession, obtenirFicheSession } from "@/lib/auth";
 import { FournisseurTextos } from "./components/ContexteTextos";
 import { envoiDirectActif } from "@/lib/textosAuto";
 import "./globals.css";
@@ -14,8 +13,6 @@ import { VARIANTE_SECTEUR } from "./components/BandeauSection";
 // métadonnées) pendant le build, avant que la base de données soit
 // accessible, ce qui fait planter le déploiement.
 export const dynamic = "force-dynamic";
-
-const SECTIONS_BOUTON = ["operations", "inventaire", "clients"];
 
 export async function generateMetadata() {
   const { nomEntreprise, descriptionCourte } = await obtenirInfosEntreprise();
@@ -75,17 +72,14 @@ export default async function RootLayout({ children }) {
   // coup, sans avoir à toucher chaque route individuellement. Le rôle
   // DEVELOPPEUR n'est jamais bloqué (sinon personne ne pourrait débloquer).
   const session = await obtenirSession();
-  // En parallèle : verrou, affichage et sections du bouton « + »
-  const [verrou, { theme, tailleTexte }, acces, textosDirects] = await Promise.all([
+  // En parallèle : verrou, affichage et textos
+  const [verrou, { theme, tailleTexte }, textosDirects] = await Promise.all([
     session && session.role !== "DEVELOPPEUR" ? lireParametre("compte_verrouille") : undefined,
     obtenirPreferencesAffichage(session),
-    // Sections permises pour le bouton « + » (soumission, bon, pièce, client)
-    session ? Promise.all(SECTIONS_BOUTON.map((section) => aAccesSection(session, section))) : [],
     // Textos automatiques : les boutons « Texto » envoient depuis l'appli
     session ? envoiDirectActif().catch(() => false) : false,
   ]);
   const verrouille = verrou === "actif";
-  const sectionsBouton = verrouille ? [] : SECTIONS_BOUTON.filter((_, i) => acces[i]);
 
   return (
     // Couleurs de la déclinaison (secteurMarque), pour toute l'appli : --marque
@@ -94,7 +88,6 @@ export default async function RootLayout({ children }) {
     <html lang="fr" data-theme={theme === "clair" ? "light" : "dark"} data-taille={tailleTexte === "grand" ? "grand" : "normal"} style={{ "--marque": SECTEUR.couleur, "--marque-degrade": FONDS[VARIANTE_SECTEUR] }}>
       <body>
         {verrouille ? <EcranVerrouille /> : <FournisseurTextos direct={textosDirects}>{children}</FournisseurTextos>}
-        {!verrouille && session && <BoutonFlottantNouveau sections={sectionsBouton} />}
       </body>
     </html>
   );

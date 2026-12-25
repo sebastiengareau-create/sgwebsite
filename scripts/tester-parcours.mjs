@@ -113,6 +113,12 @@ async function verifierRecherche(titre, u) {
       if (r.erreur || r.plante || r.introuvable || r.vers) problemes.push(`${titre}, ${u.role} : la recherche offre ${p}, qui ${r.vers ? `renvoie à ${r.vers}` : r.introuvable ? "est introuvable" : `plante (${r.erreur || r.statut})`}`);
     }));
   }
+  // Aperçu d'une facture : répond à qui peut ouvrir l'onglet Factures, à personne d'autre
+  const facture = await prisma.facture.findUnique({ where: { numero: "FAC-TREMBLAY" }, select: { id: true } });
+  const permis = !(await ouvrir(u, "/secretaire/factures")).vers;
+  const apercu = await api(u, `/api/factures/${facture.id}`);
+  const detail = await apercu.json().catch(() => null);
+  if (apercu.status !== (permis ? 200 : 403) || (permis && !detail?.totaux)) problemes.push(`${titre}, ${u.role} : l'aperçu d'une facture répond ${apercu.status}, onglet Factures ${permis ? "permis" : "refusé"}`);
   console.log(`  ${u.role} : ${fiches} fiches et ${liste.length - fiches} pages offertes par la recherche`);
 }
 
@@ -124,7 +130,11 @@ async function fichesGarage() {
   const [vehicule, aVendre] = await Promise.all(["TST 101", "TST 102"].map((plaque) => prisma.vehicule.create({ data: { clientId: client.id, annee: 2026, marque: "Honda", modele: "Civic", plaque } })));
   const fournisseur = await prisma.fournisseur.create({ data: { nom } });
   const f = { fournisseurId: fournisseur.id };
+  // Bon facturé : son aperçu aussi est vérifié (/api/factures/<id>)
+  const bon = await prisma.bonTravail.create({ data: { numero: "BON-TREMBLAY", clientId: client.id, vehiculeId: vehicule.id, statut: "TERMINE", problemes: { create: { description: "Essai" } } }, include: { problemes: true } });
+  const facture = await prisma.facture.create({ data: { bonId: bon.id, numero: "FAC-TREMBLAY", totalPieces: 0, totalMainOeuvre: 100, totalFacture: 100, tauxHoraireUtilise: 100, heuresFacturees: 1, tpsMontant: 5, tvqMontant: 9.98, totalAvecTaxes: 114.98 } });
   const creees = [
+    ["facture", facture], ["probleme", bon.problemes[0]], ["bonTravail", bon],
     ["depense", await prisma.depense.create({ data: { ...f, description: nom, montant: 10, dateFacture: new Date() } })],
     ["commandeFournisseur", await prisma.commandeFournisseur.create({ data: { ...f, numero: "CMD-TREMBLAY" } })],
     ["soumission", await prisma.soumission.create({ data: { numero: "SOU-TREMBLAY", clientId: client.id, clientNom: nom, vehiculeId: vehicule.id } })],
@@ -177,6 +187,8 @@ try {
     await regler(Object.fromEntries(ROLES.map((r) => [`role_defaut_${r}`, ""])));
     for (const u of employes) await verifierRecherche("Recherche sans section permise", u);
     if ((await api(null, "/api/recherche?q=tremblay")).status !== 401) problemes.push("La recherche répond sans connexion");
+    const { id } = await prisma.facture.findUnique({ where: { numero: "FAC-TREMBLAY" }, select: { id: true } });
+    if ((await api(null, `/api/factures/${id}`)).ok) problemes.push("L'aperçu d'une facture répond sans connexion");
   } finally {
     await retirerFiches();
     for (const d of chargees) await api(developpeur, `/api/administrateur/${d}-demo`, { method: "DELETE" });

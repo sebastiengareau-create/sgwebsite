@@ -31,7 +31,7 @@ const DESACTIVEES = "desactivees";
 // La recherche, le tri et les étiquettes portent toujours sur toutes les pièces.
 const TRANCHE = 100;
 
-export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, enCommande = {}, categories, comptesRevenu, fournisseurs, alignement, peutGererCategories, peutImporter, scanInitial, nouvelleInitiale, sitesPieces = null, visuel = null }) {
+export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, enCommande = {}, categories, comptesRevenu, fournisseurs, alignement, peutGererCategories, peutImporter, scannerInitial, nouvelleInitiale, sitesPieces = null, visuel = null }) {
   const router = useRouter();
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
   const [afficherFormulaireKit, setAfficherFormulaireKit] = useState(false);
@@ -98,16 +98,16 @@ export default function InventaireClient({ pieces: toutes, coutHoraireDefaut, en
     setCodeInconnu(code);
   }
 
-  // Code lu par le bouton « + » d'une autre page (?scan=…) : traité comme un
-  // scan fait ici, puis retiré de l'adresse.
+  // « Scanner une pièce » de la recherche rapide (?scanner=1) : ouvre la
+  // caméra, puis retire le paramètre de l'adresse.
   useEffect(() => {
-    if (!scanInitial) return;
+    if (!scannerInitial) return;
     router.replace("/secretaire/inventaire");
-    scanDetecte(scanInitial);
+    setScannerOuvert(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scanInitial]);
+  }, [scannerInitial]);
 
-  // « Nouvelle pièce » du bouton « + » (?nouveau=1) : ouvre le formulaire,
+  // « Nouvelle pièce » de la recherche rapide (?nouveau=1) : ouvre le formulaire,
   // puis retire le paramètre de l'adresse.
   useEffect(() => {
     if (!nouvelleInitiale) return;
