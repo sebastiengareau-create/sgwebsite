@@ -17,7 +17,9 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
-const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
+const { achatsParAnnee, phraseFournisseur, phraseFournisseurs, couleurFournisseur, etatsDe, valeurEtat, fournisseursEtat, premierFournisseur, premiersFournisseurs, delaiHabituel, suiviLivraison, livraisons, porteCamion, quandAttendue, texteLivraison, jaugeLivraison, carteFournisseur, comparaisonAnnee, partAchats, genresFournisseurs } = await import("../lib/fournisseurVisuel.js");
+const { joursOuvrablesEntre, ajouterJoursOuvrables } = await import("../lib/joursFeries.js");
+const { preparerLogo } = await import("../lib/logoFournisseur.js");
 const { joursAvant, trancheJours, trancheDepense, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance, quandDue, resteCourt, etatDepense, delaiPaiement, texteDelai } = await import("../lib/comptesAPayerVisuel.js");
 const { preparerFichierDepense } = await import("../lib/fichiersDepense.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
@@ -130,16 +132,77 @@ test("fournisseur : phrase de l'en-tête", () => {
   assert.equal(t(phraseFournisseur({ achatsAnnee: 5400, enRoute: 1 })), "Compte à jour · 5 400,00 $ d'achats depuis le 1er janvier. 1 commande en route.");
 });
 
-test("fournisseurs : les plus actifs d'abord, phrase de l'accueil", () => {
-  const f = (id, o) => ({ id, nom: id, actif: true, aPayer: 0, enRetard: 0, enRoute: 0, achatsAnnee: 0, ...o });
-  const parc = parcFournisseurs([
-    f("calme", { achatsAnnee: 50 }), f("route", { enRoute: 2 }), f("du", { aPayer: 300 }), f("retard", { aPayer: 100, enRetard: 100 }),
-    f("ferme", { actif: false, aPayer: 999 }), f("gros", { aPayer: 900 }),
-  ]);
-  assert.deepEqual(parc.map((x) => x.id), ["retard", "gros", "du", "route", "calme"]);
+// Fournisseurs : le 25 décembre 2026 est un vendredi férié, le 28 un lundi
+const FOURN = new Date("2026-12-25T15:00:00Z");
+const fourn = (nom, plus = {}) => ({ id: nom, nom, numero: "FOUR-0001", actif: true, genre: "PIECES", ville: "Laval", annee: 0, avant: 0, dernier: null, delai: null, commander: [], brouillons: [], route: [], payer: [], ...plus });
+const pieceAcheter = (reste, qte, cout) => ({ id: "p", nom: "Filtre", numero: "F-1", reste, qte, cout });
+const enRoute = (numero, le, delai, lignes = [{ nom: "Pneu", numero: "PN", reste: 4, cout: 100 }]) => ({ id: numero, numero, le: `${le}T15:00:00Z`, lignes, ...suiviLivraison(le, delai, "2026-12-25") });
+const due = (montant, dateEcheance) => ({ id: `d${montant}`, description: "F-1", montant, dateFacture: "2026-12-01T12:00:00Z", dateEcheance: dateEcheance && `${dateEcheance}T12:00:00Z` });
+
+test("fournisseurs : une carte par chose à faire, le plus pressant d'abord", () => {
+  const tout = fourn("Tout", { commander: [pieceAcheter(2, 3, 10)], route: [enRoute("CMD-1", "2026-12-23", 3)], payer: [due(100, "2027-01-10")] });
+  const vide = fourn("Épuisée", { commander: [pieceAcheter(0, 1, 5)] });
+  const brouillon = fourn("Brouillon", { brouillons: [{ id: "b", numero: "CMD-9", total: 400 }] });
+  const tard = fourn("Retard", { payer: [due(50, "2026-12-15"), due(20, "2027-01-30")] });
+  const calme = fourn("Calme", { annee: 900 }), petit = fourn("Petit", { annee: 10 }), ferme = fourn("Fermé", { actif: false });
+  const tous = [petit, tout, ferme, calme, brouillon, tard, vide];
+  const dans = (etat, stock = true) => fournisseursEtat(tous, etat, stock, FOURN).map((f) => f.nom);
+  assert.deepEqual(etatsDe(tout, true, FOURN), ["COMMANDER", "ROUTE", "PAYER"]);
+  assert.deepEqual(dans("COMMANDER"), ["Épuisée", "Brouillon", "Tout"]);
+  assert.deepEqual(dans("PAYER"), ["Retard", "Tout"]);
+  assert.deepEqual(dans("JOUR"), ["Calme", "Petit"]); // un désactivé sans rien à faire n'y est pas
+  assert.deepEqual(etatsDe(fourn("Fermé", { actif: false, payer: [due(5, null)] }), true, FOURN), ["PAYER"]); // mais on lui doit encore
+  assert.equal(premierFournisseur(tous, true, FOURN).fournisseur, vide);
+  assert.equal(premierFournisseur([], true, FOURN), null);
+  // Sans Inventaire : en retard, à payer, à jour — jamais deux fois le même
+  assert.deepEqual([dans("RETARD", false), dans("PAYER", false)], [["Retard"], ["Tout"]]);
+  assert.deepEqual(premiersFournisseurs(tous, FOURN).map((x) => x.fournisseur.nom).slice(0, 2), ["Retard", "Tout"]);
+  assert.deepEqual([valeurEtat(tout, "COMMANDER"), valeurEtat(tout, "ROUTE"), valeurEtat(tard, "PAYER"), valeurEtat(tard, "RETARD"), valeurEtat(calme, "JOUR")], [30, 400, 70, 70, 900]);
+});
+
+test("fournisseurs : délai habituel en jours ouvrables, férié et fin de semaine exclus", () => {
+  assert.equal(joursOuvrablesEntre("2026-12-24", "2026-12-28"), 1); // Noël, samedi, dimanche
+  assert.equal(joursOuvrablesEntre("2026-12-28", "2026-12-24"), 0);
+  assert.equal(ajouterJoursOuvrables("2026-12-23", 2), "2026-12-28");
+  assert.equal(ajouterJoursOuvrables("2026-12-31", 1), "2027-01-04"); // le jour de l'An, d'une année à l'autre
+  const livre = (envoyee, recue) => ({ envoyee, recue });
+  assert.equal(delaiHabituel([livre("2026-12-01", "2026-12-03")]), null); // une seule fois : pas une habitude
+  assert.equal(delaiHabituel([livre("2026-12-01", "2026-12-03"), livre("2026-11-02", "2026-11-04"), livre("2026-10-01", "2026-10-30")]), 2); // une longue attente ne change pas l'habitude
+  assert.equal(delaiHabituel([livre("2026-12-01", "2026-12-01"), livre("2026-12-02", "2026-12-02")]), 1);
+});
+
+test("fournisseurs : une livraison en retard, attendue ou sans délai connu", () => {
+  const tard = enRoute("CMD-1", "2026-12-17", 2), bientot = enRoute("CMD-2", "2026-12-23", 2), inconnue = enRoute("CMD-3", "2026-12-23", null), vieille = enRoute("CMD-4", "2026-11-02", null);
+  const porte = (...x) => { const { pied, tard: rouge } = porteCamion(...x); return { pied: pied.map(t), tard: rouge }; };
+  assert.deepEqual([tard.attendue, tard.retard, bientot.attendue, bientot.retard], ["2026-12-21", 3, "2026-12-28", 0]);
+  assert.deepEqual(porte(tard, "2026-12-25"), { pied: ["En retard", "attendue le 21 déc."], tard: true });
+  assert.deepEqual(porte(bientot, "2026-12-25"), { pied: ["Lundi 28", "attendue"], tard: false });
+  assert.deepEqual(porte(inconnue, "2026-12-25"), { pied: ["23 déc.", "envoyée le"], tard: false });
+  assert.equal(porte(vieille, "2026-12-25").pied[0], "À relancer");
+  assert.deepEqual(["2026-12-25", "2026-12-26", "2027-01-11"].map((j) => t(quandAttendue(j, "2026-12-25"))), ["Aujourd'hui", "Demain", "11 janv."]);
+  assert.deepEqual([texteLivraison(tard, "2026-12-25").texte, texteLivraison(bientot, "2026-12-25").texte], ["3 jours de plus que d'habitude", "Attendue lundi 28"]);
+  assert.deepEqual([jaugeLivraison(tard, 2), jaugeLivraison(bientot, 2), jaugeLivraison(inconnue, null)], [{ part: 100, limite: 40 }, { part: 50, limite: null }, null]);
+  const liste = [fourn("A", { route: [bientot] }), fourn("B", { route: [inconnue, tard] })];
+  assert.deepEqual(livraisons(liste).map((c) => c.numero), ["CMD-1", "CMD-2", "CMD-3"]);
+});
+
+test("fournisseurs : textes des cartes et phrase du bandeau", () => {
+  const carte = (f, etat) => { const { sous, gauche, droite } = carteFournisseur(f, etat, FOURN); return t([sous, gauche, droite].join(" | ")); };
+  assert.equal(carte(fourn("A", { commander: [pieceAcheter(0, 2, 10), pieceAcheter(1, 1, 5)] }), "COMMANDER"), "2 pièces | 1 épuisée | 25 $");
+  assert.equal(carte(fourn("A", { brouillons: [{ id: "b", numero: "CMD-9", total: 400 }] }), "COMMANDER"), "CMD-9 | à envoyer | 400 $");
+  assert.equal(carte(fourn("A", { route: [enRoute("CMD-1", "2026-12-17", 2)] }), "ROUTE"), "CMD-1 | 4 pièces | En retard");
+  assert.equal(carte(fourn("A", { payer: [due(50, "2026-12-15")] }), "PAYER"), "1 facture | 10 j de retard | 50 $");
+  assert.equal(carte(fourn("A", { payer: [due(50, null)] }), "PAYER"), "1 facture | sans échéance | 50 $");
+  assert.equal(carte(fourn("A"), "JOUR"), "Laval | aucun achat | ");
+  const route = [enRoute("CMD-1", "2026-12-17", 2), enRoute("CMD-2", "2026-12-23", 2)];
+  assert.equal(phraseFournisseurs([], true, FOURN), "Aucun fournisseur encore : ajoute le premier.");
+  assert.equal(phraseFournisseurs([fourn("A", { route, payer: [due(50, "2026-12-15")] })], true, FOURN), "2 livraisons attendues, dont 1 en retard. A : à payer sans tarder.");
+  assert.equal(t(phraseFournisseurs([fourn("A", { payer: [due(50, "2027-01-15")] }), fourn("B")], false, FOURN)), "2 fournisseurs. 50 $ à payer, rien en retard.");
+  assert.equal(phraseFournisseurs([fourn("A")], true, FOURN), "Aucune livraison attendue. Rien à payer.");
+  assert.deepEqual([comparaisonAnnee(112, 100).texte, comparaisonAnnee(90, 100).signe, comparaisonAnnee(5, 0)], ["12 % de plus", "− 10 %", null]);
+  assert.deepEqual([partAchats(120, 1000), partAchats(1, 1000), partAchats(0, 1000)], ["12 %", "moins de 1 %", null]);
+  assert.deepEqual(genresFournisseurs([fourn("A", { genre: "SERVICES" }), fourn("B", { genre: "SERVICES" }), fourn("C", { genre: "PNEUS" }), fourn("D", { genre: "AUCUN" })]).map((g) => [g.nom, g.n]), [["Pneus", 1], ["Services et frais", 2], ["Sans facture", 1]]);
   assert.equal(couleurFournisseur("abc"), couleurFournisseur("abc"));
-  assert.equal(t(phraseFournisseurs({ nbActifs: 12, aPayer: 3840, nbAPayer: 4, enRetard: 812.4, enRoute: 2 })), "12 fournisseurs actifs · 3 840,00 $ à payer à 4, dont 812,40 $ en retard · 2 commandes en route.");
-  assert.equal(phraseFournisseurs({ nbActifs: 1 }), "1 fournisseur actif · rien à payer.");
 });
 
 test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", () => {
@@ -236,6 +299,20 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.deepEqual([reduite.typeMime, taille.width, taille.height, reduite.taille === reduite.donnees.length], ["image/jpeg", 1500, 2000, true]);
     assert.deepEqual([pdf.nom, pdf.typeMime, pdf.donnees.toString()], ["Facture 12.pdf", "application/pdf", "%PDF-1.4 essai"]);
     assert.equal(refuse, "Ce fichier n'est ni une photo ni un PDF : faux.pdf.");
+  });
+  // Un logo bleu de 900 × 300 au milieu d'une grande page blanche
+  const bleu = await sharp({ create: { width: 900, height: 300, channels: 3, background: "#1a4fa0" } }).png().toBuffer();
+  const page = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: "#ffffff" } }).composite([{ input: bleu }]).png().toBuffer();
+  const logo = await preparerLogo(fichier("logo.png", "image/png", page));
+  const uni = await preparerLogo(fichier("logo.jpg", "image/jpeg", photo));
+  const svg = await preparerLogo(fichier("logo.svg", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'));
+  const [logoLu, uniLu, vide] = [await sharp(logo.donnees).metadata(), await sharp(uni.donnees).metadata(), await preparerLogo(null)];
+  test("fournisseurs : son logo est rogné, réduit en WebP, et un SVG est refusé", () => {
+    assert.equal(logoLu.format, "webp");
+    assert.ok(logoLu.width === 400 && Math.abs(logoLu.height - 133) <= 2, `${logoLu.width} × ${logoLu.height}`);
+    assert.ok(uniLu.width <= 400 && uniLu.height <= 400);
+    assert.match(svg.erreur, /ne se lit pas/);
+    assert.equal(vide.erreur, "Aucune image reçue.");
   });
 }
 

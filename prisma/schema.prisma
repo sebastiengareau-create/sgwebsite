@@ -1650,7 +1650,20 @@ model Fournisseur {
   depensesAbonnement DepenseAbonnement[] // dépenses engagées pour des clients des abonnements
   reparationsImmo    ReparationImmo[] // réparations confiées à cet entrepreneur (Immobilier)
   entretiensCopro    EntretienCopro[] // entretiens préventifs et inspections dont il est chargé
+  logo               LogoFournisseur?
   creeLe             DateTime                 @default(now())
+}
+
+// Son logo, qui remplace l'image générique dans les Fournisseurs
+// (lib/logoFournisseur.js) : réduit au format WebP, dans une table à part pour
+// ne jamais charger l'image avec la liste
+model LogoFournisseur {
+  id            String      @id @default(cuid())
+  fournisseurId String      @unique
+  fournisseur   Fournisseur @relation(fields: [fournisseurId], references: [id], onDelete: Cascade)
+  donnees       Bytes
+  ajoutePar     String?
+  ajouteLe      DateTime    @default(now())
 }
 
 // Postes de dépenses — chacun relié à un compte du plan comptable,

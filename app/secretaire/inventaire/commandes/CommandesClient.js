@@ -13,7 +13,7 @@ import Link from "next/link";
 import HeroRue from "../../../components/HeroRue";
 import { useOrdreFiches } from "../../../components/NavigationFiches";
 import { BoutonPlein, TitrePanneau, TEINTES, FOND_MARQUE, stylePanneau } from "../../../components/StyleSection";
-import { TuileEntrepot } from "../../../gerant/fournisseurs/ParcFournisseurs";
+import TuileEntrepot from "../../../gerant/fournisseurs/TuileEntrepot";
 import QuaiReception from "./QuaiReception";
 import { argent, nombre } from "@/lib/format";
 import { JOURS_ALERTE, JOURS_COUVERTURE } from "@/lib/reapprovisionnement";

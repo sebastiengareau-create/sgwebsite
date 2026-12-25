@@ -1,11 +1,15 @@
 # Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
-# Factures, Soumissions et Comptes à payer (app/components/BandeauPhoto.js).
+# Factures, Soumissions, Comptes à payer, Inventaire et Fournisseurs
+# (app/components/BandeauPhoto.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
 # déclinaison VR, un motorisé modelé ici (bons-vr) ; mêmes planchettes.
 # L'Inventaire aussi : une tablette de pièces d'auto (inventaire) ou de VR
 # (inventaire-vr), prises des vignettes (vignettes-pieces.py) ; mêmes boîtes.
+# Les Fournisseurs trois : à côté des mêmes camions, des boîtes et des pneus
+# (fournisseurs), du propane (fournisseurs-vr) ou seulement des boîtes
+# (fournisseurs-boites, déclinaisons sans Inventaire).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -20,7 +24,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -38,8 +42,10 @@ def telecharger():
     def fichiers(nom):
         return json.loads(lire(f"https://api.polyhaven.com/files/{nom}"))
 
-    voulus = [(fichiers("autoshop_01")["hdri"]["8k"]["hdr"]["url"], "autoshop_01.hdr")]
-    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench"):
+    voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("overcast_industrial_courtyard", "4k"))]
+    asphalte = fichiers("asphalt_02")
+    voulus += [(asphalte[k]["2k"]["jpg"]["url"], f"asphalt_02/{k}.jpg") for k in ("Diffuse", "Rough", "nor_gl")]
+    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01"):
         blend = fichiers(nom)["blend"]["2k"]["blend"]
         voulus.append((blend["url"], f"{nom}/{nom}.blend"))
         voulus += [(v["url"], f"{nom}/{k}") for k, v in blend["include"].items() if ".." not in k]
@@ -62,7 +68,7 @@ if ARGS[0] == "tout":
     telecharger()
     for scene, maxima in SCENES.items():
         for variante, maximum in zip(("large", "etroit"), maxima):
-            for n in range(maximum + 1):
+            for n in range(0 if maximum is None else maximum + 1):  # None : la même image que la scène principale
                 sortie = os.path.join(ARGS[1], f"{scene}-{variante}-{n}.webp")
                 if not os.path.exists(sortie):
                     subprocess.run([sys.executable, __file__, scene, variante, str(n), sortie, *ARGS[2:]], check=True)
@@ -120,7 +126,7 @@ def hexa(h):
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v)
 
 
-def atelier(rotation, force):
+def atelier(rotation, force, decor="autoshop_01"):
     """L'atelier (panorama) : le fond des Bons, la lumière et les reflets des autres."""
     monde = bpy.data.worlds.new("atelier")
     sc.world = monde
@@ -129,7 +135,7 @@ def atelier(rotation, force):
     fond = arbre.nodes["Background"]
     fond.inputs[1].default_value = force
     image = arbre.nodes.new("ShaderNodeTexEnvironment")
-    image.image = bpy.data.images.load(os.path.join(OBJETS, "autoshop_01.hdr"))
+    image.image = bpy.data.images.load(os.path.join(OBJETS, decor + ".hdr"))
     sens = arbre.nodes.new("ShaderNodeMapping")
     sens.inputs["Rotation"].default_value = (0, 0, math.radians(rotation))
     arbre.links.new(arbre.nodes.new("ShaderNodeTexCoord").outputs["Generated"], sens.inputs[0])
@@ -691,8 +697,8 @@ def payer():
 VIGNETTES = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vignettes-pieces.py"), encoding="utf-8").read()
 
 
-def objet(nom, pose):
-    """Un objet des vignettes (scripts/vignettes-pieces.py), posé sur la tablette."""
+def objet(nom, pose, dessin=None):
+    """Un objet des vignettes (scripts/vignettes-pieces.py), ou `dessin` fait avec leurs formes."""
     portee = dict(globals())
     debut = VIGNETTES.index("# ---------- Matières et formes communes")
     exec(VIGNETTES[debut:VIGNETTES.index('if OBJ == "pneu"')], portee)
@@ -701,7 +707,7 @@ def objet(nom, pose):
     corps = corps[corps.index("\n") + 1:]
     fin = min(i for i in (corps.find("\nelif OBJ"), corps.find("\n\n\n#")) if i > 0)
     avant = set(col.objects)
-    exec("if True:\n" + corps[:fin], portee)
+    exec(dessin or "if True:\n" + corps[:fin], portee)
     bpy.context.view_layer.update()
     for o in set(col.objects) - avant:
         if o.is_shadow_catcher:
@@ -788,10 +794,178 @@ def inventaire():
     lampe((1.3, .9, 1.5), (1.2, 2.4, -.1), 1.4, 75, (1, .94, .86))
 
 
+# ---------- Fournisseurs : les camions de livraison reculés dans la cour ----------
+def texture(m, dossier, taille):
+    """Image, rugosité et relief d'un sol de Poly Haven, répétés aux `taille` mètres."""
+    a = m.node_tree
+    place = a.nodes.new("ShaderNodeMapping")
+    place.inputs["Scale"].default_value = (1 / taille,) * 3
+    a.links.new(a.nodes.new("ShaderNodeTexCoord").outputs["Object"], place.inputs[0])
+    e = a.nodes["Principled BSDF"].inputs
+    for nom, entree in (("Diffuse", "Base Color"), ("Rough", "Roughness"), ("nor_gl", "Normal")):
+        n = a.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(OBJETS, dossier, nom + ".jpg"))
+        a.links.new(place.outputs[0], n.inputs[0])
+        sortie = n.outputs[0]
+        if nom != "Diffuse":
+            n.image.colorspace_settings.name = "Non-Color"
+        if nom == "nor_gl":
+            r = a.nodes.new("ShaderNodeNormalMap")
+            a.links.new(sortie, r.inputs["Color"])
+            sortie = r.outputs[0]
+        a.links.new(sortie, e[entree])
+
+
+def camion(pose, teinte, m, nom=True):
+    """L'arrière d'un camion cube, à y = 0 ; la caisse s'en va vers le fond."""
+    l, bas, haut, long = 2.44, .86, 3.08, 4.9
+    B = lambda dx, dy, dz, x, y, z, mat, r=.01, seg=3: boite((dx, dy, dz), mat, r, pose @ T((x, y, z)), seg)
+    caisse = matiere("caisse", hexa(teinte), .28, vernis=.6)
+    # la caisse, ses coins d'aluminium, le toit
+    B(l, long, haut - bas, 0, long / 2 + .02, (haut + bas) / 2, caisse, .03)
+    for s in (-1, 1):
+        B(.13, .10, haut - bas, s * (l / 2 - .065), .0, (haut + bas) / 2, m["alu"], .018)
+        for k in range(9):
+            B(.012, .004, .012, s * (l / 2 - .03), -.052, bas + .2 + k * .24, m["acier"], .003, 1)
+        B(.03, long - .1, .05, s * (l / 2), long / 2, haut - .03, m["alu"], .01)
+    B(l, .11, .22, 0, 0, haut - .11, caisse, .02)
+    B(l, .12, .16, 0, 0, bas + .02, m["noir"], .015)
+    # la porte roulante : des lattes, un joint noir
+    larg, z0, z1 = l - .27, bas + .10, haut - .23
+    B(larg + .03, .05, z1 - z0 + .02, 0, .035, (z0 + z1) / 2, m["joint"], .004)
+    n = 4  # une rangée de texte par panneau : aucun joint ne la barre
+    pas = (z1 - z0) / n
+    for k in range(n):
+        B(larg, .035, pas - .010, 0, .012, z0 + pas * (k + .5), m["porte"], .006)
+    B(.30, .03, .035, 0, -.02, z0 + .07, m["acier"], .008)
+    B(.09, .035, .10, 0, -.02, z0 + .07, m["noir"], .012)
+    # feux de gabarit, feux arrière, bande réfléchissante
+    for x in (-.17, 0, .17, -1.08, 1.08):
+        B(.10, .03, .035, x, -.06, haut - .11, m["feu"], .012)
+    for k in range(12):
+        B(.18, .006, .05, -l / 2 + .17 + k * .191, -.063, bas + .04, m["rouge"] if k % 2 else m["blanc"], .001, 1)
+    for s in (-1, 1):
+        B(.40, .05, .13, s * .92, -.045, .70, m["noir"], .012)
+        for x, f, w in ((1.03, "feu", .16), (.86, "ambre", .08), (.77, "recul", .07)):
+            B(w, .03, .085, s * x, -.075, .70, m[f], .02)
+    B(l - .75, .10, .10, 0, .02, .72, m["noir"], .012)
+    # marchepied, plaque, garde-boue, roues doubles, dessous
+    B(1.5, .24, .055, 0, -.12, .50, m["acier"], .012)
+    for x in (-.5, .5):
+        B(.07, .16, .30, x, -.05, .64, m["noir"], .01)
+    B(.30, .012, .15, 0, -.036, .72, m["plaque"], .012)
+    B(.22, .002, .05, 0, -.043, .715, m["chiffres"], .001, 1)
+    for s in (-1, 1):
+        B(.56, .012, .52, s * .86, .55, .40, m["caoutchouc"], .004)
+        for x in (.72, 1.0):
+            roue = pose @ T((s * x, 1.15, .44)) @ R(0, 0, 90)
+            tournee([(.24, -.12), (.40, -.13), (.44, -.10), (.44, .10), (.40, .13), (.24, .12)], m["pneu"], roue)
+            tournee([(0, .02), (.2, .02), (.24, .1)], m["acier"], roue)
+        B(.10, long, .16, s * .42, long / 2, .72, m["noir"], .01)
+    cylindre(pose @ Vector((-.95, 1.15, .44)), pose @ Vector((.95, 1.15, .44)), .07, m["noir"])
+    boite((2.1, 1.9, 1.75), caisse, .16, pose @ T((0, long + 1.1, 1.45)))
+    if nom:
+        q = pose @ T((0, -.0065, (z0 + z1) / 2)) @ R(90, 0, 0)
+        PAPIERS.append(rectangle(q, larg - .10, z1 - z0, 0))
+
+
+def entrepot(y, ouverture):
+    """La façade derrière les camions : tôle nervurée, portes de quai et leurs
+    lampes ; celle de `ouverture` laisse voir les rayonnages, à l'intérieur."""
+    tole, tour = matiere("tole", hexa("#39424d"), .45, .4), matiere("tour", (.13, .14, .16), .5)
+    rideau, brique = matiere("rideau", (.20, .215, .24), .45, .3), matiere("fond", (.42, .36, .30), .8)
+    points = []
+    for k in range(900):
+        x = ouverture - 36 + k * .08
+        dans = abs(x - ouverture) < 1.65
+        points += [(x, y - (.045 if k % 4 in (1, 2) else 0), z) for z in (4 if dans else 0, 9)]
+    maille(points, [(2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1) for k in range(899)], tole)
+    for k in range(5):
+        x = ouverture - 7.4 * k
+        for dx, dz, l, h in ((-1.85, 2, .3, 4), (1.85, 2, .3, 4), (0, 4.1, 4, .3)):
+            boite((l, .16, h), tour, .02, T((x + dx, y - .1, dz)))
+        if k:
+            boite((3.4, .1, 3.95), rideau, .01, T((x, y - .05, 1.98)))
+        boite((.55, .2, .09), matiere("applique", (1, .8, .55), .5, lueur=(1, .74, .42), force=22), .03, T((x, y - .35, 4.72)))
+        lampe((x, y - .9, 4.6), (x, y - .1, 1.5), .5, 60, (1, .72, .42))
+    maille([(ouverture + sx * 7, y + 7, z) for sx, z in ((-1, 0), (1, 0), (1, 5), (-1, 5))], [(0, 1, 2, 3)], brique)
+    acier, r = matiere("rayon", hexa("#c2571d"), .5), random.Random(3)
+    couleurs = [carton(c) for c in ((.42, .27, .145), (.50, .335, .19), (.36, .22, .115))] + [matiere("bac", hexa("#1f5fa8"), .45), matiere("clair", (.7, .7, .68), .6)]
+    for x in (-2.7, -.05, 2.6):
+        boite((.08, .9, 4), matiere("montant", hexa("#1f3f73"), .5), .01, T((ouverture + x, y + 4.4, 2)))
+    for z in (.12, 1.25, 2.38, 3.5):
+        boite((6, .9, .09), acier, .01, T((ouverture, y + 4.4, z)))
+        u = -2.6
+        while u < 2.4:
+            l, h = r.uniform(.4, .8), r.uniform(.45, .85)
+            boite((l, .7, h), r.choice(couleurs), .012, T((ouverture + u + l / 2, y + 4.4, z + .05 + h / 2)), 2)
+            u += l + r.uniform(.04, .22)
+    lampe((ouverture - .6, y + 1.2, 3.9), (ouverture, y + 4.4, 1.2), 1.6, 420, (1, .82, .58))
+
+
+def livraison(x, genre):
+    """Ce qui vient d'arriver, à côté des camions : une palette de boîtes, puis des
+    pneus, des bouteilles de propane (vr) ou d'autres boîtes (boites)."""
+    bois = matiere("bois", (.36, .24, .13), .8)
+    for k in range(5):
+        boite((1.16, .14, .022), bois, .003, T((x, -.42 + k * .21, .13)))
+    for d in (-.5, 0, .5):
+        boite((.09, 1.0, .10), bois, .004, T((x + d, 0, .06)))
+    r = random.Random(5)
+
+    def boites(x, y, z, rangs, k):
+        for etage, places in enumerate(rangs):
+            for d in places:
+                for o in modele("cardboard_box_01"):
+                    o.matrix_world = T((x + d, y, z + .18 * k + etage * .345 * k)) @ R(0, 0, r.uniform(-4, 4)) @ Matrix.Scale(k, 4)
+
+    boites(x, -.05, .145, ((-.29, .29), (-.28, .30), (-.24,)), 1.42)
+    if genre == "vr":
+        for dx, y in ((.98, .25), (1.12, -.55)):
+            objet("propane", T((x + dx + .1, y, 0)) @ Matrix.Scale(.40, 4))
+    elif genre == "boites":
+        boites(x + 1.12, .1, .01, ((-.2, .3), (.04,)), 1.2)
+    else:
+        pile = "".join(f"roue(T(({d}, 0, {.3 + k * .6})) @ R(90, 0, {k * 41}));" for k, d in enumerate((0, .05, -.04, .03)))
+        objet("pneu", T((x + 1.1, .1, 0)) @ Matrix.Scale(.36, 4), pile)
+
+
+def fournisseurs():
+    genre = SCENE.partition("-")[2]
+    atelier(95, option("--ciel", .55), "overcast_industrial_courtyard")
+    D = 28.6
+    e = 75 if ETROIT else 66.2  # pixels par mètre, aux portes des camions
+    f, oeil, zh = e * D, 1.62, 3.16
+    c = camera((0, -D, oeil), (0, 0, oeil), 2 * math.atan(L / 2 / f), D, .16)
+    c.shift_y = -(H / 2 - (8 + (zh - oeil) * e)) / L  # le toit des camions à 8 pixels du haut
+    X = lambda x: (x - L / 2) / e
+    sol = maille([(-60, -30, 0), (60, -30, 0), (60, 26, 0), (-60, 26, 0)], [(0, 1, 2, 3)], matiere("asphalte", (.2, .2, .2), .7))
+    texture(sol.data.materials[0], "asphalt_02", 3.2)
+    m = {
+        "alu": matiere("alu", (.66, .68, .70), .30, .9), "acier": matiere("acier", (.45, .47, .5), .34, 1),
+        "noir": matiere("noir", (.018, .019, .021), .5), "joint": matiere("joint", (.02, .02, .022), .8),
+        "porte": matiere("porte", (.80, .80, .78), .34, vernis=.35), "caoutchouc": matiere("caoutchouc", (.02, .02, .02), .8),
+        "pneu": matiere("pneu", (.022, .022, .023), .85), "blanc": matiere("bande", (.8, .8, .8), .3),
+        "rouge": matiere("bande rouge", (.55, .02, .02), .3), "plaque": matiere("plaque", (.75, .77, .8), .4), "chiffres": matiere("chiffres", (.03, .08, .3), .5),
+        "feu": matiere("feu", (.5, .004, .004), .15, vernis=1, lueur=(1, .004, .002), force=option("--feux", 1.1)),
+        "ambre": matiere("ambre", (.7, .22, .02), .15, vernis=1, lueur=(1, .32, .03), force=.7), "recul": matiere("recul", (.7, .72, .75), .1, vernis=1),
+    }
+    if ETROIT:
+        places, droite = [(998, "#1d4e89", -1.5), (1193, "#b4431c", 1.2)], 1335
+    else:
+        places, droite = [(742, "#e9e7e1", -2.0), (934, "#1d4e89", .8), (1126, "#b4431c", 2.0)], 1262
+    for i, (cx, teinte, rz) in enumerate(places[:N]):
+        camion(T((X(cx), 0, 0)) @ R(0, 0, rz), teinte, m)
+    entrepot(17, (1318 - L / 2) / e * (D + 17) / D)
+    livraison(X(droite), genre)
+    lampe((-9, -15, 9), (4, 0, 1.6), 3.5, option("--soleil", 6500), (1, .86, .68))
+    lampe((14, -12, 7), (5, 0, 1.5), 4, 700, (.72, .84, 1))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

@@ -1711,8 +1711,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   paiement (jours entre l'émission et le dernier paiement, factures payées
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
-  **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures et
-  Comptes à payer) : une image réaliste de la situation, environ 220 pixels de
+  **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
+  Comptes à payer, Inventaire et Fournisseurs) : une image réaliste de la situation, environ 220 pixels de
   haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :
@@ -1758,19 +1758,41 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   recevoir), puces, boutons « Voir les N avec un solde » et Rappels
   d'entretien ; filtres en puces à retirer ; dernier véhicule de chaque
   client en vignette dessinée (`TuileVehicule`).
-- **Accueil des Fournisseurs** (`/gerant/fournisseurs`) : en tête, sous le
-  ciel du moment, **le parc des fournisseurs** (`ParcFournisseurs.js`) — un
-  entrepôt par fournisseur actif, les plus actifs d'abord (en retard, à
-  payer, commandes en route, achats de l'année — `parcFournisseurs`,
-  `lib/fournisseurVisuel.js`, vérifié par `npm run test:comptabilite`), son
-  enseigne dans sa couleur (`couleurFournisseur`, la même que sur sa fiche),
-  pastille « $ » rouge en retard, ambre à payer ; son camion sur la route
-  quand des commandes sont en chemin vers notre local, au bout de la route ;
-  un clic ouvre sa fiche (5 au bureau, 3 au téléphone). Phrase, puces
-  (actifs, à payer, en retard, commandes en route, achats de l'année) et
-  boutons Comptes à payer et Commandes de pièces. Liste : entrepôt en
-  vignette à sa couleur (`TuileEntrepot`, point rouge ou ambre), à payer et
-  en retard, commandes en route, achats de l'année.
+- **Fournisseurs** (`/gerant/fournisseurs`, `lib/fournisseurVisuel.js`,
+  vérifié par `npm run test:comptabilite`) : sur le modèle de
+  l'Inventaire. En tête, le **bandeau photo** (`BandeauPhoto.js`) — les
+  camions des trois livraisons attendues les plus pressées (fournisseur,
+  commande, jour d'arrivée ou « En retard »), à côté de boîtes et de pneus,
+  ou de propane pour la déclinaison VR —, la phrase et deux boutons :
+  « Nouveau fournisseur » et « Commander ». Puis **quatre cartes** (à
+  commander, en route, à payer, achats de l'année à côté des mois d'avant ;
+  un clic filtre la liste) et le **tableau** : à commander, en route, à
+  payer, à jour. Une carte est une chose à faire : le même fournisseur peut
+  être dans plusieurs colonnes. Chacun a l'image de ce qu'il vend
+  (`vignetteFournisseur`, `lib/visuelBon.js`) : d'après son nom, sinon la
+  plupart de ses pièces, sinon ses factures. **Liste** : tous, les plus gros
+  achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce) y
+  mène. Pastilles par genre de marchandise.
+  À droite, l'**aperçu** (`ApercuFournisseur.js`, `?voir=`) : ses trois
+  montants, chacun ouvrant ses pièces à commander (à cocher ; ajoutées au
+  brouillon ouvert chez lui, rien ne part sans être vérifié sur la
+  commande), sa livraison ou ses factures à payer (à cocher, payées d'un
+  coup) ; ses achats des douze derniers mois à côté de l'an dernier, son
+  délai habituel, les hausses de sa liste de prix ; Appeler, Écrire,
+  Corriger. Tout se charge avec la page (`lib/tableauFournisseurs.js`).
+  **Jour d'arrivée** : une estimation, l'appli ne connaît pas la date
+  promise. Délai habituel (`delaiHabituel`) : la médiane de ses douze
+  dernières livraisons, en jours ouvrables (fériés du Québec exclus,
+  `lib/joursFeries.js`), de l'envoi de la commande à sa première facture ;
+  sous deux livraisons connues, le camion montre la date d'envoi, puis « À
+  relancer » après 7 jours (`JOURS_RELANCE`).
+  **Son logo** (`LogoFournisseur`, `lib/logoFournisseur.js`,
+  `/api/fournisseurs/<id>/logo`) : facultatif, il remplace l'image
+  générique ; rogné, réduit à 400 px, SVG refusé ; dans la sauvegarde.
+  Sans l'Inventaire (immobilier, copropriété, ferme, ou une personne qui
+  n'y a pas accès) : trois colonnes — en retard, à payer, à jour —, genres
+  d'après les postes de dépenses, et sur les camions les fournisseurs à
+  payer, puis ceux chez qui on achète le plus.
 - **Listes de prix des fournisseurs** (`lib/catalogueFournisseur.js`,
   vérifié par `npm run test:comptabilite` ; tables `ArticleCatalogue` et
   `ImportCatalogue`) : sur la fiche d'un fournisseur, panneau **Liste de
@@ -2075,7 +2097,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   prochaine échéance au calendrier et le total dû sur la calculatrice —, la
   phrase et deux boutons : « Nouvelle dépense » et « Photo d'une facture »
   (le formulaire s'ouvre avec la photo ou le PDF, lu tout de suite si la
-  lecture automatique est configurée). Puis **quatre cartes** (à payer, en
+  lecture automatique est configurée ; `?nouvelle=1&fournisseur=` l'ouvre
+  déjà rempli, depuis les Fournisseurs). Puis **quatre cartes** (à payer, en
   retard, d'ici 7 jours, payé ce mois-ci à côté des cinq mois d'avant ; un
   clic filtre la liste) et le **tableau par échéance** : en retard, d'ici
   7 jours, d'ici 30 jours, plus tard ou sans échéance, avec le total de

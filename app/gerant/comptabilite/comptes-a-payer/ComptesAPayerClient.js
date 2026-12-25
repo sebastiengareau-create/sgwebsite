@@ -47,10 +47,10 @@ const JOUR_CALENDRIER = new Intl.DateTimeFormat("fr-CA", { day: "numeric", timeZ
 // cartes : depensesAPayer ; payees : celles de ce mois-ci ; moisPayes :
 // moisDePaiement ; apercuInitial : aperçu de la facture demandée (demandee,
 // ?voir=) ou de la première, chargé avec la page ; trancheInitiale : liste
-// filtrée (?tranche=) ; fournisseurInitial : ses factures seulement ; heure :
-// celle du serveur
+// filtrée (?tranche=) ; fournisseurInitial : ses factures seulement ;
+// nouvelleInitiale : le formulaire ouvert (?nouvelle=1) ; heure : celle du serveur
 export default function ComptesAPayerClient({
-  cartes, payees, moisPayes, moisCourant, apercuInitial, demandee = false, vueInitiale = "TABLEAU", trancheInitiale = "", fournisseurInitial = null,
+  cartes, payees, moisPayes, moisCourant, apercuInitial, demandee = false, vueInitiale = "TABLEAU", trancheInitiale = "", fournisseurInitial = null, nouvelleInitiale = false,
   fournisseurs, categories, comptesDepense, pieces, categorieInventaireId, tpsTaux, tvqTaux, comptesTresorerie, lectureFacture, heure,
 }) {
   const router = useRouter();
@@ -64,10 +64,12 @@ export default function ComptesAPayerClient({
   const [ouvert, setOuvert] = useState(demandee); // aperçu par-dessus la page (petit écran)
   const [message, setMessage] = useState(null); // après une action : { id, texte, alerte }
   const [version, setVersion] = useState(0); // augmente après une action : recharge l'aperçu, la recherche et les dossiers ouverts
-  const [formulaire, setFormulaire] = useState(null); // nouvelle dépense : { fichiers }
+  const [formulaire, setFormulaire] = useState(nouvelleInitiale ? { cle: 1, fichiers: [] } : null); // nouvelle dépense : { fichiers }
   const [postesOuverts, setPostesOuverts] = useState(false);
   const [maintenant, setMaintenant] = useState(() => new Date(heure));
   useEffect(() => setMaintenant(new Date()), [cartes]);
+  // Ouvert par l'adresse : pas une deuxième fois en rechargeant la page
+  useEffect(() => { if (nouvelleInitiale) window.history.replaceState(null, "", fournisseurInitial ? `${PAGE}?fournisseur=${fournisseurInitial}` : PAGE); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const haut = useRef(null);
   const photo = useChoixPhoto((fichiers) => ouvrirFormulaire(fichiers), { multiple: true, pdf: true });
 

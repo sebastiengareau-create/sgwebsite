@@ -1,10 +1,11 @@
 "use client";
 
 // En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer,
-// Inventaire) : une image réaliste de la situation — les planchettes devant
+// Inventaire, Fournisseurs) : une image réaliste de la situation — les planchettes devant
 // l'atelier (une auto, ou un motorisé pour la déclinaison VR), les factures à
 // côté du terminal, les soumissions à signer, les enveloppes à payer, les
-// tablettes de pièces — où les vraies données sont imprimées sur les papiers.
+// tablettes de pièces, les camions des livraisons — où les vraies données sont
+// imprimées sur les papiers.
 // Un clic sur un papier ouvre sa fiche. À gauche (dessous au téléphone), le
 // titre, la phrase du jour et les boutons. Autour de 220 px : la liste paraît
 // sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
@@ -38,7 +39,8 @@ function Decor({ decor, variante, papiers, ecrans }) {
 
 // Ce qui est imprimé sur un papier : en-tête et numéro, à qui, le détail, le
 // montant, puis l'état — au tampon encreur, de sa couleur — ou le pied d'une
-// étiquette de tablette : ce qui reste, et le minimum
+// étiquette de tablette (ce qui reste, et le minimum) ou de la porte d'un
+// camion (le jour où il est attendu)
 function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur, pied }) {
   return (
     <>
@@ -53,9 +55,10 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur, p
   );
 }
 
-// decor : bons | factures | soumissions | payer | inventaire ; papiers : [{
-// id, href, texte (au survol et pour les lecteurs d'écran), genre (planchette,
-// lettre, enveloppe, etiquette), entete, numero, nom, detail, note, montant,
+// decor : bons | factures | soumissions | payer | inventaire | fournisseurs |
+// fournisseurs-boites ; papiers : [{ id, href, texte (au survol et pour les
+// lecteurs d'écran), genre (planchette, lettre, enveloppe, etiquette, camion,
+// « camion tard » en rouge), entete, numero, nom, detail, note, montant,
 // tampon, couleur, pied : [gauche, droite], onClick }], les plus pressants
 // d'abord ; papiersEtroit : ceux de l'image étroite s'ils diffèrent ; ecrans :
 // { ecran, calendrier, lcd } ; children : les boutons

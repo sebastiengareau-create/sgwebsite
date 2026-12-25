@@ -115,13 +115,13 @@ async function verifierRecherche(titre, u) {
   }
   // Aperçus d'une facture, d'un bon (ouvert ou facturé), d'une pièce et d'une
   // facture de fournisseur : ils répondent à qui peut ouvrir la page, à personne d'autre ;
-  // la photo de cette facture aussi
+  // la photo de cette facture et le logo du fournisseur aussi
   const { id: factureId } = await prisma.facture.findUnique({ where: { numero: "FAC-TREMBLAY" }, select: { id: true } });
   const bons = await prisma.bonTravail.findMany({ where: { numero: { in: ["BON-TREMBLAY", "BON-TREMBLAY-2"] } }, select: { id: true } });
-  const depense = await prisma.depense.findFirst({ where: { fournisseur: { nom: "Tremblay Essai-Recherche" } }, select: { id: true, fichiers: { select: { id: true } } } });
+  const depense = await prisma.depense.findFirst({ where: { fournisseur: { nom: "Tremblay Essai-Recherche" } }, select: { id: true, fournisseurId: true, fichiers: { select: { id: true } } } });
   const piece = await prisma.piece.findUnique({ where: { numero: "PIECE-TREMBLAY" }, select: { id: true } });
   const aPayer = "/gerant/comptabilite/comptes-a-payer";
-  for (const [page, adresse, champ = "totaux"] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`]), ["/secretaire/inventaire", `/api/inventaire/${piece.id}`, "mouvements"], [aPayer, `/api/depenses/${depense.id}`, "fichiers"], [aPayer, `/api/depenses/fichiers/${depense.fichiers[0].id}`, null]]) {
+  for (const [page, adresse, champ = "totaux"] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`]), ["/secretaire/inventaire", `/api/inventaire/${piece.id}`, "mouvements"], [aPayer, `/api/depenses/${depense.id}`, "fichiers"], [aPayer, `/api/depenses/fichiers/${depense.fichiers[0].id}`, null], ["/gerant/fournisseurs", `/api/fournisseurs/${depense.fournisseurId}/logo`, null]]) {
     const permis = !(await ouvrir(u, page)).vers;
     const apercu = await api(u, adresse);
     const detail = await apercu.json().catch(() => null);
@@ -136,7 +136,7 @@ async function fichesGarage() {
   const nom = "Tremblay Essai-Recherche";
   const client = await prisma.client.create({ data: { nom, telephone: "(450) 555-0101" } });
   const [vehicule, aVendre] = await Promise.all(["TST 101", "TST 102"].map((plaque) => prisma.vehicule.create({ data: { clientId: client.id, annee: 2026, marque: "Honda", modele: "Civic", plaque } })));
-  const fournisseur = await prisma.fournisseur.create({ data: { nom } });
+  const fournisseur = await prisma.fournisseur.create({ data: { nom, logo: { create: { donnees: Buffer.from("logo") } } } });
   const f = { fournisseurId: fournisseur.id };
   // Bon facturé et bon ouvert : leurs aperçus aussi sont vérifiés
   const bon = await prisma.bonTravail.create({ data: { numero: "BON-TREMBLAY", clientId: client.id, vehiculeId: vehicule.id, statut: "TERMINE", problemes: { create: { description: "Essai" } } }, include: { problemes: true } });

@@ -17,9 +17,10 @@ const TRANCHES = { retard: "RETARD", semaine: "SEMAINE", mois: "MOIS", "plus-tar
 // l'aperçu de celle choisie, et les payées, classées par mois. ?voir=<id> :
 // celle à montrer ; ?fournisseur=<id> : les siennes seulement ;
 // ?vue=payees|toutes ; ?tranche=retard|semaine|mois|plus-tard : la liste,
-// filtrée (« factures échues »)
+// filtrée (« factures échues ») ; ?nouvelle=1 : le formulaire ouvert, pour ce
+// fournisseur (depuis les Fournisseurs)
 export default async function ComptesAPayer(props) {
-  const { voir, fournisseur, vue, tranche } = (await props.searchParams) || {};
+  const { voir, fournisseur, vue, tranche, nouvelle } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "fournisseurs"))) redirect("/gerant");
 
@@ -49,7 +50,7 @@ export default async function ComptesAPayer(props) {
       <EnTete nom={session.nom} role={session.role} />
       <ComptesAPayerClient
         key={`${demandee?.id || ""}-${qui || ""}-${vue || ""}-${tranche || ""}`} cartes={cartes} payees={payees} moisPayes={moisPayes} moisCourant={moisCourant}
-        apercuInitial={demandee || (premiere ? await apercuDepense(premiere.id) : null)} demandee={!!demandee} fournisseurInitial={qui}
+        apercuInitial={demandee || (premiere ? await apercuDepense(premiere.id) : null)} demandee={!!demandee} fournisseurInitial={qui} nouvelleInitiale={nouvelle === "1"}
         vueInitiale={TRANCHES[tranche] ? "LISTE" : VUES[vue] || "TABLEAU"} trancheInitiale={TRANCHES[tranche] || ""}
         fournisseurs={fournisseurs} categories={categoriesBrutes.filter((c) => c !== categorieInventaire)} comptesDepense={comptesDepense} pieces={pieces} categorieInventaireId={categorieInventaire?.id}
         tpsTaux={taux.tps} tvqTaux={taux.tvq} comptesTresorerie={comptesTresorerie} lectureFacture={lectureFactureConfiguree()} heure={new Date().toISOString()}
