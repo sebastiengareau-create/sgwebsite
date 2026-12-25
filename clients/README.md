@@ -1560,7 +1560,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
   y tourne. **Bons de commande / Factures** : en tête de l'accueil
   (`/secretaire`), le **bandeau photo** (`BandeauPhoto.js`, voir plus bas) :
-  les bons ouverts sur les planchettes devant l'atelier, un de chaque état
+  les bons ouverts sur les planchettes devant l'atelier — une auto, ou un
+  motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de chaque état
   d'abord (`choisirFiches`) — phrase (bons ouverts, en cours, prêts à facturer, facturé
   aujourd'hui, factures impayées ; `lib/bonsVisuel.js`, vérifié par
   `npm run test:garage`) et facturation du jour, de la semaine et du mois —,

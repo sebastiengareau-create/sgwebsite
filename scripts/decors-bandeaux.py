@@ -2,6 +2,8 @@
 # Factures, Soumissions et Comptes à payer (app/components/BandeauPhoto.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
+# Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
+# déclinaison VR, un motorisé modelé ici (bons-vr) ; mêmes planchettes.
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -16,7 +18,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -69,6 +71,11 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Matrix, Vector
 
 SCENE, VARIANTE, N, SORTIE = ARGS[0], ARGS[1], int(ARGS[2]), ARGS[3]
+# Fond des Bons VR : le même pour toutes les images, rendu une seule fois (si le
+# motorisé change, effacer ce fichier pour le refaire)
+FOND_VR = os.path.join(OBJETS, f"fond-vr-{option('--echelle', 100)}.png")
+if SCENE == "bons-vr" and "--coins" not in ARGS and not os.path.exists(FOND_VR):
+    subprocess.run([sys.executable, __file__, "fond-vr", "large", "0", FOND_VR, "--echelle", str(option("--echelle", 100))], check=True)
 ETROIT = VARIANTE == "etroit"
 X0 = L - L_ETROIT if ETROIT else 0  # l'image étroite est la droite de l'image large
 if not os.path.exists(os.path.join(OBJETS, "autoshop_01.hdr")):
@@ -140,6 +147,7 @@ def camera(position, cible, angle, nettete, ouverture):
     c.angle = angle
     c.dof.use_dof, c.dof.focus_distance, c.dof.aperture_fstop = True, nettete, ouverture
     sc.camera = o
+    return c
 
 
 def lampe(position, cible, taille, puissance, couleur):
@@ -195,6 +203,13 @@ def boite(dimensions, m, rayon, pose, segments=4):
     b.width, b.segments, b.limit_method = rayon, segments, "NONE"
     o.modifiers.new("normales", "WEIGHTED_NORMAL")
     o.matrix_world = pose
+
+
+def tournee(profil, m, pose, n=48):
+    """Forme ronde autour de l'axe y (roue, phare) : profil [(rayon, y)]."""
+    points = [(r * math.cos(2 * math.pi * i / n), y, r * math.sin(2 * math.pi * i / n)) for r, y in profil for i in range(n)]
+    faces = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(profil) - 1) for i in range(n)]
+    maille(points, faces, m, True).matrix_world = pose
 
 
 def cylindre(p1, p2, rayon, m, n=32):
@@ -280,6 +295,226 @@ def bons():
         PAPIERS.append(feuille(.2, .262, pose @ T((0, -.0215, .0052)), .006, i))
     lampe((-1.6, -2.2, 1.9), (.5, 0, 0), 1.1, 26, (1, .97, .93))
     lampe((2.4, -1.0, 1.2), (.6, 0, -.1), .7, 8, (.86, .92, 1))
+
+
+# ---------- Bons, déclinaison VR : un motorisé de classe A dans la grande salle ----------
+# x : de l'avant (0) à l'arrière ; y : largeur ; z : hauteur, en mètres.
+# Fenêtres, bandes, portes de soutes et calandre sont peintes sur deux toiles
+# (le côté et le devant) ; le reste est modelé.
+VR_LONG, VR_HAUT, VR_DEMI = 9.0, 3.05, 1.27
+TOILE = 500  # pixels par mètre
+AVANT = [(.30, .03), (.36, 0), (.60, 0), (.64, .05), (1.24, .07), (1.30, .09), (2.44, .40), (2.52, .40),
+         (2.70, .47), (2.85, .60), (2.95, .75), (3.01, .95), (3.05, 1.3)]  # profil du devant : (z, x)
+GRAPHITE, BRONZE, VITRE, ARETE = "#2b2f36", "#9a6a33", "#0a0c0f", "#14161a"
+
+
+def toile(longueur):
+    """Couleur, et rugosité (vitres luisantes), avec de quoi y dessiner en mètres."""
+    from PIL import Image, ImageDraw
+
+    images = [Image.new("RGB", (int(longueur * TOILE), int(VR_HAUT * TOILE)), "#dcd9d1"), Image.new("L", (int(longueur * TOILE), int(VR_HAUT * TOILE)), 60)]
+    couleur, rugosite = [ImageDraw.Draw(i) for i in images]
+    P = lambda x, z: (x * TOILE, (VR_HAUT - z) * TOILE)
+    cadre = lambda x1, z1, x2, z2: [*P(x1, z2), *P(x2, z1)]
+
+    def forme(points, teinte):
+        couleur.polygon([P(*p) for p in points], fill=teinte)
+
+    def vitre(x1, z1, x2, z2, rayon):
+        couleur.rounded_rectangle(cadre(x1 - .035, z1 - .035, x2 + .035, z2 + .035), (rayon + .035) * TOILE, fill="#16181b")
+        for d, c in ((couleur, VITRE), (rugosite, 8)):
+            d.rounded_rectangle(cadre(x1, z1, x2, z2), rayon * TOILE, fill=c)
+
+    return images, couleur, rugosite, P, cadre, forme, vitre
+
+
+def courbe(*p, n=60):
+    b = lambda t, k: (1 - t) ** 3 * p[0][k] + 3 * (1 - t) ** 2 * t * p[1][k] + 3 * (1 - t) * t * t * p[2][k] + t ** 3 * p[3][k]
+    return [(b(i / n, 0), b(i / n, 1)) for i in range(n + 1)]
+
+
+def toile_cote():
+    images, d, rugosite, P, cadre, forme, vitre = toile(VR_LONG)
+    d.rectangle(cadre(0, 0, VR_LONG, .98), fill=GRAPHITE)
+    # bandes qui montent vers l'arrière
+    forme(courbe((0, 1.18), (2.4, 1.12), (5.2, 1.25), (9, 2.75)) + [(9, .9), (0, .9)], GRAPHITE)
+    forme(courbe((0, 1.24), (2.4, 1.18), (5.4, 1.34), (9, 2.95)) + courbe((0, 1.19), (2.4, 1.13), (5.2, 1.27), (9, 2.77))[::-1], BRONZE)
+    forme(courbe((1.2, 1.30), (3.2, 1.28), (6, 1.62), (8.2, 3.05)) + courbe((1.2, 1.28), (3.2, 1.24), (6, 1.52), (8.7, 3.05))[::-1], "#8d8f92")
+    forme(courbe((3.4, .98), (5, 1.02), (6.9, 1.1), (9, 1.95)) + courbe((3.4, .96), (5, .96), (7.1, 1), (9, 1.75))[::-1], BRONZE)
+    # portes des soutes
+    d.line([P(0, .93), P(9, .93)], fill=ARETE, width=6)
+    for x in (2.35, 3.35, 4.35, 5.2, 7.05, 8.0):
+        d.line([P(x, .93), P(x, .42)], fill=ARETE, width=6)
+    for x in (2.85, 3.85, 4.8, 7.5):
+        d.rounded_rectangle(cadre(x - .05, .82, x + .05, .86), 6, fill="#8f949b")
+    # fenêtres : le conducteur, puis l'habitation
+    for dessin, c in ((d, VITRE), (rugosite, 8)):
+        dessin.polygon([P(*p) for p in ((.30, 1.32), (.52, 2.42), (1.95, 2.42), (1.95, 1.42), (1.2, 1.32))], fill=c)
+    d.line([P(1.02, 2.42), P(1.02, 1.34)], fill="#24272b", width=14)
+    for f in ((2.75, 1.5, 4.05, 2.38), (4.55, 1.75, 5.25, 2.38), (6.75, 1.62, 7.75, 2.36)):
+        vitre(*f, .09)
+    for x, z1, z2 in ((3.4, 1.5, 2.38), (7.25, 1.62, 2.36)):
+        d.line([P(x, z2), P(x, z1)], fill="#1f2226", width=9)
+    for x in (1.42, 6.15):  # ailes
+        d.ellipse(cadre(x - .56, -.06, x + .56, 1.06), fill="#0b0b0c")
+        rugosite.ellipse(cadre(x - .56, -.06, x + .56, 1.06), fill=220)
+    d.line([P(1, 2.93), P(9, 2.93)], fill="#a9a69f", width=8)
+    return images
+
+
+def toile_devant():
+    images, d, _, P, cadre, forme, vitre = toile(2.7)
+    d.rectangle(cadre(0, 0, 2.7, .62), fill=GRAPHITE)
+    forme([(0, 1.24), (.65, 1.12), (2.05, 1.12), (2.7, 1.24), (2.7, .6), (0, .6)], BRONZE)
+    forme([(0, 1.19), (.65, 1.07), (2.05, 1.07), (2.7, 1.19), (2.7, .6), (0, .6)], GRAPHITE)
+    vitre(.13, 1.3, 2.57, 2.46, .16)  # pare-brise
+    d.line([P(1.35, 2.46), P(1.35, 1.3)], fill="#1c1f23", width=12)
+    forme([(.73, 1.02), (1.97, 1.02), (1.85, .68), (.85, .68)], "#08090a")  # calandre
+    for k in range(5):
+        d.line([P(.83 - k * .02, .74 + k * .06), P(1.87 + k * .02, .74 + k * .06)], fill="#b9bec4", width=9)
+    d.rounded_rectangle(cadre(.8, .34, 1.9, .5), 20, fill="#08090a")
+    for s in (-1, 1):
+        d.rounded_rectangle(cadre(1.35 + s * .93 - .2, .7, 1.35 + s * .93 + .2, .98), 40, fill="#14171b")
+        d.ellipse(cadre(1.35 + s * .8 - .045, .39, 1.35 + s * .8 + .045, .48), fill="#d8dde2")
+    return images
+
+
+def peinte(nom, images, dossier):
+    m = matiere(nom, rugosite=.25, vernis=.5)
+    noeuds = m.node_tree
+    for image, entree in zip(images, ("Base Color", "Roughness")):
+        chemin = os.path.join(dossier, f"{nom}-{entree[0]}.png")
+        image.save(chemin)
+        n = noeuds.nodes.new("ShaderNodeTexImage")
+        n.image, n.extension = bpy.data.images.load(chemin), "EXTEND"
+        if entree == "Roughness":
+            n.image.colorspace_settings.name = "Non-Color"
+        noeuds.links.new(n.outputs[0], noeuds.nodes["Principled BSDF"].inputs[entree])
+    return m
+
+
+def tranche(z):
+    """Contour de la carrosserie à la hauteur z : le devant bombé, les coins arrondis."""
+    k = next((k for k in range(1, len(AVANT)) if z <= AVANT[k][0]), len(AVANT) - 1)
+    (z1, x1), (z2, x2) = AVANT[k - 1], AVANT[k]
+    avant = x1 + (x2 - x1) * min(1, (z - z1) / (z2 - z1))
+    retrait = .16 - math.sqrt(max(0, .16 ** 2 - max(0, z - (VR_HAUT - .16)) ** 2))  # bord du toit
+    w, arriere, ra, rr = VR_DEMI - retrait, VR_LONG - retrait, .30, .10
+    bombe = lambda y: .10 * (y / VR_DEMI) ** 2
+    angle = lambda k, n: math.radians(90 * k / n)
+    coin = avant + bombe(w - ra)
+    q = [(avant + bombe(y), y) for y in ((w - ra) * (1 - k / 12) for k in range(25))]
+    q += [(coin + ra * (1 - math.cos(angle(k, 12))), -(w - ra) - ra * math.sin(angle(k, 12))) for k in range(1, 13)]
+    x0 = coin + ra
+    q += [(x0 + (arriere - rr - x0) * k / 59, -w) for k in range(1, 60)]
+    q += [(arriere - rr + rr * math.sin(angle(k, 6)), -w + rr * (1 - math.cos(angle(k, 6)))) for k in range(1, 7)]
+    q += [(arriere - rr + rr * math.cos(angle(k, 6)), w - rr + rr * math.sin(angle(k, 6))) for k in range(1, 7)]
+    q += [(arriere - rr - (arriere - rr - x0) * k / 59, w) for k in range(1, 60)]
+    return q + [(coin + ra * (1 - math.cos(angle(12 - k, 12))), w - ra + ra * math.sin(angle(12 - k, 12))) for k in range(12)]
+
+
+def motorise(pose, dossier):
+    import bmesh
+
+    cote, devant = peinte("cote", toile_cote(), dossier), peinte("devant", toile_devant(), dossier)
+    blanc = matiere("blanc", (.72, .70, .65), .3, vernis=.4)
+
+    def peindre(o, choix=None):  # chaque face prend la toile du côté, celle du devant, ou le blanc du toit
+        me = o.data
+        me.materials.clear()
+        for m in (cote, devant, blanc):
+            me.materials.append(m)
+        uv = me.uv_layers.new(name="UVMap")
+        for f in me.polygons:
+            f.material_index = choix if choix is not None else 2 if abs(f.normal.z) > .75 and f.center.z > 2.7 else 1 if f.normal.x < -.7 else 0
+            for i in f.loop_indices:
+                v = me.vertices[me.loops[i].vertex_index].co
+                uv.data[i].uv = ((v.y + 1.35) / 2.7 if f.material_index == 1 else v.x / VR_LONG, v.z / VR_HAUT)
+        o.matrix_world = pose
+
+    hauteurs = [.30, .33, .36, .45, .58, .60, .64, .7, .9, 1.1, 1.24, 1.30] + [1.30 + 1.14 * i / 14 for i in range(1, 15)]
+    hauteurs += [2.52, 2.6, 2.7, 2.78, 2.85, 2.89, 2.92, 2.95, 2.98, 3.01, 3.03, 3.045, 3.05]
+    tranches = [tranche(z) for z in hauteurs]
+    n = len(tranches[0])
+    faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(hauteurs) - 1) for i in range(n)]
+    faces.append(tuple(range((len(hauteurs) - 1) * n, len(hauteurs) * n)))
+    caisse = maille([(x, y, z) for z, q in zip(hauteurs, tranches) for x, y in q], faces, cote, True)
+    b = bmesh.new()
+    b.from_mesh(caisse.data)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    b.to_mesh(caisse.data)
+    b.free()
+    peindre(caisse)
+
+    chrome = matiere("chrome", (.75, .77, .8), .12, 1)
+    noir = matiere("noir", (.012, .012, .013), .7)
+    plastique = matiere("plastique", (.03, .032, .036), .35, vernis=.3)
+    pneu = matiere("pneu", (.018, .018, .019), .82)
+    jante = matiere("jante", (.62, .63, .65), .32, .35, vernis=.4)
+    phare = matiere("phare", (.75, .8, .85), .08, .6, 1, (1, .97, .9), .9)
+    ambre = matiere("ambre", (.8, .3, .03), .3, vernis=.5, lueur=(1, .4, .05), force=.5)
+    for x1, x2, z1, z2 in ((2.45, 5.5, 1.0, 2.72), (6.55, 8.0, 1.35, 2.70)):  # extensions fermées, un peu en relief
+        boite((x2 - x1 + .06, .04, z2 - z1 + .06), plastique, .012, pose @ T(((x1 + x2) / 2, -1.275, (z1 + z2) / 2)))
+        peindre(maille([(x1, -1.312, z1), (x2, -1.312, z1), (x2, -1.312, z2), (x1, -1.312, z2)], [(0, 1, 2, 3)], cote), 0)
+    boite((7.4, 2.1, .25), noir, .02, pose @ T((4.6, 0, .36)))
+    for x in (1.42, 6.15):
+        for s in (-1, 1):
+            roue = pose @ T((x, s * 1.16, .47)) @ R(0, 0, 180 if s > 0 else 0)
+            tournee([(.27, -.14), (.40, -.165), (.455, -.14), (.47, -.09), (.47, .09), (.44, .14)], pneu, roue)
+            tournee([(0, -.185), (.07, -.18), (.085, -.145), (.17, -.125), (.225, -.128), (.245, -.155), (.275, -.17), (.285, -.14)], jante, roue)
+            for k in range(8):
+                a = 2 * math.pi * k / 8
+                tournee([(0, -.146), (.024, -.145), (.026, -.11)], noir, roue @ T((.15 * math.cos(a), 0, .15 * math.sin(a))), 12)
+    for s in (-1, 1):
+        for y, r in ((.80, .075), (1.0, .085)):  # phares
+            p = pose @ T((.10 + .10 * (y / VR_DEMI) ** 2 - .045 + (.035 if y > .97 else 0), s * y, .84)) @ R(0, 0, -90)
+            tournee([(0, -.03), (r * .7, -.025), (r, 0), (r * 1.05, .03)], phare, p, 24)
+            tournee([(r * 1.05, -.012), (r * 1.25, -.004), (r * 1.27, .03)], chrome, p, 24)
+        boite((.16, .24, .46), plastique, .05, pose @ T((-.02, s * 1.62, 1.92)))  # rétroviseurs
+        boite((.05, .40, .05), plastique, .02, pose @ T((.16, s * 1.42, 2.22)) @ R(0, 0, s * -18))
+        boite((.004, .19, .38), chrome, .001, pose @ T((.065, s * 1.62, 1.92)))
+    for y in (-.8, -.4, 0, .4, .8):  # feux de gabarit
+        boite((.05, .11, .035), ambre, .012, pose @ T((.61 + .10 * (y / VR_DEMI) ** 2, y, 2.88)) @ R(0, -38, 0))
+    for x in (2.7, 6.4):  # climatiseurs, antenne et évents du toit
+        boite((1.0, .72, .27), blanc, .09, pose @ T((x, 0, 3.16)))
+    tournee([(0, .30), (.12, .28), (.22, .20), (.27, .08), (.28, 0)], blanc, pose @ T((4.4, -.35, 3.04)) @ R(90), 32)
+    for x in (3.6, 5.3):
+        boite((.4, .4, .12), blanc, .03, pose @ T((x, .3, 3.09)))
+
+
+def fond_vr():
+    """L'atelier vu vers la grande salle, le motorisé derrière le pont rouge.
+    Plus large que l'image large, qui en prend la droite ; l'étroite, la gauche."""
+    from PIL import Image, ImageDraw, ImageFilter
+
+    largeur, focale, distance = L + 40, L / 2 / math.tan(math.radians(31)), 18.6
+    atelier(37.2 + 360, 1.15)
+    c = camera((0, 0, 1.4), (0, 1, 1.4 + math.tan(math.radians(.4))), 2 * math.atan(largeur / 2 / focale), 2.75, 5)
+    c.shift_x = -65 / largeur  # le bord gauche est à 85 pixels du cadre centré
+    sc.render.resolution_x = largeur * 2
+    sol = maille([(-40, 2, 0), (40, 2, 0), (40, 60, 0), (-40, 60, 0)], [(0, 1, 2, 3)], matiere("sol", (.42, .42, .40), .55))
+    sol.is_shadow_catcher = True
+    couches = []
+    with tempfile.TemporaryDirectory() as dossier:
+        motorise(T(((638 - L / 2) / focale * distance, distance, 0)) @ R(0, 0, 51) @ T((0, VR_DEMI, 0)), dossier)
+        for transparent in (True, False):  # le motorisé et son ombre, puis l'atelier seul
+            sc.render.film_transparent = transparent
+            sc.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+            sc.render.filepath = os.path.join(dossier, "couche.png")
+            sc.cycles.samples = option("--qualite", 96) if transparent else 24
+            for o in col.objects:
+                o.hide_render = not transparent and o.type == "MESH"
+            bpy.ops.render.render(write_still=True)
+            couches.append(Image.open(sc.render.filepath).copy())
+    vr, salle = couches[0], couches[1].convert("RGB")
+    k = salle.width / largeur
+    devant = Image.new("L", salle.size, 0)  # le pont rouge et la colonne sont plus proches que lui
+    for x1, x2 in ((480, 539.5), (839, 884)):
+        ImageDraw.Draw(devant).rectangle(((x1 + 85) * k, 0, (x2 + 85) * k, salle.height), fill=255)
+    image = salle.copy()
+    image.paste(vr.convert("RGB"), (0, 0), vr.getchannel("A"))
+    image.paste(salle, (0, 0), devant.filter(ImageFilter.GaussianBlur(1.6 * k)))
+    image.save(SORTIE)
 
 
 # ---------- Bureau de noyer, soleil du matin à travers une fenêtre ----------
@@ -450,7 +685,10 @@ def payer():
         stylo(1316, 110, 82)
 
 
-{"bons": bons, "factures": factures, "soumissions": soumissions, "payer": payer}[SCENE]()
+if SCENE == "fond-vr":
+    fond_vr()
+    sys.exit()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -468,9 +706,17 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
 
     with tempfile.TemporaryDirectory() as dossier:
         sc.render.filepath = os.path.join(dossier, "rendu.png")
+        if SCENE == "bons-vr":  # les planchettes seules, posées devant le motorisé
+            sc.render.film_transparent, sc.render.image_settings.color_mode = True, "RGBA"
         bpy.ops.render.render(write_still=True)
-        image = Image.open(sc.render.filepath).convert("RGB")
-        if SCENE == "bons":  # l'atelier, un peu plus clair et plus vif
+        image = Image.open(sc.render.filepath)
+        if SCENE == "bons-vr":
+            planchettes, fond = image.convert("RGBA"), Image.open(FOND_VR)
+            x = 0 if ETROIT else fond.width - planchettes.width
+            image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
+            image.alpha_composite(planchettes)
+        image = image.convert("RGB")
+        if SCENE.startswith("bons"):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
         image.save(SORTIE, quality=82, method=6)

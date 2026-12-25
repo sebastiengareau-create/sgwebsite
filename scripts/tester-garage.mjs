@@ -351,6 +351,12 @@ test("planchettes du bandeau des bons : une de chaque état d'abord, dans l'ordr
   assert.deepEqual(choisirFiches([], 4), []);
 });
 
+test("bandeaux photo : un motorisé sur l'image des Bons de la déclinaison VR seulement", () => {
+  assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
+  assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
+  for (const decor of ["factures", "soumissions", "payer"]) assert.equal(imageDecor(decor, "etroit", 1, true), imageDecor(decor, "etroit", 1));
+});
+
 test("bandeaux photo : une image par nombre de papiers, le texte couché sur les quatre coins du papier", () => {
   const point = (matrice, x, y) => {
     const m = matrice.match(/-?[\d.]+(?:e-?\d+)?/g).slice(1).map(Number); // sans le 3 de « matrix3d »
@@ -359,7 +365,9 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   };
   for (const [decor, variantes] of Object.entries(DECORS)) {
     for (const [variante, d] of Object.entries(variantes)) {
-      for (let n = 0; n <= d.papiers.length; n += 1) assert.ok(existsSync(new URL(`../public${imageDecor(decor, variante, n)}`, import.meta.url)), imageDecor(decor, variante, n));
+      for (let n = 0; n <= d.papiers.length; n += 1) {
+        for (const vr of [false, true]) assert.ok(existsSync(new URL(`../public${imageDecor(decor, variante, n, vr)}`, import.meta.url)), imageDecor(decor, variante, n, vr));
+      }
       const surfaces = [...d.papiers.map((coins) => ({ ...d.papier, coins })), d.ecran, d.calendrier, d.lcd].filter(Boolean);
       for (const { l, h, coins } of surfaces) {
         const m = matriceVers(coins, l, h);

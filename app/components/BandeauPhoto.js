@@ -1,15 +1,16 @@
 "use client";
 
 // En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer) : une
-// image réaliste de la situation — les planchettes devant l'atelier, les
-// factures à côté du terminal, les soumissions à signer, les enveloppes à
-// payer — où les vraies données sont imprimées sur les papiers. Un clic sur
+// image réaliste de la situation — les planchettes devant l'atelier (une auto,
+// ou un motorisé pour la déclinaison VR), les factures à côté du terminal, les
+// soumissions à signer, les enveloppes à payer — où les vraies données sont imprimées sur les papiers. Un clic sur
 // un papier ouvre sa fiche. À gauche (dessous au téléphone), le titre, la
 // phrase du jour et les chiffres. Autour de 220 px : la liste paraît sans
 // défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
 // lib/decorsBandeaux.js.
 
 import Link from "next/link";
+import { estVr } from "@/lib/client";
 import { DECORS, TAILLES_DECOR, imageDecor, matriceVers } from "@/lib/decorsBandeaux";
 
 const surLImage = ({ l, h, texte }, coins) => ({ width: l, height: h, fontSize: texte, transform: matriceVers(coins, l, h) });
@@ -21,7 +22,7 @@ function Decor({ decor, variante, papiers, ecrans }) {
   return (
     <div className={`decor ${variante}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={imageDecor(decor, variante, montres.length)} alt="" width={l} height={h} loading="lazy" decoding="async" />
+      <img src={imageDecor(decor, variante, montres.length, estVr)} alt="" width={l} height={h} loading="lazy" decoding="async" />
       {montres.map((p, i) => (
         <Link key={p.id} href={p.href} className={`papier ${p.genre || "lettre"}`} title={p.texte} aria-label={p.texte} style={surLImage(d.papier, d.papiers[i])}>
           <Papier {...p} />
