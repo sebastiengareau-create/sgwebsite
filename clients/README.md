@@ -1714,7 +1714,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
-  Comptes à payer, Inventaire, Fournisseurs et Clients) : une image réaliste
+  Comptes à payer, Inventaire, Fournisseurs, Clients et Calendrier) : une image réaliste
   de la situation, environ 220 pixels de haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :
@@ -1876,48 +1876,45 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   heures de la semaine. **Fiche d'un employé** : lui seul devant le local,
   son nom, son rôle, ce qu'il fait en ce moment et ses heures de la
   semaine, boutons Appeler, Écrire, Lettre, Modifier.
-- **Calendrier des rendez-vous** (`/secretaire/calendrier`) : en tête, le
-  **stationnement de l'atelier** sous le ciel du moment
-  (`StationnementDuJour.js`, `lib/calendrierVisuel.js`, vérifié par
-  `npm run test:garage`) — une place réservée par rendez-vous du jour
-  affiché, l'heure sur le poteau : verte quand le bon est créé (le véhicule
-  y est garé, même dessin et même couleur que dans l'atelier), ambre quand
-  l'heure est passée sans bon, bleue à venir ; au sol « RÉSERVÉ » et le
-  prénom du client ; un clic ouvre le rendez-vous (8 places au bureau, 6 en
-  VR, 3 au téléphone) ; phrase du jour (le prochain rendez-vous), puces
-  (aujourd'hui, semaine, à transformer en bon, réservés en ligne,
-  indisponibilités). Grille en **relief** (`GrilleCalendrier`,
-  `BlocRendezVous`) : blocs biseautés avec leur tranche et leur ombre, à la
-  couleur du service, bande de l'état du bon (`etatBonRdv` : pas de bon, en
-  attente, en cours, au travail — chrono en marche, point vert —, prêt,
-  facturé, payé) et le plus d'infos que la hauteur permet — début et fin
-  (`plageRdv`), client et n° de bon, état, mécanicien assigné, service,
-  véhicule et plaque, qui est au travail, tâches du bon, téléphone (tout en
-  info-bulle) ; en-tête de colonne avec le nombre de rendez-vous et la
-  **jauge d'occupation** des heures d'ouverture (`occupationJour` : ambre
-  dès 70 %, rouge dès 90 %, dîner retiré) ; **bande « Dîner »** hachurée
-  chaque jour ouvert (Paramètres → Heures d'ouverture, case « Dîner »,
-  réglages `diner_debut` et `diner_fin`, `dinerDuJour`) — ces heures ne sont
-  plus offertes en rendez-vous, au calendrier ni sur le site de réservation
+- **Calendrier des rendez-vous** (`/secretaire/calendrier`,
+  `lib/calendrierVisuel.js`, vérifié par `npm run test:garage`) : sur le
+  modèle des Bons de commande. En tête, le **bandeau photo**
+  (`BandeauPhoto.js`) — un vrai stationnement et un panneau « Réservé » par
+  client attendu (heure, nom, véhicule), rouge quand il est en retard ; une
+  auto, ou un motorisé pour la déclinaison VR —, la phrase du jour et deux
+  boutons : « Rendez-vous » et « Bloquer des heures »
+  (`HeuresBloquees.js`). Puis **quatre cartes** (`ChiffresCalendrier.js`) :
+  les clients d'aujourd'hui, la part des heures prises cette semaine, la
+  prochaine place libre (un clic y donne un rendez-vous) et les clients à
+  rappeler pour la prochaine journée. **Quatre vues**, la dernière retenue
+  sur l'appareil : **Jour** (une colonne par mécanicien, et « À assigner » —
+  `RendezVous.employeId`), **Semaine** (la première fois ; les prénoms en
+  boutons n'en gardent qu'un), **Mois** (un clic ouvre la journée) et
+  **Liste** (deux semaines) ; la recherche y mène. La couleur d'un
+  rendez-vous dit où il en est, comme aux Bons (`etatRdv` : en retard,
+  planifié, en attente, en cours, prêt, facturé). Jours fermés sans
+  rendez-vous retirés, **dîner** hachuré (Paramètres → Heures d'ouverture,
+  réglages `diner_debut` et `diner_fin`, `dinerDuJour`) : ces heures ne sont
+  plus offertes, au calendrier ni sur le site de réservation
   (`raisonIndisponible`, `lib/disponibilites.js` ; « forcer » au calendrier
-  reste possible), sans dîner réglé rien ne change ; jours fermés sans
-  rendez-vous retirés ;
-  « 🧊 Vue 3D » incline la grille en perspective. Vues **Semaine**, **Par
-  mécanicien** (`colonnesEmployes` : une colonne par mécanicien pour un
-  jour, ou chaque mécanicien et ses jours de la semaine, « Non assigné » en
-  tête s'il y en a — `RendezVous.employeId`, choisi à la création ou dans
-  la fiche du rendez-vous) et **Liste**, retenues sur l'appareil ;
-  **glisser-déposer** d'un rendez-vous vers une autre heure, un autre jour
-  ou la colonne d'un autre mécanicien (à la souris ; au téléphone, le
-  rendez-vous touché d'abord) — aperçu de l'heure d'arrivée, arrondie au
-  quart d'heure (`heureDepot`, `dateLocaleDepot`), confirmation si le
-  créneau sort des disponibilités, « Annuler » dans l'avis qui suit, le bon
-  pas encore commencé suivant la date ; pas en Vue 3D ni pour un bon
-  facturé (`rdvDeplacable`, `lib/calendrierVisuel.js`) ;
-  vérifié par `npm run test:garage`. Ligne « maintenant » dans la colonne
-  d'aujourd'hui ; choix de vue et de jour dans la couleur de la
-  déclinaison ; cartes bordées de la couleur de leur état (« Attendu »),
-  avec la vignette du véhicule une fois le bon créé.
+  reste possible).
+  **Glisser-déposer** (`GrilleCalendrier.js`) vers une autre heure, un autre
+  jour ou un autre mécanicien (au téléphone, le rendez-vous touché
+  d'abord) : au quart d'heure (`heureDepot`), confirmation si le créneau
+  sort des disponibilités, « Annuler » dans l'avis qui suit, le bon pas
+  encore commencé suit la date ; pas pour un bon facturé
+  (`rdvDeplacable`).
+  À droite, l'**aperçu** (`ApercuRendezVous.js`, `?voir=`,
+  `GET /api/rendezvous/<id>`) : le véhicule, les travaux demandés (ou ceux
+  du bon), la remarque et les photos du client, le mécanicien avec ses
+  heures déjà prises ce jour-là, trois places libres où le déplacer
+  (`placesLibres`) et sa dernière visite. Un seul gros bouton : appeler un
+  client en retard, sinon ouvrir son bon.
+  **Rappels** (`RendezVous.rappelLe`) : notés quand le texto part, seul la
+  veille ou à la main, ou quand on l'inscrit ; à refaire si la date change ;
+  un client déjà rappelé ne reçoit pas le texto automatique.
+  **Imprimer la journée** (`/secretaire/calendrier/imprimer?date=`) : la
+  feuille du jour pour l'atelier.
 - **Inventaire** (`/secretaire/inventaire`, `lib/inventaireVisuel.js`,
   vérifié par `npm run test:garage`) : sur le modèle des Bons de commande.
   En tête, le **bandeau photo** (`BandeauPhoto.js`) — une tablette du

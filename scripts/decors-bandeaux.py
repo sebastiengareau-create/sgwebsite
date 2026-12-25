@@ -1,6 +1,6 @@
 # Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
-# Factures, Soumissions, Comptes à payer, Inventaire et Fournisseurs
-# (app/components/BandeauPhoto.js).
+# Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients et
+# Calendrier (app/components/BandeauPhoto.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -10,6 +10,8 @@
 # Les Fournisseurs trois : à côté des mêmes camions, des boîtes et des pneus
 # (fournisseurs), du propane (fournisseurs-vr) ou seulement des boîtes
 # (fournisseurs-boites, déclinaisons sans Inventaire).
+# Le Calendrier deux : les places réservées d'un stationnement, devant une auto
+# (celle du décor de Poly Haven) ou le motorisé modelé ici (calendrier-vr).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -24,7 +26,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -46,7 +48,7 @@ def telecharger():
     def fichiers(nom):
         return json.loads(lire(f"https://api.polyhaven.com/files/{nom}"))
 
-    voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("overcast_industrial_courtyard", "4k"))]
+    voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("rooftop_day", "8k"), ("overcast_industrial_courtyard", "4k"))]
     asphalte = fichiers("asphalt_02")
     voulus += [(asphalte[k]["2k"]["jpg"]["url"], f"asphalt_02/{k}.jpg") for k in ("Diffuse", "Rough", "nor_gl")]
     for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01"):
@@ -1153,10 +1155,66 @@ def clients():
     lampe((1.0, -.9, .25), (.2, 0, 0), .5, 4, (.80, .88, 1))
 
 
+# ---------- Calendrier : les places réservées devant l'atelier ----------
+def tole(l, h, rayon, m, dos, pose):
+    """Panneau de tôle aux coins ronds, percé de deux boulons."""
+    decoupe(coins_ronds(l, h, rayon), .0022, m, .0006, pose)
+
+
+def poteau(x, z1, z2, y, m, trou):
+    """Poteau en U galvanisé, perforé, comme ceux des panneaux de rue."""
+    l, p, e = .040, .019, .0026
+    profil = [(-l / 2 - .009, 0), (-l / 2, 0), (-l / 2 + .008, p), (l / 2 - .008, p), (l / 2, 0), (l / 2 + .009, 0),
+              (l / 2 + .009, e), (l / 2 + .0015, e), (l / 2 - .0065, p + e), (-l / 2 + .0065, p + e), (-l / 2 - .0015, e), (-l / 2 - .009, e)]
+    n = len(profil)
+    points = [(x + a, y + b, z) for z in (z1, z2) for a, b in profil]
+    maille(points, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n))[::-1], tuple(range(n, 2 * n))], m)
+    z = z2 - .012
+    while z > z1:
+        tournee([(0, 0), (.0042, 0)], trou, T((x, y + p - .0004, z)), 16)
+        z -= .0254
+
+
+DOSSIER = tempfile.mkdtemp()  # les toiles du motorisé, le temps du rendu
+
+
+def places():
+    vr = SCENE.endswith("vr")
+    atelier(90 - 360 * option("--tour", .92 if vr else .703 if ETROIT else .74), option("--ciel", 1.55 if vr else 1.9), "rooftop_day")
+    d, angle = 2.1, math.radians(84)
+    haut = math.tan(math.radians(option("--haut", -1.2 if vr else -6.0))) * d
+    camera((0, -d, 0), (0, 0, 0), angle, d, 2.2).shift_y = haut / d * L / 2 / math.tan(angle / 2) / L
+    px = 2 * d * math.tan(angle / 2) / L
+    X = lambda x: (x - L / 2) * px
+    Z = lambda y: (H / 2 - y) * px + haut
+    galva = matiere("galva", (.56, .57, .58), .38, .9)
+    creux = matiere("creux", (.03, .03, .032), .8)
+    blanc = matiere("blanc", (.84, .85, .85), .34, vernis=.25)
+    boulon = matiere("boulon", (.62, .63, .64), .25, 1)
+    l, h, pas, x1, y1 = (134, 172, 172, 1118, 20) if ETROIT else (108, 156, 132, 878, 22)
+    for i in range(N):
+        r = random.Random(5 + i * 7)
+        x = X(x1 + i * pas)
+        pose = T((x, 0, Z(y1 + h / 2))) @ R(r.uniform(-1.2, 1.2), r.uniform(-.7, .7), r.uniform(-4, 4))
+        poteau(x, Z(H + 60), Z(y1 - 9), .0035, galva, creux)
+        decoupe(coins_ronds(l * px, h * px, .016), .0022, blanc, .0006, pose)
+        q = pose @ T((0, -.0023, 0)) @ R(90, 0, 0)
+        PAPIERS.append(rectangle(q, l * px, h * px, .0002))
+        for s_ in (1, -1):  # les boulons, près des bords
+            b = pose @ T((0, -.0022, s_ * (h * px / 2 - .0105)))
+            tournee([(0, -.0044), (.0034, -.0044), (.0042, -.0036), (.0042, 0), (.0072, 0), (.0072, .0008)], boulon, b, 24)
+    lampe((-1.0, -2.4, 1.9), (.75, 0, 0), 1.3, option("--lampe", 14 if vr else 135), (1, .955, .89))
+    if vr:  # le motorisé d'un client, stationné derrière les panneaux
+        focale, distance = L / 2 / math.tan(angle / 2), option("--loin", 11.5)
+        sol = maille([(-60, .8, -1.6), (60, .8, -1.6), (60, 70, -1.6), (-60, 70, -1.6)], [(0, 1, 2, 3)], matiere("sol", (.36, .35, .33), .6))
+        sol.is_shadow_catcher = True
+        motorise(T(((option("--place", 840 if ETROIT else 560) - L / 2) / focale * distance, distance, -1.6)) @ R(0, 0, option("--angle", 40)) @ T((0, VR_DEMI, 0)), DOSSIER)
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -1184,7 +1242,7 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
             image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
             image.alpha_composite(planchettes)
         image = image.convert("RGB")
-        if SCENE.startswith("bons"):  # l'atelier, un peu plus clair et plus vif
+        if SCENE.startswith(("bons", "calendrier")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
         image.save(SORTIE, quality=82, method=6)

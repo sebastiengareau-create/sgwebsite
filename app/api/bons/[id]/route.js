@@ -122,9 +122,10 @@ export async function PATCH(request, props) {
       data: { clientId: nouveauClient.id, clientNom: nouveauClient.nom, clientTelephone: nouveauClient.telephone || null, clientCourriel: nouveauClient.courriel || null },
     });
   }
-  // Date prévue changée : le rendez-vous du bon au calendrier suit
+  // Date prévue changée : le rendez-vous du bon au calendrier suit (et son
+  // rappel est à refaire)
   if (data.datePrevue) {
-    await prisma.rendezVous.updateMany({ where: { bonId: params.id, statut: { not: "ANNULE" } }, data: { date: data.datePrevue } });
+    await prisma.rendezVous.updateMany({ where: { bonId: params.id, statut: { not: "ANNULE" }, date: { not: data.datePrevue } }, data: { date: data.datePrevue, rappelLe: null } });
   }
   return NextResponse.json({ ok: true });
 }

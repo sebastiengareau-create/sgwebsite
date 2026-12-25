@@ -1113,10 +1113,11 @@ model RendezVous {
   bon              BonTravail?         @relation(fields: [bonId], references: [id])
   referenceExterne String?             @unique // référence du site de réservation en ligne, si applicable
   source           String              @default("LOCAL") // "LOCAL" (entré au calendrier) | "WEB" (site de réservation) | "BON" (créé avec un bon de travail)
-  // Mécanicien (ou autre employé) assigné : sa colonne dans la vue « Par
-  // mécanicien » du calendrier ; vide = non assigné
+  // Mécanicien (ou autre employé) assigné : sa colonne dans la vue « Jour »
+  // du calendrier ; vide = non assigné
   employeId        String?
   employe          User?               @relation("RendezVousAssignes", fields: [employeId], references: [id], onDelete: SetNull)
+  rappelLe         DateTime? // dernier rappel fait au client pour cette date (texto parti, Messages ouvert, ou noté à la main) — vidé quand le rendez-vous change de date
   creeLe           DateTime            @default(now())
 
   @@index([date])

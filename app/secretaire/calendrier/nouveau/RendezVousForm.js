@@ -15,8 +15,9 @@ import { libelleRoleCourt } from "@/lib/calendrierVisuel";
 // Un seul véhicule au dossier : celui-là ; plusieurs : à préciser
 const vehiculeParDefaut = (c) => (c?.vehicules.length === 1 ? c.vehicules[0].id : c?.vehicules.length ? "" : "nouveau");
 
-// clientInitial : le client déjà choisi, ou null
-export default function RendezVousForm({ clientsExistants, employes = [], clientInitial: c0 = null }) {
+// clientInitial : le client déjà choisi, ou null ; place : celle choisie au
+// calendrier, { date, heure, employeId }, chacun peut manquer
+export default function RendezVousForm({ clientsExistants, employes = [], clientInitial: c0 = null, place = {} }) {
   const router = useRouter();
   const [clientSelectionne, setClientSelectionne] = useState(c0);
   const [rechercheClient, setRechercheClient] = useState(c0?.nom || "");
@@ -37,11 +38,11 @@ export default function RendezVousForm({ clientsExistants, employes = [], client
   const [choixVehicule, setChoixVehicule] = useState(vehiculeParDefaut(c0));
   const [vehicule, setVehicule] = useState(VEHICULE_VIDE);
   const [note, setNote] = useState("");
-  const [date, setDate] = useState(dateAujourdhuiQuebec());
-  const [heure, setHeure] = useState("09:00");
+  const [date, setDate] = useState(place.date || dateAujourdhuiQuebec());
+  const [heure, setHeure] = useState(place.heure || "09:00");
   const [dureeMinutes, setDureeMinutes] = useState("60");
   const [motif, setMotif] = useState("");
-  const [employeId, setEmployeId] = useState(""); // mécanicien assigné, facultatif
+  const [employeId, setEmployeId] = useState(place.employeId || ""); // mécanicien assigné, facultatif
   const [erreur, setErreur] = useState("");
   const [horsDisponibilite, setHorsDisponibilite] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -128,7 +129,7 @@ export default function RendezVousForm({ clientsExistants, employes = [], client
       setHorsDisponibilite(!!data.horsDisponibilite);
       return;
     }
-    router.push(`/secretaire/calendrier?date=${date}`);
+    router.push(`/secretaire/calendrier?voir=${(await res.json()).id}`);
   }
 
   return (
