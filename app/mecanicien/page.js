@@ -112,8 +112,8 @@ export default async function EspaceMecanicien() {
   const mesChronos = poinconsActifs.filter((t) => t.employeId === session.id).length + poinconsInternesActifs.filter((t) => t.employeId === session.id).length;
   const nbEquipe = poinconsActifs.length + poinconsInternesActifs.length;
 
-  // L'atelier illustré en tête (comme la Vue d'ensemble) : les bons actifs,
-  // chacun monté sur le pont quand un chrono y est en marche
+  // L'atelier illustré en tête : les bons actifs, chacun monté sur le pont
+  // quand un chrono y est en marche
   const enChrono = {};
   for (const t of poinconsActifs) (enChrono[t.bon.id] ||= []).includes(t.employe.nom) || enChrono[t.bon.id].push(t.employe.nom);
   const atelier = {

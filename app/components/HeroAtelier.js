@@ -1,20 +1,17 @@
 "use client";
 
-// En-tête illustré de l'atelier (Vue d'ensemble du gérant, Horodateur) : la
-// salutation, la journée en chiffres et l'atelier dessiné à partir des bons
-// pas encore facturés — chaque véhicule à sa porte ou dans la cour, monté
-// sur le pont avec le mécanicien quand un chrono est en marche ; un clic
-// ouvre le bon. atelier : { bons, enChrono, nomEntreprise, aVendre } ;
-// children : sous les puces (ex. le choix du mois, mes chronos).
+// En-tête illustré de l'atelier (Horodateur) : la salutation, la journée en
+// chiffres et l'atelier dessiné à partir des bons pas encore facturés —
+// chaque véhicule à sa porte ou dans la cour, monté sur le pont avec le
+// mécanicien quand un chrono est en marche ; un clic ouvre le bon. atelier : { bons, enChrono, nomEntreprise, aVendre } ;
+// children : sous les puces (ex. mes chronos).
 
 import HeroRue from "./HeroRue";
 import { AtelierIllustre } from "./AtelierIllustre";
 import { SECTEURS } from "@/lib/marque";
 import { ETATS_VEHICULE, vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier } from "@/lib/garageVisuel";
 
-// En-tête de la Vue d'ensemble : le ciel du moment, la salutation, la
-// journée de l'atelier en chiffres et l'atelier illustré — une scène plus
-// petite sur un téléphone ; chaque véhicule mène à son bon
+// Sur un téléphone, une scène plus petite ; chaque véhicule mène à son bon
 export default function HeroAtelier({ nomUtilisateur, atelier, vr, visuel, children }) {
   const prenom = (nomUtilisateur || "").trim().split(/\s+/)[0] || "";
   if (!visuel || !atelier) {

@@ -1,6 +1,6 @@
 "use client";
 
-// Atelier illustré du garage (Vue d'ensemble), dessiné à partir de la
+// Atelier illustré du garage (Horodateur), dessiné à partir de la
 // journée : le bâtiment et son enseigne au nom de l'entreprise, une porte
 // par bon en cours — le véhicule monté sur le pont avec le mécanicien quand
 // un chrono est en marche —, et dans la cour les véhicules en attente ou

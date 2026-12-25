@@ -1,6 +1,7 @@
 # Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
 # Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients,
-# Calendrier et Employés (app/components/BandeauPhoto.js).
+# Calendrier et Employés (app/components/BandeauPhoto.js) ; Vue d'ensemble
+# (app/gerant/BandeauEnsemble.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -12,6 +13,8 @@
 # (fournisseurs-boites, déclinaisons sans Inventaire).
 # Le Calendrier deux : les places réservées d'un stationnement, devant une auto
 # (celle du décor de Poly Haven) ou le motorisé modelé ici (calendrier-vr).
+# La Vue d'ensemble deux : le tableau de bord d'une auto, l'atelier par le
+# pare-brise (ensemble), ou celui d'un motorisé, au bord d'un lac (ensemble-vr).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -26,7 +29,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1357,10 +1360,202 @@ def vestiaire():
     lampe((x + .02, -1.1, .30), (x, .2, -.05), .25, option("--dedans", 5), (1, .94, .86))
 
 
+# ---------- Vue d'ensemble : le tableau de bord, l'atelier (ou un lac) par le pare-brise ----------
+def cuir(nom, couleur, echelle=1500, rugosite=.52, reflet=.45):
+    """Un revêtement souple : le grain du cuir, un reflet doux."""
+    m = matiere(nom, couleur, rugosite, reflet=reflet)
+    a = m.node_tree
+    grain = a.nodes.new("ShaderNodeTexVoronoi")
+    grain.feature, grain.inputs["Scale"].default_value = "SMOOTH_F1", echelle
+    a.links.new(a.nodes.new("ShaderNodeNewGeometry").outputs["Position"], grain.inputs["Vector"])
+    relief = a.nodes.new("ShaderNodeBump")
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .35, .0005
+    a.links.new(grain.outputs[0], relief.inputs["Height"])
+    a.links.new(relief.outputs[0], a.nodes["Principled BSDF"].inputs["Normal"])
+    return m
+
+
+def profil_x(points, m, x1, x2, n=40):
+    """Une surface tendue de x1 à x2 : points (y, z) de son profil."""
+    k = len(points)
+    v = [(x1 + (x2 - x1) * i / n, y, z) for i in range(n + 1) for y, z in points]
+    return maille(v, [(i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1) for i in range(n) for j in range(k - 1)], m, True)
+
+
+def pare_brise(decor, vers, haut, champ, clarte, flou):
+    """Ce qu'on voit par le pare-brise : une photo tirée du panorama (vers : où il
+    regarde, en degrés ; haut : l'horizon, en pixels ; champ : degrés de large),
+    un peu floue. Le panorama continue d'éclairer la scène."""
+    import numpy as np
+
+    source = bpy.data.images.load(os.path.join(OBJETS, decor + ".hdr"), check_existing=True)
+    w, h = source.size
+    tampon = np.empty(w * h * 4, dtype=np.float32)
+    source.pixels.foreach_get(tampon)
+    pano = tampon.reshape(h, w, 4)[::-1, :, :3]
+    k = 2 * math.tan(math.radians(champ / 2)) / L
+    x, y = np.meshgrid((np.arange(L * 2) + .5) / 2 - L / 2, (np.arange(H * 2) + .5) / 2 - haut)
+    lon = np.arctan(x * k) + math.radians(vers)
+    lat = np.arctan(-y * k * np.cos(np.arctan(x * k)))
+    u, v = (lon / (2 * math.pi) % 1) * (w - 1), np.clip(.5 - lat / math.pi, 0, 1) * (h - 1)
+    u0, v0 = np.floor(u).astype(int), np.floor(v).astype(int)
+    fu, fv = (u - u0)[..., None], (v - v0)[..., None]
+    u1, v1 = np.minimum(u0 + 1, w - 1), np.minimum(v0 + 1, h - 1)
+    vue = (pano[v0, u0] * (1 - fu) + pano[v0, u1] * fu) * (1 - fv) + (pano[v1, u0] * (1 - fu) + pano[v1, u1] * fu) * fv
+    vue = np.clip(vue * clarte, 0, 6)
+    if flou:  # un léger flou, dans les deux sens
+        t = np.arange(-int(flou * 6), int(flou * 6) + 1)
+        g = np.exp(-(t / (flou * 2)) ** 2 / 2)
+        for axe in (0, 1):
+            vue = np.apply_along_axis(lambda c_: np.convolve(np.pad(c_, len(t) // 2, "edge"), g / g.sum(), "valid"), axe, vue)
+    photo = bpy.data.images.new("pare-brise", L * 2, H * 2, float_buffer=True)
+    photo.colorspace_settings.name = "Linear Rec.709"
+    photo.pixels.foreach_set(np.dstack([vue, np.ones(vue.shape[:2])])[::-1].astype(np.float32).ravel())
+    photo.pack()
+    a = sc.world.node_tree
+    texte, fond, melange, chemin = (a.nodes.new("ShaderNode" + n) for n in ("TexImage", "Background", "MixShader", "LightPath"))
+    texte.image, texte.extension = photo, "EXTEND"
+    a.links.new(a.nodes.new("ShaderNodeTexCoord").outputs["Window"], texte.inputs[0])
+    a.links.new(texte.outputs[0], fond.inputs[0])
+    a.links.new(chemin.outputs["Is Camera Ray"], melange.inputs[0])
+    a.links.new(a.nodes["Background"].outputs[0], melange.inputs[1])
+    a.links.new(fond.outputs[0], melange.inputs[2])
+    a.links.new(melange.outputs[0], a.nodes["World Output"].inputs[0])
+
+
+def bord():
+    vr = SCENE.endswith("vr")
+    pxm, d, horizon = .00062, .92, option("--horizon", 40)
+    atelier(option("--tour", 60 if vr else 196), option("--ciel", .8 if vr else 1.0), "radkow_lake" if vr else "autoshop_01")
+    Z = lambda y: (H / 2 - y) * pxm
+    X = lambda x: (x - L / 2) * pxm
+    if vr:  # le ciel éclaire moins bleu
+        a = sc.world.node_tree
+        gris = a.nodes.new("ShaderNodeHueSaturation")
+        gris.inputs["Saturation"].default_value = .30
+        a.links.new(next(n_ for n_ in a.nodes if n_.type == "TEX_ENVIRONMENT").outputs[0], gris.inputs["Color"])
+        a.links.new(gris.outputs[0], a.nodes["Background"].inputs[0])
+    pare_brise("radkow_lake" if vr else "autoshop_01", option("--vers", 190.0 if vr else 266.0), option("--horizon-vu", 60.0 if vr else 20.0), option("--champ", 92.0), option("--clarte", 1.0), option("--flou", 1.6))
+    c = camera((0, -d, Z(horizon)), (0, 0, Z(horizon)), 2 * math.atan(L / 2 * pxm / d), d + .01, option("--fstop", 9.0))
+    c.shift_y = -(H / 2 - horizon) / L
+    noir = cuir("tableau", hexa("#121418"), 1500, .62, .22)
+    casquette = cuir("casquette", hexa("#101216"), 1900, .58)
+    platine = matiere("platine", (.010, .011, .013), .38, vernis=.25)
+    fond = matiere("fond du cadran", (.006, .0065, .008), .55)
+    moyeu = matiere("moyeu", (.010, .011, .014), .42, .2, vernis=.10)
+    chrome = matiere("chrome", (.78, .79, .81), .13, 1)
+    satin = matiere("satin", (.50, .51, .53), .28, 1)
+    verre = matiere("ecran", (.004, .005, .008), .10, vernis=1, lueur=(.10, .17, .30), force=.035)
+    fil = matiere("fil", hexa("#b98a34" if vr else "#e0701f"), .6)
+    # le dessus et le devant du tableau de bord
+    zt = Z(option("--dessus", 146))
+    profil_x([(y + .034, z) for y, z in [(.95, zt + .004), (.45, zt + .008), (.16, zt + .004), (.075, zt), (.052, zt - .002), (.036, zt - .007), (.026, zt - .015), (.021, zt - .027), (.018, zt - .05), (.016, zt - .14)]], noir, -1.6, 1.6)
+    # la moulure : aluminium brossé, ou noyer dans un VR
+    if vr:
+        moulure = matiere("noyer", (.3, .2, .1), .28, vernis=.7)
+        a = moulure.node_tree
+        image = a.nodes.new("ShaderNodeTexImage")
+        dossier = os.path.join(OBJETS, "black_walnut_veneer_01")
+        photo = next(os.path.join(r, f) for r, _, fs in os.walk(dossier) for f in fs if "diff" in f.lower())
+        image.image = bpy.data.images.load(photo)
+        image.projection, pos = "BOX", a.nodes.new("ShaderNodeNewGeometry")
+        ech = a.nodes.new("ShaderNodeMapping")
+        ech.inputs["Scale"].default_value, ech.inputs["Rotation"].default_value = (1.6, 1.6, 1.6), (0, math.radians(90), 0)
+        a.links.new(pos.outputs["Position"], ech.inputs[0])
+        a.links.new(ech.outputs[0], image.inputs[0])
+        fonce = a.nodes.new("ShaderNodeHueSaturation")
+        fonce.inputs["Value"].default_value, fonce.inputs["Saturation"].default_value = option("--bois", .30), 1.25
+        a.links.new(image.outputs[0], fonce.inputs["Color"])
+        a.links.new(fonce.outputs[0], a.nodes["Principled BSDF"].inputs["Base Color"])
+    else:
+        moulure = matiere("alu", (.52, .53, .55), .30, 1)
+        a = moulure.node_tree
+        brosse, ech = a.nodes.new("ShaderNodeTexNoise"), a.nodes.new("ShaderNodeMapping")
+        brosse.inputs["Scale"].default_value = 1
+        ech.inputs["Scale"].default_value = (6, 1, 4200)
+        a.links.new(a.nodes.new("ShaderNodeNewGeometry").outputs["Position"], ech.inputs[0])
+        a.links.new(ech.outputs[0], brosse.inputs["Vector"])
+        relief = a.nodes.new("ShaderNodeBump")
+        relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .25, .0002
+        a.links.new(brosse.outputs[0], relief.inputs["Height"])
+        a.links.new(relief.outputs[0], a.nodes["Principled BSDF"].inputs["Normal"])
+    zm1, zm2 = Z(182), Z(202)
+    zc, hm = (zm1 + zm2) / 2, zm1 - zm2
+    profil_x([(y + .034, z) for y, z in [(.020, zm1)] + [(.0125 - .0045 * math.sin(math.pi * i / 10), zm1 - hm * i / 10) for i in range(11)] + [(.020, zm2)]], moulure, -1.6, 1.6, 2)
+    for z in (zm1 + .0004, zm2 - .0004):
+        cylindre((-1.6, .0458, z), (1.6, .0458, z), .0009, chrome, 12)
+    # la casquette des cadrans : un contour en arche, sa lèvre surpiquée
+    g, dr, haut = (893, 1322, 7) if ETROIT else (698, 1252, 7)
+    base, cx, demi = 236, (g + dr) / 2, (dr - g) / 2
+    lisse, n = option("--arche", 5.5 if ETROIT else 3.8), 180
+    def contour(dedans):
+        pts = []
+        for i in range(n + 1):
+            t = math.pi * (1 - i / n)
+            u, w = math.cos(t), math.sin(t)
+            pts.append((X(cx) + (demi * pxm - dedans) * math.copysign(abs(u) ** (2 / lisse), u), Z(base) + ((base - haut) * pxm - dedans) * abs(w) ** (2 / lisse)))
+        return pts
+    ep = .0088  # épaisseur de la lèvre
+    coupe = [(0, .50), (0, .06), (0, .0), (0, -.030)]
+    coupe += [(ep / 2 - ep / 2 * math.cos(math.pi * i / 10), -.030 - .0034 * math.sin(math.pi * i / 10)) for i in range(1, 11)]
+    coupe += [(ep, -.022), (ep + .0004, .0), (ep + .0006, .030)]
+    couches = [[(x, y, z) for x, z in contour(e)] for e, y in coupe]
+    m = n + 1
+    maille([p for c_ in couches for p in c_], [(j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1) for j in range(len(couches) - 1) for i in range(n)], casquette, True)
+    interieur = contour(ep - .001)
+    decoupe(interieur[::-1], .004, platine, 0, T((0, .031, 0)))
+    # la surpiqûre, un point tous les 5 mm
+    fin = contour(ep * .5)
+    reste, pas = 0, .0050
+    for (x1, z1), (x2, z2) in zip(fin, fin[1:]):
+        l = math.hypot(x2 - x1, z2 - z1)
+        while reste < l:
+            u, v = reste / l, min(1, (reste + .0030) / l) if l > .003 else 1
+            ax, az = (x2 - x1) / l, (z2 - z1) / l
+            px_, pz_ = x1 + (x2 - x1) * u, z1 + (z2 - z1) * u
+            cylindre((px_, -.0336, pz_), (px_ + ax * .0031, -.0336, pz_ + az * .0031), .00042, fil, 8)
+            reste += pas
+        reste -= l
+    def cadran(nom, xc, yc, r, y=0.0):
+        """Un compteur : la lunette chromée, la cuvette noire, le moyeu qui porte le chiffre."""
+        R0, q = r * pxm, T((X(xc), y, Z(yc)))
+        tournee([(R0, .030), (R0, -.004), (R0 - .0006, -.0062), (R0 - .0018, -.0072), (R0 - .0032, -.0066), (R0 - .0040, -.0046)], chrome, q, 96)
+        tournee([(R0 - .0040, -.0046), (R0 - .0048, .004), (R0 - .0062, .0178), (R0 - .0070, .0186)], fond, q, 96)
+        tournee([(R0 - .0068, .0184), (0, .0184)], fond, q, 96)
+        rm = R0 * .56
+        tournee([(rm + .0008, .0184), (rm + .0006, .0098), (rm, .0088)], satin, q, 96)
+        tournee([(rm, .0088), (rm - .0009, .0086), (rm - .0014, .0092), (0, .0092)], moyeu, q, 96)
+        ECRANS[nom] = rectangle(q @ T((0, .0183, 0)) @ R(90), 2 * R0, 2 * R0, 0)
+        ECRANS[nom + "-centre"] = rectangle(q @ T((0, .0090, 0)) @ R(90), 2 * rm, 2 * rm, 0)
+    if ETROIT:
+        cadran("revenus", 1008, 121, 87)
+        ex, el, eh = 1207, 172, 142
+    else:
+        cadran("revenus", 801, 119, 85)
+        cadran("atelier", 1149, 119, 85)
+        ex, el, eh = 975, 162, 138
+    q = T((X(ex), .024, Z(120)))
+    decoupe(coins_ronds(el * pxm + .0036, eh * pxm + .0036, .0085), .010, satin, .0012, q)
+    decoupe(coins_ronds(el * pxm, eh * pxm, .0070), .010, verre, .0006, q @ T((0, -.0008, 0)))
+    ECRANS["voyants"] = rectangle(q @ T((0, -.0060, 0)) @ R(90), el * pxm, eh * pxm, 0)
+    if not ETROIT:  # la jauge de réserve, dans son propre boîtier sur le tableau
+        xr, yr, rr = 1315, 92, 49
+        R1, q = rr * pxm, T((X(xr), -.004, Z(yr)))
+        tournee([(R1 * .72, .085), (R1 + .0030, .045), (R1 + .0062, .010), (R1 + .0064, -.008), (R1 + .0052, -.0125), (R1 + .0030, -.0140), (R1 + .0006, -.0125), (R1, -.006)], casquette, q, 96)
+        tournee([(.022, .0), (.0215, .012), (.024, .024), (.034, .040)], casquette, T((X(xr), .046, Z(yr) - R1 + .010)) @ R(-90), 64)
+        cadran("reserve", xr, yr, rr, -.004)
+    if vr:  # le motorisé d'un client, au bord du lac : ses roues sont cachées par le tableau
+        loin, ech = option("--loin", 62.0), d / pxm
+        yv, zv = loin - d, Z(horizon) - (option("--pied", 98.0) - horizon) * loin / ech
+        motorise(T(((option("--place", (752.0 if ETROIT else 474.0)) - L / 2) * loin / ech, yv, zv)) @ R(0, 0, option("--angle", 28.0)), DOSSIER)
+    lampe((-.7, -1.2, .9), (X(975), 0, 0), .5, option("--lampe", 5), (1, .96, .90))
+    lampe((X(1000), -.35, .55), (X(975), .01, Z(110)), .35, option("--dessus-lampe", 1.2), (.86, .93, 1))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -1388,7 +1583,7 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
             image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
             image.alpha_composite(planchettes)
         image = image.convert("RGB")
-        if SCENE.startswith(("bons", "calendrier")):  # l'atelier, un peu plus clair et plus vif
+        if SCENE.startswith(("bons", "calendrier", "ensemble")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
         image.save(SORTIE, quality=82, method=6)

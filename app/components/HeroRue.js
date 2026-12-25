@@ -16,7 +16,7 @@ const puce = { display: "inline-flex", alignItems: "center", gap: 5, padding: "3
 // jauge : { valeur (0 à 1), tout, libelle } ou null ; puces : [texte…] ;
 // immeubles, infos, hrefDe : la rue ; plus : lien au-delà de 6 immeubles ;
 // scene : autre dessin à la place de la rue (ex. la ferme, FermeIllustree.js) ;
-// children : sous les puces (ex. le choix du mois de la Vue d'ensemble) ;
+// children : sous les puces (ex. mes chronos à l'Horodateur) ;
 // titre : à la place de la salutation (ex. le nom du client sur sa fiche)
 export default function HeroRue({ visuel, badge, titre, phrase, jauge, puces = [], immeubles = [], infos, hrefDe, plus, scene, children }) {
   return (
