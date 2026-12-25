@@ -9,6 +9,15 @@ import { Icone, TEINTES, BoutonAction, stylePanneau } from "../../components/Sty
 const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 const compresser = (file) => compresserImage(file, LARGEUR_PHOTO_PIECE, QUALITE_PHOTO_PIECE);
 
+// Prend ou remplace la photo d'une pièce → sa date, ou une erreur à afficher
+export async function envoyerPhotoPiece(pieceId, file) {
+  const dataUrl = await compresser(file).catch((e) => { throw new Error("Impossible de traiter cette photo : " + e.message); });
+  const res = await fetch(`/api/inventaire/${pieceId}/photo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) }).catch(() => null);
+  const data = await res?.json().catch(() => ({}));
+  if (!res?.ok) throw new Error(data?.erreur || (res ? `Le serveur a refusé la photo (code ${res.status}).` : "Pas de réponse du serveur. Réessaie."));
+  return data.ajouteeLe;
+}
+
 // Fiche d'une pièce : sa photo de référence (lib/photoPiece.js). photoLe :
 // date de la photo (null s'il n'y en a pas), aussi sa version pour l'adresse.
 // modifiable : réglage photoPiece du profil — sans lui, une photo déjà prise
@@ -22,19 +31,9 @@ export function PanneauPhotoPiece({ pieceId, photoLe, onChange, onAgrandir, modi
     setErreur("");
     setEnCours(true);
     try {
-      const res = await fetch(`/api/inventaire/${pieceId}/photo`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dataUrl: await compresser(file) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErreur(data.erreur || `Le serveur a refusé la photo (code ${res.status}).`);
-        return;
-      }
-      onChange(data.ajouteeLe);
+      onChange(await envoyerPhotoPiece(pieceId, file));
     } catch (e) {
-      setErreur("Impossible de traiter cette photo : " + e.message);
+      setErreur(e.message);
     } finally {
       setEnCours(false);
     }

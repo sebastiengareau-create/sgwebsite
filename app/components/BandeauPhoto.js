@@ -1,12 +1,13 @@
 "use client";
 
-// En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer) : une
-// image réaliste de la situation — les planchettes devant l'atelier (une auto,
-// ou un motorisé pour la déclinaison VR), les factures à côté du terminal, les
-// soumissions à signer, les enveloppes à payer — où les vraies données sont
-// imprimées sur les papiers. Un clic sur un papier ouvre sa fiche. À gauche
-// (dessous au téléphone), le titre, la phrase du jour et les boutons. Autour
-// de 220 px : la liste paraît sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
+// En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer,
+// Inventaire) : une image réaliste de la situation — les planchettes devant
+// l'atelier (une auto, ou un motorisé pour la déclinaison VR), les factures à
+// côté du terminal, les soumissions à signer, les enveloppes à payer, les
+// tablettes de pièces — où les vraies données sont imprimées sur les papiers.
+// Un clic sur un papier ouvre sa fiche. À gauche (dessous au téléphone), le
+// titre, la phrase du jour et les boutons. Autour de 220 px : la liste paraît
+// sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
 // lib/decorsBandeaux.js.
 
 import Link from "next/link";
@@ -36,8 +37,9 @@ function Decor({ decor, variante, papiers, ecrans }) {
 }
 
 // Ce qui est imprimé sur un papier : en-tête et numéro, à qui, le détail, le
-// montant, puis l'état — au tampon encreur, de sa couleur
-function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur }) {
+// montant, puis l'état — au tampon encreur, de sa couleur — ou le pied d'une
+// étiquette de tablette : ce qui reste, et le minimum
+function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur, pied }) {
   return (
     <>
       {(entete || numero) && <span className="haut"><span>{entete}</span><b>{numero}</b></span>}
@@ -45,17 +47,18 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur })
       {detail && <span className="detail">{detail}</span>}
       {note && <span className="note">{note}</span>}
       {montant && <span className="montant">{montant}</span>}
+      {pied && <span className="pied-etiquette"><b>{pied[0]}</b><span>{pied[1]}</span></span>}
       {tampon && <span className="tampon" style={{ color: couleur }}>{tampon}</span>}
     </>
   );
 }
 
-// decor : bons | factures | soumissions | payer ; papiers : [{ id, href,
-// texte (au survol et pour les lecteurs d'écran), genre (planchette,
-// lettre, enveloppe), entete, numero, nom, detail, note, montant, tampon,
-// couleur, onClick }], les plus pressants d'abord ; papiersEtroit : ceux de l'image
-// étroite s'ils diffèrent ; ecrans : { ecran, calendrier, lcd } ; children :
-// les boutons
+// decor : bons | factures | soumissions | payer | inventaire ; papiers : [{
+// id, href, texte (au survol et pour les lecteurs d'écran), genre (planchette,
+// lettre, enveloppe, etiquette), entete, numero, nom, detail, note, montant,
+// tampon, couleur, pied : [gauche, droite], onClick }], les plus pressants
+// d'abord ; papiersEtroit : ceux de l'image étroite s'ils diffèrent ; ecrans :
+// { ecran, calendrier, lcd } ; children : les boutons
 export default function BandeauPhoto({ decor, titre, phrase, papiers = [], papiersEtroit = papiers, ecrans = {}, children }) {
   return (
     <section className="bandeau-photo">

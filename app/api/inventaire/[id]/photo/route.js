@@ -2,11 +2,23 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { CLIENT } from "@/lib/client";
+import { MINIATURE_PHOTO_PIECE } from "@/lib/photoPiece";
 
 // Photo de référence d'une pièce d'inventaire (voir lib/photoPiece.js) :
 // une au plus par pièce, gardée en base comme les photos des tâches.
 
-// L'image, ouverte depuis la fiche de la pièce
+// Petite version pour les cartes et la liste de l'Inventaire ; celle que sharp
+// ne sait pas lire reste telle quelle
+async function reduire(image) {
+  try {
+    const sharp = (await import("sharp")).default;
+    return await sharp(image).resize(MINIATURE_PHOTO_PIECE, MINIATURE_PHOTO_PIECE, { fit: "cover" }).webp({ quality: 72 }).toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+// L'image, ouverte depuis la fiche de la pièce ; ?mini=1 : la petite version
 export async function GET(request, props) {
   const params = await props.params;
   if (!(await aAccesSection(await obtenirSession(), "inventaire"))) {
@@ -17,8 +29,10 @@ export async function GET(request, props) {
   const m = photo?.url.match(/^data:(image\/[a-z+]+);base64,(.*)$/s);
   if (!m) return NextResponse.json({ erreur: "Photo introuvable." }, { status: 404 });
 
-  return new NextResponse(Buffer.from(m[2], "base64"), {
-    headers: { "Content-Type": m[1], "Cache-Control": "private, max-age=86400" },
+  const image = Buffer.from(m[2], "base64");
+  const mini = new URL(request.url).searchParams.has("mini") && (await reduire(image));
+  return new NextResponse(mini || image, {
+    headers: { "Content-Type": mini ? "image/webp" : m[1], "Cache-Control": "private, max-age=86400" },
   });
 }
 

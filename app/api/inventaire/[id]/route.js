@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { alignerInventaireAuGL } from "@/lib/comptabilite";
 import { arrondirQte, formaterQte } from "@/lib/quantites";
+import { apercuPiece } from "@/lib/tableauInventaire";
+
+// Aperçu d'une pièce dans l'Inventaire
+export async function GET(request, props) {
+  const { id } = await props.params;
+  if (!(await aAccesSection(await obtenirSession(), "inventaire"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const piece = await apercuPiece(id);
+  return piece ? NextResponse.json(piece) : NextResponse.json({ erreur: "Pièce introuvable." }, { status: 404 });
+}
 
 export async function PATCH(request, props) {
   const params = await props.params;
