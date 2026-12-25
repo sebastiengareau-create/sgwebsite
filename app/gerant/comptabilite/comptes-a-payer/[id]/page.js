@@ -3,6 +3,7 @@ import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerCategoriesDepense, CODE_CATEGORIE_INVENTAIRE } from "@/lib/comptabilite";
 import { obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
+import { FICHIERS_EN_ORDRE } from "@/lib/fichiersDepense";
 import EnTete from "../../../../components/EnTete";
 import DepenseDetailClient from "./DepenseDetailClient";
 
@@ -19,6 +20,7 @@ export default async function FicheDepense(props) {
       fournisseur: true,
       compteTresorerie: true,
       commandeFournisseur: { select: { id: true, numero: true } },
+      fichiers: FICHIERS_EN_ORDRE,
       lignes: { include: { categorieDepense: true, piece: { select: { id: true, nom: true, numero: true } } } },
     },
   });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import SelecteurCompteMode, { compteParDefaut } from "./SelecteurCompteMode";
+import SelecteurCompteMode, { compteSuggere } from "./SelecteurCompteMode";
 import { argent } from "@/lib/format";
 
 const arrondir = (n) => Math.round(n * 100) / 100;
@@ -131,15 +131,6 @@ export default function FormulaireEncaissement({ comptesTresorerie, solde, onCon
       </div>
     </div>
   );
-}
-
-// Comptant → la première caisse s'il y en a une ; sinon le compte par défaut (banque)
-function compteSuggere(comptes, modePaiement) {
-  if (modePaiement === "COMPTANT") {
-    const caisse = comptes.find((c) => c.categorie === "CAISSE");
-    if (caisse) return caisse.id;
-  }
-  return compteParDefaut(comptes);
 }
 
 const champStyle = {

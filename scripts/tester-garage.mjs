@@ -20,7 +20,7 @@ const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
-const { vignetteTravail, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
+const { vignetteTravail, vignetteDepense, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
@@ -462,6 +462,19 @@ test("bons : la vignette du travail et le dessin du véhicule existent et disent
   assert.equal(genre("Inconnue", "Xyz"), "berline");
   assert.equal(genreVehicule(null), null);
   for (const nom of Object.keys(GENRES_VEHICULE)) assert.ok(existsSync(new URL(`../public${imageGenre(nom)}`, import.meta.url)), nom);
+});
+
+test("visuel d'une facture de fournisseur : le genre de dépense, puis les pièces", () => {
+  const dit = (texte, options = {}) => vignetteDepense([texte], options);
+  for (const [texte, nom] of Object.entries({
+    "Hydro-Québec, électricité de novembre": "electricite", "Loyer de janvier": "loyer", "Internet et téléphone": "telecom",
+    "Assurance responsabilité": "assurance", "Essence de la remorqueuse": "essence", "Transport et livraison": "colis",
+    "Plaquettes et disques": "frein", "8 pneus d'hiver": "pneu", "Papeterie": "colis", "Honoraires comptables": "facture",
+  })) assert.equal(dit(texte), nom, texte);
+  assert.equal(dit("Pompe à essence Civic", { pieces: true }), "colis"); // pas l'essence de la pompe
+  assert.equal(dit("Commande 118", { pieces: true }), "colis"); // des pièces reçues, sans plus de détail
+  assert.equal(dit("Toile d'auvent", { vr: true }), "auvent");
+  for (const nom of ["electricite", "loyer", "telecom", "assurance", "essence", "colis", "facture"]) assert.ok(existsSync(new URL(`../public${imageTravail(nom)}`, import.meta.url)), nom);
 });
 
 test("bons : une photo du modèle seulement quand le titre dit la même auto, avec son auteur", () => {

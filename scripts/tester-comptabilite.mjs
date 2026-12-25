@@ -8,6 +8,7 @@
 // Aucune base de données n'est lue.
 import assert from "node:assert/strict";
 import { register } from "node:module";
+import sharp from "sharp";
 
 register("data:text/javascript," + encodeURIComponent(`
   export async function resolve(specifier, context, next) {
@@ -17,7 +18,8 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, parcFournisseurs, phraseFournisseurs, couleurFournisseur } = await import("../lib/fournisseurVisuel.js");
-const { joursAvant, trancheJours, trancheDepense, filtrerDepenses, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance } = await import("../lib/comptesAPayerVisuel.js");
+const { joursAvant, trancheJours, trancheDepense, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance, quandDue, resteCourt, etatDepense, delaiPaiement, texteDelai } = await import("../lib/comptesAPayerVisuel.js");
+const { preparerFichierDepense } = await import("../lib/fichiersDepense.js");
 const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
@@ -181,31 +183,59 @@ test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", ()
     assert.equal(joursAvant(le(-5), maintenant), -5);
     assert.equal(joursAvant(null, maintenant), null);
     assert.deepEqual(liste.map((d) => trancheDepense(d, maintenant)), ["RETARD", "SEMAINE", "SEMAINE", "MOIS", "PLUS_TARD", "PLUS_TARD", null, null]);
-    assert.deepEqual(liste.slice(0, 7).map((d) => texteEcheance(d, maintenant)).map(tt),
-      ["En retard de 5 j", "Due aujourd'hui", "Due dans 6 j", "Due le 20 déc.", "Due le 14 janv.", "Sans échéance", "Payée"]);
   });
 
-  test("comptes à payer : vues, groupes et soldes par fournisseur", () => {
-    const ids = (l) => l.map((d) => d.id);
-    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "IMPAYEE" }, maintenant)), ["a", "b", "c", "d", "e", "f"]);
-    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "IMPAYEE", tranche: "SEMAINE" }, maintenant)), ["b", "c"]);
-    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "PAYEE" }, maintenant)), ["h", "g"]); // payées : les plus récentes d'abord
-    assert.deepEqual(ids(filtrerDepenses(liste, { vue: "TOUTES", fournisseurId: "f2" }, maintenant)), ["b", "d"]);
-    assert.deepEqual(groupesDepenses(filtrerDepenses(liste, { vue: "TOUTES" }, maintenant), maintenant).map((g) => [g.cle, ids(g.elements), g.total]),
-      [["RETARD", ["a"], 500], ["SEMAINE", ["b", "c"], 500], ["MOIS", ["d"], 400], ["PLUS_TARD", ["e", "f"], 75], ["PAYEE", ["h", "g"], 200]]);
+  test("comptes à payer : l'échéance écrite sur l'enveloppe, la carte, la liste et l'aperçu", () => {
+    const [a, b, c, d, e, f, g] = liste, demain = dep("i", { dateEcheance: le(1) });
+    assert.deepEqual([a, b, c, d, f].map((x) => tt(texteEcheance(x, maintenant))), ["Retard · 5 j", "Due aujourd'hui", "Due dans 6 j", "Due le 20 déc.", "Sans échéance"]);
+    assert.deepEqual([a, b, demain, c, d, f].map((x) => tt(quandDue(x, maintenant).texte)), ["depuis 5 jours", "aujourd'hui", "demain", "dans 6 jours", "le 20 déc.", "sans échéance"]);
+    assert.deepEqual([a, c, e].map((x) => quandDue(x, maintenant).alerte), ["danger", "attention", null]);
+    assert.deepEqual([a, b, demain, d, f].map((x) => resteCourt(x, maintenant)), ["5 j de retard", "Aujourd'hui", "Demain", "Dans 20 jours", "Sans échéance"]);
+    assert.deepEqual([a, demain, c, d, f, g].map((x) => tt(etatDepense(x, maintenant).texte)), ["5 jours de retard", "Due demain", "Dans 6 jours", "Due le 20 déc.", "Sans échéance", "Payée"]);
+    assert.deepEqual([a, demain, d, f].map((x) => tt(texteDelai(x, maintenant))), ["Due le 25 nov., 5 jours de retard", "Due le 1 déc., demain", "Due le 20 déc., dans 20 jours", "Sans échéance"]);
+    assert.equal(tt(texteDelai(dep("j", { statut: "PAYEE", dateEcheance: le(-9), datePaiement: le(-8) }), maintenant)), "Payée le 22 nov., 1 jour en retard");
+    assert.equal(tt(texteDelai(g, maintenant)), "Payée le 28 nov."); // payée d'avance
+  });
+
+  test("comptes à payer : barre du temps, de la facture à l'échéance", () => {
+    assert.deepEqual(delaiPaiement(dep("k", { dateFacture: le(-15), dateEcheance: le(15) }), maintenant), { part: 50, limite: null, ecart: -15 });
+    assert.deepEqual(delaiPaiement(dep("l", { dateFacture: le(-40), dateEcheance: le(-10) }), maintenant), { part: 100, limite: 75, ecart: 10 });
+    assert.deepEqual(delaiPaiement(dep("m", { dateFacture: le(0), dateEcheance: le(0) }), maintenant), { part: 4, limite: null, ecart: 0 }); // due à la réception
+    assert.equal(delaiPaiement(dep("n", { statut: "PAYEE", dateEcheance: le(10), datePaiement: le(-2) }), maintenant).part, 100);
+    assert.equal(delaiPaiement(liste[5], maintenant), null);
+  });
+
+  const impayees = liste.filter((d) => d.statut === "IMPAYEE");
+  test("comptes à payer : groupes de la liste et soldes par fournisseur", () => {
+    assert.deepEqual(groupesDepenses([...impayees].reverse(), maintenant).map((g) => [g.cle, g.elements.map((d) => d.id), g.total]),
+      [["RETARD", ["a"], 500], ["SEMAINE", ["b", "c"], 500], ["MOIS", ["d"], 400], ["PLUS_TARD", ["e", "f"], 75]]);
     assert.deepEqual(soldesParFournisseur(liste, maintenant).map((f) => [f.nom, f.total, f.nombre, f.enRetard, f.nbEnRetard]),
       [["Pièces Rive-Sud", 850, 3, 500, 1], ["Huiles Pro", 600, 2, 0, 0], ["Bureau Plus", 25, 1, 0, 0]]);
   });
 
   test("comptes à payer : chiffres et phrase de l'en-tête", () => {
-    const r = resumeComptesAPayer(liste, { payees: { n: 57, total: 9000 }, payeMois: { n: 2, total: 200 }, maintenant });
-    assert.deepEqual([r.IMPAYEE.n, r.IMPAYEE.total, r.PAYEE.n, r.TOUTES.n, r.fournisseurs], [6, 1475, 57, 63, 3]);
+    const r = resumeComptesAPayer(impayees, maintenant);
+    assert.deepEqual([r.n, r.total], [6, 1475]);
     assert.deepEqual(Object.values(r.tranches).map((x) => [x.n, x.total]), [[1, 500], [2, 500], [1, 400], [2, 75]]);
-    assert.equal(tt(phraseComptesAPayer(r, maintenant)),
-      "6 factures à payer à 3 fournisseurs (1 475 $), dont 1 en retard (500 $) · 500 $ à payer d'ici 7 jours · 200 $ payés en novembre.");
-    assert.equal(phraseComptesAPayer(resumeComptesAPayer([liste[6]], { maintenant }), maintenant), "Rien à payer : tous les fournisseurs sont à jour.");
-    // Sans le total des payées, celles de la liste
-    assert.equal(resumeComptesAPayer(liste, { maintenant }).PAYEE.n, 2);
+    const phrase = (l, o) => tt(phraseComptesAPayer(l, { maintenant, ...o }));
+    assert.equal(phrase(impayees), "1 facture en retard, 500 $ : Pièces Rive-Sud. 500 $ de plus d'ici 7 jours.");
+    assert.equal(phrase(impayees.slice(1)), "Rien en retard. 500 $ à payer d'ici 7 jours : Huiles Pro et Pièces Rive-Sud.");
+    assert.equal(phrase(impayees.slice(3)), "Rien en retard ni à payer d'ici 7 jours. Ensuite : Huiles Pro, 400 $, le 20 déc.");
+    assert.equal(phrase([liste[5]]), "Rien en retard ni à payer d'ici 7 jours. 1 facture sans échéance.");
+    assert.equal(phrase([]), "Rien à payer : tous les fournisseurs sont à jour.");
+    assert.equal(phrase([], { aucune: true }), "Aucune dépense encore : ajoute la première facture d'un fournisseur.");
+  });
+
+  const fichier = (nom, type, octets) => new File([octets], nom, { type });
+  const photo = await sharp({ create: { width: 3000, height: 4000, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
+  const reduite = await preparerFichierDepense(fichier("facture.jpg", "image/jpeg", photo));
+  const pdf = await preparerFichierDepense(fichier("Facture 12.pdf", "application/octet-stream", "%PDF-1.4 essai"));
+  const { erreur: refuse } = await preparerFichierDepense(fichier("faux.pdf", "application/pdf", "du texte"));
+  const taille = await sharp(reduite.donnees).metadata();
+  test("comptes à payer : la photo de la facture est réduite, le PDF gardé tel quel", () => {
+    assert.deepEqual([reduite.typeMime, taille.width, taille.height, reduite.taille === reduite.donnees.length], ["image/jpeg", 1500, 2000, true]);
+    assert.deepEqual([pdf.nom, pdf.typeMime, pdf.donnees.toString()], ["Facture 12.pdf", "application/pdf", "%PDF-1.4 essai"]);
+    assert.equal(refuse, "Ce fichier n'est ni une photo ni un PDF : faux.pdf.");
   });
 }
 

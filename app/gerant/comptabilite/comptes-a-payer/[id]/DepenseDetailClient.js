@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Icone, TEINTES, Pastille, TitrePanneau, BoutonContour, stylePanneau } from "../../../../components/StyleSection";
+import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, BoutonContour, stylePanneau } from "../../../../components/StyleSection";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { etatEcheance } from "@/lib/echeance";
-import { FormulairePaiementDepense, FormulaireEditionDepense, BoutonAction, formaterDate, lienDepense } from "../ComptesAPayerClient";
+import FichiersDepense from "../FichiersDepense";
+import FormulairePaiementDepense from "../FormulairePaiementDepense";
+import { FormulaireEditionDepense } from "../FormulairesDepense";
 import { argent } from "@/lib/format";
 import { ORIGINES_DEPENSE } from "@/lib/comptesAPayerVisuel";
 
@@ -97,7 +99,7 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
       {mode === "payer" && (
         <div style={stylePanneau}>
           <TitrePanneau icone="banque" teinte={TEINTES.vert} titre="Enregistrer le paiement" sousTitre="Compte, mode de paiement et numéro de chèque ou de transaction." />
-          <FormulairePaiementDepense depense={depense} comptesTresorerie={comptesTresorerie} onTermine={termine} onAnnuler={() => setMode(null)} />
+          <FormulairePaiementDepense depenses={[depense]} comptesTresorerie={comptesTresorerie} onTermine={termine} onAnnuler={() => setMode(null)} />
         </div>
       )}
       {mode === "modifier" && (
@@ -126,6 +128,11 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
             <LigneDetail label="Référence" valeur={depense.referenceVersement || "—"} />
           </div>
         )}
+      </div>
+
+      <div style={stylePanneau}>
+        <TitrePanneau icone="camera" teinte={TEINTES.bleu} titre="Facture reçue" sousTitre={depense.fichiers.length ? "Clique sur une page pour l'ouvrir en grand." : "La photo ou le PDF du fournisseur, gardé avec la dépense."} />
+        <FichiersDepense depenseId={depense.id} fichiers={depense.fichiers} onChange={() => router.refresh()} />
       </div>
 
       <div style={stylePanneau}>
@@ -174,7 +181,7 @@ export default function DepenseDetailClient({ depense, fournisseurs, categories,
           const etat = etatEcheance(d);
           const c = etat?.enRetard ? "var(--danger)" : "var(--avertissement)";
           return (
-            <Link key={d.id} href={lienDepense(d.id)} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--text)", padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
+            <Link key={d.id} href={`/gerant/comptabilite/comptes-a-payer/${d.id}`} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "var(--text)", padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.description}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 3 }}>
@@ -203,3 +210,5 @@ function LigneDetail({ label, valeur, premiere }) {
     </div>
   );
 }
+
+const formaterDate = (date) => new Date(date).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });

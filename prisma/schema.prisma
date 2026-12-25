@@ -1694,12 +1694,30 @@ model Depense {
   origine               String?
   origineId             String?
   creeLe                DateTime             @default(now())
+  fichiers              FichierDepense[]
 
   @@index([statut])
   @@index([fournisseurId])
   @@index([compteTresorerieId])
   @@index([commandeFournisseurId])
   @@index([origine, origineId])
+}
+
+// La facture du fournisseur telle que reçue : photo (réduite) ou PDF, une ou
+// plusieurs pages (lib/fichiersDepense.js). Montrée dans l'aperçu des Comptes
+// à payer ; part avec la dépense.
+model FichierDepense {
+  id        String   @id @default(cuid())
+  depenseId String
+  depense   Depense  @relation(fields: [depenseId], references: [id], onDelete: Cascade)
+  nom       String
+  typeMime  String
+  taille    Int
+  donnees   Bytes
+  ajoutePar String?
+  creeLe    DateTime @default(now())
+
+  @@index([depenseId])
 }
 
 // Une ligne de fractionnement d'une dépense — chacune débite son propre

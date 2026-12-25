@@ -3,10 +3,10 @@
 // En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer) : une
 // image réaliste de la situation — les planchettes devant l'atelier (une auto,
 // ou un motorisé pour la déclinaison VR), les factures à côté du terminal, les
-// soumissions à signer, les enveloppes à payer — où les vraies données sont imprimées sur les papiers. Un clic sur
-// un papier ouvre sa fiche. À gauche (dessous au téléphone), le titre, la
-// phrase du jour et les chiffres. Autour de 220 px : la liste paraît sans
-// défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
+// soumissions à signer, les enveloppes à payer — où les vraies données sont
+// imprimées sur les papiers. Un clic sur un papier ouvre sa fiche. À gauche
+// (dessous au téléphone), le titre, la phrase du jour et les boutons. Autour
+// de 220 px : la liste paraît sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
 // lib/decorsBandeaux.js.
 
 import Link from "next/link";
@@ -55,7 +55,7 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur })
 // lettre, enveloppe), entete, numero, nom, detail, note, montant, tampon,
 // couleur, onClick }], les plus pressants d'abord ; papiersEtroit : ceux de l'image
 // étroite s'ils diffèrent ; ecrans : { ecran, calendrier, lcd } ; children :
-// les chiffres (ChiffresBandeau)
+// les boutons
 export default function BandeauPhoto({ decor, titre, phrase, papiers = [], papiersEtroit = papiers, ecrans = {}, children }) {
   return (
     <section className="bandeau-photo">
@@ -68,20 +68,5 @@ export default function BandeauPhoto({ decor, titre, phrase, papiers = [], papie
         {children}
       </div>
     </section>
-  );
-}
-
-// Trois petits chiffres sous la phrase : [{ libelle, valeur, note, titre }]
-export function ChiffresBandeau({ label, chiffres }) {
-  return (
-    <dl className="chiffres" aria-label={label}>
-      {chiffres.map((c) => (
-        <div key={c.libelle} title={c.titre}>
-          <dt>{c.libelle}</dt>
-          <dd>{c.valeur}</dd>
-          <dd className="note">{c.note}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
