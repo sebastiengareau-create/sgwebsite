@@ -251,7 +251,7 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
 
   return (
     <form onSubmit={creer} className="conteneur-page conteneur-formulaire">
-      <Link href="/secretaire/operations/soumissions" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux soumissions</Link>
+      <Link href={`/secretaire/operations/soumissions${soumissionExistante ? `?voir=${soumissionExistante.id}` : ""}`} style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux soumissions</Link>
       <div style={{ marginTop: 8 }}>
         <BandeauSection
           icone="📝"

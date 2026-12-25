@@ -46,7 +46,7 @@ const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await impor
 const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
 const { suggestionReappro } = await import("../lib/reapprovisionnement.js");
 const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
-const { etatSoumission, vueDe, aRelancer, montantSoumission, filtrerSoumissions, trierSoumissions, resumeSoumissions, phraseSoumissions, depuisLisible } = await import("../lib/soumissionsVisuel.js");
+const { COLONNES: COLONNES_SOU, etatSoumission, estAcceptee, dansFiltre, montantSoumission, trierSoumissions, suiviSoumission, joursAttente, resumeSoumissions, tauxAcceptation, phraseSoumissions, moyenEnvoi } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -540,64 +540,75 @@ test("clients : nouveaux du mois et phrase de l'en-tête", () => {
 
 // ---------- Soumissions (lib/soumissionsVisuel.js) ----------
 {
-  const t = (x) => x.replace(/\u00a0/g, " ");
-  const MAINTENANT = new Date("2026-11-30T15:00:00Z");
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const MAINTENANT = new Date("2026-11-30T15:00:00Z"); // 10 h au Québec
   const jour = (n) => new Date(MAINTENANT.getTime() - n * 86400000).toISOString();
   const taux = { tauxHoraire: 100, tpsTaux: 5, tvqTaux: 9.975 };
-  const s = (id, o = {}) => ({ id, numero: `SOU-${id}`, clientNom: `Client ${id}`, statut: "EN_ATTENTE", bonId: null, reponseClient: null, envoyeeLe: null, factureEnVigueur: false, creeLe: jour(1), taches: [{ tempsEstime: 1, pieces: [{ prixEstime: 50, qte: 2 }] }], ...o });
+  const s = (id, o = {}) => ({ id, client: `Client ${id}`, statut: "EN_ATTENTE", bonId: null, reponseClient: null, reponseLe: null, envoyeeLe: null, factureEnVigueur: false, creeLe: jour(1), montant: 100, ...o });
   const liste = [
     s("001", { creeLe: jour(20) }),
     s("002", { envoyeeLe: jour(10), creeLe: jour(11) }),
     s("003", { envoyeeLe: jour(2), creeLe: jour(3) }),
-    s("004", { reponseClient: "APPROUVEE", envoyeeLe: jour(4), creeLe: jour(5) }),
-    s("005", { reponseClient: "REFUSEE", envoyeeLe: jour(6) }),
+    s("004", { reponseClient: "APPROUVEE", reponseLe: jour(1), envoyeeLe: jour(9), creeLe: jour(9) }),
+    s("005", { reponseClient: "REFUSEE", reponseLe: jour(5), envoyeeLe: jour(6) }),
     s("006", { statut: "ACCEPTEE", bonId: "b6", creeLe: jour(30) }),
     s("007", { statut: "FACTUREE", bonId: "b7", factureEnVigueur: true, creeLe: jour(40) }),
     s("008", { statut: "FACTUREE", bonId: "b8", factureEnVigueur: false, creeLe: jour(200) }),
-  ];
+  ].map((x) => ({ ...x, etat: etatSoumission(x, MAINTENANT) }));
+  const cartes = liste.filter((x) => !estAcceptee(x.etat));
 
-  test("soumissions : état et vue de chacune", () => {
-    assert.deepEqual(liste.map(etatSoumission), ["A_ENVOYER", "ENVOYEE", "ENVOYEE", "APPROUVEE", "REFUSEE", "BON", "FACTUREE", "ANNULEE"]);
-    assert.deepEqual(liste.map(vueDe), ["ATTENTE", "ATTENTE", "ATTENTE", "ATTENTE", "ATTENTE", "ACCEPTEE", "ACCEPTEE", "ACCEPTEE"]);
-    assert.equal(etatSoumission({ statut: "ENVOYEE" }), "ENVOYEE"); // ancienne valeur
-    assert.equal(etatSoumission({ statut: "EN_ATTENTE", bonId: "x" }), "BON");
+  test("soumissions : état et colonne de chacune, à relancer après 7 jours sans réponse", () => {
+    assert.deepEqual(liste.map((x) => x.etat), ["A_ENVOYER", "RELANCER", "ENVOYEE", "APPROUVEE", "REFUSEE", "BON", "FACTUREE", "ANNULEE"]);
+    assert.deepEqual(COLONNES_SOU, ["A_ENVOYER", "ENVOYEE", "RELANCER", "APPROUVEE"]);
+    const envoyee = (n) => etatSoumission(s("x", { envoyeeLe: jour(n) }), MAINTENANT);
+    assert.deepEqual([envoyee(0), envoyee(7), envoyee(8)], ["ENVOYEE", "ENVOYEE", "RELANCER"]);
+    assert.equal(etatSoumission({ statut: "ENVOYEE", creeLe: jour(1) }, MAINTENANT), "ENVOYEE"); // ancienne valeur
+    assert.equal(etatSoumission({ statut: "EN_ATTENTE", bonId: "x" }, MAINTENANT), "BON");
+    assert.deepEqual(cartes.filter((x) => dansFiltre(x.etat, "CLIENT")).map((x) => x.id), ["002", "003"]);
+    assert.equal(cartes.filter((x) => dansFiltre(x.etat, "")).length, 5);
   });
 
-  test("soumissions : à relancer après 7 jours sans réponse, montant taxes incluses", () => {
-    assert.deepEqual(liste.filter((x) => aRelancer(x, MAINTENANT)).map((x) => x.id), ["002"]);
-    assert.equal(montantSoumission(liste[0], taux), 229.95); // (1 h × 100 + 2 × 50) × 1,14975
+  test("soumissions : montant taxes incluses, sans les travaux que le client n'a pas retenus", () => {
+    const taches = [{ tempsEstime: 1, refusee: false, pieces: [{ prixEstime: 50, qte: 2 }] }, { tempsEstime: 3, refusee: true, pieces: [] }];
+    assert.equal(montantSoumission({ taches, reponseClient: "APPROUVEE" }, taux), 229.95); // (1 h × 100 + 2 × 50) × 1,14975
+    assert.equal(montantSoumission({ taches: [taches[0]] }, taux), 229.95);
+    assert.equal(montantSoumission({}, taux), 0);
   });
 
-  test("soumissions : choix En attente / Acceptées / Toutes et sous-filtres", () => {
-    const ids = (o) => filtrerSoumissions(liste, o, MAINTENANT).map((x) => x.id);
-    assert.deepEqual(ids({ vue: "ATTENTE" }), ["001", "002", "003", "004", "005"]);
-    assert.deepEqual(ids({ vue: "ACCEPTEE" }), ["006", "007", "008"]);
-    assert.equal(ids({ vue: "TOUTES" }).length, 8);
-    assert.deepEqual(ids({ vue: "ATTENTE", filtre: "RELANCER" }), ["002"]);
-    assert.deepEqual(ids({ vue: "ATTENTE", filtre: "APPROUVEE" }), ["004"]);
-    assert.deepEqual(ids({ vue: "ACCEPTEE", filtre: "FACTUREE" }), ["007"]);
+  test("soumissions : approuvées d'abord, puis à relancer ; dans une étape, la plus récente en premier", () => {
+    assert.deepEqual(trierSoumissions(cartes).map((x) => x.id), ["004", "002", "001", "003", "005"]);
+    const deux = [s("a", { etat: "RELANCER", envoyeeLe: jour(40) }), s("b", { etat: "RELANCER", envoyeeLe: jour(9) })];
+    assert.deepEqual(trierSoumissions(deux).map((x) => x.id), ["b", "a"]);
   });
 
-  test("soumissions : approuvées en ligne d'abord, puis à relancer ; acceptées, les plus récentes d'abord", () => {
-    assert.deepEqual(trierSoumissions(filtrerSoumissions(liste, { vue: "ATTENTE" }), "ATTENTE", MAINTENANT).map((x) => x.id), ["004", "002", "003", "001", "005"]);
-    assert.deepEqual(trierSoumissions(filtrerSoumissions(liste, { vue: "ACCEPTEE" }), "ACCEPTEE", MAINTENANT).map((x) => x.id), ["006", "007", "008"]);
+  test("soumissions : ce que dit le bas de la carte", () => {
+    const pied = (o) => { const r = suiviSoumission(s("x", o), MAINTENANT); return [t(r.texte), r.alerte]; };
+    assert.deepEqual(pied({ etat: "A_ENVOYER", creeLe: jour(1) }), ["créée hier", undefined]);
+    assert.deepEqual(pied({ etat: "ENVOYEE", envoyeeLe: jour(2) }), ["relance dans 6 j", undefined]);
+    assert.deepEqual(pied({ etat: "ENVOYEE", envoyeeLe: jour(7) }), ["relance demain", undefined]);
+    assert.deepEqual(pied({ etat: "RELANCER", envoyeeLe: jour(12) }), ["depuis 12 jours", "attention"]);
+    assert.deepEqual(pied({ etat: "APPROUVEE", reponseLe: jour(0) }), ["signée ce matin", undefined]);
+    assert.deepEqual([0, 3, 7, 12].map((n) => joursAttente(s("x", { etat: "ENVOYEE", envoyeeLe: jour(n) }), MAINTENANT)), [0, 3, 7, 7]);
   });
 
-  test("soumissions : chiffres, taux d'acceptation (90 jours) et phrase", () => {
-    const r = resumeSoumissions(liste, taux, MAINTENANT);
-    assert.equal(r.ATTENTE.n, 5);
-    assert.equal(r.ACCEPTEE.n, 3);
-    assert.equal(r.ATTENTE.total, 1149.75);
-    assert.equal(r.relancer, 1);
-    assert.equal(r.etats.APPROUVEE, 1);
-    assert.deepEqual(r.taux, { pourcent: 29, sur: 7 }); // la 008 a 200 jours
-    assert.equal(t(phraseSoumissions(r)), "5 soumissions en attente (1 150 $), dont 1 approuvée en ligne à accepter · 3 acceptées (690 $).");
-    assert.match(phraseSoumissions(resumeSoumissions([], taux, MAINTENANT)), /^Aucune soumission encore/);
+  test("soumissions : chiffres du haut et taux d'acceptation (90 jours, puis mois par mois)", () => {
+    const r = resumeSoumissions(cartes);
+    assert.deepEqual([r.A_ENVOYER.n, r.ENVOYEE.n, r.RELANCER.n, r.APPROUVEE.n, r.REFUSEE.n], [1, 1, 1, 1, 1]);
+    assert.equal(r.APPROUVEE.total, 100);
+    const x = tauxAcceptation(liste, MAINTENANT);
+    assert.deepEqual([x.pourcent, x.acceptees, x.sur], [43, 3, 7]); // la 008 a 200 jours ; l'approuvée en ligne compte
+    assert.deepEqual(x.mois.map((m) => m.cle), ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+    assert.deepEqual(x.mois.slice(-2).map((m) => [m.acceptees, m.sur, m.pourcent]), [[2, 2, 100], [1, 5, 20]]);
+    assert.equal(tauxAcceptation([], MAINTENANT).pourcent, null);
   });
 
-  test("soumissions : depuis quand, en mots", () => {
-    assert.equal(depuisLisible(0), "aujourd'hui");
-    assert.equal(depuisLisible(5), "il y a 5 jours");
+  test("soumissions : phrase de l'en-tête et moyen d'envoi", () => {
+    assert.equal(t(phraseSoumissions(cartes)), "1 soumission approuvée à mettre en bon : Client 004, 100 $ · 1 client à relancer.");
+    assert.equal(t(phraseSoumissions(cartes, { suite: "à facturer" })), "1 soumission approuvée à facturer : Client 004, 100 $ · 1 client à relancer.");
+    assert.equal(phraseSoumissions(cartes.filter((x) => x.etat === "A_ENVOYER")), "1 soumission à envoyer.");
+    assert.equal(phraseSoumissions([]), "Aucune soumission en attente.");
+    assert.match(phraseSoumissions([], { aucune: true }), /^Aucune soumission encore/);
+    assert.deepEqual(["a@b.ca", "texto", "lien", null].map(moyenEnvoi), ["par courriel (a@b.ca)", "par texto", "avec le lien", ""]);
   });
 }
 

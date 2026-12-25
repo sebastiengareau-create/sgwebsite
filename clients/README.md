@@ -1655,22 +1655,36 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   (« 📄 PDF » à côté de la recherche, `/api/bareme-temps/pdf`,
   `lib/pdfBareme.js` : d'où viennent ces temps, puis un travail par ligne —
   fois, temps habituel, fourchette, proposé, dernière fois).
-  **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : en
-  tête, le **bandeau photo** (`BandeauPhoto.js`) : les soumissions en attente
-  prêtes à signer et le taux d'acceptation sur l'écran du téléphone, avec
-  la phrase (en attente, approuvées en ligne, acceptées, taux d'acceptation
-  des 90 derniers jours ; `lib/soumissionsVisuel.js`, vérifié par
-  `npm run test:garage`) et la facturation du jour, de la semaine et du mois.
-  Puis, sur une rangée, Nouvelle soumission, le **choix En attente /
-  Acceptées / Toutes** (gardé dans l'adresse `?vue=`) et la recherche, avec
-  ses sous-filtres (approuvée en ligne, à relancer, envoyée, à envoyer,
-  refusée ; bon créé, facturée, facture annulée — `etatSoumission`,
-  `filtrerSoumissions`) : en attente, les approuvées en ligne d'abord, puis
-  à relancer, les plus anciennes d'abord ; acceptées, les plus récentes
-  d'abord. Cartes à la bande et au fond teinté de leur état, véhicule en
-  vignette (`TuileVehicule`), deux colonnes au bureau, depuis quand elle
-  attend, « Relancer » sur une soumission à relancer ; une recherche signale
-  ce qui est dans l'autre vue.
+  **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : sur le
+  modèle des Bons de commande. En tête, le **bandeau photo**
+  (`BandeauPhoto.js`) : les soumissions les plus pressantes à signer (un clic
+  ouvre leur aperçu) et le taux d'acceptation sur l'écran du téléphone, avec
+  la phrase (approuvées à mettre en bon, clients à relancer), Nouvelle
+  soumission et le Barème de temps. **Quatre chiffres**
+  (`ChiffresSoumissions.js`) : à envoyer, chez le client, approuvées et taux
+  d'acceptation (soumissions créées depuis 90 jours, et mois par mois) — un
+  clic filtre la liste ou ouvre les acceptées. **Le tableau**
+  (`SoumissionsClient.js`), une colonne par étape : À envoyer, Envoyées, À
+  relancer (sans réponse depuis plus de 7 jours, `RELANCE_JOURS`),
+  Approuvées ; la plus récente d'abord, 12 cartes par colonne et le reste
+  dans la liste ; une étape à la fois au téléphone. Au choix : la **liste**,
+  avec ses pastilles (dont les refusées), et les **Acceptées** (bon créé,
+  facturée, facture annulée ; `?vue=acceptees`), ce mois-ci puis un dossier
+  par mois passé, chargé à l'ouverture. La recherche couvre tout
+  l'historique (`GET /api/soumissions`). **L'aperçu**
+  (`ApercuSoumission.js`, `GET /api/soumissions/<id>`, `?voir=<id>` — les
+  avis de réponse d'un client y mènent) : le véhicule, comme sur un bon
+  (`FicheVehicule.js`, `lib/apercuVehicule.js` : sa vraie photo, sinon une
+  photo du même modèle signalée comme telle, sinon le dessin de son genre),
+  l'étape, la signature et le message du client, les travaux (« non retenu »
+  pour ceux qu'il a décochés), le total et les dépôts. On y envoie ou relance
+  par courriel ou texto (`BoutonsEnvoi.js`), copie le lien, crée le bon — ou
+  facture directement, profil `soumissionFacturerDirect` —, encaisse ou
+  retire un dépôt, modifie, supprime, remet en attente. **Envoyée** : par
+  courriel, par texto, ou lien copié puis « C'est envoyé »
+  (`Soumission.envoyeeLe` et `envoyeeA`). États, textes et calculs :
+  `lib/soumissionsVisuel.js`, vérifié par `npm run test:garage` ; données :
+  `lib/tableauSoumissions.js`.
   **Onglet Factures** (`/secretaire/factures`) : tout sur une page. En tête,
   le **bandeau photo** (`BandeauFactures.js`) : les factures à encaisser, la
   plus ancienne d'abord, à côté du terminal qui affiche l'encaissé du mois ;

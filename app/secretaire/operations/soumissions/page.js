@@ -1,60 +1,33 @@
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { obtenirInfosEntreprise } from "@/lib/config";
-import EnTete from "../../../components/EnTete";
-import OperationsTabs from "../../../components/OperationsTabs";
-import FacturationPeriodes from "../../../components/FacturationPeriodes";
-import SoumissionsListe from "./SoumissionsListe";
 import { reparerEcrituresFacturesSoumissions } from "@/lib/soumissions";
+import { cleMoisQuebec } from "@/lib/regroupementDates";
 import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
+import { apercuSoumission, chiffresTaux, moisAnciennesSoumissions, soumissionsAccepteesDuMois, soumissionsOuvertes } from "@/lib/tableauSoumissions";
+import EnTete from "../../../components/EnTete";
+import SoumissionsClient from "./SoumissionsClient";
 
-// Accueil des Soumissions : bandeau photo (BandeauPhoto.js), choix
-// En attente / Acceptées / Toutes (?vue=attente|acceptees|toutes) et liste
+// Accueil des Soumissions : le tableau des soumissions en attente à côté de
+// l'aperçu de celle choisie, et les acceptées, classées par mois.
+// ?voir=<id> : celle à montrer (avis de réponse d'un client) ; ?vue=acceptees
 export default async function ListeSoumissions(props) {
-  const searchParams = await props.searchParams;
+  const { voir, vue } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "operations"))) redirect("/login");
   await reparerEcrituresFacturesSoumissions(session.nom);
-  const [soumissions, parametres] = await Promise.all([
-    prisma.soumission.findMany({
-      include: {
-        taches: { include: { pieces: true } },
-        client: { select: { courriel: true, telephone: true } }, // envoi par courriel ou texto
-        // Dépôts reçus (lib/depots.js)
-        depots: {
-          include: { compteTresorerie: { select: { nom: true } }, paiementFacture: { select: { montant: true } }, creditClient: { select: { montant: true } } },
-          orderBy: { datePaiement: "asc" },
-        },
-      },
-      orderBy: { creeLe: "desc" },
-    }),
-    prisma.parametre.findMany(),
-  ]);
-  const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
-  // Soumissions facturées : la facture est-elle encore en vigueur ? Annulée
-  // (ou supprimée), la soumission peut revenir en attente.
-  const bonIdsFactures = soumissions.filter((s) => s.statut === "FACTUREE" && s.bonId).map((s) => s.bonId);
-  const facturesEnVigueur = new Set((await prisma.facture.findMany({
-    where: { bonId: { in: bonIdsFactures }, statut: { not: "ANNULEE" } },
-    select: { bonId: true },
-  })).map((f) => f.bonId));
-  const soumissionsAvecFacture = soumissions.map((s) => ({ ...s, factureEnVigueur: s.statut === "FACTUREE" && facturesEnVigueur.has(s.bonId) }));
-  const { nomEntreprise } = await obtenirInfosEntreprise();
   await assurerComptesTresorerie();
-  const comptesTresorerie = await obtenirComptesTresoreriePourSelection();
-  const tauxHoraireClient = Number(dict.taux_horaire_client || 195);
-  const tpsTaux = Number(dict.tps_taux || 5);
-  const tvqTaux = Number(dict.tvq_taux || 9.975);
+  const [cartes, acceptees, moisAnciens, taux, comptesTresorerie, { nomEntreprise }, demandee] = await Promise.all([
+    soumissionsOuvertes(), soumissionsAccepteesDuMois(cleMoisQuebec(new Date())), moisAnciennesSoumissions(), chiffresTaux(),
+    obtenirComptesTresoreriePourSelection(), obtenirInfosEntreprise(), typeof voir === "string" ? apercuSoumission(voir) : null,
+  ]);
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <SoumissionsListe
-        soumissions={soumissionsAvecFacture} comptesTresorerie={comptesTresorerie} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} nomEntreprise={nomEntreprise}
-        vueInitiale={searchParams?.vue || "attente"}
-        onglets={<OperationsTabs bandeau={false} />}
-        facturation={<FacturationPeriodes bandeau />}
+      <SoumissionsClient
+        key={demandee?.id || "toutes"} cartes={cartes} acceptees={acceptees} moisAnciens={moisAnciens} taux={taux} comptesTresorerie={comptesTresorerie} nomEntreprise={nomEntreprise}
+        apercuInitial={demandee || (cartes[0] ? await apercuSoumission(cartes[0].id) : null)} demandee={!!demandee} vueInitiale={vue === "acceptees" ? "ACCEPTEES" : "TABLEAU"} heure={new Date().toISOString()}
       />
     </div>
   );
