@@ -1,7 +1,7 @@
 "use client";
 
 // Haut de la fiche d'un bon : le véhicule du bon dessiné comme dans
-// l'atelier de la Vue d'ensemble (même dessin, même couleur : la clé est
+// l'atelier de l'Horodateur (même dessin, même couleur : la clé est
 // l'identifiant du véhicule) sous le ciel du moment au Québec — à sa porte,
 // monté sur le pont avec le mécanicien quand un chrono est en marche, sinon
 // dans la cour avec sa pastille ; les étapes du bon (En attente, En cours,

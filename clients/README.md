@@ -1532,33 +1532,51 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   bâtiments) ; sans atelier (section « operations » retirée), l'horodateur
   montre en tête la scène de la déclinaison (`SceneDeclinaison.js`, la
   ferme) et ni bons de travail ni bons à venir.
-- **Vue d'ensemble du garage** : en tête, l'**atelier illustré**
-  (`app/components/AtelierIllustre.js`, `lib/garageVisuel.js`, vérifié par
-  `npm run test:garage`) — enseigne au nom de l'entreprise, une porte par
-  bon en cours (véhicule monté sur le pont avec le mécanicien quand un
-  chrono est en marche ; jusqu'à 8 portes, 6 en VR), véhicules en attente
-  ou prêts (client avisé) dans la cour avec les bons en cours qui attendent
-  une porte — deux rangées quand une ne suffit plus, si bien qu'une
-  vingtaine de bons tiennent dans la scène ; au téléphone, un échantillon
-  de chaque état et « + N autres » (`dispositionAtelier`) —, un clic ouvre
-  le bon ; autos, ou motorisés et roulottes pour un
-  garage de VR (`typeVehicules`) ; pneus empilés en saison, neige l'hiver,
-  ciel selon l'heure ; salutation, journée en chiffres, choix du mois et
-  conseil du mois de l'atelier (pneus d'hiver obligatoires du 1er décembre
-  au 15 mars…). Pour un atelier de VR : bonbonnes de propane au lieu des
-  pneus, calendrier du VR (`CONSEILS_MOIS_VR` : mises en service au
-  printemps, hivernisation à l'automne) et, avec `vehiculesAVendre`, la
-  cour de vente — fanions, enseigne « À VENDRE », chaque VR en stock avec
-  son prix demandé, un clic ouvre sa fiche de vente. Le **bandeau des sections communes** (`BandeauSection`)
-  prend la couleur et la silhouette de la déclinaison (`secteurMarque` :
-  atelier orange du garage, VR dorés du Premium, grange de la Ferme, plex
-  de l'Immobilier, tours de la Copropriété). Carte « Travaux en cours » :
-  avec le réglage `depotsTravauxEnCours` du profil (VR Premium), le total
-  des dépôts reçus sur ces bons, en plus petit au bas de la carte.
-- **Horodateur** (`/mecanicien`) : en tête, le même atelier illustré que la
-  Vue d'ensemble (`HeroAtelier.js`, commun aux deux) avec les bons actifs —
-  véhicule sur le pont avec le mécanicien quand un chrono est en marche —,
-  les poinçons du moment et les bons à venir ; carte de chaque bon à la
+- **Vue d'ensemble** (`/gerant`, `lib/ensembleVisuel.js`, vérifié par
+  `npm run test:garage`) : garage et VR. En tête, le **tableau de bord** d'une
+  auto, ou d'un motorisé en VR (`BandeauEnsemble.js`, image `ensemble`) : le
+  cadran des revenus du mois (zone verte après le seuil de rentabilité), six
+  voyants qui s'allument quand il y a quelque chose à voir — un clic l'ouvre —,
+  le cadran des heures prises à l'atelier aujourd'hui et la réserve en banque,
+  en mois de dépenses. Il montre toujours le mois en cours. À gauche, la
+  phrase du jour et le menu « Nouveau ». Quatre chiffres : revenus, bénéfice,
+  à recevoir, en banque ; sans comptabilité (module inactif et aucune
+  écriture), à recevoir et à payer seulement.
+  Trois vues (`VuesEnsemble.js`) : **Aujourd'hui** (l'urgent, à prévoir, les
+  travaux en cours avec le temps fait sur le temps prévu — un chrono de plus
+  de 8 h ressort en orange, de 10 h en rouge —, les VR à vendre avec
+  `vehiculesAVendre`, le total des dépôts reçus avec `depotsTravauxEnCours`,
+  le conseil du mois), **Argent** (douze mois de revenus et de dépenses, et la
+  santé financière avec ses cinq mesures) et **Rentabilité** (sur chaque
+  100 $ facturés, d'où vient l'argent, où il va ; le mois ou l'année). La vue
+  et le mois restent dans l'adresse (`?annee=&mois=&vue=&periode=annee`).
+  À côté, l'**aperçu** (`ApercuEnsemble.js`) agit sur ce qui est choisi :
+  appeler un client en retard ou lui écrire, corriger une sortie oubliée
+  (`SortieOubliee.js`, commun aux Employés), voir ce qui restera en banque
+  après les factures à payer… Liens et boutons ne mènent qu'où la personne a
+  accès. Le **seuil de rentabilité du mois en cours est une estimation** : ses
+  frais ne sont pas tous entrés, alors la moyenne des trois derniers mois
+  actifs sert de repère (`seuilDuMois`) ; un mois fini prend ses vrais
+  chiffres.
+- **Bandeau des sections communes** (`BandeauSection`) : la couleur et la
+  silhouette de la déclinaison (`secteurMarque` : atelier orange du garage,
+  VR dorés du Premium, grange de la Ferme, plex de l'Immobilier, tours de la
+  Copropriété).
+- **Atelier illustré** (`HeroAtelier.js`, `AtelierIllustre.js`,
+  `lib/garageVisuel.js`, vérifié par `npm run test:garage`), en tête de
+  l'Horodateur — enseigne au nom de l'entreprise, une porte par bon en cours
+  (véhicule monté sur le pont avec le mécanicien quand un chrono est en
+  marche ; jusqu'à 8 portes, 6 en VR), véhicules en attente ou prêts (client
+  avisé) dans la cour avec les bons en cours qui attendent une porte — deux
+  rangées quand une ne suffit plus, si bien qu'une vingtaine de bons tiennent
+  dans la scène ; au téléphone, un échantillon de chaque état et « + N
+  autres » (`dispositionAtelier`) —, un clic ouvre le bon ; autos, ou
+  motorisés et roulottes pour un garage de VR (`typeVehicules`) ; pneus
+  empilés en saison (bonbonnes de propane en VR), neige l'hiver, ciel selon
+  l'heure. À la connexion d'un profil VR (`SceneDeclinaison.js`), la même
+  scène avec sa cour de vente : fanions et enseigne « À VENDRE ».
+- **Horodateur** (`/mecanicien`) : en tête, l'atelier illustré avec les bons
+  actifs, les poinçons du moment et les bons à venir ; carte de chaque bon à la
   bande de la couleur de la déclinaison, verte avec un halo quand un chrono
   y tourne. **Bons de commande / Factures** (`/secretaire`) : tout sur une
   page, comme l'onglet Factures. En tête, le **bandeau photo**

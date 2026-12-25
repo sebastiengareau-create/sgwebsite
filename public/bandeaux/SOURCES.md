@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -17,6 +17,9 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Stationnement (fond, auto, lumière et reflets du Calendrier) | rooftop_day |
 | Thermos (Employés) | plastic_thermos |
 | Gants de travail (Employés) | garden_gloves_01 |
+| Atelier par le pare-brise (Vue d'ensemble) | autoshop_01 |
+| Lac par le pare-brise (`ensemble-vr`) | radkow_lake |
+| Moulure de bois du tableau de bord (`ensemble-vr`) | black_walnut_veneer_01 |
 
 Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice, camions et
 motorisé (`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans
@@ -29,7 +32,10 @@ Le tableau des clés des Clients (`clients-vr` : des clés de VR), ses crochets
 et ses clés sont modelés dans le script. Les panneaux du Calendrier, leurs
 poteaux et le motorisé de `calendrier-vr` aussi, comme les casiers, la veste et
 les aimants du vestiaire des Employés (la même image pour toutes les
-déclinaisons).
+déclinaisons). Le tableau de bord de la Vue d'ensemble (`ensemble-vr` : celui
+d'un motorisé) aussi ; ses cadrans sont vides et ses voyants éteints, l'appli
+dessine les graduations, les aiguilles et les voyants allumés
+(`app/gerant/BandeauEnsemble.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

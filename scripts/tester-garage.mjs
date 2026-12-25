@@ -1,4 +1,4 @@
-// Vérifie l'atelier illustré de la Vue d'ensemble (lib/garageVisuel.js) :
+// Vérifie l'atelier illustré de l'Horodateur (lib/garageVisuel.js) :
 // chaque bon pas encore facturé y paraît une fois — en cours aux portes
 // (chrono en marche d'abord), en attente ou prêt (travaux terminés) dans la cour ;
 // pour un atelier de VR, les VR à vendre dans la cour de vente.
@@ -829,13 +829,15 @@ test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses
   assert.deepEqual(vend("Auvents du Québec", {}, true), ["auvent", "PIECES"]);
 });
 
-test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des Clients et du Calendrier suit la déclinaison VR", () => {
+test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des Clients, du Calendrier et de la Vue d'ensemble suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
   assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
   assert.equal(imageDecor("fournisseurs", "large", 2, true), "/bandeaux/fournisseurs-vr-large-2.webp");
   assert.equal(imageDecor("clients", "etroit", 2, true), "/bandeaux/clients-vr-etroit-2.webp");
   assert.equal(imageDecor("calendrier", "large", 4, true), "/bandeaux/calendrier-vr-large-4.webp");
+  assert.equal(imageDecor("ensemble", "large", 0), "/bandeaux/ensemble-large-0.webp");
+  assert.equal(imageDecor("ensemble", "etroit", 0, true), "/bandeaux/ensemble-vr-etroit-0.webp");
   // L'image étroite ne montre que des boîtes : la même partout. Sans Inventaire, la large aussi
   for (const decor of ["fournisseurs", "fournisseurs-boites"]) for (const vr of [false, true]) assert.equal(imageDecor(decor, "etroit", 1, vr), "/bandeaux/fournisseurs-etroit-1.webp");
   assert.equal(imageDecor("fournisseurs-boites", "large", 1, true), "/bandeaux/fournisseurs-boites-large-1.webp");
@@ -865,6 +867,168 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     }
   }
 });
+
+// ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------
+{
+  const { moisDemande, dernierMontre, decalerMois, seuilRentabilite, seuilDuMois, rythmeDuMois, calculerSanteFinanciere, niveauScore, niveauReserve, mesuresSante, echelleCadran, echelleGraphique, milliers, surCent, visuelPoste, noteRevenus,
+    noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, phraseEnsemble, TONS, VOYANTS } = await import("../lib/ensembleVisuel.js");
+  const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
+  const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"); // mardi, 10 h 20 au Québec
+  const ilYA = (n) => new Date(MAINTENANT.getTime() - n * 86400000).toISOString();
+  const mois = (cle, r, d, { fixes = d, variables = 0, courant = false } = {}) => ({ cle, annee: Number(cle.slice(0, 4)), mois: Number(cle.slice(5)), courant, totalRevenus: r, totalDepenses: d, totalChargesFixes: fixes, totalChargesVariables: variables });
+  const facture = (nom, jours, total, plus) => ({ id: nom, statut: "IMPAYEE", dateEmission: ilYA(jours), totalAvecTaxes: total, montantPaye: 0, bon: { client: { nom } }, ...plus });
+  const depense = (nom, jours, montant) => ({ id: nom, statut: "IMPAYEE", dateFacture: ilYA(40), dateEcheance: ilYA(-jours), montant, fournisseur: { nom } });
+
+  test("Vue d'ensemble : le mois de l'adresse, jamais dans le futur ; au-delà de douze mois, la fenêtre recule", () => {
+    assert.equal(moisDemande("2026", "9", "2027-01"), "2026-09");
+    assert.equal(moisDemande("2030", "5", "2027-01"), "2027-01");
+    for (const [a, m] of [[null, null], ["abc", "3"], ["2026", "13"], ["2026", "0"], ["1900", "1"], ["2026", "1.5"]]) assert.equal(moisDemande(a, m, "2027-01"), null);
+    assert.equal(decalerMois("2027-01", -1), "2026-12");
+    assert.equal(decalerMois("2026-12", 1), "2027-01");
+    assert.equal(dernierMontre(null, "2027-01"), "2027-01");
+    assert.equal(dernierMontre("2026-02", "2027-01"), "2027-01"); // le plus vieux des douze montrés
+    assert.equal(dernierMontre("2026-01", "2027-01"), "2026-01");
+  });
+
+  test("Vue d'ensemble : seuil de rentabilité — frais fixes sur ce qui reste après les variables ; estimé pour le mois en cours", () => {
+    assert.equal(seuilRentabilite({ totalRevenus: 20000, totalChargesFixes: 9000, totalChargesVariables: 5000 }), 12000);
+    assert.equal(seuilRentabilite({ totalRevenus: 0, totalChargesFixes: 9000, totalChargesVariables: 0 }), null);
+    assert.equal(seuilRentabilite({ totalRevenus: 1000, totalChargesFixes: 9000, totalChargesVariables: 1000 }), null);
+    assert.equal(seuilRentabilite({ totalRevenus: 1000, totalChargesFixes: 0, totalChargesVariables: 100 }), null);
+    const passes = [10000, 12000, 14000].map((f, i) => mois(`2026-1${i}`, 40000, f + 10000, { fixes: f, variables: 10000 }));
+    const courant = mois("2027-01", 10000, 4500, { fixes: 2000, variables: 2500, courant: true });
+    // 12 000 $ de frais fixes en moyenne, 25 % de variables : 16 000 $
+    assert.deepEqual(seuilDuMois([...passes, courant], 3), { montant: 16000, estime: true });
+    // Ses frais fixes dépassent déjà la moyenne : les siens comptent
+    assert.equal(seuilDuMois([...passes, { ...courant, totalChargesFixes: 15000 }], 3).montant, 20000);
+    // Un mois fini, ou sans historique : ses vrais chiffres
+    assert.deepEqual(seuilDuMois([...passes, courant], 1), { montant: 16000, estime: false });
+    assert.equal(seuilDuMois([mois("2026-12", 0, 0), courant], 1).estime, false);
+  });
+
+  test("Vue d'ensemble : à ce rythme, le mois couvre ses frais vers le…", () => {
+    const r = (revenus, seuil, aujourdhui = JOUR) => rythmeDuMois({ revenus, seuil, aujourdhui });
+    assert.deepEqual(r(12000, 18000), { etat: "VERS", jour: 18 });
+    assert.deepEqual(r(18000, 18000), { etat: "ATTEINT" });
+    const manque = r(6000, 18000); // 500 $ par jour, 31 jours
+    assert.equal(manque.etat, "MANQUE"); assert.equal(Math.round(manque.montant), 2500);
+    assert.equal(r(5000, 18000, "2027-01-02"), null); // trop tôt
+    assert.equal(r(0, 18000), null);
+    assert.equal(r(5000, null), null);
+    assert.equal(r(17999, 18000).jour, 13); // pas encore couvert aujourd'hui : demain
+    assert.equal(Math.round(r(14000, 28100, "2027-02-14").montant), 100); // février n'a que 28 jours
+  });
+
+  test("Vue d'ensemble : santé financière sur 100, et ses cinq mesures avec leur mot", () => {
+    const historique = Array.from({ length: 12 }, () => ({ revenus: 10000, depenses: 7500 }));
+    const forte = calculerSanteFinanciere({ historique, soldeBancaire: 22500, clientsARecevoir: 0, fournisseursAPayer: 0 });
+    assert.deepEqual([forte.score, forte.label, forte.moisReserve, forte.margePct], [100, "Excellente", 3, 25]);
+    const vide = calculerSanteFinanciere({ historique: [], soldeBancaire: 0, clientsARecevoir: 0, fournisseursAPayer: 0 });
+    assert.ok(vide.aucuneDonnee && vide.moisReserve === null);
+    const faible = calculerSanteFinanciere({ historique: [{ revenus: 5000, depenses: 6000 }], soldeBancaire: -1000, clientsARecevoir: 0, fournisseursAPayer: 4000 });
+    assert.deepEqual([faible.score, faible.label], [0, "À améliorer"]);
+    assert.deepEqual([80, 60, 59, 40, 39].map(niveauScore), ["bon", "bon", "moyen", "moyen", "danger"]);
+    assert.deepEqual([null, 3, 1, 0.9].map(niveauReserve), [null, "bon", "moyen", "danger"]);
+    const mesures = mesuresSante({ sante: forte, retards: { n: 2, total: 1240 }, aRecevoir: 6480, bientot: { n: 1, total: 500 }, aPayer: 500 });
+    assert.deepEqual(mesures.map((m) => [m.cle, t(m.dit), t(m.etat), m.niveau]), [
+      ["marge", "25,0 %", "bonne", "bon"], ["reserve", "3,0 mois", "confortable", "bon"], ["retards", "1 240 $", "2 factures", "danger"], ["bientot", "500 $", "1 facture", "moyen"], ["dettes", "0 %", "basses", "bon"],
+    ]);
+    for (const m of [...mesures, ...mesuresSante({ sante: vide, retards: { n: 0, total: 0 }, aRecevoir: 0, bientot: { n: 0, total: 0 }, aPayer: 0 })]) assert.ok(m.part >= 0 && m.part <= 100 && m.etat, m.cle);
+  });
+
+  test("Vue d'ensemble : échelles rondes, l'aiguille et les barres n'en sortent jamais", () => {
+    for (const [revenus, seuil] of [[0, null], [18240, 27059], [46280, 28438], [3, 900], [980000, 1200000], [90000000, 0]]) {
+      const { pas, max } = echelleCadran(revenus, seuil);
+      assert.ok(max >= revenus && max >= (seuil || 0) && max / pas <= 5 + 1e-9, `${revenus} ${seuil}`);
+    }
+    assert.deepEqual(echelleCadran(18240, 27059), { pas: 10000, max: 40000 });
+    assert.deepEqual(echelleGraphique([mois("2026-11", 46280, 32810)]), { pas: 10000, max: 50000 });
+    assert.deepEqual(echelleGraphique([mois("2026-11", 0, 0)]), { pas: 500, max: 2000 });
+    assert.equal(milliers(18240), "18,2"); assert.equal(milliers(20000, 0), "20");
+  });
+
+  test("Vue d'ensemble : sur chaque 100 $, les parts arrivent juste à 100 ; un mois en perte le dit", () => {
+    const poste = (numero, montant, typeCharge = "FIXE") => ({ numero, montant, typeCharge });
+    const depenses = [poste("5000", 4815, "VARIABLE"), poste("5200", 4860), poste("5210", 690), poste("5230", 2400), poste("5220", 1165)];
+    const { parts, manque } = surCent({ depenses, totalRevenus: 18240, totalDepenses: 13930 });
+    assert.deepEqual(parts.map((p) => [p.cle, p.montant, p.cent]), [["pieces", 4815, 26], ["paie", 5550, 30], ["frais", 3565, 20], ["reste", 4310, 24]]);
+    assert.equal(parts.reduce((s, p) => s + p.cent, 0), 100); assert.equal(manque, 0);
+    const perte = surCent({ depenses: [poste("5230", 1500)], totalRevenus: 1000, totalDepenses: 1500 });
+    assert.deepEqual([perte.parts.map((p) => p.cle), perte.manque], [["frais"], 50]);
+    assert.equal(surCent({ depenses, totalRevenus: 0, totalDepenses: 10 }), null);
+    for (let i = 1; i < 60; i += 1) { // tous les arrondis
+      const d = [poste("5000", i * 7.3, "VARIABLE"), poste("5200", i * 3.1), poste("5230", i * 2.7)], total = d.reduce((s, p) => s + p.montant, 0);
+      assert.equal(surCent({ depenses: d, totalRevenus: 1000, totalDepenses: total }).parts.reduce((s, p) => s + p.cent, 0), 100, `${i}`);
+    }
+    for (const numero of ["4000", "4050", "5230", "5815", "9999"]) for (const type of ["REVENU", "DEPENSE"]) { const v = visuelPoste({ numero, nom: "Poste maison", type }); assert.ok(v.icone || existsSync(new URL(`../public${imageTravail(v.image)}`, import.meta.url)), numero); }
+  });
+
+  test("Vue d'ensemble : sous les cartes, le mois comparé à pareille date ou au mois d'avant", () => {
+    const liste = [mois("2026-10", 41730, 30240), mois("2026-11", 46280, 32810), mois("2026-12", 0, 100), mois("2027-01", 18240, 13930, { courant: true })];
+    assert.equal(t(noteRevenus(liste, 3, { revenus: 16905 })), "+8 % à pareille date");
+    assert.equal(t(noteRevenus(liste, 3, { revenus: 0 })), "aucun à pareille date");
+    assert.equal(t(noteRevenus(liste, 1)), "+11 % sur octobre");
+    assert.equal(t(noteRevenus(liste, 2)), "−100 % sur novembre");
+    assert.equal(noteRevenus([mois("2026-01", 0, 0), mois("2026-02", 0, 0)], 1), "rien ce mois-là");
+    assert.equal(t(noteBenefice(liste[3])), "24 % des revenus");
+    assert.equal(noteBenefice(liste[2]), "un mois en perte");
+  });
+
+  test("Vue d'ensemble : la liste du jour — l'urgent d'abord, rien quand tout va", () => {
+    assert.deepEqual(avisDuJour({}, { aujourdhui: JOUR, maintenant: MAINTENANT }), []);
+    const factures = [facture("Annie Ouellet", 33, 427.75), facture("Robert Lemieux", 47, 900, { montantPaye: 87.6 }), facture("Simon Caron", 12, 2000)];
+    assert.deepEqual(facturesEnRetard(factures, MAINTENANT).map((f) => f.id), ["Robert Lemieux", "Annie Ouellet"]);
+    assert.equal(totalSoldes(factures), 3240.15);
+    const payer = [depense("Hydro-Québec", -21, 504.28), depense("Pneus Laurentides", 3, 1137.1), depense("Loyer", 20, 3000)];
+    assert.equal(aPayerBientot(payer, MAINTENANT).length, 2);
+    const rdv = { nom: "Julie Lapointe", date: new Date(MAINTENANT.getTime() - 25 * 60000).toISOString(), duree: 60 };
+    const avis = avisDuJour({
+      factures, payer, rdvs: [rdv], prets: [{ vehicule: "2020 Ram 1500", montant: 0 }], pieces: [{ nom: "Batterie 12 V" }], taxes: { tps: 689.12, tvq: 1373.68, mois: 1 }, paie: { jour: "2027-01-14", n: 8, etat: "FAIRE" },
+      equipe: [{ nom: "Kevin Côté", oublis: [{ genre: "quart", jour: "2027-01-11", fin: "2027-01-11T22:15:00Z" }] }],
+    }, { aujourdhui: JOUR, maintenant: MAINTENANT });
+    assert.deepEqual(avis.map((a) => [a.id, a.groupe, t(a.titre)]), [
+      ["retards", "URGENT", "2 factures en retard"], ["poincon", "URGENT", "La sortie de Kevin est à vérifier"], ["rdv", "URGENT", "1 client en retard"],
+      ["prets", "PREVOIR", "1 bon prêt à facturer"], ["payer", "PREVOIR", "2 factures à payer"], ["pieces", "PREVOIR", "1 pièce à commander"], ["taxes", "PREVOIR", "TPS et TVQ à remettre"], ["paie", "PREVOIR", "Paie de jeudi"],
+    ]);
+    const de = (id) => avis.find((a) => a.id === id);
+    assert.deepEqual([t(de("retards").sous), de("retards").montant], ["Robert Lemieux, 47 jours, et Annie Ouellet", 1240.15]);
+    assert.deepEqual([t(de("poincon").sous), t(de("rdv").sous)], ["Oubliée hier, mise à 17 h 15", "Julie Lapointe, attendu à 9 h 55, il y a 25 min"]);
+    assert.deepEqual([t(de("payer").sous), t(de("paie").sous)], ["Fournisseurs : 1 échue, l'autre d'ici vendredi", "8 paies à préparer"]);
+    for (const a of avis) assert.ok(TONS[a.ton], a.id);
+    for (const v of VOYANTS) assert.ok(de(v.id), `voyant ${v.id}`);
+    // Un crédit de taxes : rien à remettre
+    assert.deepEqual(avisDuJour({ taxes: { tps: -50, tvq: -100, mois: 1 } }, { aujourdhui: JOUR, maintenant: MAINTENANT }), []);
+    assert.deepEqual(["2027-01-12", "2027-01-13", "2027-01-14", "2027-01-19"].map((c) => t(dansPeu(c, JOUR))), ["aujourd'hui", "demain", "jeudi", "mardi 19"]);
+    assert.deepEqual([-1, -5, 0, 1].map((n) => t(echeanceLisible(depense("x", n, 1), JOUR, MAINTENANT).texte)), ["Échue hier", "Échue depuis 5 jours", "Aujourd'hui", "Demain"]);
+  });
+
+  test("Vue d'ensemble : une seule paie versée — la suivante deux semaines plus tard", () => {
+    assert.deepEqual(paieSuivante([{ prevue: "2027-01-07", periodeFin: "2027-01-02", n: 8 }], JOUR), { jour: "2027-01-21", n: 8, etat: "FAIRE" });
+    assert.equal(paieSuivante([{ prevue: "2026-11-07", periodeFin: "2026-11-02", n: 8 }], JOUR), null);
+    assert.equal(paieSuivante([], JOUR), null);
+  });
+
+  test("Vue d'ensemble : en réparation — les chronos qui tournent, sinon les bons en cours ; un long chrono se voit", () => {
+    const carte = (id, etat, plus) => ({ id, etat, vehicule: "2019 Honda Civic", travail: "Freins", heures: 0, creeLe: ilYA(Number(id)), prevu: null, ...plus });
+    const cartes = [carte("3", "COURS"), carte("1", "COURS"), carte("2", "TRAVAIL", { prevu: 3 }), carte("4", "PRET"), carte("5", "ATTENTE")];
+    assert.deepEqual(bonsAuTravail(cartes).map((c) => c.id), ["2"]);
+    assert.deepEqual(bonsAuTravail(cartes.filter((c) => c.etat !== "TRAVAIL")).map((c) => c.id), ["1", "3"]);
+    const debut = (h) => new Date(MAINTENANT.getTime() - h * 3600000).toISOString();
+    assert.equal(chronoLong(debut(7.9), MAINTENANT), null);
+    assert.deepEqual([8, 10].map((h) => chronoLong(debut(h), MAINTENANT).ton), ["ambre", "rouge"]);
+    const [w] = travauxEnCours(cartes, [{ id: "c1", debut: debut(2), nom: "Luc", bonId: "2", travail: "Courroie" }, { id: "c2", debut: debut(9), nom: "Luc", bonId: "2" }, { id: "c3", debut: debut(1), nom: "Dave", bonId: "9" }], MAINTENANT);
+    assert.deepEqual([w.id, w.travail, w.noms, w.chronos.length, w.long.ton], ["bon:2", "Courroie", ["Luc"], 2, "ambre"]);
+  });
+
+  test("Vue d'ensemble : la phrase du bandeau", () => {
+    const c = (etat, vehicule = "2019 Honda Civic") => ({ etat, vehicule, creeLe: ilYA(1) }), janvier = { mois: 1 };
+    const dit = (o) => t(phraseEnsemble(o));
+    assert.equal(dit({ cartes: [c("TRAVAIL"), c("TRAVAIL"), c("PRET")], rythme: { etat: "VERS", jour: 18 }, mois: janvier }), "2 véhicules sont en réparation, 1 est prêt à facturer. À ce rythme, janvier couvre ses frais vers le 18.");
+    assert.equal(dit({ cartes: [c("COURS")], vr: true }), "1 VR est en réparation.");
+    assert.equal(dit({ cartes: [], rythme: { etat: "ATTEINT" }, mois: janvier }), "Aucun bon ouvert en ce moment. Janvier couvre déjà ses frais.");
+    assert.match(dit({ cartes: [c("ATTENTE")], rythme: { etat: "MANQUE", montant: 2500 }, mois: { mois: 10 } }), /1 bon attend\. À ce rythme, il manquerait 2 500 \$ pour couvrir les frais d'octobre\.$/);
+  });
+}
 
 // ---------- Clients (lib/clientsVisuel.js) ----------
 {
