@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { dateAujourdhuiQuebec, limitesJourQuebec, limitesMoisQuebec } from "@/lib/temps";
 import { argent, nombre } from "@/lib/format";
 import { CarteChiffre } from "./StyleSection";
-import { ChiffresBandeau } from "./BandeauCiel";
+import { ChiffresBandeau } from "./BandeauPhoto";
 
 function decalerJours(dateStr, delta) {
   const [an, mois, jour] = dateStr.split("-").map(Number);
@@ -33,7 +33,7 @@ async function sommeFacturee(debut, fin) {
   return r._sum.totalAvecTaxes || 0;
 }
 
-// bandeau : en trois petits chiffres pour l'en-tête mince (BandeauCiel.js),
+// bandeau : en trois petits chiffres pour l'en-tête d'une liste (BandeauPhoto.js),
 // au lieu des trois cartes
 export default async function FacturationPeriodes({ bandeau = false }) {
   const aujourdHui = dateAujourdhuiQuebec();

@@ -6,6 +6,7 @@
 //   node scripts/tester-garage.mjs
 //
 // Aucune base de données n'est lue.
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
@@ -17,7 +18,8 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
-const { fichesDuRail, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
+const { fichesDuRail, choisirFiches, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
+const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour, rdvDeplacable, heureDepot, dateLocaleDepot, libelleHeure } = await import("../lib/calendrierVisuel.js");
@@ -336,6 +338,47 @@ test("comptoir : une fiche par bon ouvert, chrono d'abord, planifiés par date",
   const t = (x) => x.replace(/\u00a0/g, " ");
   assert.equal(t(phraseComptoir({ fiches, factureAujourdhui: 1250 })), "6 bons ouverts (2 en cours, 1 prêt à facturer) · 1 250,00 $ facturés aujourd'hui.");
   assert.equal(phraseComptoir({ fiches: [] }), "Aucun bon ouvert · rien de facturé aujourd'hui pour l'instant.");
+});
+
+test("planchettes du bandeau des bons : une de chaque état d'abord, dans l'ordre des fiches", () => {
+  const f = (id, etat) => ({ id, etat });
+  const fiches = [f("t", "TRAVAIL"), f("c", "COURS"), f("r1", "PRET"), f("r2", "PRET"), f("a", "ATTENTE"), f("p", "PLANIFIE")];
+  const ids = (max) => choisirFiches(fiches, max).map((x) => x.id);
+  assert.deepEqual(ids(4), ["t", "r1", "a", "p"]); // chrono en marche ou non : tous deux « en cours »
+  assert.deepEqual(ids(2), ["t", "r1"]);
+  assert.deepEqual(ids(5), ["t", "c", "r1", "a", "p"]); // puis un deuxième tour
+  assert.deepEqual(ids(10), fiches.map((x) => x.id));
+  assert.deepEqual(choisirFiches([], 4), []);
+});
+
+test("bandeaux photo : un motorisé sur l'image des Bons de la déclinaison VR seulement", () => {
+  assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
+  assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
+  for (const decor of ["factures", "soumissions", "payer"]) assert.equal(imageDecor(decor, "etroit", 1, true), imageDecor(decor, "etroit", 1));
+});
+
+test("bandeaux photo : une image par nombre de papiers, le texte couché sur les quatre coins du papier", () => {
+  const point = (matrice, x, y) => {
+    const m = matrice.match(/-?[\d.]+(?:e-?\d+)?/g).slice(1).map(Number); // sans le 3 de « matrix3d »
+    const w = m[3] * x + m[7] * y + m[15];
+    return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
+  };
+  for (const [decor, variantes] of Object.entries(DECORS)) {
+    for (const [variante, d] of Object.entries(variantes)) {
+      for (let n = 0; n <= d.papiers.length; n += 1) {
+        for (const vr of [false, true]) assert.ok(existsSync(new URL(`../public${imageDecor(decor, variante, n, vr)}`, import.meta.url)), imageDecor(decor, variante, n, vr));
+      }
+      const surfaces = [...d.papiers.map((coins) => ({ ...d.papier, coins })), d.ecran, d.calendrier, d.lcd].filter(Boolean);
+      for (const { l, h, coins } of surfaces) {
+        const m = matriceVers(coins, l, h);
+        [[0, 0], [l, 0], [l, h], [0, h]].forEach(([x, y], i) => {
+          const [px, py] = point(m, x, y);
+          assert.ok(Math.hypot(px - coins[i][0], py - coins[i][1]) < 0.5, `${decor} ${variante} : ${m}`);
+          assert.ok(px > 0 && px < TAILLES_DECOR[variante].l);
+        });
+      }
+    }
+  }
 });
 
 test("clients : villages par ville, accents et majuscules confondus", () => {

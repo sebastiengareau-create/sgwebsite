@@ -12,7 +12,8 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   `lib/catalogueVehiculesVr.json`) au lieu du catalogue automobile :
   année → marque de VR → modèle → type (Classe A, B, C, roulotte, trailer,
   sellette…). Les modèles ne sont pas filtrés par année. La 4e liste
-  s'appelle « Type / version ».
+  s'appelle « Type / version ». L'image en tête des Bons montre un
+  motorisé au lieu d'une auto (`public/bandeaux/bons-vr-*.webp`).
 - `vehiculeObligatoire: true` — chaque bon porte sur un véhicule (pas
   d'option « Non précisé », premier véhicule du client présélectionné). Un
   nouveau véhicule peut être incomplet : une seule information suffit

@@ -21,7 +21,7 @@ function estActif(pathname, href) {
 }
 
 // bandeau : le bandeau de la section au-dessus des onglets ; l'accueil des
-// bons (/secretaire) met plutôt son bandeau mince (BandeauCiel.js)
+// bons (/secretaire) met plutôt son bandeau photo (BandeauPhoto.js)
 export default function OperationsTabs({ bandeau = true }) {
   const pathname = usePathname();
 

@@ -1,7 +1,7 @@
 "use client";
 
-// Accueil des Soumissions : en tête, un bandeau mince (BandeauCiel.js), puis
-// le choix En attente / Acceptées / Toutes à côté de la recherche, ses
+// Accueil des Soumissions : en tête, les soumissions en attente, prêtes à
+// signer (BandeauPhoto.js), puis le choix En attente / Acceptées / Toutes à côté de la recherche, ses
 // sous-filtres (lib/soumissionsVisuel.js) et les cartes des soumissions, sur
 // deux colonnes au bureau.
 
@@ -18,7 +18,7 @@ import { totauxTaches } from "@/lib/approbationCalculs";
 import BoutonTexto from "../../../components/BoutonTexto";
 import { MESSAGES_TEXTO } from "@/lib/textos";
 import { Icone, BoutonPlein, Pastille } from "../../../components/StyleSection";
-import BandeauCiel from "../../../components/BandeauCiel";
+import BandeauPhoto from "../../../components/BandeauPhoto";
 import { ChoixVue, ChampRecherche, PuceFiltre } from "../../../components/BarreListe";
 import TuileVehicule from "../../../components/TuileVehicule";
 import {
@@ -34,10 +34,10 @@ const vr = CLIENT.typeVehicules === "vr";
 // Pièces choisies dans l'inventaire (déduites du stock au transfert)
 const aDesPiecesInventaire = (s) => s.taches.some((t) => t.pieces.some((p) => p.pieceId && p.qte > 0));
 
-// visuel : ciel du moment ; vueInitiale : attente | acceptees |
+// vueInitiale : attente | acceptees |
 // toutes (?vue=) ; onglets : ceux des Opérations ; facturation : jour,
 // semaine et mois (FacturationPeriodes), rendus par la page
-export default function SoumissionsListe({ soumissions, comptesTresorerie = [], tauxHoraireClient, tpsTaux, tvqTaux, nomEntreprise = "", visuel, vueInitiale = "attente", onglets = null, facturation = null }) {
+export default function SoumissionsListe({ soumissions, comptesTresorerie = [], tauxHoraireClient, tpsTaux, tvqTaux, nomEntreprise = "", vueInitiale = "attente", onglets = null, facturation = null }) {
   const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [enCoursId, setEnCoursId] = useState(null);
@@ -160,10 +160,31 @@ export default function SoumissionsListe({ soumissions, comptesTresorerie = [], 
     .map((f) => ({ f, info: f === "RELANCER" ? FILTRE_RELANCER : ETATS_SOUMISSION[f], n: compteFiltre(f) }))
     .filter(({ f, n }) => n > 0 || filtre === f);
 
+  // Bandeau : les soumissions en attente, celles à traiter d'abord, et le
+  // taux d'acceptation sur l'écran du téléphone
+  const papiers = trierSoumissions(filtrerSoumissions(soumissions, { vue: "ATTENTE" }), "ATTENTE").filter((s) => etatSoumission(s) !== "REFUSEE").slice(0, 3).map((s) => {
+    const info = aRelancer(s) ? FILTRE_RELANCER : ETATS_SOUMISSION[etatSoumission(s)];
+    const montant = argent(montantSoumission(s, taux));
+    return {
+      id: s.id, href: `/secretaire/operations/soumissions/${s.id}/modifier`, entete: "Soumission", numero: s.numero, nom: s.clientNom || "Sans client", montant,
+      detail: s.vehiculeInfo, tampon: info.court, couleur: info.couleur, texte: `Soumission ${s.numero} · ${s.clientNom || ""} · ${montant} · ${info.libelle}`,
+    };
+  });
+  const telephone = resume.taux && (
+    <>
+      <svg viewBox="0 0 40 40" className="anneau">
+        <circle cx="20" cy="20" r="16" pathLength="100" stroke="rgba(255,255,255,0.18)" />
+        <circle cx="20" cy="20" r="16" pathLength="100" stroke="#4fd08a" strokeDasharray={`${resume.taux.pourcent} 100`} transform="rotate(-90 20 20)" />
+        <text x="20" y="24" textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff">{resume.taux.pourcent}%</text>
+      </svg>
+      <span>acceptées</span><span>90 jours</span>
+    </>
+  );
+
   return (
     <>
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
-        <BandeauCiel visuel={visuel} titre="Soumissions" phrase={phrase}>{facturation}</BandeauCiel>
+        <BandeauPhoto decor="soumissions" titre="Soumissions" phrase={phrase} papiers={papiers} ecrans={{ ecran: telephone }}>{facturation}</BandeauPhoto>
       </div>
       {onglets}
     <div className="conteneur-page-large" style={{ padding: "12px 16px 90px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>

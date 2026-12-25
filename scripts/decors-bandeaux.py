@@ -1,0 +1,722 @@
+# Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
+# Factures, Soumissions et Comptes à payer (app/components/BandeauPhoto.js).
+# Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
+# Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
+# Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
+# déclinaison VR, un motorisé modelé ici (bons-vr) ; mêmes planchettes.
+#
+#   pip install bpy pillow            (Python de la même version que bpy)
+#   python3 scripts/decors-bandeaux.py tout public/bandeaux
+#       toutes les images — environ une minute chacune ; celles
+#       déjà dans le dossier ne sont pas refaites
+#   python3 scripts/decors-bandeaux.py factures large 3 essai.webp --echelle 50
+#       une seule image, plus petite, pour essayer
+#
+# Chaque rendu affiche les coins des papiers et des écrans, en pixels de
+# l'image : à recopier dans lib/decorsBandeaux.js si une scène bouge.
+import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, urllib.request
+
+ARGS = sys.argv[1:]
+OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2)}  # papiers : large, étroit
+L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
+
+
+def option(nom, defaut):
+    return type(defaut)(ARGS[ARGS.index(nom) + 1]) if nom in ARGS else defaut
+
+
+# ---------- Objets de Poly Haven ----------
+def lire(url):
+    demande = urllib.request.Request(url, headers={"User-Agent": "decors-bandeaux/1.0"})
+    return urllib.request.urlopen(demande, timeout=120).read()
+
+
+def telecharger():
+    def fichiers(nom):
+        return json.loads(lire(f"https://api.polyhaven.com/files/{nom}"))
+
+    voulus = [(fichiers("autoshop_01")["hdri"]["8k"]["hdr"]["url"], "autoshop_01.hdr")]
+    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench"):
+        blend = fichiers(nom)["blend"]["2k"]["blend"]
+        voulus.append((blend["url"], f"{nom}/{nom}.blend"))
+        voulus += [(v["url"], f"{nom}/{k}") for k, v in blend["include"].items() if ".." not in k]
+
+    def un(voulu):
+        url, chemin = voulu[0], os.path.join(OBJETS, voulu[1])
+        if not os.path.exists(chemin):
+            os.makedirs(os.path.dirname(chemin), exist_ok=True)
+            with open(chemin + ".partiel", "wb") as f:
+                f.write(lire(url))
+            os.rename(chemin + ".partiel", chemin)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        list(ex.map(un, voulus))
+
+
+if not ARGS:
+    sys.exit("Usage : voir le début de scripts/decors-bandeaux.py")
+if ARGS[0] == "tout":
+    telecharger()
+    for scene, maxima in SCENES.items():
+        for variante, maximum in zip(("large", "etroit"), maxima):
+            for n in range(maximum + 1):
+                sortie = os.path.join(ARGS[1], f"{scene}-{variante}-{n}.webp")
+                if not os.path.exists(sortie):
+                    subprocess.run([sys.executable, __file__, scene, variante, str(n), sortie, *ARGS[2:]], check=True)
+    sys.exit()
+
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Euler, Matrix, Vector
+
+SCENE, VARIANTE, N, SORTIE = ARGS[0], ARGS[1], int(ARGS[2]), ARGS[3]
+# Fond des Bons VR : le même pour toutes les images, rendu une seule fois (si le
+# motorisé change, effacer ce fichier pour le refaire)
+FOND_VR = os.path.join(OBJETS, f"fond-vr-{option('--echelle', 100)}.png")
+if SCENE == "bons-vr" and "--coins" not in ARGS and not os.path.exists(FOND_VR):
+    subprocess.run([sys.executable, __file__, "fond-vr", "large", "0", FOND_VR, "--echelle", str(option("--echelle", 100))], check=True)
+ETROIT = VARIANTE == "etroit"
+X0 = L - L_ETROIT if ETROIT else 0  # l'image étroite est la droite de l'image large
+if not os.path.exists(os.path.join(OBJETS, "autoshop_01.hdr")):
+    telecharger()
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+col = sc.collection
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+sc.cycles.samples = option("--qualite", 24)
+sc.cycles.use_denoising = True
+sc.cycles.denoiser = "OPENIMAGEDENOISE"
+sc.cycles.use_adaptive_sampling = True
+sc.render.resolution_x, sc.render.resolution_y = L * 2, H * 2
+sc.render.resolution_percentage = option("--echelle", 100)
+sc.view_settings.view_transform = "AgX"
+sc.view_settings.look = "AgX - Medium High Contrast"
+sc.render.image_settings.file_format = "PNG"
+
+
+# ---------- Matières, lumières, caméra ----------
+def matiere(nom, couleur=(.8, .8, .8), rugosite=.5, metal=0, vernis=0, lueur=None, force=0, reflet=.5):
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    e = m.node_tree.nodes["Principled BSDF"].inputs
+    e["Base Color"].default_value = (*couleur, 1)
+    e["Roughness"].default_value = rugosite
+    e["Metallic"].default_value = metal
+    e["Coat Weight"].default_value = vernis
+    e["Specular IOR Level"].default_value = reflet
+    if lueur:
+        e["Emission Color"].default_value = (*lueur, 1)
+        e["Emission Strength"].default_value = force
+    return m
+
+
+def hexa(h):
+    v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v)
+
+
+def atelier(rotation, force):
+    """L'atelier (panorama) : le fond des Bons, la lumière et les reflets des autres."""
+    monde = bpy.data.worlds.new("atelier")
+    sc.world = monde
+    monde.use_nodes = True
+    arbre = monde.node_tree
+    fond = arbre.nodes["Background"]
+    fond.inputs[1].default_value = force
+    image = arbre.nodes.new("ShaderNodeTexEnvironment")
+    image.image = bpy.data.images.load(os.path.join(OBJETS, "autoshop_01.hdr"))
+    sens = arbre.nodes.new("ShaderNodeMapping")
+    sens.inputs["Rotation"].default_value = (0, 0, math.radians(rotation))
+    arbre.links.new(arbre.nodes.new("ShaderNodeTexCoord").outputs["Generated"], sens.inputs[0])
+    arbre.links.new(sens.outputs[0], image.inputs[0])
+    arbre.links.new(image.outputs[0], fond.inputs[0])
+
+
+def viser(position, cible):
+    return (Vector(cible) - Vector(position)).to_track_quat("-Z", "Y").to_euler()
+
+
+def camera(position, cible, angle, nettete, ouverture):
+    c = bpy.data.cameras.new("camera")
+    o = bpy.data.objects.new("camera", c)
+    col.objects.link(o)
+    o.location, o.rotation_euler = position, viser(position, cible)
+    c.angle = angle
+    c.dof.use_dof, c.dof.focus_distance, c.dof.aperture_fstop = True, nettete, ouverture
+    sc.camera = o
+    return c
+
+
+def lampe(position, cible, taille, puissance, couleur):
+    l = bpy.data.lights.new("lampe", "AREA")
+    l.size, l.energy, l.color = taille, puissance, couleur
+    o = bpy.data.objects.new("lampe", l)
+    col.objects.link(o)
+    o.location, o.rotation_euler, o.visible_camera = position, viser(position, cible), False
+
+
+# ---------- Formes ----------
+T = Matrix.Translation
+
+
+def R(x=0, y=0, z=0):
+    return Euler((math.radians(x), math.radians(y), math.radians(z))).to_matrix().to_4x4()
+
+
+_modeles = {}
+
+
+def modele(fichier, objet=None):
+    if (fichier, objet) not in _modeles:
+        with bpy.data.libraries.load(os.path.join(OBJETS, fichier, f"{fichier}.blend")) as (source, voulu):
+            voulu.objects = [o for o in source.objects if objet in (None, o)]
+        _modeles[fichier, objet] = [o for o in voulu.objects if o and o.type == "MESH"]
+    copies = []
+    for o in _modeles[fichier, objet]:
+        copie = o.copy()
+        copie.parent = None
+        col.objects.link(copie)
+        copies.append(copie)
+    return copies
+
+
+def maille(points, faces, m, lisse=False):
+    me = bpy.data.meshes.new("forme")
+    me.from_pydata(points, [], faces)
+    me.update()
+    me.materials.append(m)
+    if lisse:
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    o = bpy.data.objects.new("forme", me)
+    col.objects.link(o)
+    return o
+
+
+def boite(dimensions, m, rayon, pose, segments=4):
+    x, y, z = [d / 2 for d in dimensions]
+    points = [(sx * x, sy * y, sz * z) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    o = maille(points, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m, True)
+    b = o.modifiers.new("arrondi", "BEVEL")
+    b.width, b.segments, b.limit_method = rayon, segments, "NONE"
+    o.modifiers.new("normales", "WEIGHTED_NORMAL")
+    o.matrix_world = pose
+
+
+def tournee(profil, m, pose, n=48):
+    """Forme ronde autour de l'axe y (roue, phare) : profil [(rayon, y)]."""
+    points = [(r * math.cos(2 * math.pi * i / n), y, r * math.sin(2 * math.pi * i / n)) for r, y in profil for i in range(n)]
+    faces = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(profil) - 1) for i in range(n)]
+    maille(points, faces, m, True).matrix_world = pose
+
+
+def cylindre(p1, p2, rayon, m, n=32):
+    p1, p2 = Vector(p1), Vector(p2)
+    q = (p2 - p1).to_track_quat("Z", "Y")
+    points = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        e = q @ Vector((rayon * math.cos(a), rayon * math.sin(a), 0))
+        points += [tuple(p1 + e), tuple(p2 + e)]
+    faces = [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1) for i in range(n)]
+    o = maille(points, faces + [tuple(range(0, 2 * n, 2))[::-1], tuple(range(1, 2 * n, 2))], m)
+    o.data.polygons.foreach_set("use_smooth", [True] * n + [False] * 2)
+
+
+_papier = None
+
+
+def papier():
+    global _papier
+    if not _papier:
+        _papier = matiere("papier", (.86, .86, .85), .62, reflet=.3)
+        arbre = _papier.node_tree
+        grain = arbre.nodes.new("ShaderNodeTexNoise")
+        grain.inputs["Scale"].default_value = 900
+        relief = arbre.nodes.new("ShaderNodeBump")
+        relief.inputs["Strength"].default_value = .05
+        arbre.links.new(grain.outputs[0], relief.inputs["Height"])
+        arbre.links.new(relief.outputs[0], arbre.nodes["Principled BSDF"].inputs["Normal"])
+    return _papier
+
+
+def feuille(l, h, pose, courbe, graine):
+    """Feuille souple, le bas un peu relevé ; renvoie ses quatre coins."""
+    r = random.Random(graine)
+    k1, k2 = r.uniform(.4, 1), r.uniform(.4, 1)
+    nx, ny = 14, 18
+    points = []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            u, w = i / nx - .5, j / ny - .5
+            bas = max(0, -w) * 2
+            z = courbe * ((k1 * max(0, -u * 2) ** 2 + k2 * max(0, u * 2) ** 2) * bas ** 1.5 + .25 * bas ** 2)
+            points.append((u * l, w * h, z))
+    faces = [(q, q + 1, q + nx + 2, q + nx + 1) for j in range(ny) for q in range(j * (nx + 1), j * (nx + 1) + nx)]
+    o = maille(points, faces, papier(), True)
+    o.matrix_world = pose
+    s = o.modifiers.new("epaisseur", "SOLIDIFY")
+    s.thickness, s.offset = .0004, -1
+    return [pose @ Vector(points[k]) for k in (ny * (nx + 1), ny * (nx + 1) + nx, nx, 0)]
+
+
+# Ce que l'appli couvre de texte : coins haut-gauche, haut-droite,
+# bas-droite, bas-gauche
+PAPIERS, ECRANS = [], {}
+
+
+def rectangle(pose, l, h, z):
+    return [pose @ Vector(p) for p in ((-l / 2, h / 2, z), (l / 2, h / 2, z), (l / 2, -h / 2, z), (-l / 2, -h / 2, z))]
+
+
+# ---------- Bons : planchettes accrochées devant l'atelier ----------
+def bons():
+    atelier(203 if ETROIT else 191.2, 1.15)
+    d, angle = 2.75, math.radians(62)
+    bas = math.tan(math.radians(3.6)) * d
+    camera((0, -d, 0), (0, 0, -bas), angle, d, 3.2)
+    px = 2 * d * math.tan(angle / 2) / L  # mètres par pixel de l'image
+    X = lambda x: (x - L / 2) * px
+    Z = lambda y: (H / 2 - y) * px - bas
+    acier = matiere("acier", (.62, .64, .67), .24, 1)
+    echelle, pas, x1 = (172, 172, 1116) if ETROIT else (135, 131, 878)
+    zr = Z(13)
+    cylindre((X(1010 if ETROIT else 790), .03, zr), (X(1500), .03, zr), .0085, acier)
+    for i in range(N):
+        r = random.Random(7 + i * 3)
+        cx, zt, incline = X(x1 + i * pas), Z(20), r.uniform(-1.1, 1.1)
+        pose = T((cx, 0, zt)) @ R(0, incline, 0) @ R(90 + r.uniform(-1, 1), 0, 0) @ Matrix.Scale(echelle * px / .262, 4) @ T((0, -.172, 0))
+        for o in modele("clipboard"):
+            o.matrix_world = pose
+        cylindre((cx, .03, zr + .004), (cx, -.012, zt - .004), .0028, acier)  # crochet
+        cylindre((cx, -.012, zt - .001), (cx, -.012, zt - .016), .0028, acier)
+        PAPIERS.append(feuille(.2, .262, pose @ T((0, -.0215, .0052)), .006, i))
+    lampe((-1.6, -2.2, 1.9), (.5, 0, 0), 1.1, 26, (1, .97, .93))
+    lampe((2.4, -1.0, 1.2), (.6, 0, -.1), .7, 8, (.86, .92, 1))
+
+
+# ---------- Bons, déclinaison VR : un motorisé de classe A dans la grande salle ----------
+# x : de l'avant (0) à l'arrière ; y : largeur ; z : hauteur, en mètres.
+# Fenêtres, bandes, portes de soutes et calandre sont peintes sur deux toiles
+# (le côté et le devant) ; le reste est modelé.
+VR_LONG, VR_HAUT, VR_DEMI = 9.0, 3.05, 1.27
+TOILE = 500  # pixels par mètre
+AVANT = [(.30, .03), (.36, 0), (.60, 0), (.64, .05), (1.24, .07), (1.30, .09), (2.44, .40), (2.52, .40),
+         (2.70, .47), (2.85, .60), (2.95, .75), (3.01, .95), (3.05, 1.3)]  # profil du devant : (z, x)
+GRAPHITE, BRONZE, VITRE, ARETE = "#2b2f36", "#9a6a33", "#0a0c0f", "#14161a"
+
+
+def toile(longueur):
+    """Couleur, et rugosité (vitres luisantes), avec de quoi y dessiner en mètres."""
+    from PIL import Image, ImageDraw
+
+    images = [Image.new("RGB", (int(longueur * TOILE), int(VR_HAUT * TOILE)), "#dcd9d1"), Image.new("L", (int(longueur * TOILE), int(VR_HAUT * TOILE)), 60)]
+    couleur, rugosite = [ImageDraw.Draw(i) for i in images]
+    P = lambda x, z: (x * TOILE, (VR_HAUT - z) * TOILE)
+    cadre = lambda x1, z1, x2, z2: [*P(x1, z2), *P(x2, z1)]
+
+    def forme(points, teinte):
+        couleur.polygon([P(*p) for p in points], fill=teinte)
+
+    def vitre(x1, z1, x2, z2, rayon):
+        couleur.rounded_rectangle(cadre(x1 - .035, z1 - .035, x2 + .035, z2 + .035), (rayon + .035) * TOILE, fill="#16181b")
+        for d, c in ((couleur, VITRE), (rugosite, 8)):
+            d.rounded_rectangle(cadre(x1, z1, x2, z2), rayon * TOILE, fill=c)
+
+    return images, couleur, rugosite, P, cadre, forme, vitre
+
+
+def courbe(*p, n=60):
+    b = lambda t, k: (1 - t) ** 3 * p[0][k] + 3 * (1 - t) ** 2 * t * p[1][k] + 3 * (1 - t) * t * t * p[2][k] + t ** 3 * p[3][k]
+    return [(b(i / n, 0), b(i / n, 1)) for i in range(n + 1)]
+
+
+def toile_cote():
+    images, d, rugosite, P, cadre, forme, vitre = toile(VR_LONG)
+    d.rectangle(cadre(0, 0, VR_LONG, .98), fill=GRAPHITE)
+    # bandes qui montent vers l'arrière
+    forme(courbe((0, 1.18), (2.4, 1.12), (5.2, 1.25), (9, 2.75)) + [(9, .9), (0, .9)], GRAPHITE)
+    forme(courbe((0, 1.24), (2.4, 1.18), (5.4, 1.34), (9, 2.95)) + courbe((0, 1.19), (2.4, 1.13), (5.2, 1.27), (9, 2.77))[::-1], BRONZE)
+    forme(courbe((1.2, 1.30), (3.2, 1.28), (6, 1.62), (8.2, 3.05)) + courbe((1.2, 1.28), (3.2, 1.24), (6, 1.52), (8.7, 3.05))[::-1], "#8d8f92")
+    forme(courbe((3.4, .98), (5, 1.02), (6.9, 1.1), (9, 1.95)) + courbe((3.4, .96), (5, .96), (7.1, 1), (9, 1.75))[::-1], BRONZE)
+    # portes des soutes
+    d.line([P(0, .93), P(9, .93)], fill=ARETE, width=6)
+    for x in (2.35, 3.35, 4.35, 5.2, 7.05, 8.0):
+        d.line([P(x, .93), P(x, .42)], fill=ARETE, width=6)
+    for x in (2.85, 3.85, 4.8, 7.5):
+        d.rounded_rectangle(cadre(x - .05, .82, x + .05, .86), 6, fill="#8f949b")
+    # fenêtres : le conducteur, puis l'habitation
+    for dessin, c in ((d, VITRE), (rugosite, 8)):
+        dessin.polygon([P(*p) for p in ((.30, 1.32), (.52, 2.42), (1.95, 2.42), (1.95, 1.42), (1.2, 1.32))], fill=c)
+    d.line([P(1.02, 2.42), P(1.02, 1.34)], fill="#24272b", width=14)
+    for f in ((2.75, 1.5, 4.05, 2.38), (4.55, 1.75, 5.25, 2.38), (6.75, 1.62, 7.75, 2.36)):
+        vitre(*f, .09)
+    for x, z1, z2 in ((3.4, 1.5, 2.38), (7.25, 1.62, 2.36)):
+        d.line([P(x, z2), P(x, z1)], fill="#1f2226", width=9)
+    for x in (1.42, 6.15):  # ailes
+        d.ellipse(cadre(x - .56, -.06, x + .56, 1.06), fill="#0b0b0c")
+        rugosite.ellipse(cadre(x - .56, -.06, x + .56, 1.06), fill=220)
+    d.line([P(1, 2.93), P(9, 2.93)], fill="#a9a69f", width=8)
+    return images
+
+
+def toile_devant():
+    images, d, _, P, cadre, forme, vitre = toile(2.7)
+    d.rectangle(cadre(0, 0, 2.7, .62), fill=GRAPHITE)
+    forme([(0, 1.24), (.65, 1.12), (2.05, 1.12), (2.7, 1.24), (2.7, .6), (0, .6)], BRONZE)
+    forme([(0, 1.19), (.65, 1.07), (2.05, 1.07), (2.7, 1.19), (2.7, .6), (0, .6)], GRAPHITE)
+    vitre(.13, 1.3, 2.57, 2.46, .16)  # pare-brise
+    d.line([P(1.35, 2.46), P(1.35, 1.3)], fill="#1c1f23", width=12)
+    forme([(.73, 1.02), (1.97, 1.02), (1.85, .68), (.85, .68)], "#08090a")  # calandre
+    for k in range(5):
+        d.line([P(.83 - k * .02, .74 + k * .06), P(1.87 + k * .02, .74 + k * .06)], fill="#b9bec4", width=9)
+    d.rounded_rectangle(cadre(.8, .34, 1.9, .5), 20, fill="#08090a")
+    for s in (-1, 1):
+        d.rounded_rectangle(cadre(1.35 + s * .93 - .2, .7, 1.35 + s * .93 + .2, .98), 40, fill="#14171b")
+        d.ellipse(cadre(1.35 + s * .8 - .045, .39, 1.35 + s * .8 + .045, .48), fill="#d8dde2")
+    return images
+
+
+def peinte(nom, images, dossier):
+    m = matiere(nom, rugosite=.25, vernis=.5)
+    noeuds = m.node_tree
+    for image, entree in zip(images, ("Base Color", "Roughness")):
+        chemin = os.path.join(dossier, f"{nom}-{entree[0]}.png")
+        image.save(chemin)
+        n = noeuds.nodes.new("ShaderNodeTexImage")
+        n.image, n.extension = bpy.data.images.load(chemin), "EXTEND"
+        if entree == "Roughness":
+            n.image.colorspace_settings.name = "Non-Color"
+        noeuds.links.new(n.outputs[0], noeuds.nodes["Principled BSDF"].inputs[entree])
+    return m
+
+
+def tranche(z):
+    """Contour de la carrosserie à la hauteur z : le devant bombé, les coins arrondis."""
+    k = next((k for k in range(1, len(AVANT)) if z <= AVANT[k][0]), len(AVANT) - 1)
+    (z1, x1), (z2, x2) = AVANT[k - 1], AVANT[k]
+    avant = x1 + (x2 - x1) * min(1, (z - z1) / (z2 - z1))
+    retrait = .16 - math.sqrt(max(0, .16 ** 2 - max(0, z - (VR_HAUT - .16)) ** 2))  # bord du toit
+    w, arriere, ra, rr = VR_DEMI - retrait, VR_LONG - retrait, .30, .10
+    bombe = lambda y: .10 * (y / VR_DEMI) ** 2
+    angle = lambda k, n: math.radians(90 * k / n)
+    coin = avant + bombe(w - ra)
+    q = [(avant + bombe(y), y) for y in ((w - ra) * (1 - k / 12) for k in range(25))]
+    q += [(coin + ra * (1 - math.cos(angle(k, 12))), -(w - ra) - ra * math.sin(angle(k, 12))) for k in range(1, 13)]
+    x0 = coin + ra
+    q += [(x0 + (arriere - rr - x0) * k / 59, -w) for k in range(1, 60)]
+    q += [(arriere - rr + rr * math.sin(angle(k, 6)), -w + rr * (1 - math.cos(angle(k, 6)))) for k in range(1, 7)]
+    q += [(arriere - rr + rr * math.cos(angle(k, 6)), w - rr + rr * math.sin(angle(k, 6))) for k in range(1, 7)]
+    q += [(arriere - rr - (arriere - rr - x0) * k / 59, w) for k in range(1, 60)]
+    return q + [(coin + ra * (1 - math.cos(angle(12 - k, 12))), w - ra + ra * math.sin(angle(12 - k, 12))) for k in range(12)]
+
+
+def motorise(pose, dossier):
+    import bmesh
+
+    cote, devant = peinte("cote", toile_cote(), dossier), peinte("devant", toile_devant(), dossier)
+    blanc = matiere("blanc", (.72, .70, .65), .3, vernis=.4)
+
+    def peindre(o, choix=None):  # chaque face prend la toile du côté, celle du devant, ou le blanc du toit
+        me = o.data
+        me.materials.clear()
+        for m in (cote, devant, blanc):
+            me.materials.append(m)
+        uv = me.uv_layers.new(name="UVMap")
+        for f in me.polygons:
+            f.material_index = choix if choix is not None else 2 if abs(f.normal.z) > .75 and f.center.z > 2.7 else 1 if f.normal.x < -.7 else 0
+            for i in f.loop_indices:
+                v = me.vertices[me.loops[i].vertex_index].co
+                uv.data[i].uv = ((v.y + 1.35) / 2.7 if f.material_index == 1 else v.x / VR_LONG, v.z / VR_HAUT)
+        o.matrix_world = pose
+
+    hauteurs = [.30, .33, .36, .45, .58, .60, .64, .7, .9, 1.1, 1.24, 1.30] + [1.30 + 1.14 * i / 14 for i in range(1, 15)]
+    hauteurs += [2.52, 2.6, 2.7, 2.78, 2.85, 2.89, 2.92, 2.95, 2.98, 3.01, 3.03, 3.045, 3.05]
+    tranches = [tranche(z) for z in hauteurs]
+    n = len(tranches[0])
+    faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(hauteurs) - 1) for i in range(n)]
+    faces.append(tuple(range((len(hauteurs) - 1) * n, len(hauteurs) * n)))
+    caisse = maille([(x, y, z) for z, q in zip(hauteurs, tranches) for x, y in q], faces, cote, True)
+    b = bmesh.new()
+    b.from_mesh(caisse.data)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    b.to_mesh(caisse.data)
+    b.free()
+    peindre(caisse)
+
+    chrome = matiere("chrome", (.75, .77, .8), .12, 1)
+    noir = matiere("noir", (.012, .012, .013), .7)
+    plastique = matiere("plastique", (.03, .032, .036), .35, vernis=.3)
+    pneu = matiere("pneu", (.018, .018, .019), .82)
+    jante = matiere("jante", (.62, .63, .65), .32, .35, vernis=.4)
+    phare = matiere("phare", (.75, .8, .85), .08, .6, 1, (1, .97, .9), .9)
+    ambre = matiere("ambre", (.8, .3, .03), .3, vernis=.5, lueur=(1, .4, .05), force=.5)
+    for x1, x2, z1, z2 in ((2.45, 5.5, 1.0, 2.72), (6.55, 8.0, 1.35, 2.70)):  # extensions fermées, un peu en relief
+        boite((x2 - x1 + .06, .04, z2 - z1 + .06), plastique, .012, pose @ T(((x1 + x2) / 2, -1.275, (z1 + z2) / 2)))
+        peindre(maille([(x1, -1.312, z1), (x2, -1.312, z1), (x2, -1.312, z2), (x1, -1.312, z2)], [(0, 1, 2, 3)], cote), 0)
+    boite((7.4, 2.1, .25), noir, .02, pose @ T((4.6, 0, .36)))
+    for x in (1.42, 6.15):
+        for s in (-1, 1):
+            roue = pose @ T((x, s * 1.16, .47)) @ R(0, 0, 180 if s > 0 else 0)
+            tournee([(.27, -.14), (.40, -.165), (.455, -.14), (.47, -.09), (.47, .09), (.44, .14)], pneu, roue)
+            tournee([(0, -.185), (.07, -.18), (.085, -.145), (.17, -.125), (.225, -.128), (.245, -.155), (.275, -.17), (.285, -.14)], jante, roue)
+            for k in range(8):
+                a = 2 * math.pi * k / 8
+                tournee([(0, -.146), (.024, -.145), (.026, -.11)], noir, roue @ T((.15 * math.cos(a), 0, .15 * math.sin(a))), 12)
+    for s in (-1, 1):
+        for y, r in ((.80, .075), (1.0, .085)):  # phares
+            p = pose @ T((.10 + .10 * (y / VR_DEMI) ** 2 - .045 + (.035 if y > .97 else 0), s * y, .84)) @ R(0, 0, -90)
+            tournee([(0, -.03), (r * .7, -.025), (r, 0), (r * 1.05, .03)], phare, p, 24)
+            tournee([(r * 1.05, -.012), (r * 1.25, -.004), (r * 1.27, .03)], chrome, p, 24)
+        boite((.16, .24, .46), plastique, .05, pose @ T((-.02, s * 1.62, 1.92)))  # rétroviseurs
+        boite((.05, .40, .05), plastique, .02, pose @ T((.16, s * 1.42, 2.22)) @ R(0, 0, s * -18))
+        boite((.004, .19, .38), chrome, .001, pose @ T((.065, s * 1.62, 1.92)))
+    for y in (-.8, -.4, 0, .4, .8):  # feux de gabarit
+        boite((.05, .11, .035), ambre, .012, pose @ T((.61 + .10 * (y / VR_DEMI) ** 2, y, 2.88)) @ R(0, -38, 0))
+    for x in (2.7, 6.4):  # climatiseurs, antenne et évents du toit
+        boite((1.0, .72, .27), blanc, .09, pose @ T((x, 0, 3.16)))
+    tournee([(0, .30), (.12, .28), (.22, .20), (.27, .08), (.28, 0)], blanc, pose @ T((4.4, -.35, 3.04)) @ R(90), 32)
+    for x in (3.6, 5.3):
+        boite((.4, .4, .12), blanc, .03, pose @ T((x, .3, 3.09)))
+
+
+def fond_vr():
+    """L'atelier vu vers la grande salle, le motorisé derrière le pont rouge.
+    Plus large que l'image large, qui en prend la droite ; l'étroite, la gauche."""
+    from PIL import Image, ImageDraw, ImageFilter
+
+    largeur, focale, distance = L + 40, L / 2 / math.tan(math.radians(31)), 18.6
+    atelier(37.2 + 360, 1.15)
+    c = camera((0, 0, 1.4), (0, 1, 1.4 + math.tan(math.radians(.4))), 2 * math.atan(largeur / 2 / focale), 2.75, 5)
+    c.shift_x = -65 / largeur  # le bord gauche est à 85 pixels du cadre centré
+    sc.render.resolution_x = largeur * 2
+    sol = maille([(-40, 2, 0), (40, 2, 0), (40, 60, 0), (-40, 60, 0)], [(0, 1, 2, 3)], matiere("sol", (.42, .42, .40), .55))
+    sol.is_shadow_catcher = True
+    couches = []
+    with tempfile.TemporaryDirectory() as dossier:
+        motorise(T(((638 - L / 2) / focale * distance, distance, 0)) @ R(0, 0, 51) @ T((0, VR_DEMI, 0)), dossier)
+        for transparent in (True, False):  # le motorisé et son ombre, puis l'atelier seul
+            sc.render.film_transparent = transparent
+            sc.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+            sc.render.filepath = os.path.join(dossier, "couche.png")
+            sc.cycles.samples = option("--qualite", 96) if transparent else 24
+            for o in col.objects:
+                o.hide_render = not transparent and o.type == "MESH"
+            bpy.ops.render.render(write_still=True)
+            couches.append(Image.open(sc.render.filepath).copy())
+    vr, salle = couches[0], couches[1].convert("RGB")
+    k = salle.width / largeur
+    devant = Image.new("L", salle.size, 0)  # le pont rouge et la colonne sont plus proches que lui
+    for x1, x2 in ((480, 539.5), (839, 884)):
+        ImageDraw.Draw(devant).rectangle(((x1 + 85) * k, 0, (x2 + 85) * k, salle.height), fill=255)
+    image = salle.copy()
+    image.paste(vr.convert("RGB"), (0, 0), vr.getchannel("A"))
+    image.paste(salle, (0, 0), devant.filter(ImageFilter.GaussianBlur(1.6 * k)))
+    image.save(SORTIE)
+
+
+# ---------- Bureau de noyer, soleil du matin à travers une fenêtre ----------
+METRES_PAR_PIXEL = .00128
+ELEVATION = math.radians(66)
+LETTRE = (.2159, .2794)
+
+
+def bureau(rotation=0):
+    atelier(rotation, .55)
+    d = 2.6
+    camera((0, -d * math.cos(ELEVATION), d * math.sin(ELEVATION)), (0, 0, 0), 2 * math.atan(L / 2 * METRES_PAR_PIXEL / d), d, 2.2)
+    nom = "black_walnut_veneer_01"
+    with bpy.data.libraries.load(os.path.join(OBJETS, nom, f"{nom}.blend")) as (source, voulu):
+        voulu.materials = source.materials
+    bois = next(m for m in voulu.materials if m and m.name.startswith(nom[:8]))
+    arbre = bois.node_tree
+    base = next(n for n in arbre.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    teinte = arbre.nodes.new("ShaderNodeHueSaturation")  # noyer plus foncé
+    teinte.inputs["Hue"].default_value, teinte.inputs["Saturation"].default_value, teinte.inputs["Value"].default_value = .49, 1.25, .3
+    arbre.links.new(base.links[0].from_socket, teinte.inputs["Color"])
+    arbre.links.new(teinte.outputs[0], base)
+    coins = [(-2, -1, 0), (2, -1, 0), (2, 1, 0), (-2, 1, 0)]
+    table = maille(coins, [(0, 1, 2, 3)], bois)
+    uv = table.data.uv_layers.new(name="UVMap")
+    for i, (x, y, _) in enumerate(coins):
+        uv.data[i].uv = (x * .9 + .13, y * .9 + .4)
+    soleil = bpy.data.lights.new("soleil", "SUN")
+    soleil.energy, soleil.angle, soleil.color = 5.6, math.radians(2.6), (1, .9, .76)
+    o = bpy.data.objects.new("soleil", soleil)
+    col.objects.link(o)
+    rayon = Vector((.62, -.38, -.62)).normalized()
+    o.rotation_euler = rayon.to_track_quat("-Z", "Y").to_euler()
+    cadre = matiere("cadre", (.02, .02, .02))
+
+    def cache(x1, x2, y1, y2):  # ce que le mur et la fenêtre cachent du soleil
+        dx, dy = rayon.x / rayon.z, rayon.y / rayon.z
+        c = maille([(x + dx, y + dy, 1) for x, y in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))], [(0, 1, 2, 3)], cadre)
+        c.visible_camera = c.visible_diffuse = c.visible_glossy = False
+
+    cache(-3, -.12, -1.5, 1.5)
+    cache(1.02, 3, -1.5, 1.5)
+    for x in (.1, .36, .62):
+        cache(x, x + .035, -1.5, 1.5)
+    cache(-.2, 1.2, .02, .05)
+    lampe((-.8, .9, 1.3), (.3, 0, 0), 1.2, 9, (.93, .96, 1))
+
+
+def poser(x, y, rz=0, z=0):
+    """Sur la table, sous le pixel (x, y) de l'image large."""
+    return T(((x - L / 2) * METRES_PAR_PIXEL, (H / 2 - y) * METRES_PAR_PIXEL / math.sin(ELEVATION), z)) @ R(0, 0, rz)
+
+
+def ecran_noir(nom):
+    return matiere(nom, (.004, .005, .008), .45, lueur=hexa("#0a1428"), force=.35, reflet=.12)
+
+
+def stylo(x, y, rz, z=.007):
+    for o in modele("stationery_supplies", "stationery_supplies_pen_fancy"):
+        o.matrix_world = poser(x, y, rz, z)
+
+
+def terminal(x, y, rz):
+    pose = poser(x, y, rz, .0125)
+    boite((.088, .182, .024), matiere("corps", (.018, .02, .024), .33, vernis=.35), .0105, pose, 6)
+    boite((.077, .135, .0016), ecran_noir("verre"), .0007, pose @ T((0, .0155, .0123)))
+    ECRANS["ecran"] = rectangle(pose @ T((0, .0155, 0)), .077, .135, .0132)
+    for i, c in enumerate(("#b3322c", "#c9992b", "#2f8f57")):
+        boite((.02, .009, .003), matiere(f"touche{i}", hexa(c), .4), .0014, pose @ T((-.0235 + i * .0235, -.0715, .0122)))
+
+
+def carte(x, y, rz):
+    pose = poser(x, y, rz, .0008)
+    boite((.0856, .054, .0009), matiere("carte", hexa("#1d4f91"), .3, vernis=.6), .0004, pose)
+    boite((.0115, .009, .0004), matiere("puce", (.83, .66, .32), .3, 1), .0001, pose @ T((-.026, .004, .0006)))
+    for k in range(4):
+        boite((.0125, .0016, .0002), matiere("relief", (.8, .84, .9), .4), .00005, pose @ T((-.0285 + k * .0175, -.009, .0006)))
+
+
+def factures():
+    bureau()
+    places = [(998, 112, -2), (1174, 114, 1.6)] if ETROIT else [(668, 112, -2.2), (843, 116, 1.4), (1018, 110, -1.2)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        z = .0012 + i * .0016
+        feuille(*LETTRE, poser(x + 3, y + 2, rz + 1.4, z - .0007), 0, i * 9)
+        PAPIERS.append(feuille(*LETTRE, poser(x, y, rz, z), .007, i + 3))
+    if ETROIT:
+        terminal(1318, 106, -5)
+        stylo(886, 150, 74)
+    else:
+        terminal(1212, 104, -7)
+        carte(1318, 168, 17)
+        stylo(556, 150, 74)
+
+
+def telephone(x, y, rz):
+    pose = poser(x, y, rz, .0045)
+    boite((.0765, .158, .0085), matiere("aluminium", (.05, .055, .062), .28, .9), .0042, pose, 6)
+    boite((.0725, .154, .0012), ecran_noir("vitre"), .0005, pose @ T((0, 0, .004)))
+    ECRANS["ecran"] = rectangle(pose, .0725, .154, .0047)
+
+
+def soumissions():
+    bureau(60)
+    places = [(1002, 120, -1.5), (1197, 113, 2)] if ETROIT else [(668, 120, -1.5), (858, 114, 2.2), (1036, 112, -1.8)]
+    if N:
+        x, y, rz = places[0]
+        pose = poser(x, y + 4, rz, .004) @ Matrix.Scale(1.06, 4)
+        for o in modele("clipboard"):
+            o.matrix_world = pose @ Matrix.Diagonal((1.06, .94, 1, 1))
+        PAPIERS.append(feuille(LETTRE[0], LETTRE[1] * .97, pose @ T((0, -.03, .0052)), .004, 2))
+    for i, (x, y, rz) in enumerate(places[1:max(N, 1)]):
+        feuille(*LETTRE, poser(x + 3, y + 3, rz + 1.5, .0006), 0, i + 20)
+        PAPIERS.append(feuille(*LETTRE, poser(x, y, rz, .0013 + i * .0012), .007, i + 3))
+    stylo(1062 if ETROIT else 728, 176, 28, .0165 if N else .007)
+    telephone(1326 if ETROIT else 1212, 108, 4)
+    for o in modele("combination_wrench"):
+        o.matrix_world = poser(872 if ETROIT else 1312, 118 if ETROIT else 112, -14, .011) @ Matrix.Scale(.62, 4)
+
+
+def enveloppe(x, y, rz, i, echelle=1):
+    pose = poser(x, y, rz, .0014 + i * .0022) @ Matrix.Scale(echelle, 4)
+    boite((.241, .108, .0022), matiere("enveloppe", (.80, .79, .765) if i % 2 else (.86, .86, .85), .66, reflet=.25), .0009, pose, 3)
+    timbre = hexa(("#2f6f8f", "#8a5a2f", "#3d7a55", "#7a3f5a")[i])
+    for l, h, c, z in ((.021, .025, timbre, .0012), (.0165, .0205, (.75, .76, .74), .00135), (.0145, .0185, timbre, .0015)):
+        boite((l, h, .0003), matiere("timbre", c, .6), .0001, pose @ T((.1035, .0345, z)))
+    PAPIERS.append(rectangle(pose, .241, .108, .0013))
+
+
+def calendrier(x, y, rz, echelle=1):
+    pose = poser(x, y, rz, .009 * echelle) @ Matrix.Scale(echelle, 4)
+    boite((.118, .132, .017), matiere("bloc", (.86, .86, .85), .6), .0012, pose)
+    boite((.119, .036, .0182), matiere("mois", hexa("#b52f2a"), .38, vernis=.3), .0014, pose @ T((0, .0485, .0002)))
+    for k in (-.033, .033):
+        boite((.007, .02, .004), matiere("anneau", (.7, .72, .75), .2, 1), .0018, pose @ T((k, .066, .0095)))
+    ECRANS["calendrier"] = rectangle(pose, .118, .132, .0093)
+
+
+def calculatrice(x, y, rz):
+    pose = poser(x, y, rz, .007)
+    boite((.102, .158, .013), matiere("calculatrice", (.03, .033, .038), .42), .0055, pose, 5)
+    boite((.084, .027, .0012), matiere("cristaux", (.42, .47, .41), .18, vernis=.6), .0004, pose @ T((0, .054, .0066)))
+    ECRANS["lcd"] = rectangle(pose @ T((0, .054, 0)), .084, .027, .0074)
+    grise, orange, encre = matiere("grise", (.62, .64, .67), .45), matiere("orange", hexa("#d9772f"), .45), matiere("encre", (.02, .02, .02), .6)
+    for ligne, touches in enumerate(("789/", "456x", "123-", "0.=+")):
+        for colonne, signe in enumerate(touches):
+            q = pose @ T((-.0315 + colonne * .021, .0225 - ligne * .0215, .0078))
+            boite((.0165, .0155, .0045), orange if colonne == 3 else grise, .0018, q)
+            t = bpy.data.curves.new("signe", "FONT")
+            t.body, t.size, t.align_x, t.align_y = signe, .0105, "CENTER", "CENTER"
+            t.materials.append(encre)
+            o = bpy.data.objects.new("signe", t)
+            col.objects.link(o)
+            o.matrix_world = q @ T((0, 0, .0024))
+
+
+def payer():
+    bureau(120)
+    places = [(1030, 60, -1.4), (1040, 163, 1.3)] if ETROIT else [(660, 62, -1.6), (862, 58, 1.8), (676, 158, 1.4), (880, 160, -2.2)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        enveloppe(x, y, rz, i, 1.22 if ETROIT else 1)
+    if ETROIT:
+        calendrier(1268, 110, -4, 1.36)
+        stylo(884, 120, 80)
+    else:
+        calendrier(1078, 106, -4)
+        calculatrice(1222, 112, 6)
+        stylo(1316, 110, 82)
+
+
+if SCENE == "fond-vr":
+    fond_vr()
+    sys.exit()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer}[SCENE]()
+if ETROIT:
+    sc.render.use_border = sc.render.use_crop_to_border = True
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
+bpy.context.view_layer.update()
+
+
+def pixels(coins):
+    v = [world_to_camera_view(sc, sc.camera, p) for p in coins]
+    return [[round(p.x * L - X0, 1), round((1 - p.y) * H, 1)] for p in v]
+
+
+print(json.dumps({"image": f"{SCENE}-{VARIANTE}-{N}", "papiers": [pixels(c) for c in PAPIERS], **{k: pixels(c) for k, c in ECRANS.items()}}), flush=True)
+if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
+    from PIL import Image, ImageEnhance
+
+    with tempfile.TemporaryDirectory() as dossier:
+        sc.render.filepath = os.path.join(dossier, "rendu.png")
+        if SCENE == "bons-vr":  # les planchettes seules, posées devant le motorisé
+            sc.render.film_transparent, sc.render.image_settings.color_mode = True, "RGBA"
+        bpy.ops.render.render(write_still=True)
+        image = Image.open(sc.render.filepath)
+        if SCENE == "bons-vr":
+            planchettes, fond = image.convert("RGBA"), Image.open(FOND_VR)
+            x = 0 if ETROIT else fond.width - planchettes.width
+            image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
+            image.alpha_composite(planchettes)
+        image = image.convert("RGB")
+        if SCENE.startswith("bons"):  # l'atelier, un peu plus clair et plus vif
+            for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
+                image = reglage(image).enhance(force)
+        image.save(SORTIE, quality=82, method=6)
