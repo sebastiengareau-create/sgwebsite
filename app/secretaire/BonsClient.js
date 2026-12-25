@@ -7,10 +7,11 @@
 // globals.css ; états et textes : lib/bonsVisuel.js.
 //
 // La page reçoit tous les bons ouverts et ceux facturés ce mois-ci (ou depuis
-// sept jours, pour la dernière colonne du tableau), plus le
-// nombre de bons facturés des mois passés (moisAnciens), dont les dossiers se
-// chargent à l'ouverture (lib/listeBons.js). La recherche passe par le serveur
-// pour couvrir tout l'historique.
+// sept jours, et assez des précédents pour que la dernière colonne du tableau
+// soit aussi longue que les autres : useColonneFactures.js), plus le nombre de
+// bons facturés des mois passés (moisAnciens), dont les dossiers se chargent à
+// l'ouverture (lib/listeBons.js). La recherche passe par le serveur pour
+// couvrir tout l'historique.
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ import { cleJourQuebec, cleMoisQuebec, libelleMois } from "@/lib/regroupementDat
 import { correspondRecherche } from "@/lib/recherche";
 import { libelleVehicule } from "@/lib/vehicules";
 import { separerPiecesSoumission } from "@/lib/piecesSoumission";
-import { COLONNES, ETAPES, ETATS_BON, MAX_FACTURES, colonneDe, etapeDe, heuresFaites, jourBon, piedCarte, resumeBons } from "@/lib/bonsVisuel";
+import { COLONNES, ETAPES, ETATS_BON, colonneDe, etapeDe, heuresFaites, jourBon, piedCarte, resumeBons } from "@/lib/bonsVisuel";
 import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
 import OperationsTabs from "../components/OperationsTabs";
 import { DossiersParMoisACharger } from "../components/DossiersParMois";
@@ -32,6 +33,7 @@ import { StatutFacture } from "./factures/ApercuFacture";
 import BandeauBons from "./BandeauBons";
 import ChiffresBons from "./ChiffresBons";
 import ApercuBon, { StatutBon } from "./ApercuBon";
+import { useColonneFactures } from "./useColonneFactures";
 
 const VUES = [["TABLEAU", "grille", "Tableau"], ["LISTE", "listePlate", "Liste"], ["FACTURES", "document", "Facturés"]];
 
@@ -68,7 +70,8 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 
   const resume = useMemo(() => resumeBons(cartes), [cartes]);
   // Facturés : ceux du mois (vue Facturés) et ceux des sept derniers jours
-  // (dernière colonne ; mêmes jours que la carte « Facturé aujourd'hui »)
+  // (dernière colonne ; mêmes jours que la carte « Facturé aujourd'hui »),
+  // suivis des précédents quand les autres colonnes sont plus longues
   const charges = useMemo(() => factures.map(bonFacture), [factures]);
   const faits = useMemo(() => charges.filter((c) => cleMoisQuebec(c.date) === cleMoisQuebec(heure)), [charges, heure]);
   const recents = useMemo(() => charges.filter((c) => cleJourQuebec(c.date) >= chiffres.facture[0].cle), [charges, chiffres]);
@@ -86,8 +89,12 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   const deLEtape = (c) => !filtre || (filtre === "TRAVAUX" ? c.etat !== "PRET" : etapeDe(c.etat) === filtre);
   const liste = vue === "FACTURES" ? facturesTrouvees : ouverts.filter(deLEtape);
   const ailleurs = !q || vue === "TABLEAU" ? 0 : vue === "FACTURES" ? ouverts.length : facturesTrouvees.length; // trouvés dans l'autre vue
-  const deColonne = (c) => (c === "FACTURE" ? (q ? facturesTrouvees : recents) : ouverts.filter((x) => colonneDe(x.etat) === c));
-  const nombre = (c) => deColonne(c).length;
+  const { tableau, montrees } = useColonneFactures({
+    bons: q ? facturesTrouvees : charges, recents: q ? facturesTrouvees.length : recents.length,
+    nombres: COLONNES.filter((c) => c !== "FACTURE").map((c) => ouverts.filter((x) => colonneDe(x.etat) === c).length), cle: `${vue} ${q}`, cartes,
+  });
+  const deColonne = (c) => (c === "FACTURE" ? montrees : ouverts.filter((x) => colonneDe(x.etat) === c));
+  const nombre = (c) => (c === "FACTURE" ? Math.max(montrees.length, q ? facturesTrouvees.length : recents.length) : deColonne(c).length);
 
   const affiche = choix ? cartes.find((c) => c.id === choix.id) || charges.find((c) => c.id === choix.id) || choix : cartes.find((c) => c.id === apercuInitial?.id) || cartes[0] || recents[0] || null;
 
@@ -167,11 +174,11 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
                 <div className="etats-bons" role="group" aria-label="Étape à afficher">
                   {COLONNES.map((c) => <button key={c} type="button" aria-pressed={etapeVue === c} onClick={() => setColonne(c)} style={{ "--c": ETATS_BON[c].couleur }}>{ETATS_BON[c].libelle}<b>{nombre(c)}</b></button>)}
                 </div>
-                <div className="tableau-bons">
+                <div className="tableau-bons" ref={tableau}>
                   {COLONNES.map((c) => (
                     <section key={c} className={`colonne${etapeVue === c ? " montre" : ""}`} style={{ "--c": ETATS_BON[c].couleur }} aria-label={ETATS_BON[c].libelle}>
                       <h2><Icone nom={ETATS_BON[c].icone} taille={17} couleur={ETATS_BON[c].couleur} />{ETATS_BON[c].libelle}<b>{nombre(c)}</b></h2>
-                      {deColonne(c).slice(0, c === "FACTURE" ? MAX_FACTURES : undefined).map((x) => <CarteAtelier key={x.id} c={x} choisie={x.id === affiche?.id} maintenant={maintenant} onClick={() => ouvrir(x)} />)}
+                      {deColonne(c).map((x) => <CarteAtelier key={x.id} c={x} choisie={x.id === affiche?.id} maintenant={maintenant} onClick={() => ouvrir(x)} />)}
                       {nombre(c) === 0 && <p>{q ? "Rien ici pour cette recherche" : c === "FACTURE" ? "Aucun depuis 7 jours" : "Aucun bon"}</p>}
                       {c === "FACTURE" && nbFactures > 0 && <button type="button" className="suite" onClick={() => voir("FACTURES")}>{nbFactures > 1 ? `Voir les ${nbFactures} facturés` : "Voir le bon facturé"}</button>}
                     </section>

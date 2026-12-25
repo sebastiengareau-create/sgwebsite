@@ -49,7 +49,7 @@ const motsFournisseur = (f, genre) => [
 export default function FournisseursClient({ fournisseurs, mois, sansFournisseur, stock, demande = null, comptesTresorerie, sitesPieces = null, peutImporter, heure }) {
   const router = useRouter();
   const ordre = ordreEtats(stock);
-  const [vue, setVue] = useState("TABLEAU");
+  const [vue, setVue] = useState("LISTE");
   const [filtre, setFiltre] = useState(""); // liste : une colonne du tableau, « INACTIFS », « DUS » (sans l'Inventaire : en retard ou non), ou tous
   const [genre, setGenre] = useState(null);
   const [tousGenres, setTousGenres] = useState(false);
@@ -106,9 +106,9 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
     setFiltre(f);
     if (v === "TABLEAU") setRecherche("");
   }
-  // Cartes du haut : la même une deuxième fois ramène au tableau
-  const choixCarte = vueMontree !== "LISTE" || q ? null : filtre || "TOUT";
-  const choisirCarte = (c) => { setRecherche(""); return choixCarte === c ? voir("TABLEAU") : voir("LISTE", c === "TOUT" ? "" : c); };
+  // Cartes du haut : la même une deuxième fois ramène à la liste complète
+  const choixCarte = vueMontree !== "LISTE" || q ? null : filtre || null;
+  const choisirCarte = (c) => { setRecherche(""); voir("LISTE", c === "TOUT" || choixCarte === c ? "" : c); };
   const montrer = (ref) => requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   function nouveau() {
     setFormulaire(true);

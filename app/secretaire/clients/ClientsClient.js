@@ -46,7 +46,7 @@ const motsClient = (c) => [
 // calendrier } ; heure : celle du serveur
 export default function ClientsClient({ clients, delai, mois, sansDossier, demande = null, apercuInitial, nouveauInitial, acces, comptesTresorerie, nomEntreprise, peutImporter, heure }) {
   const router = useRouter();
-  const [vue, setVue] = useState("TABLEAU");
+  const [vue, setVue] = useState("LISTE");
   const [filtre, setFiltre] = useState(""); // liste : une colonne du tableau, « NOUVEAUX », ou tous
   const [ville, setVille] = useState(null); // sa clé, ou « autres »
   const [recherche, setRecherche] = useState("");
@@ -113,9 +113,9 @@ export default function ClientsClient({ clients, delai, mois, sansDossier, deman
     setFiltre(f);
     if (v === "TABLEAU") setRecherche("");
   }
-  // Cartes du haut : la même une deuxième fois ramène au tableau
+  // Cartes du haut : la même une deuxième fois ramène à la liste complète
   const choixCarte = vueMontree === "LISTE" && !q && filtre ? filtre : null;
-  const choisirCarte = (c) => { setRecherche(""); return choixCarte === c ? voir("TABLEAU") : voir("LISTE", c); };
+  const choisirCarte = (c) => { setRecherche(""); voir("LISTE", choixCarte === c ? "" : c); };
   function nouveau() {
     setFormulaire(true);
     requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
