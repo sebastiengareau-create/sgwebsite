@@ -20,7 +20,7 @@ const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
-const { vignetteTravail, vignetteDepense, vignettePiece, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
+const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
@@ -597,10 +597,29 @@ test("bons : une photo du modèle seulement quand le titre dit la même auto, av
   assert.equal(new URL(adresseRecherche({ marque: "Ford", modele: 'F-150 "XLT"' }, 2020)).searchParams.get("gsrsearch"), 'intitle:"2020 Ford F-150 XLT" filetype:bitmap');
 });
 
-test("bandeaux photo : l'image des Bons et de l'Inventaire suit la déclinaison VR", () => {
+test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses pièces ou ses factures", () => {
+  const vend = (nom, plus = {}, vr) => { const { image, rayon } = vignetteFournisseur({ nom, ...plus }, vr); return [image, rayon]; };
+  const p = (...lesNoms) => lesNoms.map((nom) => ({ nom, categorie: "Pièces" }));
+  assert.deepEqual(vend("Pneus Laurentides"), ["pneu", "PNEUS"]);
+  assert.deepEqual(vend("Lubrifiants Provencher"), ["liquide", "PRODUITS"]);
+  assert.deepEqual(vend("Outillage Beaumont"), ["cle", "OUTILS"]);
+  assert.equal(vend("Énergie du Nord")[1], "SERVICES");
+  // Son nom ne dit rien : la plupart de ses pièces, sinon ses factures
+  assert.deepEqual(vend("Distribution ABC", { pieces: p("Batterie 12 V", "Batterie 6 V", "Pneu 225/65R17") }), ["batterie", "PIECES"]);
+  assert.equal(vend("Distribution ABC", { factures: [["Loyer de janvier"], ["Loyer de février"]] })[1], "SERVICES");
+  assert.deepEqual(vend("Distribution ABC"), ["facture", "SERVICES"]);
+  assert.deepEqual(vend("Distribution ABC", { factures: [["12345"]], vendPieces: true })[1], "PIECES");
+  assert.deepEqual(vend("Auvents du Québec", {}, true), ["auvent", "PIECES"]);
+});
+
+test("bandeaux photo : l'image des Bons, de l'Inventaire et des Fournisseurs suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
   assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
+  assert.equal(imageDecor("fournisseurs", "large", 2, true), "/bandeaux/fournisseurs-vr-large-2.webp");
+  // L'image étroite ne montre que des boîtes : la même partout. Sans Inventaire, la large aussi
+  for (const decor of ["fournisseurs", "fournisseurs-boites"]) for (const vr of [false, true]) assert.equal(imageDecor(decor, "etroit", 1, vr), "/bandeaux/fournisseurs-etroit-1.webp");
+  assert.equal(imageDecor("fournisseurs-boites", "large", 1, true), "/bandeaux/fournisseurs-boites-large-1.webp");
   for (const decor of ["factures", "soumissions", "payer"]) assert.equal(imageDecor(decor, "etroit", 1, true), imageDecor(decor, "etroit", 1));
 });
 

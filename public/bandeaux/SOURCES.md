@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -11,11 +11,17 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Planchette à pince | clipboard |
 | Stylo | stationery_supplies |
 | Clé | combination_wrench |
+| Boîtes de carton (Fournisseurs) | cardboard_box_01 |
+| Asphalte (Fournisseurs) | asphalt_02 |
+| Cour d'entrepôts (lumière et reflets des Fournisseurs) | overcast_industrial_courtyard |
 
-Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice et motorisé
-(`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans le script ; les pièces des tablettes de l'Inventaire
-(`inventaire-vr` : celles d'un atelier de VR) sont celles des vignettes
-(`scripts/vignettes-pieces.py`).
+Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice, camions et
+motorisé (`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans
+le script ; les pièces des tablettes de l'Inventaire (`inventaire-vr` : celles
+d'un atelier de VR), les pneus et le propane des Fournisseurs
+(`fournisseurs-vr`) sont ceux des vignettes (`scripts/vignettes-pieces.py`).
+`fournisseurs-boites` : sans Inventaire, seulement des boîtes à côté des
+camions ; l'image étroite est la même pour les trois.
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

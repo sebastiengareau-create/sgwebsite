@@ -399,6 +399,15 @@ a { color: inherit; }
 .bandeau-photo .papier.etiquette .pied-etiquette { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 0.4em; }
 .bandeau-photo .papier.etiquette .pied-etiquette b { font-size: 1.62em; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
 .bandeau-photo .papier.etiquette .pied-etiquette span { font-size: 1.02em; font-weight: 800; line-height: 1.15; text-align: right; }
+/* Porte d'un camion : une rangée par panneau de la porte, celui du bas vide */
+.bandeau-photo .papier.camion { display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); align-items: center; gap: 0; padding: 0 0.35em; color: #1b2430; }
+.bandeau-photo .papier.camion .haut { margin: 0; padding: 0; border: 0; }
+.bandeau-photo .papier.camion .haut b { font-weight: 600; color: #4a5462; }
+.bandeau-photo .papier.camion strong { font-size: 1.42em; line-height: 1.06; letter-spacing: -0.02em; }
+.bandeau-photo .papier.camion .pied-etiquette { display: grid; line-height: 1.08; }
+.bandeau-photo .papier.camion .pied-etiquette b { order: 1; font-size: 1.52em; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.bandeau-photo .papier.camion .pied-etiquette span { font-size: 1em; font-weight: 600; color: #4a5462; white-space: nowrap; }
+.bandeau-photo .papier.camion.tard .pied-etiquette b { color: #b3261e; }
 /* Écran du terminal ou du téléphone, calendrier, calculatrice */
 .bandeau-photo .ecran { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; color: #dfe9f7; text-align: center; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .bandeau-photo .ecran.ecran span { font-size: 0.82em; }
@@ -1009,9 +1018,67 @@ a { color: inherit; }
 .piece-apercu .pas input::-webkit-inner-spin-button, .piece-apercu .pas input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .piece-apercu .commander .principal { min-width: 0; padding: 0 8px; }
 .piece-apercu .autres { grid-template-columns: 1.35fr 1fr 1fr; }
-.piece-apercu .payer-depense .champs input { font-size: 16px; font-weight: 700; }
+.piece-apercu:not(.fourn-apercu) .payer-depense .champs input { font-size: 16px; font-weight: 700; }
 .piece-apercu .payer-depense .ecart { display: flex; align-items: center; padding: 0 4px; border: 0; background: none; color: var(--text-muted); font-size: 12.5px; line-height: 1.3; }
 .piece-apercu .payer-depense .ecart.perte { color: var(--danger); font-weight: 700; }
+
+/* Fournisseurs (app/gerant/fournisseurs) : dans le tableau, le même peut être
+   dans plusieurs colonnes ; dans l'aperçu, ce qu'il y a à faire chez lui */
+@media (max-width: 480px) { .bandeau-photo .bouton-bandeau .long { display: none; } }
+.etats-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 690px) { .tableau-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.carte-atelier.pareil { box-shadow: 0 0 0 1px color-mix(in srgb, var(--marque) 45%, transparent); }
+.carte-atelier .photo img.logo, .inv-rangs .im img.logo { width: 100%; height: 100%; box-sizing: border-box; padding: 4px; object-fit: contain; background: #fff; }
+.carte-piece .bas > .attention { font-weight: 700; color: color-mix(in srgb, #b87503 80%, var(--text)); }
+.jauge.parts { display: flex; gap: 2px; background: none; }
+.jauge.parts > i { min-width: 3px; height: 100%; border-radius: 9px; }
+.fourn-rangs .etat { width: auto; max-width: 128px; }
+.fourn-rangs .etat i { display: inline-block; padding: 2px 8px; margin: 1px 0 1px 4px; border-radius: 99px; font-style: normal; font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--c) 78%, var(--text)); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+.fourn-rangs .nb .jauge { margin-top: 5px; }
+@container (min-width: 520px) {
+  .fourn-rangs > * { grid-template-columns: 46px minmax(0, 1fr) 150px 104px; }
+  .fourn-rangs .etat { max-width: none; }
+  .fourn-rangs .etat i { margin: 1px 4px 1px 0; }
+}
+@container (min-width: 700px) { .fourn-rangs > * { grid-template-columns: 46px minmax(0, 1.35fr) minmax(0, 1fr) 158px 116px; } }
+.fourn-apercu .vehicule { grid-template-columns: 128px minmax(0, 1fr); }
+.fourn-apercu .cliche img { object-fit: contain; }
+.fourn-apercu .cliche img.logo { width: 100%; height: 100%; padding: 8px; background: #fff; }
+.fourn-apercu .vehicule div > a, .fourn-apercu .vehicule div > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fourn-apercu .onglets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 16px 11px; }
+.fourn-apercu .onglets button { display: grid; gap: 1px; min-width: 0; padding: 8px 10px 7px; border: 1px solid var(--border); border-bottom: 3px solid var(--c); border-radius: 11px; background: var(--surface); color: var(--text-muted); font-family: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
+.fourn-apercu .onglets b { font-size: 15.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.fourn-apercu .onglets small { overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.fourn-apercu .onglets small.danger { font-weight: 700; color: var(--danger); }
+.fourn-apercu .onglets button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
+.fourn-apercu .onglets button:disabled { opacity: 0.55; border-bottom-color: var(--border); cursor: default; }
+.fourn-apercu .ensemble { margin: 0 16px 13px; }
+.fourn-apercu .ensemble h3 a { color: inherit; }
+.fourn-apercu .ensemble .rangee { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 40px; padding: 5px 12px; border-top: 1px solid var(--border); }
+.fourn-apercu .arrivee { padding: 9px 12px 11px; border-top: 1px solid var(--border); }
+.fourn-apercu .arrivee p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.fourn-apercu .arrivee p b { color: var(--text); text-align: right; }
+.fourn-apercu .arrivee p b.danger { color: var(--danger); }
+.fourn-apercu .arrivee .jauge { height: 8px; margin-top: 7px; }
+.fourn-apercu .derniere { margin: 0 16px 13px; }
+.fourn-apercu .annee { margin: 0 16px 4px; padding: 11px 13px 10px; border: 1px solid var(--border); border-radius: 12px; font-size: 12.5px; color: var(--text-muted); }
+.fourn-apercu .annee > p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; }
+.fourn-apercu .annee > p b { font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
+.fourn-apercu .annee > .rien { margin-top: 4px; }
+.fourn-apercu .annee .mois { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 58px; margin-top: 9px; }
+.fourn-apercu .annee .mois span { display: grid; align-content: end; justify-items: center; gap: 3px; height: 100%; font-size: 10.5px; }
+.fourn-apercu .annee .mois u { width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, #3b74c9 42%, var(--surface)); }
+.fourn-apercu .annee .mois span:last-child u { background: #3b74c9; }
+.fourn-apercu .annee .mois .avant u { background: color-mix(in srgb, var(--text-muted) 32%, var(--surface)); }
+.fourn-apercu .annee ul { display: grid; gap: 5px; margin: 10px 0 0; padding: 9px 0 0; border-top: 1px solid var(--border); list-style: none; }
+.fourn-apercu .annee li { display: flex; align-items: center; gap: 8px; }
+.fourn-apercu .annee li svg { flex-shrink: 0; }
+.fourn-apercu .annee li b { color: var(--text); }
+.fourn-apercu .autres, .fourn-apercu .autres:not(:has(> button)) { grid-template-columns: repeat(3, 1fr); }
+.fourn-apercu .liens { display: flex; justify-content: center; gap: 2px 18px; }
+.fourn-apercu .liens a { padding: 3px 2px; font-size: 12.5px; color: var(--text-muted); text-decoration: underline; }
+.fourn-apercu .retirer-logo { margin: 0 0 14px; padding: 0; border: 0; background: none; font-family: inherit; font-size: 13px; color: var(--danger); text-decoration: underline; cursor: pointer; }
+.fourn-apercu .principal { text-decoration: none; }
 
 /* Rendement par immeuble (Immobilier) : sur un téléphone, nom et net, puis
    les chiffres en dessous ; dès la tablette, des colonnes sous un en-tête */

@@ -1,223 +1,248 @@
 "use client";
 
-import { useState } from "react";
+// Fournisseurs, sur le modèle de l'Inventaire et des Comptes à payer : en tête,
+// les camions des livraisons attendues (BandeauPhoto.js), puis les quatre
+// chiffres (ChiffresFournisseurs.js), le tableau de ce qu'il y a à faire — à
+// commander, en route, à payer, à jour ; le même fournisseur peut être dans
+// plusieurs colonnes —, la liste de tous (VisuelFournisseur.js) et, à côté,
+// l'aperçu de celui choisi (ApercuFournisseur.js), d'où tout se fait. Sans
+// l'Inventaire, il reste les factures. Styles : .fourn-*, globals.css ; règles
+// et textes : lib/fournisseurVisuel.js.
+
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import HeroRue from "../../components/HeroRue";
-import ParcFournisseurs, { TuileEntrepot } from "./ParcFournisseurs";
-import { parcFournisseurs, phraseFournisseurs } from "@/lib/fournisseurVisuel";
-import BoutonImporterFichier from "../../components/BoutonImporterFichier";
-import SelectProvince from "../../components/SelectProvince";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
-import { useOrdreFiches } from "../../components/NavigationFiches";
-import { adresseComplete, PROVINCE_DEFAUT } from "@/lib/adresse";
-import { formaterTelephone } from "@/lib/telephone";
-import { correspondRecherche } from "@/lib/recherche";
+import { pluriel } from "@/lib/bonsVisuel";
 import { argent } from "@/lib/format";
-import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import {
+  ETATS_FOURNISSEUR as ETATS, MAX_A_JOUR, MAX_COLONNE, etatsDe, facturesEchues, fournisseursEtat, genresFournisseurs, livraisons, nbPieces, ordreEtats, phraseFournisseurs, piecesCommande, porteCamion, premierFournisseur,
+  premiersFournisseurs, totalFactures, valeurEtat,
+} from "@/lib/fournisseurVisuel";
+import { correspondRecherche } from "@/lib/recherche";
+import { cleJourQuebec } from "@/lib/regroupementDates";
+import BandeauPhoto from "../../components/BandeauPhoto";
+import { ChampRecherche } from "../../components/BarreListe";
+import BoutonImporterFichier from "../../components/BoutonImporterFichier";
+import { useOrdreFiches } from "../../components/NavigationFiches";
+import RecherchePieces from "../../components/RecherchePieces";
+import { BoutonPlein, Icone } from "../../components/StyleSection";
+import ApercuFournisseur from "./ApercuFournisseur";
+import ChiffresFournisseurs from "./ChiffresFournisseurs";
+import { FormulaireCreation } from "./FormulaireFournisseur";
+import { CarteFournisseur, RangeesFournisseurs } from "./VisuelFournisseur";
 
-export default function FournisseursClient({ fournisseurs, peutImporter, nomEntreprise = "", visuel = null }) {
+const PAGE = "/gerant/fournisseurs";
+const COMMANDES = "/secretaire/inventaire/commandes";
+const COMPTES = "/gerant/comptabilite/comptes-a-payer";
+const VUES = [["TABLEAU", "grille", "Tableau"], ["LISTE", "listePlate", "Liste"]];
+const MAX_GENRES = 6; // en pastilles ; les autres sur demande
+
+// Ce qui se cherche : ses coordonnées, les pièces à commander, commandées ou en
+// route, ses commandes et ses factures à payer
+const motsFournisseur = (f, genre) => [
+  f.nom, f.numero, f.telephone, f.courriel, f.adresse, f.ville, f.province, f.codePostal, genre, ...f.commander.flatMap((l) => [l.nom, l.numero]), ...f.brouillons.flatMap((b) => [b.numero, ...b.pieces]),
+  ...f.route.flatMap((c) => [c.numero, ...c.lignes.flatMap((l) => [l.nom, l.numero])]), ...f.payer.flatMap((d) => [d.description, d.montant.toFixed(2)]),
+];
+
+// fournisseurs, mois, sansFournisseur : chargerFournisseurs ; stock : avec
+// l'Inventaire ; demande : celui à montrer (?voir=) ; heure : celle du serveur
+export default function FournisseursClient({ fournisseurs, mois, sansFournisseur, stock, demande = null, comptesTresorerie, sitesPieces = null, peutImporter, heure }) {
   const router = useRouter();
-  const [afficherFormulaire, setAfficherFormulaire] = useState(false);
+  const ordre = ordreEtats(stock);
+  const [vue, setVue] = useState("TABLEAU");
+  const [filtre, setFiltre] = useState(""); // liste : une colonne du tableau, « INACTIFS », « DUS » (sans l'Inventaire : en retard ou non), ou tous
+  const [genre, setGenre] = useState(null);
+  const [tousGenres, setTousGenres] = useState(false);
   const [recherche, setRecherche] = useState("");
+  const q = useDeferredValue(recherche).trim();
+  const [maintenant, setMaintenant] = useState(() => new Date(heure));
+  useEffect(() => setMaintenant(new Date()), [fournisseurs]);
+  const [choix, setChoix] = useState(demande ? { id: demande, etat: null } : null); // { id, etat } ; sinon le plus pressant
+  const [ouvert, setOuvert] = useState(fournisseurs.some((f) => f.id === demande)); // aperçu par-dessus la page (petit écran)
+  const [message, setMessage] = useState(null); // après une action : { id, texte, alerte, lien }
+  const [formulaire, setFormulaire] = useState(false);
+  const [rechercheOuverte, setRechercheOuverte] = useState(false); // chez les fournisseurs
+  const haut = useRef(null), grille = useRef(null);
 
-  const fournisseursFiltres = fournisseurs.filter((f) => {
-    const q = recherche.trim().toLowerCase();
-    if (!q) return true;
-    const champs = [f.nom, f.telephone, f.courriel, f.adresse, f.ville, f.province, f.codePostal];
-    return correspondRecherche(q, champs);
-  });
-  useOrdreFiches("fournisseurs", fournisseursFiltres.map((f) => f.id));
+  const actifs = useMemo(() => fournisseurs.filter((f) => f.actif), [fournisseurs]);
+  const genres = useMemo(() => genresFournisseurs(actifs), [actifs]);
+  const parGenre = useMemo(() => new Map(genresFournisseurs(fournisseurs).map((g) => [g.cle, genres.find((x) => x.cle === g.cle) || g])), [fournisseurs, genres]);
+  const colonnes = useMemo(() => Object.fromEntries(ordre.map((e) => [e, fournisseursEtat(fournisseurs, e, stock, maintenant)])), [fournisseurs, stock, maintenant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const de = (e) => (genre ? colonnes[e].filter((f) => f.genre === genre) : colonnes[e]);
+  const achats = useMemo(() => fournisseurs.reduce((s, f) => s + f.annee, 0), [fournisseurs]);
+  const inactifs = fournisseurs.length - actifs.length;
 
-  const actifs = fournisseurs.filter((f) => f.actif);
-  const avecSolde = fournisseurs.filter((f) => f.aPayer > 0.005);
-  const totalAPayer = avecSolde.reduce((s, f) => s + f.aPayer, 0);
-  // En-tête : le parc des fournisseurs, notre local au bout de la route
-  const enRetard = fournisseurs.reduce((s, f) => s + (f.enRetard || 0), 0);
-  const nbEnRetard = fournisseurs.filter((f) => f.enRetard > 0.005).length;
-  const enRoute = fournisseurs.reduce((s, f) => s + (f.enRoute || 0), 0);
-  const achatsAnnee = fournisseurs.reduce((s, f) => s + (f.achatsAnnee || 0), 0);
+  // Celui de l'aperçu, et ce qu'on y montre : ce qui a été choisi, tant qu'il
+  // reste quelque chose à y faire
+  const premier = useMemo(() => premierFournisseur(fournisseurs, stock, maintenant), [fournisseurs, stock, maintenant]);
+  const affiche = (choix && fournisseurs.find((f) => f.id === choix.id)) || premier?.fournisseur;
+  const siens = affiche ? etatsDe(affiche, stock, maintenant) : [];
+  const voulu = affiche?.id === choix?.id ? choix?.etat : premier?.etat;
+  const etat = siens.includes(voulu) ? voulu : siens[0] || "JOUR";
+  const [colonne, setColonne] = useState(etat); // téléphone : une colonne à la fois
 
-  return (
-    <div className="conteneur-page">
-      {visuel && (
-        <div style={{ marginBottom: 16 }}>
-          <HeroRue
-            visuel={visuel} badge="🏢 FOURNISSEURS"
-            phrase={phraseFournisseurs({ nbActifs: actifs.length, aPayer: totalAPayer, nbAPayer: avecSolde.length, enRetard, enRoute })}
-            puces={[
-              `🏢 ${actifs.length} actif${actifs.length > 1 ? "s" : ""}`,
-              avecSolde.length > 0 ? `💳 ${argent(totalAPayer)} à payer` : "✅ Rien à payer",
-              nbEnRetard > 0 && `⏰ ${nbEnRetard} en retard`,
-              enRoute > 0 && `🚚 ${enRoute} commande${enRoute > 1 ? "s" : ""} en route`,
-              achatsAnnee > 0.005 && `🧾 ${argent(achatsAnnee)} d'achats cette année`,
-            ].filter(Boolean)}
-            scene={<ParcFournisseurs fournisseurs={parcFournisseurs(fournisseurs)} visuel={visuel} nomEntreprise={nomEntreprise} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
-              <Link href="/gerant/comptabilite/comptes-a-payer" className="contact-ciel plein">💳 Comptes à payer</Link>
-              <Link href="/secretaire/inventaire/commandes" className="contact-ciel">🛒 Commandes de pièces</Link>
-              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche un entrepôt pour ouvrir la fiche</span>
-            </div>
-          </HeroRue>
-        </div>
-      )}
+  // Une recherche passe par la liste, désactivés compris
+  const vueMontree = q ? "LISTE" : vue;
+  const filtree = q ? "" : filtre;
+  const liste = useMemo(() => {
+    const gros = (a, b) => b.annee - a.annee || new Date(b.dernier || 0) - new Date(a.dernier || 0) || a.nom.localeCompare(b.nom, "fr", { numeric: true });
+    const base = q ? fournisseurs.filter((f) => correspondRecherche(q, ...motsFournisseur(f, parGenre.get(f.genre)?.nom))).sort((a, b) => b.actif - a.actif || gros(a, b))
+      : filtree === "INACTIFS" ? fournisseurs.filter((f) => !f.actif).sort(gros) : filtree === "DUS" ? [...colonnes.RETARD, ...colonnes.PAYER] : filtree ? colonnes[filtree] : [...actifs].sort(gros);
+    return genre ? base.filter((f) => f.genre === genre) : base;
+  }, [fournisseurs, actifs, parGenre, colonnes, q, filtree, genre]);
+  useOrdreFiches("fournisseurs", vueMontree === "LISTE" ? liste.map((f) => f.id) : [...new Set(ordre.flatMap((e) => de(e).map((f) => f.id)))]);
 
-      {/* Formulaire ouvert : il a son propre bouton Annuler */}
-      {afficherFormulaire ? (
-        <div style={{ marginBottom: 20 }}>
-          <FormulaireCreation onCree={() => { setAfficherFormulaire(false); router.refresh(); }} onAnnuler={() => setAfficherFormulaire(false)} />
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-          <BoutonPlein icone="plus" onClick={() => setAfficherFormulaire(true)}>Nouveau fournisseur</BoutonPlein>
-          {peutImporter && <BoutonImporterFichier apiUrl="/api/fournisseurs/importer" libelle="depuis Excel" libellePluriel="fournisseur" />}
-        </div>
-      )}
-
-
-      <GroupeLiens
-        titre="Rapports" teinte={TEINTES.vert}
-        liens={[
-          { href: "/gerant/comptabilite/rapports/fournisseurs", target: "_blank", icone: "imprimante", label: "Liste des fournisseurs", detail: "PDF, Excel ou imprimer" },
-        ]}
-      />
-
-      <Panneau titre="Fournisseurs">
-        <div style={{ position: "relative", marginBottom: 14 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-            <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-          </span>
-          <input
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Nom, téléphone, courriel, adresse…"
-            style={{ ...champStyle, marginBottom: 0, padding: "11px 12px 11px 40px", fontSize: 14, borderRadius: 12 }}
-          />
-        </div>
-
-        {fournisseursFiltres.length > 0 && (
-          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
-            <span style={{ flex: 1 }}>{fournisseursFiltres.length} fournisseur{fournisseursFiltres.length > 1 ? "s" : ""}</span>
-            <span>Dépenses</span>
-          </div>
-        )}
-        {fournisseursFiltres.map((f, i) => (
-          <Link key={f.id} href={`/gerant/fournisseurs/${f.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: f.actif ? 1 : 0.55 }}>
-              <TuileEntrepot id={f.id} alerte={f.enRetard > 0.005 ? "#e5484d" : f.aPayer > 0.005 ? "#e0a526" : null} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nom}</div>
-                <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {f.numero && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>#{f.numero}{" · "}</span>}
-                  {[f.telephone, f.courriel, adresseComplete(f)].filter(Boolean).join(" · ") || "Aucune coordonnée"}
-                </div>
-                {(f.aPayer > 0.005 || f.enRoute > 0 || !f.actif) && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 5 }}>
-                    {f.aPayer > 0.005 && <Pastille couleur="var(--danger)" fond="var(--danger-fond)">{argent(f.aPayer)} à payer{f.enRetard > 0.005 ? ` · ${argent(f.enRetard)} en retard` : ""}</Pastille>}
-                    {f.enRoute > 0 && <Pastille couleur="var(--bleu)" fond="var(--bleu-fond)">🚚 {f.enRoute} commande{f.enRoute > 1 ? "s" : ""} en route</Pastille>}
-                    {!f.actif && <Pastille couleur="var(--text-muted)" fond="var(--surface-alt)">Désactivé</Pastille>}
-                  </div>
-                )}
-              </div>
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icone nom="presse" taille={14} /> {f._count.depenses}</span>
-                {f.achatsAnnee > 0.005 && <span style={{ fontVariantNumeric: "tabular-nums" }}>{argent(f.achatsAnnee)} cette année</span>}
-              </span>
-              <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
-            </div>
-          </Link>
-        ))}
-        {fournisseursFiltres.length === 0 && fournisseurs.length > 0 && (
-          <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun fournisseur ne correspond à « {recherche} ».</p>
-        )}
-        {fournisseurs.length === 0 && !afficherFormulaire && (
-          <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun fournisseur encore — ajoute-en un avec « Nouveau fournisseur ».</p>
-        )}
-      </Panneau>
-    </div>
-  );
-}
-
-function FormulaireCreation({ onCree, onAnnuler }) {
-  const [nom, setNom] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [courriel, setCourriel] = useState("");
-  const [adresse, setAdresse] = useState("");
-  const [ville, setVille] = useState("");
-  const [province, setProvince] = useState(PROVINCE_DEFAUT);
-  const [codePostal, setCodePostal] = useState("");
-  const remplir = remplisseurAdresse({ ville, setAdresse, setVille, setProvince, setCodePostal });
-  const [erreur, setErreur] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
-  async function creer(e) {
-    e.preventDefault();
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch("/api/fournisseurs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nom, telephone, courriel, adresse, ville, province, codePostal }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur lors de la création.");
-      return;
-    }
-    onCree();
+  function ouvrir(f, e = null) {
+    setChoix({ id: f.id, etat: e || etatsDe(f, stock, maintenant)[0] || "JOUR" });
+    setMessage(null);
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    (document.getElementById(`fournisseur-${affiche?.id}-${etat}`) || document.getElementById(`fournisseur-${affiche?.id}`))?.focus({ preventScroll: true });
+  }
+  function voir(v, f = "") {
+    setVue(v);
+    setFiltre(f);
+    if (v === "TABLEAU") setRecherche("");
+  }
+  // Cartes du haut : la même une deuxième fois ramène au tableau
+  const choixCarte = vueMontree !== "LISTE" || q ? null : filtre || "TOUT";
+  const choisirCarte = (c) => { setRecherche(""); return choixCarte === c ? voir("TABLEAU") : voir("LISTE", c === "TOUT" ? "" : c); };
+  const montrer = (ref) => requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function nouveau() {
+    setFormulaire(true);
+    montrer(haut);
   }
 
-  return (
-    <form onSubmit={creer}>
-      <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
-        <TitrePanneau icone="immeuble" teinte={TEINTES.ambre} titre="Nouveau fournisseur" sousTitre="Ses coordonnées — tout est modifiable ensuite dans sa fiche." />
-        <label style={labelStyle}>Nom du fournisseur *</label>
-        <input required value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : NAPA Québec" style={champStyle} />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Téléphone</label>
-            <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Courriel</label>
-            <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Adresse</label>
-        <ChampAdresse valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} style={champStyle} />
-        <label style={labelStyle}>Ville</label>
-        <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} style={champStyle} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <label style={labelStyle}>Province</label>
-            <SelectProvince valeur={province} onChange={setProvince} style={{ ...champStyle, marginBottom: 0 }} />
-          </div>
-          <div style={{ width: 120 }}>
-            <label style={labelStyle}>Code postal</label>
-            <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} style={{ ...champStyle, marginBottom: 0 }} />
-          </div>
-        </div>
-      </div>
+  // Commandé, payé, corrigé… : la page se relit
+  function change(avis) {
+    setChoix({ id: affiche.id, etat });
+    setMessage(avis && { id: affiche.id, ...avis });
+    router.refresh();
+  }
+  function cree(f) {
+    setFormulaire(false);
+    setChoix({ id: f.id, etat: null });
+    setMessage({ id: f.id, texte: "Fournisseur ajouté." });
+    setOuvert(true);
+    router.refresh();
+  }
 
-      {erreur && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--danger-fond)", border: "1px solid var(--danger)", borderRadius: 12, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
-          <Icone nom="alerte" taille={16} couleur="var(--danger)" /> {erreur}
-        </div>
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: onAnnuler ? "1fr 1fr" : "1fr", gap: 8 }}>
-        <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-          {enCours ? "Création…" : "Créer le fournisseur"}
-        </button>
-        {onAnnuler && <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onAnnuler}>Annuler</BoutonAction>}
+  // Bandeau : les livraisons, la plus en retard d'abord ; sans l'Inventaire,
+  // ses principaux fournisseurs. Un clic ouvre l'aperçu.
+  const papier = (f, e, contenu) => ({ href: `${PAGE}?voir=${f.id}`, nom: f.nom, onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(f, e); }, ...contenu });
+  const jour = cleJourQuebec(maintenant);
+  const papiers = stock
+    ? livraisons(fournisseurs).slice(0, 3).map((c) => {
+      const { pied, tard } = porteCamion(c, jour);
+      const pieces = nbPieces(piecesCommande(c));
+      return papier(c.fournisseur, "ROUTE", { id: c.id, genre: `camion${tard ? " tard" : ""}`, entete: c.numero, numero: pieces, pied, texte: `${c.fournisseur.nom} · ${c.numero} · ${pieces} · ${tard ? pied.join(", ") : [...pied].reverse().join(" ")}` });
+    })
+    : premiersFournisseurs(fournisseurs, maintenant).slice(0, 3).map(({ fournisseur: f, etat: e }) => {
+      const du = e !== "JOUR", tard = e === "RETARD";
+      const factures = tard ? facturesEchues(f, maintenant) : f.payer;
+      const pied = [argent(du ? totalFactures(factures) : f.annee, 0), tard ? "en retard" : du ? "à payer" : `achetés en ${jour.slice(0, 4)}`];
+      return papier(f, e, { id: f.id, genre: `camion${tard ? " tard" : ""}`, entete: f.numero, numero: du ? pluriel(factures.length, "facture") : "", pied, texte: `${f.nom} · ${pied.join(" ")}` });
+    });
+
+  const pastilles = genres.filter((g, i) => tousGenres || i < MAX_GENRES || g.cle === genre);
+  // Au téléphone, un genre montre la colonne où il y a quelque chose
+  const colonneVue = (!de(colonne)?.length && ordre.find((e) => de(e).length)) || colonne;
+
+  return (
+    <>
+      <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor={stock ? "fournisseurs" : "fournisseurs-boites"} titre="Fournisseurs" phrase={phraseFournisseurs(fournisseurs, stock, maintenant)} papiers={papiers}>
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" onClick={nouveau}><Icone nom="plus" taille={17} /><span>Nouveau<span className="long"> fournisseur</span></span></button>
+            {stock
+              ? <Link className="bouton-bandeau second" href={COMMANDES} title="Toutes les commandes de pièces"><Icone nom="panier" taille={16} />Commander</Link>
+              : <Link className="bouton-bandeau second" href={`${COMPTES}?nouvelle=1`} title="Entrer la facture d'un fournisseur"><Icone nom="document" taille={16} />Facture</Link>}
+          </div>
+        </BandeauPhoto>
       </div>
-    </form>
+      {rechercheOuverte && <RecherchePieces sites={sitesPieces} onFermer={() => setRechercheOuverte(false)} />}
+      <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
+        {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} /></div>}
+        <ChiffresFournisseurs fournisseurs={fournisseurs} mois={mois} stock={stock} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
+
+        <div ref={grille} className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`} style={{ scrollMarginTop: 64 }}>
+          <section className="factures-liste bons-liste" aria-label="Fournisseurs">
+            <div className="barre-liste">
+              <div className="vues-bons" role="group" aria-label="Affichage">
+                {VUES.map(([cle, icone, nom]) => <button key={cle} type="button" aria-pressed={vueMontree === cle} onClick={() => voir(cle)}><Icone nom={icone} taille={15} />{nom}{cle === "LISTE" && <span>{actifs.length}</span>}</button>)}
+              </div>
+              <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder={stock ? "Nom, téléphone, ville, pièce…" : "Nom, téléphone, ville, facture…"} label="Chercher un fournisseur" />
+            </div>
+            {genres.length > 1 && (
+              <div className="puces dus categories" role="group" aria-label={stock ? "Ce qu'il vend" : "Poste de dépense"}>
+                {pastilles.map((g) => (
+                  <button key={g.cle} type="button" aria-pressed={genre === g.cle} onClick={() => setGenre(genre === g.cle ? null : g.cle)}>
+                    <i style={{ background: g.couleur }} /><span>{g.nom}</span><b>{g.n}</b>{genre === g.cle && <em aria-hidden="true">✕</em>}
+                  </button>
+                ))}
+                {genres.length > MAX_GENRES && <button type="button" onClick={() => setTousGenres((v) => !v)} aria-expanded={tousGenres}>{tousGenres ? "Voir moins" : `+ ${pluriel(genres.length - pastilles.length, "autre")}`}</button>}
+              </div>
+            )}
+
+            {vueMontree === "TABLEAU" && fournisseurs.length > 0 && (
+              <>
+                <div className={`etats-bons${stock ? "" : " trois"}`} role="group" aria-label="Fournisseurs à afficher">
+                  {ordre.map((e) => <button key={e} type="button" aria-pressed={colonneVue === e} onClick={() => setColonne(e)} style={{ "--c": ETATS[e].couleur }}>{ETATS[e].bref || ETATS[e].nom}<b>{de(e).length}</b></button>)}
+                </div>
+                <div className={`tableau-bons${stock ? "" : " trois"}`}>
+                  {ordre.map((e) => {
+                    const { nom, icone, couleur, aide, somme, vide } = ETATS[e];
+                    const siens = de(e), max = e === "JOUR" ? MAX_A_JOUR : MAX_COLONNE, reste = siens.length - max;
+                    return (
+                      <section key={e} className={`colonne${colonneVue === e ? " montre" : ""}`} style={{ "--c": couleur }} aria-label={nom}>
+                        <h2 title={aide}><Icone nom={icone} taille={17} couleur={couleur} />{nom}<b>{siens.length}</b></h2>
+                        <div className="somme">{argent(siens.reduce((s, f) => s + valeurEtat(f, e), 0), 0)} {somme}{e === "JOUR" && ` en ${jour.slice(0, 4)}`}</div>
+                        {siens.slice(0, max).map((f) => <CarteFournisseur key={f.id} f={f} etat={e} maintenant={maintenant} choisie={f.id === affiche?.id && e === etat} pareil={f.id === affiche?.id && e !== etat} onClick={() => ouvrir(f, e)} />)}
+                        {siens.length === 0 && <p>{genre ? "Personne pour ce choix" : vide}</p>}
+                        {reste > 0 && <button type="button" className="suite" onClick={() => voir("LISTE", e)}>{pluriel(reste, "autre")} dans la liste</button>}
+                        {e === "COMMANDER" && sansFournisseur > 0 && !genre && <Link className="suite" href="/secretaire/inventaire" title="Leur fiche ne dit pas chez qui les commander">{nbPieces(sansFournisseur)} sans fournisseur</Link>}
+                      </section>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {vueMontree === "LISTE" && (
+              <>
+                {filtree ? (
+                  <p className="note">Seulement : {filtree === "INACTIFS" ? "désactivés" : ETATS[filtree === "DUS" ? "PAYER" : filtree].nom.toLowerCase()} ({liste.length}) — <button type="button" onClick={() => voir("LISTE")}>voir tous les fournisseurs</button></p>
+                ) : liste.length > 0 && <div className="inv-tri"><b>{pluriel(liste.length, "fournisseur")}</b><span>Achats depuis le 1er janvier</span></div>}
+                {liste.length > 0 && <RangeesFournisseurs fournisseurs={liste} genres={parGenre} stock={stock} maintenant={maintenant} choisi={affiche?.id} onOuvrir={(f) => ouvrir(f, filtree !== "INACTIFS" ? filtree : null)} />}
+              </>
+            )}
+
+            {(vueMontree === "TABLEAU" ? !fournisseurs.length : !liste.length) && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={!fournisseurs.length ? "immeuble" : q ? "loupe" : "crochet"} taille={26} couleur="var(--success)" /></span>
+                <p>{q ? `Aucun fournisseur ne correspond à « ${recherche.trim()} »${genre ? ` dans ${parGenre.get(genre)?.nom}` : ""}.` : !fournisseurs.length ? "Aucun fournisseur encore : ajoute le premier." : "Aucun fournisseur pour ce choix."}</p>
+                {!fournisseurs.length && !formulaire && <div style={{ marginTop: 14 }}><BoutonPlein icone="plus" onClick={nouveau}>Nouveau fournisseur</BoutonPlein></div>}
+              </div>
+            )}
+          </section>
+          {affiche && (
+            <ApercuFournisseur
+              f={affiche} etat={etat} onEtat={(e) => { setMessage(null); setChoix({ id: affiche.id, etat: e }); }} genre={parGenre.get(affiche.genre)} stock={stock} mois={mois} achats={achats} comptesTresorerie={comptesTresorerie}
+              ouvert={ouvert} maintenant={maintenant} message={message?.id === affiche.id ? message : null} onChange={change} onFermer={fermer}
+            />
+          )}
+        </div>
+        <nav className="gestion" aria-label="Commandes, comptes et rapports">
+          {stock && <Link href={COMMANDES}><Icone nom="panier" taille={16} />Commandes de pièces</Link>}
+          <Link href={COMPTES}><Icone nom="banque" taille={16} />Comptes à payer</Link>
+          {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
+          <Link href="/gerant/comptabilite/rapports/fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Liste des fournisseurs</Link>
+          {inactifs > 0 && <button type="button" onClick={() => { setRecherche(""); setGenre(null); voir("LISTE", "INACTIFS"); montrer(grille); }}><Icone nom="bloque" taille={16} />{pluriel(inactifs, "désactivé")}</button>}
+        </nav>
+        {peutImporter && <div style={{ marginTop: 12 }}><BoutonImporterFichier apiUrl="/api/fournisseurs/importer" libelle="depuis Excel" libellePluriel="fournisseur" /></div>}
+      </div>
+    </>
   );
 }
-
-const labelStyle = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 4, marginTop: 10 };
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};

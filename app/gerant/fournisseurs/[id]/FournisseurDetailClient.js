@@ -5,13 +5,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ListePrix from "./ListePrix";
 import { Icone, TEINTES, CarteChiffre, CarteLien, TitreGroupe, Pastille, TitrePanneau, BoutonAction, LigneDetail, stylePanneau } from "../../../components/StyleSection";
-import SelectProvince from "../../../components/SelectProvince";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../../components/ChampsAdresse";
 import { ligneVille } from "@/lib/adresse";
 import { etatEcheance } from "@/lib/echeance";
-import { formaterTelephone } from "@/lib/telephone";
 import { argent } from "@/lib/format";
 import HeroRue from "../../../components/HeroRue";
+import { FormulaireCorrection } from "../FormulaireFournisseur";
 import LivraisonFournisseur from "./LivraisonFournisseur";
 import { anneeFacture, phraseFournisseur } from "@/lib/fournisseurVisuel";
 
@@ -22,33 +20,6 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
   const [modeEdition, setModeEdition] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
-
-  const [nom, setNom] = useState(fournisseur.nom);
-  const [telephone, setTelephone] = useState(fournisseur.telephone || "");
-  const [courriel, setCourriel] = useState(fournisseur.courriel || "");
-  const [adresse, setAdresse] = useState(fournisseur.adresse || "");
-  const [ville, setVille] = useState(fournisseur.ville || "");
-  const [province, setProvince] = useState(fournisseur.province || "");
-  const [codePostal, setCodePostal] = useState(fournisseur.codePostal || "");
-  const remplir = remplisseurAdresse({ ville, setAdresse, setVille, setProvince, setCodePostal });
-
-  async function sauvegarder() {
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch(`/api/fournisseurs/${fournisseur.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nom, telephone, courriel, adresse, ville, province, codePostal }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
-    setModeEdition(false);
-    router.refresh();
-  }
 
   async function toggleActif() {
     setEnCours(true);
@@ -124,33 +95,7 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
       {modeEdition ? (
         <div style={stylePanneau}>
           <TitrePanneau icone="crayon" titre="Modifier les coordonnées" />
-          <label className="etiquette">Nom</label>
-          <input value={nom} onChange={(e) => setNom(e.target.value)} className="champ" />
-          <label className="etiquette">Téléphone</label>
-          <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} className="champ" />
-          <label className="etiquette">Courriel</label>
-          <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} className="champ" />
-          <label className="etiquette">Adresse</label>
-          <ChampAdresse valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} className="champ" />
-          <label className="etiquette">Ville</label>
-          <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} className="champ" />
-          <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-            <div style={{ flex: 1 }}>
-              <label className="etiquette">Province</label>
-              <SelectProvince valeur={province} onChange={setProvince} className="champ" style={{ marginBottom: 0 }} />
-            </div>
-            <div style={{ width: 110 }}>
-              <label className="etiquette">Code postal</label>
-              <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} className="champ" style={{ marginBottom: 0 }} />
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <button onClick={sauvegarder} disabled={enCours} className="bouton-3d" style={{ padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-              {enCours ? "…" : "Sauvegarder"}
-            </button>
-            <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={() => setModeEdition(false)}>Annuler</BoutonAction>
-          </div>
+          <FormulaireCorrection fournisseur={fournisseur} onCorrige={() => { setModeEdition(false); router.refresh(); }} onAnnuler={() => setModeEdition(false)} />
         </div>
       ) : (
         <>
@@ -223,7 +168,7 @@ export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpaye
             ))}
           </div>
 
-          {listePrix && <ListePrix fournisseur={fournisseur} nbArticles={listePrix.nbArticles} imports={listePrix.imports} />}
+          {listePrix && <div id="liste-prix" style={{ scrollMarginTop: 72 }}><ListePrix fournisseur={fournisseur} nbArticles={listePrix.nbArticles} imports={listePrix.imports} /></div>}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 16 }}>
             <BoutonAction icone="crayon" onClick={() => setModeEdition(true)}>Modifier</BoutonAction>
