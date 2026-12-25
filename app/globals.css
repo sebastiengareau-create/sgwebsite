@@ -717,6 +717,8 @@ a { color: inherit; }
 .carte-atelier .bas > .attention { font-weight: 700; color: var(--avertissement); }
 .carte-atelier .bas > .danger { font-weight: 700; color: var(--danger); }
 .carte-atelier .bas > b { font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
+.carte-atelier .pret { grid-column: 1 / -1; justify-self: start; padding: 2px 8px; border-radius: 99px; background: var(--success-fond); color: color-mix(in srgb, var(--success) 85%, var(--text)); font-weight: 700; font-size: 11.5px; white-space: nowrap; }
+.colonne .suite { padding: 9px 4px; border: 0; background: none; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
 .carte-atelier .bo { grid-column: 1 / -1; justify-self: start; padding: 2px 8px; border-radius: 99px; background: var(--danger-fond); color: var(--danger); font-weight: 700; font-size: 11.5px; white-space: nowrap; }
 @container (max-width: 320px) {
   .vues-bons button { padding: 0 6px; }

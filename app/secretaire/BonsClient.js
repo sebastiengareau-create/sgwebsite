@@ -6,7 +6,8 @@
 // choisi (ApercuBon.js), où il se marque prêt et se facture. Styles : .bons-*,
 // globals.css ; états et textes : lib/bonsVisuel.js.
 //
-// La page reçoit tous les bons ouverts et ceux facturés ce mois-ci, plus le
+// La page reçoit tous les bons ouverts et ceux facturés ce mois-ci (ou depuis
+// sept jours, pour la dernière colonne du tableau), plus le
 // nombre de bons facturés des mois passés (moisAnciens), dont les dossiers se
 // chargent à l'ouverture (lib/listeBons.js). La recherche passe par le serveur
 // pour couvrir tout l'historique.
@@ -14,13 +15,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
+import { estVr } from "@/lib/client";
 import { nomClientBon } from "@/lib/nomClient";
-import { cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
+import { cleJourQuebec, cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
 import { correspondRecherche } from "@/lib/recherche";
 import { libelleVehicule } from "@/lib/vehicules";
 import { separerPiecesSoumission } from "@/lib/piecesSoumission";
-import { COLONNES, ETATS_BON, colonneDe, heuresFaites, jourBon, piedCarte, resumeBons } from "@/lib/bonsVisuel";
-import { imageTravail } from "@/lib/visuelBon";
+import { COLONNES, ETAPES, ETATS_BON, MAX_FACTURES, colonneDe, etapeDe, heuresFaites, jourBon, piedCarte, resumeBons } from "@/lib/bonsVisuel";
+import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
 import OperationsTabs from "../components/OperationsTabs";
 import { DossiersParMoisACharger } from "../components/DossiersParMois";
 import { ChampRecherche } from "../components/BarreListe";
@@ -37,7 +39,7 @@ function bonFacture(b) {
   const { taches } = separerPiecesSoumission(b.problemes);
   return {
     id: b.id, numero: b.numero, etat: "FACTURE", client: nomClientBon(b) || "Sans client", dossier: b.client.nom, vehicule: libelleVehicule(b.vehicule), comptoir: b.comptoir,
-    travail: (taches[0] || b.problemes[0])?.description || "", autres: Math.max(0, taches.length - 1),
+    travail: (taches[0] || b.problemes[0])?.description || "", autres: Math.max(0, taches.length - 1), vignette: vignetteTravail(taches.map((t) => t.description), estVr),
     montant: b.facture?.totalAvecTaxes ?? null, facture: b.facture, date: b.facture?.dateEmission || b.datePrevue || b.creeLe,
   };
 }
@@ -66,7 +68,11 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   }, [cartes]);
 
   const resume = useMemo(() => resumeBons(cartes), [cartes]);
-  const faits = useMemo(() => factures.map(bonFacture), [factures]);
+  // Facturés : ceux du mois (vue Facturés) et ceux des sept derniers jours
+  // (dernière colonne ; mêmes jours que la carte « Facturé aujourd'hui »)
+  const charges = useMemo(() => factures.map(bonFacture), [factures]);
+  const faits = useMemo(() => charges.filter((c) => cleMoisQuebec(c.date) === cleMoisQuebec(heure)), [charges, heure]);
+  const recents = useMemo(() => charges.filter((c) => cleJourQuebec(c.date) >= chiffres.facture[0].cle), [charges, chiffres]);
   const q = recherche.trim().toLowerCase();
 
   // Recherche : les bons déjà chargés sont filtrés tout de suite, puis le
@@ -98,12 +104,13 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   const ouverts = cartes.filter(correspond);
   const facturesTrouvees = q && serveur?.bons ? serveur.bons.filter((b) => b.statut === "TERMINE").map(bonFacture) : faits.filter(correspond);
   const nbFactures = q ? facturesTrouvees.length : faits.length + moisAnciens.reduce((s, m) => s + m.nombre, 0);
-  const deLEtape = (c) => !filtre || (filtre === "TRAVAUX" ? c.etat !== "PRET" : colonneDe(c.etat) === filtre);
+  const deLEtape = (c) => !filtre || (filtre === "TRAVAUX" ? c.etat !== "PRET" : etapeDe(c.etat) === filtre);
   const liste = vue === "FACTURES" ? facturesTrouvees : ouverts.filter(deLEtape);
-  const ailleurs = q ? (vue === "FACTURES" ? ouverts.length : facturesTrouvees.length) : 0; // trouvés dans l'autre vue
-  const nombre = (c) => ouverts.filter((x) => colonneDe(x.etat) === c).length;
+  const ailleurs = !q || vue === "TABLEAU" ? 0 : vue === "FACTURES" ? ouverts.length : facturesTrouvees.length; // trouvés dans l'autre vue
+  const deColonne = (c) => (c === "FACTURE" ? (q ? facturesTrouvees : recents) : ouverts.filter((x) => colonneDe(x.etat) === c));
+  const nombre = (c) => deColonne(c).length;
 
-  const affiche = choix ? cartes.find((c) => c.id === choix.id) || faits.find((c) => c.id === choix.id) || choix : cartes.find((c) => c.id === apercuInitial?.id) || cartes[0] || null;
+  const affiche = choix ? cartes.find((c) => c.id === choix.id) || charges.find((c) => c.id === choix.id) || choix : cartes.find((c) => c.id === apercuInitial?.id) || cartes[0] || recents[0] || null;
 
   function ouvrir(c) {
     setChoix(c);
@@ -132,7 +139,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   }
 
   function rang(c) {
-    const pied = c.etat === "FACTURE" ? { texte: jourBon(c.date) } : piedCarte(c, maintenant);
+    const pied = c.etat === "FACTURE" ? { texte: jourBon(c.date) } : piedCarte(c, maintenant); // le paiement a sa colonne
     const montant = c.montant === null || (c.etat !== "FACTURE" && Math.abs(c.montant) < 0.005) ? "—" : argent(c.montant); // rien d'inscrit encore
     return (
       <div key={c.id} className="rang" aria-current={c.id === affiche?.id || undefined}>
@@ -176,7 +183,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
               <p className="note">{ailleurs} {ailleurs > 1 ? "bons" : "bon"} {vue === "FACTURES" ? "ouvert" : "facturé"}{ailleurs > 1 ? "s correspondent" : " correspond"} aussi — <button type="button" onClick={() => voir(vue === "FACTURES" ? "LISTE" : "FACTURES")}>voir</button></p>
             )}
 
-            {vue === "TABLEAU" && (cartes.length > 0 || q) && (
+            {vue === "TABLEAU" && (cartes.length > 0 || recents.length > 0 || q) && (
               <>
                 <div className="etats-bons" role="group" aria-label="Étape à afficher">
                   {COLONNES.map((c) => <button key={c} type="button" aria-pressed={etapeVue === c} onClick={() => setColonne(c)} style={{ "--c": ETATS_BON[c].couleur }}>{ETATS_BON[c].libelle}<b>{nombre(c)}</b></button>)}
@@ -185,8 +192,9 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
                   {COLONNES.map((c) => (
                     <section key={c} className={`colonne${etapeVue === c ? " montre" : ""}`} style={{ "--c": ETATS_BON[c].couleur }} aria-label={ETATS_BON[c].libelle}>
                       <h2><Icone nom={ETATS_BON[c].icone} taille={17} couleur={ETATS_BON[c].couleur} />{ETATS_BON[c].libelle}<b>{nombre(c)}</b></h2>
-                      {ouverts.filter((x) => colonneDe(x.etat) === c).map((x) => <CarteAtelier key={x.id} c={x} choisie={x.id === affiche?.id} maintenant={maintenant} onClick={() => ouvrir(x)} />)}
-                      {nombre(c) === 0 && <p>{q ? "Rien ici pour cette recherche" : "Aucun bon"}</p>}
+                      {deColonne(c).slice(0, c === "FACTURE" ? MAX_FACTURES : undefined).map((x) => <CarteAtelier key={x.id} c={x} choisie={x.id === affiche?.id} maintenant={maintenant} onClick={() => ouvrir(x)} />)}
+                      {nombre(c) === 0 && <p>{q ? "Rien ici pour cette recherche" : c === "FACTURE" ? "Aucun depuis 7 jours" : "Aucun bon"}</p>}
+                      {c === "FACTURE" && nbFactures > 0 && <button type="button" className="suite" onClick={() => voir("FACTURES")}>{nbFactures > 1 ? `Voir les ${nbFactures} facturés` : "Voir le bon facturé"}</button>}
                     </section>
                   ))}
                 </div>
@@ -195,9 +203,9 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 
             {vue === "LISTE" && (
               <div className="puces" role="group" aria-label="Étape à afficher">
-                {COLONNES.map((c) => {
-                  const actif = filtre === c || (filtre === "TRAVAUX" && c !== "PRET");
-                  return <button key={c} type="button" aria-pressed={actif} onClick={() => setFiltre(filtre === c ? "" : c)}><i style={{ background: ETATS_BON[c].couleur }} />{ETATS_BON[c].libelle}<b>{nombre(c)}</b></button>;
+                {ETAPES.map((e) => {
+                  const actif = filtre === e || (filtre === "TRAVAUX" && e !== "PRET");
+                  return <button key={e} type="button" aria-pressed={actif} onClick={() => setFiltre(filtre === e ? "" : e)}><i style={{ background: ETATS_BON[e].couleur }} />{ETATS_BON[e].libelle}<b>{ouverts.filter((x) => etapeDe(x.etat) === e).length}</b></button>;
                 })}
               </div>
             )}
@@ -213,7 +221,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
             {vue === "FACTURES" && !q && <DossiersParMoisACharger mois={moisAnciens} charger={chargerMois} carte={rang} version={version} plat />}
             {serveur?.tronque && <p className="note">Seuls les {serveur.bons.length} bons les plus récents qui correspondent sont affichés — précise la recherche pour en trouver un plus ancien.</p>}
             {recherchant && vue === "FACTURES" && liste.length === 0 && <p className="note">Recherche dans tout l&apos;historique…</p>}
-            {!recherchant && (vue === "TABLEAU" ? !cartes.length && !q : vide) && (
+            {!recherchant && (vue === "TABLEAU" ? !cartes.length && !recents.length && !q : vide) && (
               <div className="vide">
                 <span style={{ background: "color-mix(in srgb, var(--marque) 14%, transparent)" }}><Icone nom="outils" taille={26} couleur="var(--marque)" /></span>
                 <p>
@@ -239,20 +247,22 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 }
 
 // Une carte du tableau : la pièce du travail, le client, le travail, le
-// véhicule, le temps fait sur le temps prévu, et le montant avec taxes
+// véhicule, le temps fait sur le temps prévu, et le montant avec taxes. Un bon
+// prêt est en tête de « En cours », en vert, jusqu'à sa facture
 function CarteAtelier({ c, choisie, maintenant, onClick }) {
   const pied = piedCarte(c, maintenant);
   const fait = heuresFaites(c, maintenant);
   return (
-    <button type="button" id={`bon-${c.id}`} className="carte-atelier" aria-current={choisie || undefined} onClick={onClick}>
+    <button type="button" id={`bon-${c.id}`} className="carte-atelier" style={c.etat === "PRET" ? { "--c": ETATS_BON.PRET.couleur } : undefined} aria-current={choisie || undefined} onClick={onClick}>
       <span className="photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(c.vignette)} alt="" width={96} height={96} loading="lazy" decoding="async" /></span>
       <span className="qui"><small>{c.numero}{c.etat === "TRAVAIL" && <em><i />au travail</em>}</small><b>{c.client}</b></span>
       <span className="travail">{c.travail || "Aucun travail inscrit"}{c.autres > 0 && <small> +{c.autres}</small>}<span>{c.vehicule || (c.comptoir ? "Facture comptoir" : "Sans véhicule")}</span></span>
-      {colonneDe(c.etat) === "COURS" && c.prevu > 0 && <span className="temps"><i><u style={{ width: `${Math.min(100, (fait / c.prevu) * 100)}%`, background: fait > c.prevu ? "var(--danger)" : undefined }} /></i></span>}
+      {etapeDe(c.etat) === "COURS" && c.prevu > 0 && <span className="temps"><i><u style={{ width: `${Math.min(100, (fait / c.prevu) * 100)}%`, background: fait > c.prevu ? "var(--danger)" : undefined }} /></i></span>}
+      {c.etat === "PRET" && <span className="pret">{c.bo > 0 ? "Prêt" : "Prêt à facturer"}</span>}
       {c.bo > 0 && <span className="bo">{c.bo > 1 ? `${c.bo} pièces` : "Pièce"} à recevoir</span>}
       <span className="bas">
         <small className={pied.alerte || undefined}>{pied.texte}</small>
-        {Math.abs(c.montant) > 0.005 && <b title={c.estEstime ? "Total prévu, avec taxes" : "Total à ce jour, avec taxes"}>{argent(c.montant, 0)}</b>}
+        {Math.abs(c.montant) > 0.005 && <b title={c.etat === "FACTURE" ? "Total de la facture" : c.estEstime ? "Total prévu, avec taxes" : "Total à ce jour, avec taxes"}>{argent(c.montant, 0)}</b>}
       </span>
     </button>
   );
