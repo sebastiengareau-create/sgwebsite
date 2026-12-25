@@ -18,7 +18,10 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
-const { fichesDuRail, choisirFiches, phraseComptoir, numeroCourt } = await import("../lib/bonsVisuel.js");
+const { ETATS_BON, COLONNES, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
+const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
+const { vignetteTravail, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
+const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { rayonsInventaire, phraseInventaire, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
@@ -320,37 +323,159 @@ test("équipe : phrase de l'en-tête", () => {
   assert.match(phraseEquipe({ nbActifs: 0 }), /^Aucun employé actif/);
 });
 
-test("comptoir : une fiche par bon ouvert, chrono d'abord, planifiés par date", () => {
-  const fin = new Date("2026-11-29T23:59:59-05:00");
-  const bons = [
-    { id: "p2", numero: "2026-120", statut: "EN_ATTENTE", datePrevue: "2026-12-05T14:00:00Z", client: { nom: "Luc Roy" } },
-    { id: "a", numero: "2026-118", statut: "EN_ATTENTE", datePrevue: null, client: { nom: "Ana Lee" } },
-    { id: "t", numero: "2026-114", statut: "EN_COURS", client: { nom: "Denis Ouellet" } },
-    { id: "f", numero: "2026-100", statut: "TERMINE", client: { nom: "Zoé" } },
-    { id: "p1", numero: "2026-119", statut: "EN_ATTENTE", datePrevue: "2026-12-01T14:00:00Z", clientNomAffiche: "Garage Côté", client: { nom: "Paul Côté" } },
-    { id: "r", numero: "2026-116", statut: "EN_COURS", pretLe: "2026-11-29T15:00:00Z", client: { nom: "Marie Gagnon" } },
-    { id: "c", numero: "2026-117", statut: "EN_COURS", client: { nom: "Éric Bouchard" } },
-  ];
-  const fiches = fichesDuRail(bons, new Set(["t"]), fin);
-  assert.deepEqual(fiches.map((f) => [f.id, f.etat]), [["t", "TRAVAIL"], ["c", "COURS"], ["r", "PRET"], ["a", "ATTENTE"], ["p1", "PLANIFIE"], ["p2", "PLANIFIE"]]);
-  assert.equal(fiches[0].court, "114");
-  assert.equal(fiches[0].client, "Denis");
-  assert.equal(fiches[4].client, "Garage"); // le nom affiché sur le bon d'abord
+const sansInsecables = (x) => x.replace(/\u00a0/g, " ");
+
+test("bons : l'état d'un bon, puis l'ordre de travail (au travail, en cours, prêts, en attente, planifiés)", () => {
+  const aujourdhui = "2026-11-29";
+  const etat = (b, chrono) => etatBon(b, { chrono, aujourdhui });
+  assert.equal(etat({ statut: "EN_ATTENTE", datePrevue: null }), "ATTENTE");
+  assert.equal(etat({ statut: "EN_ATTENTE", datePrevue: "2026-11-30T03:00:00Z" }), "ATTENTE"); // 22 h le 29, au Québec
+  assert.equal(etat({ statut: "EN_ATTENTE", datePrevue: "2026-11-30T14:00:00Z" }), "PLANIFIE");
+  assert.equal(etat({ statut: "EN_COURS", datePrevue: "2026-11-30T14:00:00Z" }), "COURS"); // commencé d'avance
+  assert.equal(etat({ statut: "EN_COURS" }, true), "TRAVAIL");
+  assert.equal(etat({ statut: "EN_COURS", pretLe: "2026-11-29T15:00:00Z" }), "PRET");
+  assert.equal(etat({ statut: "TERMINE", pretLe: "2026-11-29T15:00:00Z" }), "FACTURE");
+  const c = (id, e, le, plus) => ({ id, etat: e, creeLe: le, ...plus });
+  assert.deepEqual(trierBons([
+    c("p2", "PLANIFIE", "2026-11-01", { datePrevue: "2026-12-05" }), c("a2", "ATTENTE", "2026-11-28"), c("t", "TRAVAIL", "2026-11-28"), c("a1", "ATTENTE", "2026-11-20"),
+    c("p1", "PLANIFIE", "2026-11-02", { datePrevue: "2026-12-01" }), c("r", "PRET", "2026-11-01", { pretLe: "2026-11-29" }), c("c", "COURS", "2026-11-10"),
+  ]).map((x) => x.id), ["t", "c", "r", "a1", "a2", "p1", "p2"]);
+  assert.equal(numeroCourt("2026-114"), "114");
   assert.equal(numeroCourt("B42"), "B42");
-  const t = (x) => x.replace(/\u00a0/g, " ");
-  assert.equal(t(phraseComptoir({ fiches, factureAujourdhui: 1250 })), "6 bons ouverts (2 en cours, 1 prêt à facturer) · 1 250,00 $ facturés aujourd'hui.");
-  assert.equal(phraseComptoir({ fiches: [] }), "Aucun bon ouvert · rien de facturé aujourd'hui pour l'instant.");
 });
 
-test("planchettes du bandeau des bons : une de chaque état d'abord, dans l'ordre des fiches", () => {
-  const f = (id, etat) => ({ id, etat });
-  const fiches = [f("t", "TRAVAIL"), f("c", "COURS"), f("r1", "PRET"), f("r2", "PRET"), f("a", "ATTENTE"), f("p", "PLANIFIE")];
-  const ids = (max) => choisirFiches(fiches, max).map((x) => x.id);
+test("bons : la phrase de l'en-tête dit quoi facturer et qui attend", () => {
+  const maintenant = new Date("2026-11-29T18:00:00Z");
+  const c = (client, etat, montant, plus) => ({ id: client, client, etat, montant, creeLe: "2026-11-24T14:00:00Z", ...plus });
+  const dit = (cartes) => sansInsecables(phraseBons(cartes, maintenant));
+  assert.equal(dit([c("Marie Gagnon", "PRET", 500.4), c("Luc Roy", "PRET", 250), c("Ana Lee", "ATTENTE", 0), c("Eva Côté", "ATTENTE", 0, { creeLe: "2026-11-28T14:00:00Z" })]),
+    "2 bons prêts à facturer : Marie Gagnon et Luc Roy, 750 $ · Ana Lee attend depuis 5 jours.");
+  assert.equal(dit([c("Marie Gagnon", "PRET", 500)]), "1 bon prêt à facturer : Marie Gagnon, 500 $.");
+  assert.equal(dit([c("A", "PRET", 1), c("B", "PRET", 1), c("C", "PRET", 1), c("D", "PRET", 1)]), "4 bons prêts à facturer : A, B et 2 autres, 4 $.");
+  assert.equal(dit([c("Éric", "COURS", 10), c("Ana Lee", "ATTENTE", 0, { creeLe: "2026-11-29T13:10:00Z" })]), "1 bon en cours, aucun prêt à facturer · Ana Lee attend depuis ce matin.");
+  assert.equal(dit([c("Luc", "PLANIFIE", 0, { datePrevue: "2026-12-05T14:00:00Z" })]), "1 bon ouvert, aucun en attente.");
+  assert.equal(dit([]), "Aucun bon ouvert : crée le prochain avec « Nouveau bon ».");
+});
+
+test("bons : ce que dit le bas d'une carte", () => {
+  const maintenant = new Date("2026-11-29T18:00:00Z"); // 13 h au Québec
+  const pied = (c) => { const p = piedCarte(c, maintenant); return [sansInsecables(p.texte), p.alerte || null]; };
+  assert.deepEqual(pied({ etat: "PLANIFIE", datePrevue: "2026-12-05T14:30:00Z" }), ["5 déc., 9 h 30", null]);
+  assert.deepEqual(pied({ etat: "ATTENTE", creeLe: "2026-11-29T13:10:00Z" }), ["créé à 8 h 10", null]);
+  assert.deepEqual(pied({ etat: "ATTENTE", creeLe: "2026-11-20T13:10:00Z", datePrevue: "2026-11-28T14:00:00Z" }), ["depuis hier", null]);
+  assert.deepEqual(pied({ etat: "ATTENTE", creeLe: "2026-11-20T13:10:00Z", datePrevue: "2026-11-29T20:00:00Z" }), ["prévu à 15 h", null]);
+  assert.deepEqual(pied({ etat: "COURS", fait: 1.4, actifs: [], prevu: 2 }), ["1 h 24 / 2 h 00", null]);
+  assert.deepEqual(pied({ etat: "TRAVAIL", fait: 1.5, actifs: ["2026-11-29T17:00:00Z"], prevu: 2 }), ["2 h 30 / 2 h 00", "danger"]);
+  assert.deepEqual(pied({ etat: "TRAVAIL", fait: 0, actifs: ["2026-11-29T17:55:00Z"], prevu: null }), ["0 h 05", null]);
+  assert.deepEqual(pied({ etat: "COURS", fait: 0, actifs: [], prevu: null }), ["pas encore de temps", null]);
+  assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z" }), ["client à aviser", "attention"]);
+  assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z", avisLe: "2026-11-29T15:42:00Z" }), ["avisé à 10 h 42", null]);
+  assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-27T15:00:00Z", interne: true }), ["prêt le 27 nov.", null]); // personne à aviser
+  assert.equal(heuresFaites({ fait: 1, actifs: ["2026-11-29T17:00:00Z", "2026-11-29T17:30:00Z"] }, maintenant), 2.5);
+  assert.equal(sansInsecables(heureBon("2026-11-29T05:00:00Z")), "0 h");
+  assert.equal(sansInsecables(duree(1.999)), "2 h 00");
+  assert.equal(sansInsecables(depuisBon("2026-11-26T03:00:00Z", maintenant)), "depuis 4 jours"); // 25 nov. au soir, au Québec
+});
+
+test("bons : chiffres du haut et planchettes du bandeau, une de chaque étape d'abord", () => {
+  const f = (id, etat, montant = 100, plus) => ({ id, etat, montant, ...plus });
+  const cartes = [f("t", "TRAVAIL"), f("c", "COURS"), f("r1", "PRET", 300), f("r2", "PRET", 200, { avisLe: "2026-11-29T15:00:00Z", pretLe: "2026-11-29T15:00:00Z" }), f("a", "ATTENTE", 50, { creeLe: "2026-11-29" }), f("p", "PLANIFIE", 25, { datePrevue: "2026-12-05" })];
+  const r = resumeBons(cartes);
+  assert.deepEqual(r.ouverts, { n: 4, total: 275, travail: 1 });
+  assert.deepEqual(r.prets, { n: 2, total: 500, aviser: 1 });
+  assert.deepEqual(COLONNES.map((c) => [r.colonnes[c].n, r.colonnes[c].total]), [[1, 25], [1, 50], [2, 200], [2, 500]]);
+  const ids = (max) => choisirPlanchettes(cartes, max).map((x) => x.id);
   assert.deepEqual(ids(4), ["t", "r1", "a", "p"]); // chrono en marche ou non : tous deux « en cours »
   assert.deepEqual(ids(2), ["t", "r1"]);
   assert.deepEqual(ids(5), ["t", "c", "r1", "a", "p"]); // puis un deuxième tour
-  assert.deepEqual(ids(10), fiches.map((x) => x.id));
-  assert.deepEqual(choisirFiches([], 4), []);
+  assert.deepEqual(ids(10), cartes.map((x) => x.id));
+  assert.deepEqual(choisirPlanchettes([], 4), []);
+  assert.ok(COLONNES.every((c) => ETATS_BON[c]));
+});
+
+test("bons : temps prévu — la soumission acceptée d'abord, sinon le temps habituel de l'atelier", () => {
+  const historique = preparerHistorique([2, 2.5, 3].map((h, i) => ({ id: `h${i}`, bonId: `b${i}`, description: "Remplacer plaquettes et disques avant", heures: h, date: "2026-10-01", marque: "Mazda" })));
+  const bon = { id: "x", vehicule: { marque: "Honda" }, problemes: [{ id: "1", description: "Remplacer plaquettes et disques avant" }, { id: "2", description: "Vidange d'huile" }, { id: "3", description: "Filtre", categorieRevenu: "PIECES" }] };
+  const attendu = estimerTemps("Remplacer plaquettes et disques avant", historique);
+  assert.equal(attendu?.suffisant, true);
+  assert.deepEqual([...tempsPrevus(bon, { historique })], [["1", attendu.mediane]]);
+  const soumission = { taches: [{ description: "VIDANGE D'HUILE", tempsEstime: 0.5 }, { description: "Remplacer plaquettes et disques avant", tempsEstime: 9, refusee: true }] };
+  assert.deepEqual([...tempsPrevus(bon, { historique, soumission })], [["1", attendu.mediane], ["2", 0.5]]);
+});
+
+test("bons : montant à ce jour comme la facture, et montant prévu tant que ce n'est pas fini", () => {
+  const taux = { horaire: 100, tps: 5, tvq: 9.975 };
+  const maintenant = new Date("2026-11-29T18:00:00Z");
+  const tache = (id, plus) => ({ id, description: id, categorieRevenu: "MAIN_OEUVRE", pieces: [], entreesTemps: [], ...plus });
+  const heure = { debut: "2026-11-29T13:00:00Z", fin: "2026-11-29T14:00:00Z", employe: { nom: "Marc" } };
+  const enMarche = { debut: "2026-11-29T17:30:00Z", fin: null, employe: { nom: "Sophie" } };
+  const bon = (plus, p1 = {}) => ({ id: "b", problemes: [tache("1", { entreesTemps: [heure], pieces: [{ qte: 2, prix: 50 }], ...p1 }), tache("2")], ...plus });
+  const jour = totalAvantTaxesBon(bon(), 100) * 1.14975;
+  const sansPrevu = chiffrerBon(bon(), { taux, maintenant });
+  assert.ok(Math.abs(sansPrevu.montant - jour) < 1e-9 && !sansPrevu.estEstime && sansPrevu.prevu === null);
+  // Un travail au temps inconnu : pas de total prévu
+  assert.equal(chiffrerBon(bon(), { taux, prevus: new Map([["1", 2]]), maintenant }).estime, null);
+  // 3 h prévues : 1 h faite de la première (sur 2) et 1 h de la deuxième
+  const prevus = new Map([["1", 2], ["2", 1]]);
+  const r = chiffrerBon(bon(), { taux, prevus, maintenant });
+  const attendu = totalAvantTaxesBon(bon({}, { entreesTemps: [{ debut: "2026-11-29T10:00:00Z", fin: "2026-11-29T13:00:00Z" }] }), 100) * 1.14975;
+  assert.ok(Math.abs(r.estime - attendu) < 1e-6);
+  assert.deepEqual([r.prevu, r.fait, r.estEstime], [3, 1, true]);
+  assert.ok(Math.abs(r.jour - jour) < 1e-9); // la facture d'aujourd'hui, inchangée
+  // Soumission acceptée plus élevée : c'est elle ; bon prêt ou comptoir : le montant exact
+  assert.equal(chiffrerBon(bon(), { taux, prevus, soumission: 5000, maintenant }).montant, 5000);
+  for (const plus of [{ pretLe: "2026-11-29T15:00:00Z" }, { comptoir: true }]) assert.ok(Math.abs(chiffrerBon(bon(plus), { taux, prevus, soumission: 5000, maintenant }).montant - jour) < 1e-9);
+  // Véhicule à vendre : sans taxes ; chrono en marche : pas encore dans le montant du jour
+  assert.ok(Math.abs(chiffrerBon(bon({ vehiculeVenteId: "v" }), { taux, maintenant }).montant - jour / 1.14975) < 1e-9);
+  const vif = chiffrerBon(bon({}, { entreesTemps: [heure, enMarche] }), { taux, maintenant });
+  assert.ok(Math.abs(vif.jour - jour) < 1e-9);
+  assert.deepEqual([vif.actifs, vif.qui], [["2026-11-29T17:30:00Z"], ["Sophie"]]);
+  assert.deepEqual(tempsTache({}), { fait: 0, actifs: [], qui: [] });
+});
+
+test("bons : la vignette du travail et le dessin du véhicule existent et disent vrai", () => {
+  const dits = {
+    "Remplacer plaquettes et disques avant": "frein", "Témoin de frein allumé": "diagnostic", "Changement d'huile": "huile", "Permutation des pneus d'hiver": "pneu", "Remplacer le silencieux arrière": "echappement",
+    "Inspection avant achat": "inspection", "Alternateur à remplacer": "batterie", "Bruit bizarre": "cle", "Vérifier un bruit": "inspection", "Vérifier les freins": "frein",
+  };
+  for (const [texte, nom] of Object.entries(dits)) assert.equal(vignetteTravail(texte), nom, texte);
+  const vr = { "Remplacer la toile de l'auvent": "auvent", "Climatiseur de toit ne refroidit plus": "clim", "Chauffe-eau au propane": "chauffe-eau", "Vérifier système au propane": "propane", "Hivernisation complète": "pompe", "Infiltration d'eau au toit": "scellant", "Changement d'huile": "huile" };
+  for (const [texte, nom] of Object.entries(vr)) assert.equal(vignetteTravail(texte, true), nom, texte);
+  assert.equal(vignetteTravail(["Bruit bizarre", "Vidange d'huile"]), "huile"); // le premier travail qui dit quelque chose
+  assert.equal(vignetteTravail([]), "cle");
+  for (const nom of ["pneu", "frein", "huile", "batterie", "suspension", "echappement", "essuie", "diagnostic", "inspection", "cle", "auvent", "clim", "propane", "chauffe-eau", "pompe", "scellant"]) assert.ok(existsSync(new URL(`../public${imageTravail(nom)}`, import.meta.url)), nom);
+  const genre = (marque, modele, plus, options) => genreVehicule({ marque, modele, ...plus }, options);
+  assert.deepEqual([genre("Toyota", "RAV4"), genre("Toyota", "Corolla"), genre("Toyota", "Corolla Cross"), genre("Ford", "F-150"), genre("Dodge", "Grand Caravan"), genre("Ford", "Transit"), genre("Mazda", "CX-5"), genre("Ram", "1500")],
+    ["vus", "berline", "vus", "camionnette", "fourgonnette", "fourgon", "vus", "camionnette"]);
+  assert.equal(genre("Jayco", "Redhawk 26XD", {}, { vr: true, typeConnu: "Classe C" }), "classec");
+  assert.equal(genre("Jayco", "Eagle", { version: "Sellette (fifth wheel)" }, { vr: true }), "sellette");
+  assert.equal(genre("Inconnue", "Xyz", {}, { vr: true }), "roulotte");
+  assert.equal(genre("Inconnue", "Xyz"), "berline");
+  assert.equal(genreVehicule(null), null);
+  for (const nom of Object.keys(GENRES_VEHICULE)) assert.ok(existsSync(new URL(`../public${imageGenre(nom)}`, import.meta.url)), nom);
+});
+
+test("bons : une photo du modèle seulement quand le titre dit la même auto, avec son auteur", () => {
+  const page = (title, plus = {}, meta = {}) => ({ title: `File:${title}.jpg`, index: 1, imageinfo: [{ width: 4000, height: 2600, thumburl: "https://upload.wikimedia.org/x.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:x.jpg", extmetadata: { LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: "<a href='//x'>Jean &amp; fils</a>" }, ...meta }, ...plus }] });
+  const rav4 = { annee: 2021, marque: "Toyota", modele: "RAV4" };
+  assert.deepEqual(choisirPhotoModele([page("2021 Toyota RAV4 XLE, front right")], rav4), { src: "https://upload.wikimedia.org/x.jpg", page: "https://commons.wikimedia.org/wiki/File:x.jpg", auteur: "Jean & fils", licence: "CC BY-SA 4.0" });
+  const non = (p, v = rav4, voisins) => assert.equal(choisirPhotoModele([p], v, voisins), null, p.title);
+  non(page("2018 Toyota RAV4 LE")); // autre génération possible
+  non(page("2021 Toyota Highlander"));
+  non(page("2021 Toyota RAV4 rear right"));
+  non(page("Toyota RAV4 2021"));
+  non(page("2021 Toyota Corolla Cross LE"), { ...rav4, modele: "Corolla" }, ["Corolla Cross"]);
+  non(page("2021 Toyota RAV4", {}, { LicenseShortName: { value: "CC BY-NC 2.0" } }));
+  non(page("2021 Toyota RAV4", {}, { Artist: { value: "" } }));
+  non(page("2021 Toyota RAV4", { thumburl: "https://ailleurs.example/x.jpg" }));
+  non(page("2021 Toyota RAV4", { width: 900, height: 1600 }));
+  non(page("2021 Toyota RAV4"), { marque: "Toyota", modele: "RAV4" }); // année inconnue
+  assert.ok(choisirPhotoModele([page("2019-2022 Toyota RAV4 Hybrid")], rav4));
+  // La bonne année et l'avant d'abord
+  assert.match(choisirPhotoModele([page("2020 Toyota RAV4 front"), page("2021 Toyota RAV4", { descriptionurl: "https://commons.wikimedia.org/wiki/File:bonne.jpg" })], rav4).page, /bonne/);
+  assert.deepEqual(anneesAChercher(rav4), [2021, 2020, 2022]);
+  assert.deepEqual(anneesAChercher({ annee: 2021, marque: "Toyota" }), []);
+  assert.equal(new URL(adresseRecherche({ marque: "Ford", modele: 'F-150 "XLT"' }, 2020)).searchParams.get("gsrsearch"), 'intitle:"2020 Ford F-150 XLT" filetype:bitmap');
 });
 
 test("bandeaux photo : un motorisé sur l'image des Bons de la déclinaison VR seulement", () => {

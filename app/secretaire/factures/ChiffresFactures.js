@@ -7,34 +7,12 @@
 import Link from "next/link";
 import { argent, nombre } from "@/lib/format";
 import { ORDRE_TRANCHES, RETARD_JOURS, TRANCHES_AGE, variation } from "@/lib/facturesVisuel";
+import CarteBarres from "../../components/CarteBarres";
 import { Icone } from "../../components/StyleSection";
 
 const nomMois = (cle, month) => new Intl.DateTimeFormat("fr-CA", { month, timeZone: "UTC" }).format(new Date(`${cle}-15T12:00:00Z`));
 const enMois = (m) => `${nomMois(m.cle, "long")} : ${argent(m.total, 0)}`;
 const AVANT = "color-mix(in srgb, var(--marque) 38%, var(--surface))"; // mois passés, à côté du mois en cours
-
-// barres : [{ cle, total, couleur, titre }]
-function Mini({ barres }) {
-  const max = Math.max(...barres.map((b) => b.total), 1);
-  return (
-    <span className="mini" aria-hidden="true">
-      {barres.map((b) => <i key={b.cle} title={b.titre} style={{ height: `${b.total > 0 ? Math.max(8, (b.total / max) * 100) : 4}%`, background: b.total > 0 ? b.couleur : "var(--border)" }} />)}
-    </span>
-  );
-}
-
-function Carte({ icone, teinte, titre, valeur, note, barres, actif, onClick, aide }) {
-  const contenu = (
-    <>
-      <span className="rond" style={{ background: teinte }}><Icone nom={icone} taille={20} couleur="#fff" /></span>
-      <span className="dit"><span className="titre">{titre}</span><b>{valeur}</b><span className="note">{note}</span></span>
-      <Mini barres={barres} />
-    </>
-  );
-  return onClick
-    ? <button type="button" className="carte" aria-pressed={actif} title={aide} onClick={onClick}>{contenu}</button>
-    : <div className="carte" title={aide}>{contenu}</div>;
-}
 
 function Variation({ valeur, precedent }) {
   const v = variation(valeur, precedent);
@@ -53,13 +31,13 @@ export function CartesFactures({ resume: r, annee, chiffres, vieille, choix, onC
   return (
     <div className="factures-cartes">
       <div className="grille">
-        <Carte icone="document" teinte="var(--marque)" titre="Facturé ce mois" valeur={argent(facture, 0)} aide={compare(chiffres.facturePrec, "facturés")}
+        <CarteBarres icone="document" teinte="var(--marque)" titre="Facturé ce mois" valeur={argent(facture, 0)} aide={compare(chiffres.facturePrec, "facturés")}
           note={<Variation valeur={facture} precedent={chiffres.facturePrec} />} barres={mensuel(annee.mois)} />
-        <Carte icone="horloge" teinte="#c98a0c" titre="À encaisser" valeur={argent(r.IMPAYEE.total, 0)} aide="Voir toutes les factures impayées"
+        <CarteBarres icone="horloge" teinte="#c98a0c" titre="À encaisser" valeur={argent(r.IMPAYEE.total, 0)} aide="Voir toutes les factures impayées"
           note={aEncaisser ? `${aEncaisser} facture${aEncaisser > 1 ? "s" : ""}` : "tout est payé"} barres={tranches(ORDRE_TRANCHES)} actif={choix === "ENCAISSER"} onClick={() => onChoix("ENCAISSER")} />
-        <Carte icone="alerte" teinte={r.retard.n ? "#cf4436" : "var(--text-muted)"} titre="En retard" valeur={argent(r.retard.total, 0)} aide={`Voir les factures impayées depuis plus de ${RETARD_JOURS} jours`}
+        <CarteBarres icone="alerte" teinte={r.retard.n ? "#cf4436" : "var(--text-muted)"} titre="En retard" valeur={argent(r.retard.total, 0)} aide={`Voir les factures impayées depuis plus de ${RETARD_JOURS} jours`}
           note={r.retard.n ? `${r.retard.n} facture${r.retard.n > 1 ? "s" : ""} · jusqu'à ${vieille} j` : "aucune facture"} barres={tranches(ORDRE_TRANCHES.slice(1))} actif={choix === "RETARD"} onClick={() => onChoix("RETARD")} />
-        <Carte icone="crochet" teinte="var(--success)" titre="Encaissé ce mois" valeur={argent(encaisse, 0)} aide={compare(chiffres.encaissePrec, "encaissés")}
+        <CarteBarres icone="crochet" teinte="var(--success)" titre="Encaissé ce mois" valeur={argent(encaisse, 0)} aide={compare(chiffres.encaissePrec, "encaissés")}
           note={<Variation valeur={encaisse} precedent={chiffres.encaissePrec} />} barres={mensuel(chiffres.encaisse)} />
       </div>
     </div>
