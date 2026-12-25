@@ -1861,19 +1861,39 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   Modifier. Véhicules du dossier en vignette dessinée (`TuileVehicule`) avec
   leur passage à l'atelier, historique des bons par année (nombre et total
   facturé), chaque bon bordé de la couleur de son état.
-- **Employés** (`/gerant/employes`) : en tête, **l'équipe devant le local**
-  de l'entreprise sous le ciel du moment (`EquipeIllustree.js`,
-  `lib/equipeVisuel.js`, vérifié par `npm run test:garage`) — chaque employé
-  actif en personnage (teint et cheveux tirés de son identifiant, vêtements
-  de la couleur de son rôle — `COULEURS_ROLES`, les mêmes que les pastilles
-  de la liste —, casquette du mécanicien, cravate du gérant), ceux au
-  travail d'abord avec une pastille verte (ambre au dîner ou en pause),
-  prénom à ses pieds, un clic ouvre sa fiche (10 au bureau, 5 au
-  téléphone) ; phrase (qui est au travail), puces (au travail, heures
-  poinçonnées depuis lundi, rôles) et bouton des comptes désactivés. Au
-  travail : chrono sur un bon, puis tâche interne, puis quart en cours
-  (`etatsEquipe`). Liste : point vert sur l'avatar, « Au travail · Bon … »,
-  heures de la semaine. **Fiche d'un employé** : lui seul devant le local,
+- **Employés** (`/gerant/employes`, `lib/employesVisuel.js`, vérifié par
+  `npm run test:garage`) : sur le modèle des Clients. En tête, le **bandeau
+  photo** (`BandeauPhoto.js`) — un vrai vestiaire et une fiche par casier :
+  ce que fait l'employé, ses heures du jour, sa place ; d'abord ce qui est à
+  vérifier, en rouge —, la phrase (qui est au travail) et deux boutons,
+  « Nouvel employé » et « Feuilles de temps ». Quatre chiffres
+  (`ChiffresEmployes.js`) : au travail, heures de la semaine (dimanche au
+  samedi, comme la paie), part de leur temps sur les bons, prochaine paie
+  (déduite du rythme des dernières ; sans l'accès à la Paie, la semaine
+  passée). Trois vues (`VuesEmployes.js`) : **Équipe** (ce que fait chacun),
+  **Aujourd'hui** (heure par heure : bons, tâches internes, pauses, et ce que
+  le calendrier lui réserve) et **Semaine** (ses heures jour par jour, à côté
+  de la semaine passée, au-delà de 40 heures). Les heures sont celles des
+  Feuilles de temps quand le module est actif, sinon ses poinçons réunis
+  (`lib/tableauEmployes.js`). Sans Horodateur ni Feuilles de temps
+  (immobilier, copropriété) : la liste et l'aperçu seulement.
+  À côté, l'**aperçu** (`ApercuEmploye.js`, `?voir=`) : son badge, ce qu'il
+  fait et le temps habituel de ce travail, sa journée, sa semaine, ses
+  vacances accumulées et sa dernière paie (accès à la Paie seulement). Le
+  gros bouton suit la situation : corriger une sortie, l'appeler s'il n'est
+  pas au poste, sinon sa feuille de temps (`?employe=`).
+  **Sa photo** (`lib/photoEmploye.js`, `/api/employes/<id>/photo`,
+  `PhotoEmploye`) : facultative, ses initiales sinon ; carrée, 400 px, SVG
+  refusé ; jamais celle de quelqu'un d'un niveau plus haut ; dans la
+  sauvegarde. **Sortie oubliée** : un quart fermé tout seul ou resté ouvert
+  se règle sans quitter la page — l'heure de fermeture ou celle déjà mise,
+  d'un clic, ou une autre heure. Seule la sortie change : l'arrivée garde son
+  calage sur l'ouverture ; le journal des Feuilles de temps note
+  « Correction » ou « Sortie confirmée ». Un poinçon resté ouvert ou trop
+  long (Productivité) se règle au même endroit.
+  **Fiche d'un employé** : l'employé devant le local (`EquipeIllustree.js`,
+  `lib/equipeVisuel.js` : teint et cheveux tirés de son identifiant,
+  vêtements de la couleur de son rôle — `COULEURS_ROLES`),
   son nom, son rôle, ce qu'il fait en ce moment et ses heures de la
   semaine, boutons Appeler, Écrire, Lettre, Modifier.
 - **Calendrier des rendez-vous** (`/secretaire/calendrier`,

@@ -28,7 +28,9 @@ const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.j
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
-const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
+const { etatsEquipe, formaterHeures, couleurRole, auTravail, roleAuPluriel } = await import("../lib/equipeVisuel.js");
+const { anciennete, enCours, etatEmploye, fenetreJournee, ficheCasier, finChoisie, finConfirmable, finProposee, groupeEmploye, heuresJour, heuresJours, jourDePaie, joursMontres, numeroCourt: numeroEmploye, ordreCasiers, partSurLesBons, phraseEmployes, prochainePaie, quandJour, semaineDePaie, tempsDuTravail, texteFait, texteHeures, texteOubli, titreSemaine } = await import("../lib/employesVisuel.js");
+const { preparerPhoto } = await import("../lib/photoEmploye.js");
 const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const cal = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
@@ -472,36 +474,150 @@ test("équipe : ce que fait chacun en ce moment, le chrono d'un bon d'abord", ()
   assert.equal(auTravail(etats.c), false);
   assert.equal(auTravail(etats.d), true);
   assert.equal(couleurRole("MECANICIEN"), "#2f6fbf");
-  assert.equal(texteEtat(etats.a), "Au travail · Bons 2026-114, 2026-115");
-  assert.equal(texteEtat(etats.c), "Au dîner");
-  assert.equal(texteEtat(etats.d), "En poste");
   assert.equal(roleAuPluriel("Mécanicien", 5), "mécaniciens");
   assert.equal(roleAuPluriel("Gérant", 1), "gérant");
   assert.equal(roleAuPluriel("Niveau 4", 2), "niveau 4");
-});
-
-test("équipe : heures de la semaine, poinçon actif jusqu'à maintenant", () => {
-  const lundi = new Date("2026-11-23T05:00:00Z");
-  const maintenant = new Date("2026-11-25T15:00:00Z");
-  const h = heuresParEmploye([
-    { employeId: "a", debut: "2026-11-22T20:00:00Z", fin: "2026-11-23T07:00:00Z" }, // 2 h après lundi minuit
-    { employeId: "a", debut: "2026-11-24T13:00:00Z", fin: "2026-11-24T16:30:00Z" },
-    { employeId: "b", debut: "2026-11-25T13:15:00Z", fin: null },
-  ], lundi, maintenant);
-  assert.equal(h.a, 5.5);
-  assert.equal(h.b, 1.75);
   assert.equal(formaterHeures(5.5), "5 h 30");
   assert.equal(formaterHeures(0), "0 h 00");
 });
 
-test("équipe : phrase de l'en-tête", () => {
-  assert.equal(phraseEquipe({ nbActifs: 4, presents: ["Marc Tremblay", "Sophie Bergeron"] }), "4 employés actifs · Marc et Sophie au travail en ce moment.");
-  assert.equal(phraseEquipe({ nbActifs: 6, presents: ["A B", "C D", "E F", "G H", "I J"] }), "6 employés actifs · A, C, E et 2 autres au travail en ce moment.");
-  assert.equal(phraseEquipe({ nbActifs: 1, presents: [] }), "1 employé actif · personne n'est au travail en ce moment.");
-  assert.match(phraseEquipe({ nbActifs: 0 }), /^Aucun employé actif/);
-});
-
 const sansInsecables = (x) => x.replace(/\u00a0/g, " ");
+
+// Accueil des Employés : un mardi de janvier, à 10 h 20
+{
+  const maintenant = new Date("2027-01-12T15:20:00Z"), aujourdhui = "2027-01-12";
+  const q = (jour, h, m = 0) => new Date(Date.UTC(2027, 0, jour, h + 5, m)).toISOString();
+  const nomsRoles = { MECANICIEN: "Mécanicien", SECRETAIRE: "Secrétaire", GERANT: "Gérant" };
+  const employe = (nom, plus = {}) => ({ id: nom, nom, prenom: nom.split(" ")[0], role: "MECANICIEN", assignation: "Baie 1", actif: true, journee: [], prevus: [], jours: {}, dernier: null, oublis: [], ...plus });
+  const heures = { lun: { ouverture: "08:00", fermeture: "17:00" }, mar: { ouverture: "08:00", fermeture: "17:00" }, sam: null, dim: null }, diner = { debut: "12:00", fin: "13:00" };
+  const bon = (debut, fin = null, travail = "Freins avant", numero = "1194") => ({ id: `${numero}${debut}`, genre: "bon", debut, fin, travail, vehicule: "Honda Civic", bon: { id: numero, numero } });
+  const poste = (debut, fin = null) => ({ id: `p${debut}`, genre: "poste", debut, fin });
+  const marc = employe("Marc Dufour", { journee: [poste(q(12, 7, 52)), bon(q(12, 8, 6), q(12, 9, 30), "Vidange d'huile", "1191"), bon(q(12, 9, 45))], jours: { "2027-01-11": { h: 8.25, b: 7 }, "2027-01-12": { h: 2, b: 2, vif: true } }, dernier: aujourdhui, telephone: "450 555-0144", numero: "EMP-0104" });
+  const sara = employe("Sara Nguyen", { journee: [poste(q(12, 8)), bon(q(12, 8, 9), q(12, 10, 10), "Batterie", "1189"), { id: "s", genre: "pause", debut: q(12, 10, 10), fin: null }], dernier: aujourdhui });
+  const emile = employe("Émile Gagnon", { dernier: "2027-01-11", prevus: [{ id: "r", debut: q(12, 17), duree: 1, travail: "Vidange d'huile", vehicule: "Audi Q5" }] });
+  const oubli = { genre: "quart", id: "k", jour: "2027-01-11", debut: q(11, 7, 58), fin: q(11, 17, 40), ferme: "17:00", poincons: [] };
+  const kevin = employe("Kevin Côté", { journee: [poste(q(12, 7, 58))], dernier: aujourdhui, oublis: [oubli] });
+  const patron = employe("Nathalie Roy", { role: "GERANT" }), parti = employe("Luc Roy", { actif: false });
+  const quarts = { quarts: true, pointage: true, nomsRoles, vr: false };
+
+  test("employés : où en est chacun, et ce qu'il fait", () => {
+    assert.deepEqual([marc, sara, emile, kevin, patron, parti].map((e) => etatEmploye(e, quarts)), ["LA", "PAUSE", "PAS", "LA", "SANS", "OFF"]);
+    assert.equal(groupeEmploye(kevin, quarts), "VOIR");
+    assert.equal(enCours(marc).bon.numero, "1194"); // le bon avant son quart
+    const fini = employe("Ana Roy", { journee: [poste(q(12, 7), q(12, 9, 30))], dernier: aujourdhui });
+    assert.equal(etatEmploye(fini, quarts), "FINI");
+    assert.equal(etatEmploye(fini, { quarts: false }), "LIBRE"); // sans quart, on ne sait pas s'il est parti
+    const fait = (e, r = quarts) => { const { titre, sous } = texteFait(e, { ...r, maintenant }); return sansInsecables(`${titre} | ${sous}`); };
+    assert.equal(fait(marc), "Freins avant | Bon 1194, Honda Civic");
+    assert.equal(fait({ ...marc, journee: [...marc.journee, bon(q(12, 9, 50), null, "Pneus", "1200"), bon(q(12, 9, 55), null, "Batterie", "1201")] }), "Batterie | Bon 1201, Honda Civic, et 2 autres");
+    assert.equal(texteFait(marc, quarts).image, "frein");
+    assert.equal(fait(sara), "En pause | Depuis 10 h 10");
+    assert.equal(fait(emile), "Pas au poste | Un travail prévu à 17 h");
+    assert.equal(fait({ ...emile, prevus: [] }), "Pas au poste | Dernier poinçon hier");
+    assert.equal(fait(kevin), "En poste | Depuis 7 h 58");
+    assert.equal(fait(fini), "Journée finie | Sortie à 9 h 30");
+    assert.equal(fait(fini, { quarts: false }), "Rien en cours | Dernier poinçon à 9 h 30");
+    assert.equal(fait(patron), "Aucun poinçon | Depuis plus d'une semaine");
+  });
+
+  test("employés : la semaine de la paie, ses heures et la part sur les bons", () => {
+    const semaine = semaineDePaie(aujourdhui);
+    assert.deepEqual([semaine[0], semaine[6]], ["2027-01-10", "2027-01-16"]); // du dimanche au samedi
+    assert.deepEqual(semaineDePaie("2027-01-10")[0], "2027-01-10");
+    const tous = { lun: 1, mar: 1, mer: 1, jeu: 1, ven: 1 };
+    assert.deepEqual(joursMontres(semaine, tous, [marc]), semaine.slice(1, 6));
+    assert.deepEqual(joursMontres(semaine, {}, [marc]), semaine.slice(1, 6)); // rien de réglé : lundi au vendredi
+    assert.deepEqual(joursMontres(semaine, { mar: 1 }, [employe("A", { jours: { "2027-01-16": { h: 3 } } })]), ["2027-01-12", "2027-01-16"]);
+    const temps = { charge: q(12, 10, 20), maintenant: new Date(q(12, 10, 50)) };
+    assert.equal(heuresJour(marc, aujourdhui, temps), 2.5); // le chrono avance à l'écran
+    assert.equal(heuresJour(marc, "2027-01-11", temps), 8.25);
+    assert.equal(heuresJours(marc, semaine, temps), 10.75);
+    assert.equal(sansInsecables(texteHeures(0.4)), "24 min");
+    assert.equal(sansInsecables(texteHeures(2 + 20 / 60)), "2 h 20");
+    assert.deepEqual(partSurLesBons([marc, sara], semaine), { part: 88, siens: [{ id: "Marc Dufour", nom: "Marc Dufour", part: 88 }] });
+    assert.equal(partSurLesBons([sara], semaine).part, null);
+    assert.equal(titreSemaine(semaine.slice(1, 6)), "11 au 15 janvier");
+    assert.equal(titreSemaine(["2027-01-31", "2027-02-01"]), "31 janvier au 1 février");
+  });
+
+  test("employés : la journée va de l'ouverture à la fermeture, plus loin s'il le faut", () => {
+    assert.deepEqual(fenetreJournee(aujourdhui, { heures, diner }, [marc], maintenant), { debut: 7, fin: 18, diner: { debut: 12, fin: 13 } });
+    assert.deepEqual(fenetreJournee(aujourdhui, { heures, diner }, [marc, employe("B", { journee: [poste(q(12, 5, 30))] }), { ...emile, prevus: [{ debut: q(12, 18), duree: 2.5 }] }], maintenant), { debut: 5, fin: 21, diner: { debut: 12, fin: 13 } });
+    assert.deepEqual(fenetreJournee("2027-01-16", { heures, diner }, [], maintenant), { debut: 7, fin: 18, diner: null }); // fermé
+    const t = tempsDuTravail({ fait: 0.5, actifs: [q(12, 9, 50)], prevu: 2 }, maintenant);
+    assert.deepEqual([t.fait, t.reste, t.part], [1, 1, 50]);
+    assert.equal(tempsDuTravail({ fait: 3, actifs: [], prevu: 2 }, maintenant).reste, -1);
+    assert.equal(tempsDuTravail(null), null);
+  });
+
+  test("employés : une sortie oubliée se corrige à la bonne heure", () => {
+    const dit = (o) => { const t = texteOubli(o, aujourdhui); return sansInsecables(`${t.titre} : ${t.texte}`); };
+    assert.equal(dit(oubli), "Sa sortie d'hier est oubliée : Entrée hier à 7 h 58. La sortie a été mise à 17 h 40, la fin de son dernier travail.");
+    assert.equal(finProposee(oubli), "17:00");
+    assert.equal(finConfirmable(oubli), true);
+    assert.equal(finChoisie(oubli, "17:00"), "2027-01-11T17:00");
+    assert.equal(finChoisie(oubli, "02:15"), "2027-01-12T02:15"); // quart de soir : le lendemain
+    assert.equal(finProposee({ ...oubli, fin: q(11, 17, 2) }), null); // déjà la fermeture
+    assert.equal(finProposee({ ...oubli, debut: q(11, 18) }), null); // entré après la fermeture
+    // Un travail commencé après la fin mise toute seule : elle ne peut pas être confirmée
+    const reste = { ...oubli, fin: q(11, 15), poincons: [{ genre: "bon", id: "x", debut: q(11, 15, 1) }] };
+    assert.equal(finConfirmable(reste), false);
+    assert.match(dit(reste), /Un poinçon commencé à 15 h 01 tourne encore\.$/);
+    assert.match(dit({ ...oubli, jour: "2027-01-08", fin: null }), /^Sa sortie de vendredi est oubliée : Entrée vendredi .* Aucune sortie poinçonnée depuis\.$/);
+    const chrono = { genre: "bon", id: "c", jour: "2027-01-11", debut: q(11, 16), fin: q(12, 8), numero: "1193", travail: "Diagnostic moteur", ferme: "17:00", poincons: [] };
+    assert.equal(dit(chrono), "Son poinçon d'hier est à vérifier : Bon 1193, Diagnostic moteur. Commencé hier à 16 h, terminé aujourd'hui à 8 h, soit 16 h.");
+    assert.equal(texteOubli({ ...chrono, jour: "2027-01-04" }, aujourdhui).court, "Poinçon du 4 janvier à vérifier");
+    assert.equal(quandJour("2027-01-06", aujourdhui), "mercredi");
+  });
+
+  test("employés : les casiers du bandeau et la phrase", () => {
+    const equipe = [emile, kevin, marc, parti, patron, sara], temps = { charge: q(12, 10, 20), maintenant };
+    assert.deepEqual(ordreCasiers(equipe, quarts).map((e) => e.prenom), ["Kevin", "Sara", "Marc", "Émile", "Nathalie"]);
+    const fiche = (e, r = quarts) => { const f = ficheCasier(e, { aujourdhui, temps, ...r }); return [f.genre, f.entete, f.nom, f.detail, f.note, ...f.pied].map((x) => sansInsecables(String(x ?? "—"))).join(" | "); };
+    assert.equal(fiche(kevin), "casier voir | À vérifier | Kevin | Sortie d'hier oubliée | — | — | Baie 1");
+    assert.equal(fiche(sara), "casier pause | En pause, 10 h 10 | Sara | Batterie | Honda Civic | — | Baie 1");
+    assert.equal(fiche(marc), "casier | Au travail | Marc | Freins avant | Honda Civic | 2 h | Baie 1");
+    assert.equal(fiche(emile), "casier pas | Pas au poste | Émile | Un travail prévu à 17 h | — | — | Baie 1");
+    assert.equal(fiche({ ...patron, prenom: "Marc-André" }), "casier pas long | Sans poinçon | Marc-André | Depuis plus d'une semaine | — | — | Baie 1");
+    assert.equal(fiche(marc, { ...quarts, pointage: false }), "casier | Mécanicien | Marc | Baie 1 | 450 555-0144 | No 104 | ");
+    const dit = (l, r = quarts) => sansInsecables(phraseEmployes(l, { aujourdhui, ...r }));
+    assert.equal(dit([marc, sara, kevin, emile]), "Marc et Kevin sont au travail, Sara est en pause. La sortie de Kevin, hier, est à vérifier.");
+    assert.equal(dit([marc]), "Marc est au travail.");
+    assert.equal(dit([emile]), "Personne n'est au travail en ce moment.");
+    assert.equal(dit([marc, { ...marc, id: 2 }, { ...marc, id: 3 }, { ...marc, id: 4 }]), "4 personnes sont au travail.");
+    assert.equal(dit([kevin, { ...kevin, id: 2 }]), "Kevin et Kevin sont au travail. 2 poinçons oubliés sont à vérifier.");
+    assert.equal(dit([marc, sara, patron], { ...quarts, pointage: false }), "3 employés : 2 mécaniciens et 1 gérant.");
+    assert.match(dit([]), /^Aucun employé encore/);
+  });
+
+  test("employés : la prochaine paie et l'ancienneté", () => {
+    const lots = (...prevues) => prevues.map((prevue, i) => ({ prevue, brouillon: false, n: 8, numero: `P${i}` }));
+    assert.deepEqual(prochainePaie(lots("2026-12-31", "2026-12-17"), aujourdhui), { jour: "2027-01-14", n: 8, etat: "FAIRE" });
+    assert.deepEqual(prochainePaie([{ prevue: "2027-01-14", brouillon: true, n: 7 }, ...lots("2026-12-31")], aujourdhui), { jour: "2027-01-14", n: 7, etat: "BROUILLON" });
+    assert.equal(prochainePaie(lots("2026-11-05", "2026-10-22"), aujourdhui), null); // la suite est déjà passée
+    assert.equal(prochainePaie(lots("2026-12-31", "2026-10-01"), aujourdhui), null); // pas de rythme
+    assert.equal(prochainePaie(lots(null), aujourdhui), null);
+    assert.equal(sansInsecables(jourDePaie("2027-01-14", aujourdhui)), "Jeudi 14");
+    assert.equal(jourDePaie("2027-01-13", aujourdhui), "Demain");
+    assert.equal(sansInsecables(anciennete("2021-05-04", aujourdhui)), "5 ans");
+    assert.equal(sansInsecables(anciennete("2026-01-12", aujourdhui)), "1 an");
+    assert.equal(sansInsecables(anciennete("2026-01-13", aujourdhui)), "11 mois");
+    assert.equal(anciennete("2027-01-04", aujourdhui), "moins d'un mois");
+    assert.equal(anciennete(null, aujourdhui), null);
+    assert.equal(numeroEmploye("EMP-0104"), "104");
+  });
+}
+
+{
+  const sharp = (await import("sharp")).default;
+  const image = await sharp({ create: { width: 900, height: 1200, channels: 3, background: "#1a4fa0" } }).jpeg().toBuffer();
+  const photo = await preparerPhoto(new File([image], "photo.jpg", { type: "image/jpeg" })), svg = await preparerPhoto(new File(["<svg/>"], "x.svg"));
+  const lue = await sharp(photo.donnees).metadata();
+  test("employés : sa photo est un carré en WebP, un SVG est refusé", () => {
+    assert.deepEqual([lue.format, lue.width, lue.height], ["webp", 400, 400]);
+    assert.match(svg.erreur, /ne se lit pas/);
+  });
+}
 
 test("bons : l'état d'un bon, puis l'ordre de travail (prêts à facturer, au travail, en cours, en attente, planifiés)", () => {
   const aujourdhui = "2026-11-29";

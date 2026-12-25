@@ -1,6 +1,6 @@
 # Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
-# Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients et
-# Calendrier (app/components/BandeauPhoto.js).
+# Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients,
+# Calendrier et Employés (app/components/BandeauPhoto.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -26,7 +26,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -51,7 +51,7 @@ def telecharger():
     voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("rooftop_day", "8k"), ("overcast_industrial_courtyard", "4k"))]
     asphalte = fichiers("asphalt_02")
     voulus += [(asphalte[k]["2k"]["jpg"]["url"], f"asphalt_02/{k}.jpg") for k in ("Diffuse", "Rough", "nor_gl")]
-    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01"):
+    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01", "plastic_thermos", "garden_gloves_01"):
         blend = fichiers(nom)["blend"]["2k"]["blend"]
         voulus.append((blend["url"], f"{nom}/{nom}.blend"))
         voulus += [(v["url"], f"{nom}/{k}") for k, v in blend["include"].items() if ".." not in k]
@@ -1211,10 +1211,156 @@ def places():
         motorise(T(((option("--place", 840 if ETROIT else 560) - L / 2) / focale * distance, distance, -1.6)) @ R(0, 0, option("--angle", 40)) @ T((0, VR_DEMI, 0)), DOSSIER)
 
 
+# ---------- Employés : le vestiaire, un casier par employé ----------
+def peinture(nom, couleur):
+    """Tôle peinte au four : un grain fin, des reflets inégaux, un peu d'usure."""
+    m = matiere(nom, couleur, .36, .1, vernis=.12)
+    a = m.node_tree
+    b = a.nodes["Principled BSDF"].inputs
+    pos = a.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    def bruit(echelle, detail=3):
+        n = a.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = echelle, detail
+        a.links.new(pos, n.inputs["Vector"])
+        return n.outputs[0]
+    def plage(sortie, de, vers):
+        n = a.nodes.new("ShaderNodeMapRange")
+        n.inputs[1].default_value, n.inputs[2].default_value, n.inputs[3].default_value, n.inputs[4].default_value = *de, *vers
+        a.links.new(sortie, n.inputs[0])
+        return n.outputs[0]
+    a.links.new(plage(bruit(9, 6), (.3, .7), (.28, .50)), b["Roughness"])
+    relief = a.nodes.new("ShaderNodeBump")
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .10, .0006
+    a.links.new(bruit(420, 2), relief.inputs["Height"])
+    a.links.new(relief.outputs[0], b["Normal"])
+    melange = a.nodes.new("ShaderNodeMix")
+    melange.data_type = "RGBA"
+    melange.inputs[6].default_value = (*[c * .82 for c in couleur], 1)
+    melange.inputs[7].default_value = (*[min(1, c * 1.14) for c in couleur], 1)
+    a.links.new(plage(bruit(5, 5), (.3, .7), (0, 1)), melange.inputs[0])
+    a.links.new(melange.outputs[2], b["Base Color"])
+    return m
+
+
+def veste(pose, tissu, bande, dedans, fil, graine=4):
+    """Une veste de sécurité sur son cintre : l'encolure en V, deux bretelles
+    et deux bandes réfléchissantes, des plis qui s'ouvrent vers le bas."""
+    r = random.Random(graine)
+    plis = [(r.choice((3, 4, 5, 7, 9, 12, 15)), r.uniform(0, 6.28), r.uniform(.5, 1)) for _ in range(9)]
+    n, k, long = 360, 150, .50
+    demi = lambda z: .036 + .076 * min(1, z / .034) if z < .034 else .112 - .012 * math.sin(min(1, (z - .034) / .17) * math.pi) + .020 * max(0, z - .15)
+    points, faces = [], []
+    for j in range(k + 1):
+        z = long * j / k
+        d_, prof, ampli = demi(z), .022 + .030 * min(1, z / .05), .0085 * (.18 + min(1, z / .30))
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            pli = sum(f * math.sin(m_ * a + ph + 5 * z * (m_ % 3 - 1)) for m_, ph, f in plis) / 3 * ampli
+            c, s_ = math.cos(a), math.sin(a)
+            points.append(((d_ + pli * .5) * math.copysign(abs(c) ** .8, c), (prof + pli) * math.copysign(abs(s_) ** .75, s_), -z))
+    centre = lambda j, i: points[j * n + i]
+    o = maille(points, [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(k) for i in range(n)], tissu, True)
+    for m_ in (bande, dedans, fil):
+        o.data.materials.append(m_)
+    for f in o.data.polygons:
+        x, y, z = f.center
+        z, x_ = -z, abs(x)
+        v = .038 * (1 - z / .098)  # demi-largeur de l'encolure
+        devant = y < 0
+        if devant and z < .098 and x_ < v:
+            f.material_index = 2
+        elif devant and (z < .098 and x_ < v + .005 or z >= .098 and x_ < .0022):
+            f.material_index = 3
+        elif .122 < z < .156 or .25 < z < .285 or (.054 < x_ < .076 and z <= .122):
+            f.material_index = 1
+    o.matrix_world = pose
+
+
+def vestiaire():
+    atelier(option("--tour", 120), option("--ciel", .62))
+    pxm, d = .00228, 3.3  # mètres par pixel aux portes, distance
+    camera((option("--cam", 0.0), -d, .05), (0, 0, 0), 2 * math.atan(L / 2 * pxm / d), d - .02, 3.2)
+    X = lambda x: (x - L / 2) * pxm
+    Z = lambda y: (H / 2 - y) * pxm
+    bleu = peinture("porte", hexa(option_texte("--porte", "#3f5f7d")))
+    cadre = peinture("cadre", hexa(option_texte("--cadre", "#2f4a64")))
+    dedans = matiere("dedans", hexa("#54718c"), .55)
+    noir = matiere("noir", (.012, .013, .015), .7)
+    chrome, laiton, acier = matiere("chrome", (.74, .75, .77), .16, 1), matiere("laiton", (.70, .50, .22), .3, 1), matiere("acier", (.5, .51, .53), .32, 1)
+    aimant = matiere("aimant", (.02, .021, .024), .32, .2, vernis=.4)
+    pas, x1, l, h, y1 = (172, 1118, 132, 168, 38) if ETROIT else (134, 880, 104, 148, 50)
+    p = pas * pxm  # largeur d'un casier
+    haut, bas, jeu = Z(8), Z(H + 160), .0045
+    ouvert = -1  # le casier ouvert, juste à gauche des fiches
+    xs = {i: X(x1 + i * pas) for i in range(-8, 5)}
+    maille([(-4, .46, -2), (4, .46, -2), (4, .46, 2), (-4, .46, 2)], [(0, 1, 2, 3)], noir)
+    boite((9, .5, .03), cadre, .004, T((0, .25, haut + .022)))  # le dessus
+    for i, x in xs.items():
+        r = random.Random(20 + i)
+        # les montants, de chaque côté
+        boite((.016, .46, haut - bas), cadre, .0015, T((x - p / 2, .235, (haut + bas) / 2)))
+        if i == ouvert:
+            continue
+        porte = T((x, 0, (haut + bas) / 2)) @ R(0, 0, r.uniform(-.12, .12))
+        boite((p - 2 * jeu - .006, .018, haut - bas - 2 * jeu), bleu, .0035, porte)
+        # trois ouïes en haut : une lèvre pliée au-dessus d'une fente
+        for j in range(3):
+            z = Z((13 if ETROIT else 20) + j * (8 if ETROIT else 9.5))
+            boite((p * .46, .002, .0060), noir, .0008, T((x, -.0092, z - .004)))
+            boite((p * .48, .011, .0022), bleu, .0009, T((x, -.0128, z + .001)) @ R(38, 0, 0))
+        # la poignée, à droite de la fiche : un creux et son loquet
+        xp, zp = x + p / 2 - .021, Z(y1 + h * .46)
+        decoupe(coins_ronds(.017, .080, .0075), .004, chrome, .0010, T((xp, -.0100, zp)))
+        decoupe(coins_ronds(.0095, .058, .0045), .0012, noir, .0003, T((xp, -.0126, zp)))
+        boite((.0075, .012, .030), chrome, .0022, T((xp, -.0150, zp + .006)))
+        if i in (2, -3, -5):  # un cadenas
+            anneau(.0085, .0018, acier, T((xp, -.0205, zp - .012)))
+            boite((.026, .012, .024), laiton, .0028, T((xp, -.0215, zp - .031)))
+    # le casier ouvert : une tablette, un thermos, des gants, une veste
+    x = xs[ouvert]
+    for dx in (-1, 1):
+        boite((.002, .45, haut - bas), dedans, .0004, T((x + dx * (p / 2 - .009), .232, (haut + bas) / 2)))
+    boite((p, .003, haut - bas), dedans, .0004, T((x, .452, (haut + bas) / 2)))
+    zt = Z(108 if ETROIT else 104)
+    boite((p - .018, .40, .012), dedans, .0015, T((x, .235, zt)))
+    boite((p - .018, .004, .024), cadre, .0012, T((x, .036, zt - .005)))
+    def pose_objet(nom, pose, garder=None):
+        for o in modele(nom):
+            if garder and not garder(o.name):
+                bpy.data.objects.remove(o)
+                continue
+            o.matrix_world = pose @ (Matrix.Identity(4) if garder else o.matrix_basis.copy())
+    pose_objet("plastic_thermos", T((x - .062, .15, zt + .006)) @ R(0, 0, 62) @ Matrix.Scale(.56, 4))
+    pose_objet("garden_gloves_01", T((x + .056, .13, zt + .008)) @ R(0, 0, 14) @ Matrix.Scale(.52, 4))
+    cylindre((x - p / 2, .12, zt - .048), (x + p / 2, .12, zt - .048), .0055, acier)
+    tissus = [matiere("orange", hexa("#ee6a1f"), .85, reflet=.2), matiere("reflet", (.78, .79, .78), .34, .25), matiere("doublure", (.05, .055, .06), .9), matiere("lisere", hexa("#2a2d31"), .7)]
+    zv = zt - .078
+    veste(T((x + .004, .12, zv)) @ R(0, 0, 9), *tissus)
+    # le cintre : la tige et son crochet
+    cylindre((x + .004, .12, zv - .004), (x + .004, .12, zv + .018), .0022, acier)
+    points_crochet = [(x + .004 + .010 * math.sin(a_), .12, zv + .028 - .010 * math.cos(a_)) for a_ in [math.radians(q_) for q_ in range(0, 230, 12)]]
+    for u, w in zip(points_crochet, points_crochet[1:]):
+        cylindre(u, w, .0022, acier, 12)
+    # sa porte, ouverte vers la gauche
+    g = x - p / 2 + .006
+    porte = T((g, -.004, (haut + bas) / 2)) @ R(0, 0, option("--ouverte", -104)) @ T(((p - .012) / 2, 0, 0))
+    boite((p - .016, .018, haut - bas - 2 * jeu), bleu, .0035, porte)
+    for i in range(N):
+        r = random.Random(40 + i * 3)
+        q = T((xs[i] - .008, -.0100, Z(y1 + h / 2))) @ R(0, r.uniform(-.7, .7), 0) @ R(90, 0, 0)
+        boite((l * pxm, h * pxm, .0010), papier(), .0004, q, 2)
+        PAPIERS.append(rectangle(q, l * pxm, h * pxm, .0006))
+        a = q @ T((0, h * pxm / 2 - .005, .0052))
+        tournee([(0, -.0052), (.0125, -.0052), (.0135, -.0036), (.0135, .0030), (.0122, .0048), (0, .0048)][::-1], aimant, a @ R(90, 0, 0))
+    lampe((-.9, -2.2, 1.5), (.45, 0, 0), .9, option("--lampe", 74), (1, .95, .88))
+    lampe((2.2, -1.6, .5), (.5, 0, 0), .8, 10, (.80, .88, 1))
+    lampe((x + .02, -1.1, .30), (x, .2, -.05), .25, option("--dedans", 5), (1, .94, .86))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

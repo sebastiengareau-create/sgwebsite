@@ -83,8 +83,19 @@ test("Arrivée avant l'ouverture, tâche commencée à 7 h 30 : payé à partir 
 });
 
 test("Quart corrigé par le gérant : jamais calé sur l'ouverture", () => {
-  const j = calculerJours({ quarts: [quart("07:00", "16:00", { modifiePar: "Gérant" })], reglages: { arrondiMinutes: 15, calerOuverture: true, dinerPaye: true }, ouvertureDuJour: ouverture8, maintenant }).get(J);
+  const { debut: debutOriginal } = quart("07:15", "16:00"); // l'heure pointée, toujours gardée à la correction
+  const j = calculerJours({ quarts: [quart("07:00", "16:00", { modifiePar: "Gérant", debutOriginal })], reglages: { arrondiMinutes: 15, calerOuverture: true, dinerPaye: true }, ouvertureDuJour: ouverture8, maintenant }).get(J);
   egal(j.payees, 9, "payées");
+});
+
+test("Sortie oubliée corrigée : l'arrivée, elle, reste calée sur l'ouverture", () => {
+  const reglages = { arrondiMinutes: 15, calerOuverture: true, dinerPaye: true };
+  const jour = (plus) => calculerJours({ quarts: [quart("07:40", "16:00", plus)], reglages, ouvertureDuJour: ouverture8, maintenant }).get(J).payees;
+  const debut = quart("07:40", "16:00").debut;
+  egal(jour({}), 8, "poinçonné");
+  egal(jour({ modifiePar: "Gérant", finOriginal: null }), 8, "sortie seule mise, depuis les Employés");
+  egal(jour({ modifiePar: "Gérant", debutOriginal: debut }), 8.25, "corrigé dans les Feuilles de temps : comme avant");
+  egal(jour({ ajoutePar: "Gérant" }), 8.25, "ajouté par le gérant");
 });
 
 test("Anomalies : départ oublié (bloquant), quart de plus de 12 h, chevauchement, tâche hors quart", () => {

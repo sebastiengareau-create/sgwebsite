@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -6,7 +6,7 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 
 | Élément | Poly Haven |
 |---|---|
-| Atelier (fond des Bons, lumière et reflets) | autoshop_01 |
+| Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés) | autoshop_01 |
 | Bureau de noyer | black_walnut_veneer_01 |
 | Planchette à pince | clipboard |
 | Stylo | stationery_supplies |
@@ -15,6 +15,8 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Asphalte (Fournisseurs) | asphalt_02 |
 | Cour d'entrepôts (lumière et reflets des Fournisseurs) | overcast_industrial_courtyard |
 | Stationnement (fond, auto, lumière et reflets du Calendrier) | rooftop_day |
+| Thermos (Employés) | plastic_thermos |
+| Gants de travail (Employés) | garden_gloves_01 |
 
 Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice, camions et
 motorisé (`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans
@@ -25,7 +27,9 @@ d'un atelier de VR), les pneus et le propane des Fournisseurs
 camions ; l'image étroite est la même pour les trois.
 Le tableau des clés des Clients (`clients-vr` : des clés de VR), ses crochets
 et ses clés sont modelés dans le script. Les panneaux du Calendrier, leurs
-poteaux et le motorisé de `calendrier-vr` aussi.
+poteaux et le motorisé de `calendrier-vr` aussi, comme les casiers, la veste et
+les aimants du vestiaire des Employés (la même image pour toutes les
+déclinaisons).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 
