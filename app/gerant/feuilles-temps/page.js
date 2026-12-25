@@ -52,6 +52,7 @@ export default async function FeuillesTemps(props) {
         visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
         heure={new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).replace(" h ", ":")}
         nomEntreprise={entreprise.nomEntreprise}
+        employeInitial={donnees.feuilles.some((f) => f.employe.id === recherche?.employe) ? recherche.employe : null}
       />
     </div>
   );

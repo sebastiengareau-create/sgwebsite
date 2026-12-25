@@ -57,6 +57,37 @@ async function ajusterPaye(session, quart, paye, raison) {
   return consigner({ payeDebut, payeFin, payeAjustePar: session.nom }, decrirePaye(payeDebut, payeFin));
 }
 
+// Sortie oubliée, vérifiée depuis l'accueil des Employés : { sortie } est la
+// vraie heure de départ, { sortie: null } confirme celle mise toute seule.
+// L'arrivée reste celle du pointage, calée sur l'ouverture comme avant :
+// debutOriginal reste vide (lib/quartsCalculs.js).
+async function verifierSortie(session, quart, sortie) {
+  const erreur = (texte, status = 400) => NextResponse.json({ erreur: texte }, { status });
+  if (quart.type !== "TRAVAIL") return erreur("Seul un quart de travail a une sortie.");
+  const jour = dateQuebecStr(quart.debut);
+  const consigner = async (data, trace) => {
+    await prisma.$transaction(async (tx) => {
+      const corrige = await tx.quart.update({ where: { id: quart.id }, data: { ...data, fermeAuto: false } });
+      await journaliser(session, { quartId: quart.id, employe: quart.employe, jour, nouvelle: decrireQuart(corrige), ...trace }, tx);
+    });
+    return NextResponse.json({ ok: true });
+  };
+  if (sortie === null) {
+    if (!quart.fin) return erreur("Aucune sortie à confirmer : choisis l'heure de départ.", 409);
+    return quart.fermeAuto ? consigner({}, { action: "ACCEPTATION" }) : NextResponse.json({ ok: true });
+  }
+  if (!FORMAT.test(sortie)) return erreur("Heure de sortie invalide.");
+  const fin = dateHeureLocaleVersUTC(sortie);
+  if (fin <= quart.debut) return erreur("La sortie doit être après l'entrée.");
+  if (fin > new Date()) return erreur("La sortie ne peut pas être dans le futur.");
+  if (fin - quart.debut > 24 * 3600000) return erreur("Un quart ne peut pas durer plus de 24 heures.");
+  return consigner({
+    fin, payeDebut: null, payeFin: null, payeAjustePar: null,
+    ...(quart.modifiePar || quart.ajoutePar ? {} : { finOriginal: quart.fin }),
+    modifiePar: session.nom, modifieLe: new Date(),
+  }, { action: "MODIFICATION", ancienne: decrireQuart(quart), raison: "Sortie oubliée" });
+}
+
 // Correction d'un quart par le gérant : heures de début et de fin. Chaque
 // correction est consignée (qui, quand, ancienne et nouvelle valeur, raison) ;
 // les heures d'origine du pointage restent sur le quart. Un temps payé ajusté
@@ -65,7 +96,8 @@ export async function PATCH(request, props) {
   const { reponse, session, quart } = await preparer(props);
   if (reponse) return reponse;
 
-  const { debut, fin, raison, paye } = await request.json();
+  const { debut, fin, raison, paye, sortie } = await request.json();
+  if (sortie !== undefined) return verifierSortie(session, quart, sortie);
   if (paye !== undefined) return ajusterPaye(session, quart, paye, String(raison || "").trim());
   if (!FORMAT.test(debut || "") || !FORMAT.test(fin || "")) return NextResponse.json({ erreur: "Heures invalides." }, { status: 400 });
   if (!String(raison || "").trim()) return NextResponse.json({ erreur: "Inscris la raison de la correction." }, { status: 400 });
@@ -83,8 +115,9 @@ export async function PATCH(request, props) {
       where: { id: quart.id },
       data: {
         debut: debutUTC, fin: finUTC, fermeAuto: false, payeDebut: null, payeFin: null, payeAjustePar: null,
-        // Heures d'origine : gardées à la première correction seulement
-        ...(quart.modifiePar || quart.ajoutePar ? {} : { debutOriginal: quart.debut, finOriginal: quart.fin }),
+        // Heures d'origine : gardées à la première correction seulement (celle
+        // de l'arrivée, à la deuxième si la première n'a mis que la sortie)
+        ...(quart.debutOriginal || quart.ajoutePar ? {} : { debutOriginal: quart.debut, finOriginal: quart.modifiePar ? quart.finOriginal : quart.fin }),
         modifiePar: session.nom, modifieLe: new Date(),
       },
     });

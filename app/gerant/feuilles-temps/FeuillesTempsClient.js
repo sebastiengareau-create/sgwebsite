@@ -7,7 +7,7 @@
 // — ses jours en chronologie (travail, dîner, pause) une fois ouverte.
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TEINTES, CarteChiffre, Pastille, BoutonAction, stylePanneau, Avatar, TitrePanneau, FOND_MARQUE } from "../../components/StyleSection";
 import HeroRue from "../../components/HeroRue";
 import HorodateurMural from "./HorodateurMural";
@@ -20,7 +20,7 @@ const FUSEAU = "America/Toronto";
 const LIBELLES_TYPE = { TRAVAIL: "Travail", DINER: "Dîner", PAUSE: "Pause" };
 const DUREES_DINER = [[0, "Seulement le dîner pointé"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 heure"]];
 const ARRONDIS = [[0, "À la minute (aucun arrondi)"], [5, "Aux 5 minutes"], [6, "Aux 6 minutes (dixième d'heure)"], [10, "Aux 10 minutes"], [15, "Au quart d'heure"]];
-const ACTIONS_JOURNAL = { AJOUT: "Ajout", MODIFICATION: "Correction", SUPPRESSION: "Suppression", VERROUILLAGE: "Verrouillage", REOUVERTURE: "Réouverture", PRIME: "Prime", PAYE: "Temps payé ajusté" };
+const ACTIONS_JOURNAL = { AJOUT: "Ajout", MODIFICATION: "Correction", SUPPRESSION: "Suppression", VERROUILLAGE: "Verrouillage", REOUVERTURE: "Réouverture", PRIME: "Prime", PAYE: "Temps payé ajusté", ACCEPTATION: "Sortie confirmée" };
 
 const nombre = (n) => (Number(n) || 0).toLocaleString("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const heures = (n) => `${nombre(n)} h`;
@@ -56,7 +56,7 @@ const ROLES = { MECANICIEN: "Mécanicien", SECRETAIRE: "Secrétaire", GERANT: "G
 // visuel : ciel du moment et prénom ; heure : « 14:05 » au chargement
 // (renommée heureChargement : « heure » est aussi la fonction qui formate
 // les heures — la masquer empêchait Corriger et Supprimer de s'ouvrir)
-export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui, visuel, heure: heureChargement, nomEntreprise }) {
+export default function FeuillesTempsClient({ periode, verrou, reglages, feuilles, journal, employes, horaires, aujourdhui, visuel, heure: heureChargement, nomEntreprise, employeInitial = null }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(null); // employé déployé
   const [formulaire, setFormulaire] = useState(null); // quart en correction ou en ajout
@@ -75,6 +75,9 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
   const etat = etatPeriode({ verrou, terminee, bloquantes: total.bloquantes });
   const normales = heuresNormales(periode.debut, periode.fin);
   const ruban = rubanJours(feuilles, periode, aujourdhui);
+
+  // ?employe=<id>, depuis l'accueil des Employés : sa feuille s'ouvre
+  useEffect(() => { if (employeInitial) ouvrirEmploye(employeInitial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Une carte du râtelier : la feuille de l'employé, ouverte et en vue
   function ouvrirEmploye(id) {
@@ -605,7 +608,7 @@ function DetailEmploye({ feuille, verrou, occupe, corriger, supprimer, ajouter, 
                   )}
                   {q.ouvertAuto && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>arrivée non pointée (ouvert par une tâche)</span>}
                   {q.ajoutePar && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>ajouté par {q.ajoutePar}</span>}
-                  {q.modifiePar && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>corrigé par {q.modifiePar}{q.debutOriginal ? ` (pointé ${heure(q.debutOriginal)} – ${heure(q.finOriginal)})` : ""}</span>}
+                  {q.modifiePar && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>corrigé par {q.modifiePar}{q.debutOriginal || q.finOriginal ? ` (pointé ${heure(q.debutOriginal || q.debut)} – ${heure(q.finOriginal)})` : ""}</span>}
                   {!verrou && (
                     <>
                       {q.type === "TRAVAIL" && q.fin && <button type="button" style={{ ...styleBouton, padding: "3px 8px", fontSize: 12 }} disabled={occupe} onClick={() => ajusterPaye(q, j.dateStr)}>Ajuster le temps payé</button>}

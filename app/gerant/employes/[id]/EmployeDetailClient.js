@@ -18,9 +18,9 @@ import HeroRue from "../../../components/HeroRue";
 import EquipeIllustree from "../EquipeIllustree";
 import { formaterHeures as heuresCourtes } from "@/lib/equipeVisuel";
 
-export default function EmployeDetailClient({ employe, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite, etat = null, visuel = null, nomEntreprise = "" }) {
+export default function EmployeDetailClient({ employe, modifierInitial = false, paies, estMoi, paieActif, soldeVacances, heures, nomsRoles, peutModifierTheme, rolesAssignables, peutGererEmploye, peutRedigerLettre, peutVoirNas, retenues = [], activite, etat = null, visuel = null, nomEntreprise = "" }) {
   const router = useRouter();
-  const [modeEdition, setModeEdition] = useState(false);
+  const [modeEdition, setModeEdition] = useState(modifierInitial && peutGererEmploye); // ?modifier=1, depuis l'aperçu des Employés
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
 
@@ -379,7 +379,7 @@ export default function EmployeDetailClient({ employe, paies, estMoi, paieActif,
           {paieActif && peutVoirNas && <RetenuesEmploye employeId={employe.id} retenues={retenues} />}
 
           {paieActif && paies.length > 0 && (
-            <div style={stylePanneau}>
+            <div id="paies" style={{ ...stylePanneau, scrollMarginTop: 72 }}>
               <TitrePanneau icone="banque" teinte={TEINTES.vert} titre="Paies récentes" sousTitre="Touche une paie pour voir son talon." />
               {paies.map((p, i) => {
                 const corrigee = p.statut === "CORRIGEE";

@@ -10,10 +10,12 @@ import { obtenirInfosEntreprise } from "@/lib/config";
 import { momentQuebec } from "@/lib/immobilierVisuel";
 import { etatsEquipe } from "@/lib/equipeVisuel";
 import { voisinsFiche } from "@/lib/navigationFiches";
+import { soldeVacances } from "@/lib/tableauEmployes";
 import NavigationFiches from "../../../components/NavigationFiches";
 
 export default async function DetailEmploye(props) {
   const params = await props.params;
+  const { modifier } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "employes"))) redirect("/gerant");
 
@@ -32,10 +34,6 @@ export default async function DetailEmploye(props) {
   const { motDePasse, pin, ...employeSansSecrets } = employeComplet;
   const employe = { ...employeSansSecrets, pin: !!pin };
 
-  const [accumule, dejaVerse] = await Promise.all([
-    prisma.paie.aggregate({ where: { employeId: params.id, statut: { not: "CORRIGEE" }, typePaie: "REGULIERE" }, _sum: { vacancesAccumulees: true } }),
-    prisma.paie.aggregate({ where: { employeId: params.id, statut: { not: "CORRIGEE" }, typePaie: "VACANCES" }, _sum: { salaireBrut: true } }),
-  ]);
   // Heures poinçonnées (bons + tâches internes ; un poinçon encore actif
   // compte jusqu'à maintenant) : cette semaine (depuis lundi) et depuis la
   // fin de la dernière paie.
@@ -73,7 +71,6 @@ export default async function DetailEmploye(props) {
     poinconActif: [...entrees, ...entreesInternes].some((e) => !e.fin),
   };
 
-  const soldeVacances = Math.max(0, (accumule._sum.vacancesAccumulees || 0) - (dejaVerse._sum.salaireBrut || 0));
   const nomsRoles = Object.fromEntries(await Promise.all(ROLES_VALIDES.map(async (r) => [r, await nomAffichageRole(r)])));
   // Même règle que la création : un employé (même un GERANT) ne peut ni
   // assigner un rôle au-dessus du sien, ni gérer (modifier, changer le rôle,
@@ -89,7 +86,7 @@ export default async function DetailEmploye(props) {
       <EnTete nom={session.nom} role={session.role} />
       <EmployeDetailClient
         employe={employe} paies={paies} estMoi={employe.id === session.id} paieActif={modulePaie?.valeur === "actif"}
-        soldeVacances={soldeVacances} heures={heures} nomsRoles={nomsRoles} peutModifierTheme={estGerantOuDev(session)}
+        soldeVacances={await soldeVacances(params.id)} modifierInitial={modifier === "1"} heures={heures} nomsRoles={nomsRoles} peutModifierTheme={estGerantOuDev(session)}
         rolesAssignables={rolesAssignables} peutGererEmploye={peutGererEmploye}
         peutRedigerLettre={await peutGererDestinataire(session, "EMPLOYE")} peutVoirNas={peutVoirNas} retenues={retenues}
         activite={session.role === "DEVELOPPEUR" ? texteDerniereActivite(employeComplet.derniereActivite) : null}

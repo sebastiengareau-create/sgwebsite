@@ -1,340 +1,180 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+// Employés, sur le modèle des Clients : en tête, le vestiaire — une fiche par
+// casier, d'abord ce qui est à vérifier (BandeauPhoto.js) —, puis les quatre
+// chiffres (ChiffresEmployes.js), l'équipe de trois façons (VuesEmployes.js :
+// ce que fait chacun, la journée heure par heure, les heures de la semaine) et,
+// à côté, l'aperçu de celui choisi (ApercuEmploye.js). Sans poinçons
+// (immobilier, copropriété) : la liste et l'aperçu.
+
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import HeroRue from "../../components/HeroRue";
-import EquipeIllustree from "./EquipeIllustree";
-import { couleurRole, auTravail, formaterHeures, phraseEquipe, texteEtat, roleAuPluriel } from "@/lib/equipeVisuel";
-import BoutonImporterFichier from "../../components/BoutonImporterFichier";
-import SelectProvince from "../../components/SelectProvince";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
-import { useOrdreFiches } from "../../components/NavigationFiches";
-import { PROVINCE_DEFAUT } from "@/lib/adresse";
-import { formaterTelephone } from "@/lib/telephone";
+import { useRouter } from "next/navigation";
+import { estVr } from "@/lib/client";
+import { ETATS_EMPLOYE as ETATS, ORDRE_ETATS, ficheCasier, groupeEmploye, joursMontres, ordreCasiers, phraseEmployes, rolesEquipe } from "@/lib/employesVisuel";
+import { couleurRole } from "@/lib/equipeVisuel";
 import { correspondRecherche } from "@/lib/recherche";
-import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar } from "../../components/StyleSection";
+import BandeauPhoto from "../../components/BandeauPhoto";
+import { ChampRecherche } from "../../components/BarreListe";
+import BoutonImporterFichier from "../../components/BoutonImporterFichier";
+import { useOrdreFiches } from "../../components/NavigationFiches";
+import { BoutonPlein, Icone } from "../../components/StyleSection";
+import ApercuEmploye from "./ApercuEmploye";
+import ChiffresEmployes from "./ChiffresEmployes";
+import { FormulaireCreation } from "./FormulaireEmploye";
+import { VueEquipe, VueJournee, VueSemaine } from "./VuesEmployes";
 
-export default function EmployesClient({ employes, moi, nomsRoles, rolesAssignables, peutImporter, etats = {}, heures = {}, nomEntreprise = "", visuel = null }) {
+const PAGE = "/gerant/employes";
+const VUES = [["EQUIPE", "utilisateurs", "Équipe"], ["JOUR", "horloge", "Aujourd'hui"], ["SEMAINE", "calendrier", "Semaine"]];
+const RELIRE_MS = 120000; // qui est au travail change tout seul
+const LARGE = 1410; // px : l'aperçu est à côté de la liste
+
+// Le prénom de chacun ; deux pareils gardent l'initiale du nom
+function avecPrenoms(employes) {
+  const mots = (e) => e.nom.trim().split(/\s+/), n = {};
+  for (const e of employes) if (e.actif) n[mots(e)[0]] = (n[mots(e)[0]] || 0) + 1;
+  return employes.map((e) => { const m = mots(e); return { ...e, prenom: n[m[0]] > 1 && m.length > 1 ? `${m[0]} ${m[m.length - 1][0]}.` : m[0] }; });
+}
+
+// employes, acces, regles, semaine, passee, aujourdhui, charge, paies :
+// chargerEmployes (acces.ouvrirBons en plus) ; moi : l'id de la personne
+// connectée ; demande : celui à ouvrir (?voir=) ; premier : le premier montré ;
+// apercuInitial : son détail
+export default function EmployesClient({ employes: recus, acces, regles, semaine, passee, aujourdhui, charge, paies, moi, nomsRoles, rolesAssignables, demande, premier, apercuInitial, nouveauInitial, peutImporter }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [afficherFormulaire, setAfficherFormulaire] = useState(searchParams.get("nouveau") === "1");
+  const [vue, setVue] = useState("EQUIPE");
+  const [role, setRole] = useState(null);
   const [recherche, setRecherche] = useState("");
-  const [voirInactifs, setVoirInactifs] = useState(false);
+  const q = useDeferredValue(recherche).trim();
+  const [inactifs, setInactifs] = useState(false); // comptes désactivés montrés
+  const [choix, setChoix] = useState(premier);
+  const [ouvert, setOuvert] = useState(!!demande); // aperçu par-dessus la page (petit écran)
+  const [message, setMessage] = useState(null); // après une action : { id, texte, alerte }
+  const [version, setVersion] = useState(0); // l'aperçu se relit
+  const [formulaire, setFormulaire] = useState(nouveauInitial);
+  const [maintenant, setMaintenant] = useState(() => new Date(charge)); // les heures avancent à l'écran
+  const haut = useRef(null);
+  useEffect(() => { if (nouveauInitial) router.replace(PAGE, { scroll: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setMaintenant(new Date());
+    const minuterie = setInterval(() => setMaintenant(new Date()), 30000);
+    return () => clearInterval(minuterie);
+  }, [charge]);
+  useEffect(() => {
+    if (!acces.pointage) return;
+    const relire = () => { if (!document.hidden) router.refresh(); };
+    const minuterie = setInterval(relire, RELIRE_MS);
+    document.addEventListener("visibilitychange", relire);
+    return () => { clearInterval(minuterie); document.removeEventListener("visibilitychange", relire); };
+  }, [acces.pointage, router]);
 
-  const terme = recherche.trim().toLowerCase();
-  const filtres = employes.filter((e) => correspondRecherche(terme, e.nom, nomsRoles[e.role], e.assignation, e.courriel, e.telephone, e.numeroEmploye));
-  const actifs = filtres.filter((e) => e.actif);
-  const inactifs = filtres.filter((e) => !e.actif);
-  useOrdreFiches("employes", [...actifs, ...(voirInactifs ? inactifs : [])].map((e) => e.id));
+  const employes = useMemo(() => avecPrenoms(recus), [recus]);
+  const actifs = useMemo(() => employes.filter((e) => e.actif), [employes]);
+  const temps = useMemo(() => ({ charge, maintenant }), [charge, maintenant]);
+  const roles = useMemo(() => rolesEquipe(actifs, nomsRoles), [actifs, nomsRoles]);
+  const jours = useMemo(() => joursMontres(semaine, regles.heures, employes), [semaine, regles, employes]);
+  const regle = { ...acces, vr: estVr, nomsRoles };
 
-  // Une couleur fixe par rôle (lib/equipeVisuel.js) : la même que les
-  // vêtements des personnages de l'en-tête
-  const tousActifs = employes.filter((e) => e.actif);
-  const teinteRole = (role) => ({ couleur: couleurRole(role), fond: `color-mix(in srgb, ${couleurRole(role)} 14%, transparent)` });
-  const nbInactifs = employes.length - tousActifs.length;
+  // La recherche fouille aussi les comptes désactivés
+  const liste = useMemo(() => {
+    const rang = (e) => (e.actif ? (acces.pointage ? ORDRE_ETATS.indexOf(groupeEmploye(e, acces)) : 0) : ORDRE_ETATS.length);
+    return employes.filter((e) => (e.actif || inactifs || q) && (!role || e.role === role) && (!q || correspondRecherche(q, e.nom, nomsRoles[e.role], e.assignation, e.courriel, e.telephone, e.numero)))
+      .sort((a, b) => rang(a) - rang(b) || a.nom.localeCompare(b.nom, "fr"));
+  }, [employes, acces, inactifs, q, role, nomsRoles]);
+  useOrdreFiches("employes", liste.map((e) => e.id));
+  const vueMontree = acces.pointage ? vue : "EQUIPE";
+  const affiche = employes.find((e) => e.id === choix) || liste.find((e) => e.actif) || liste[0] || null;
 
-  // En-tête : l'équipe devant le local, ceux au travail d'abord
-  const presents = tousActifs.filter((e) => auTravail(etats[e.id]));
-  const personnes = [...tousActifs]
-    .sort((a, b) => Number(!!etats[b.id]) - Number(!!etats[a.id]) || Number(auTravail(etats[b.id])) - Number(auTravail(etats[a.id])))
-    .map((e) => ({ id: e.id, nom: e.nom, role: e.role, etat: etats[e.id]?.etat || null, detail: etats[e.id]?.detail || "" }));
-  const totalHeures = tousActifs.reduce((t, e) => t + (heures[e.id] || 0), 0);
-  const parRole = [...new Set(tousActifs.map((e) => e.role))]
-    .map((r) => { const n = tousActifs.filter((e) => e.role === r).length; return `${n} ${roleAuPluriel(nomsRoles[r] || r, n)}`; })
-    .join(" · ");
-
-  return (
-    <div className="conteneur-page">
-      {visuel && (
-        <div style={{ marginBottom: 16 }}>
-          <HeroRue
-            visuel={visuel} badge="👥 ÉQUIPE" phrase={phraseEquipe({ nbActifs: tousActifs.length, presents: presents.map((e) => e.nom) })}
-            puces={[
-              presents.length > 0 ? `🟢 ${presents.length} au travail` : "⚪ Personne au travail",
-              `🕐 ${formaterHeures(totalHeures)} poinçonnées cette semaine`,
-              parRole && `👥 ${parRole}`,
-            ].filter(Boolean)}
-            scene={<EquipeIllustree personnes={personnes} visuel={visuel} nomEntreprise={nomEntreprise} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
-              {nbInactifs > 0 && (
-                <button type="button" className={`contact-ciel${voirInactifs ? " plein" : ""}`} onClick={() => setVoirInactifs((v) => !v)}>
-                  {voirInactifs ? "Cacher" : "Voir"} les {nbInactifs} compte{nbInactifs > 1 ? "s" : ""} désactivé{nbInactifs > 1 ? "s" : ""}
-                </button>
-              )}
-              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche un employé pour ouvrir sa fiche</span>
-            </div>
-          </HeroRue>
-        </div>
-      )}
-
-      {/* Formulaire ouvert : il a son propre bouton Annuler */}
-      {afficherFormulaire ? (
-        <div style={{ marginBottom: 20 }}>
-          <FormulaireCreation onCree={() => { setAfficherFormulaire(false); router.refresh(); }} onAnnuler={() => setAfficherFormulaire(false)} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} />
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-          <BoutonPlein icone="utilisateurPlus" onClick={() => setAfficherFormulaire(true)}>Nouveau compte</BoutonPlein>
-          {peutImporter && <BoutonImporterFichier apiUrl="/api/employes/importer" libelle="depuis Excel" libellePluriel="employé" />}
-        </div>
-      )}
-
-
-      <GroupeLiens
-        titre="Rapports" teinte={TEINTES.vert}
-        liens={[
-          { href: "/gerant/comptabilite/rapports/employes", target: "_blank", icone: "imprimante", label: "Liste des employés", detail: "PDF, Excel ou imprimer" },
-        ]}
-      />
-
-      <Panneau titre="Équipe">
-        <div style={{ position: "relative", marginBottom: 14 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-            <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-          </span>
-          <input
-            type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Nom, rôle, assignation, courriel, téléphone…"
-            style={{ ...champStyle, marginBottom: 0, padding: "11px 12px 11px 40px", fontSize: 14, borderRadius: 12 }}
-          />
-        </div>
-
-        {actifs.length > 0 && <EnteteListe titre={`${actifs.length} actif${actifs.length > 1 ? "s" : ""}`} droite="Rôle" />}
-        {actifs.map((e, i) => <CarteEmploye key={e.id} employe={e} moi={moi} nomsRoles={nomsRoles} teinte={teinteRole(e.role)} premier={i === 0} etat={etats[e.id]} heures={heures[e.id] || 0} />)}
-        {employes.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun employé encore.</p>}
-        {employes.length > 0 && actifs.length === 0 && inactifs.length === 0 && (
-          <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>Aucun employé ne correspond à « {recherche} ».</p>
-        )}
-
-        {inactifs.length > 0 && (
-          <>
-            <button
-              onClick={() => setVoirInactifs((v) => !v)}
-              style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 18, marginBottom: 8, fontSize: 13, fontWeight: 700, color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
-            >
-              <span style={{ display: "inline-flex", transform: voirInactifs || terme ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>
-                <Icone nom="chevron" taille={16} />
-              </span>
-              Comptes désactivés ({inactifs.length})
-            </button>
-            {(voirInactifs || terme) && (
-              <>
-                <EnteteListe titre="Désactivés" droite="Rôle" couleur="var(--border)" />
-                {inactifs.map((e, i) => <CarteEmploye key={e.id} employe={e} moi={moi} nomsRoles={nomsRoles} teinte={teinteRole(e.role)} premier={i === 0} />)}
-              </>
-            )}
-          </>
-        )}
-      </Panneau>
-    </div>
-  );
-}
-
-function EnteteListe({ titre, droite, couleur = "var(--marque, var(--accent))" }) {
-  return (
-    <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: `2px solid ${couleur}` }}>
-      <span style={{ flex: 1 }}>{titre}</span>
-      <span>{droite}</span>
-    </div>
-  );
-}
-
-function CarteEmploye({ employe: e, moi, nomsRoles, teinte, premier, etat, heures = 0 }) {
-  return (
-    <Link href={`/gerant/employes/${e.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: premier ? "none" : "1px solid var(--border)", opacity: e.actif ? 1 : 0.55 }}>
-        <span style={{ position: "relative", flexShrink: 0, display: "inline-flex" }}>
-          <Avatar nom={e.nom} couleur={teinte.couleur} />
-          {etat && <span title={etat.detail} style={{ position: "absolute", right: -2, bottom: -2, width: 13, height: 13, borderRadius: "50%", background: etat.etat === "PAUSE" ? "#e0a526" : "#2f9e57", border: "2px solid var(--surface)" }} />}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {e.nom} {e.id === moi && <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 500 }}>(toi)</span>}
-          </div>
-          <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {e.numeroEmploye && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>#{e.numeroEmploye}{" · "}</span>}
-            {[e.assignation, e.telephone].filter(Boolean).join(" · ") || e.courriel}
-          </div>
-          {etat && (
-            <div style={{ fontSize: 12, fontWeight: 700, color: etat.etat === "PAUSE" ? "#b0700a" : "var(--success)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {texteEtat(etat)}
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-          <Pastille couleur={teinte.couleur} fond={teinte.fond}>{nomsRoles[e.role] || e.role}</Pastille>
-          {e.actif && heures > 0 && <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{formaterHeures(heures)} cette semaine</span>}
-          {!e.actif && <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--danger)" }}>Désactivé</span>}
-        </div>
-        <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
-      </div>
-    </Link>
-  );
-}
-
-function FormulaireCreation({ onCree, onAnnuler, nomsRoles, rolesAssignables }) {
-  const [nom, setNom] = useState("");
-  const [courriel, setCourriel] = useState("");
-  const [motDePasse, setMotDePasse] = useState("");
-  const [role, setRole] = useState("MECANICIEN");
-  const [pin, setPin] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [adresse, setAdresse] = useState("");
-  const [ville, setVille] = useState("");
-  const [province, setProvince] = useState(PROVINCE_DEFAUT);
-  const [codePostal, setCodePostal] = useState("");
-  const remplir = remplisseurAdresse({ ville, setAdresse, setVille, setProvince, setCodePostal });
-  const [assignation, setAssignation] = useState("");
-  const [dateEmbauche, setDateEmbauche] = useState("");
-  const [typeRemuneration, setTypeRemuneration] = useState("HORAIRE");
-  const [tauxHoraireEmploye, setTauxHoraireEmploye] = useState("");
-  const [salaireAnnuel, setSalaireAnnuel] = useState("");
-  const [frequencePaie, setFrequencePaie] = useState("BIHEBDOMADAIRE");
-  const [tauxVacances, setTauxVacances] = useState(4);
-  const [erreur, setErreur] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
-  async function creer(e) {
-    e.preventDefault();
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch("/api/utilisateurs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nom, courriel, motDePasse, role, pin: pin || undefined,
-        telephone, adresse, ville, province, codePostal, assignation, dateEmbauche,
-        typeRemuneration, tauxHoraireEmploye, salaireAnnuel, frequencePaie, tauxVacances,
-      }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur lors de la création.");
-      return;
-    }
-    onCree();
+  function ouvrir(e) {
+    setChoix(e.id);
+    setMessage(null);
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    document.getElementById(`employe-${affiche?.id}`)?.focus({ preventScroll: true });
+  }
+  function nouveau() {
+    setFormulaire(true);
+    requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  // Sortie corrigée, photo ajoutée… : la page et l'aperçu se relisent
+  function change(avis) {
+    setChoix(affiche.id);
+    setMessage(avis && { id: affiche.id, ...avis });
+    setVersion((n) => n + 1);
+    router.refresh();
+  }
+  function cree({ id }) {
+    setFormulaire(false);
+    setRecherche("");
+    setRole(null);
+    setChoix(id);
+    setMessage({ id, texte: "Compte créé." });
+    if (window.innerWidth < LARGE) setOuvert(true);
+    router.refresh();
   }
 
+  // Bandeau : une fiche par casier. Un clic ouvre l'aperçu.
+  const papiers = ordreCasiers(actifs, acces).slice(0, 4).map((e) => ({
+    id: e.id, href: `${PAGE}?voir=${e.id}`, texte: `${e.nom} : ${acces.pointage ? ETATS[groupeEmploye(e, acces)].nom.toLowerCase() : nomsRoles[e.role]}`, ...ficheCasier(e, { aujourdhui, temps, ...regle }),
+    onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(e); },
+  }));
+  const eteints = employes.length - actifs.length;
+  const commun = { liste, choisi: affiche?.id, moi, acces, nomsRoles, aujourdhui, semaine, passee, regles, jours, temps, onChoisir: ouvrir };
+
   return (
-    <form onSubmit={creer}>
-      <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
-        <TitrePanneau icone="cadenas" teinte={TEINTES.ambre} titre="Nouveau compte" sousTitre="Ce qu'il faut pour se connecter à l'appli." />
-        <label style={labelStyle}>Nom complet *</label>
-        <input required value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : Marc Lévesque" style={champStyle} />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Courriel *</label>
-            <input required type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} style={champStyle} />
+    <>
+      <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor="employes" titre="Employés" phrase={phraseEmployes(actifs, { aujourdhui, ...regle })} papiers={papiers}>
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" onClick={nouveau}><Icone nom="utilisateurPlus" taille={17} /><span>Nouvel<span className="long"> employé</span></span></button>
+            {acces.feuilles && <Link className="bouton-bandeau second" href="/gerant/feuilles-temps" title="Feuilles de temps"><Icone nom="horloge" taille={16} />Feuilles<span className="long">de temps</span></Link>}
           </div>
-          <div>
-            <label style={labelStyle}>Mot de passe * (4 à 12 caractères)</label>
-            <input required type="password" minLength={4} maxLength={12} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Rôle</label>
-            <select value={role} onChange={(e) => setRole(e.target.value)} style={champStyle}>
-              {rolesAssignables.map((r) => (
-                <option key={r} value={r}>{nomsRoles[r]}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label style={labelStyle}>NIP (4 chiffres, optionnel)</label>
-            <input inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" style={{ ...champStyle, letterSpacing: "0.2em" }} />
-          </div>
-        </div>
+        </BandeauPhoto>
       </div>
+      <div ref={haut} className="conteneur-page-large emp" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
+        {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} /></div>}
+        <ChiffresEmployes {...{ employes: actifs, acces, nomsRoles, aujourdhui, semaine, passee, jours, paies, temps }} vue={vueMontree} onVue={setVue} />
 
-      <div style={stylePanneau}>
-        <TitrePanneau icone="personne" teinte={TEINTES.bleu} titre="Coordonnées" sousTitre="Optionnelles — utiles pour la paie et les relevés." />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Téléphone</label>
-            <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Assignation</label>
-            <input value={assignation} onChange={(e) => setAssignation(e.target.value)} placeholder="Poste, spécialité, secteur…" style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Adresse</label>
-        <ChampAdresse valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} style={champStyle} />
-        <label style={labelStyle}>Ville</label>
-        <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} style={champStyle} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <label style={labelStyle}>Province</label>
-            <SelectProvince valeur={province} onChange={setProvince} style={champStyle} />
-          </div>
-          <div style={{ width: 120 }}>
-            <label style={labelStyle}>Code postal</label>
-            <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Date d'embauche</label>
-        <input type="date" max="9999-12-31" value={dateEmbauche} onChange={(e) => setDateEmbauche(e.target.value)} style={{ ...champStyle, marginBottom: 0 }} />
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="banque" teinte={TEINTES.vert} titre="Paie" sousTitre="Modifiable ensuite dans la fiche de l'employé." />
-        <label style={labelStyle}>Type de rémunération</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, padding: 4, borderRadius: 12, background: "var(--bg)", marginBottom: 8 }}>
-          {[["HORAIRE", "Payé à l'heure"], ["SALAIRE", "Salarié"]].map(([code, libelle]) => {
-            const actif = typeRemuneration === code;
-            return (
-              <button key={code} type="button" onClick={() => setTypeRemuneration(code)} style={{ padding: "9px 6px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)" }}>
-                {libelle}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          {typeRemuneration === "HORAIRE" ? (
-            <div>
-              <label style={labelStyle}>Taux horaire ($/h) — vide = taux global</label>
-              <input type="number" min={0} step="0.01" value={tauxHoraireEmploye} onChange={(e) => setTauxHoraireEmploye(e.target.value)} className="champ-sans-fleches" style={champStyle} />
+        <div className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`}>
+          <section className="factures-liste bons-liste" aria-label="Employés">
+            <div className="barre-liste">
+              {acces.pointage && <div className="vues-bons" role="group" aria-label="Affichage">{VUES.map(([cle, icone, nom]) => <button key={cle} type="button" aria-pressed={vue === cle} onClick={() => setVue(cle)}><Icone nom={icone} taille={15} />{nom}</button>)}</div>}
+              <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Nom, rôle, téléphone…" label="Chercher un employé" />
             </div>
-          ) : (
-            <div>
-              <label style={labelStyle}>Salaire annuel ($)</label>
-              <input type="number" min={0} step="0.01" value={salaireAnnuel} onChange={(e) => setSalaireAnnuel(e.target.value)} className="champ-sans-fleches" style={champStyle} />
-            </div>
+            {roles.length > 1 && (
+              <div className="puces" role="group" aria-label="Rôle">
+                <button type="button" aria-pressed={!role} onClick={() => setRole(null)}>Tous <b>{actifs.length}</b></button>
+                {roles.map((r) => <button key={r.role} type="button" aria-pressed={role === r.role} onClick={() => setRole(role === r.role ? null : r.role)}><i style={{ background: couleurRole(r.role) }} />{r.nom} <b>{r.n}</b></button>)}
+              </div>
+            )}
+            {liste.length > 0 && vueMontree === "EQUIPE" && <VueEquipe {...commun} />}
+            {liste.length > 0 && vueMontree === "JOUR" && <VueJournee {...commun} />}
+            {liste.length > 0 && vueMontree === "SEMAINE" && <VueSemaine {...commun} />}
+            {!liste.length && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={q ? "loupe" : "utilisateurs"} taille={26} couleur="var(--success)" /></span>
+                <p>{q ? `Aucun employé ne correspond à « ${recherche.trim()} »${role ? ` parmi les ${roles.find((r) => r.role === role)?.nom.toLowerCase() || "comptes de ce rôle"}` : ""}.` : role ? "Personne n'a ce rôle." : "Aucun employé encore : ajoute le premier compte."}</p>
+                {!employes.length && !formulaire && <div style={{ marginTop: 14 }}><BoutonPlein icone="utilisateurPlus" onClick={nouveau}>Nouvel employé</BoutonPlein></div>}
+              </div>
+            )}
+          </section>
+          {affiche && (
+            <ApercuEmploye
+              {...{ e: affiche, initial: apercuInitial, version, acces, nomsRoles, regles, aujourdhui, semaine, passee, jours, temps, ouvert }}
+              message={message?.id === affiche.id ? message : null} onChange={change} onFermer={fermer}
+            />
           )}
-          <div>
-            <label style={labelStyle}>Fréquence de paie</label>
-            <select value={frequencePaie} onChange={(e) => setFrequencePaie(e.target.value)} style={champStyle}>
-              <option value="HEBDOMADAIRE">Chaque semaine</option>
-              <option value="BIHEBDOMADAIRE">Aux 2 semaines</option>
-              <option value="BIMENSUEL">2 fois par mois</option>
-              <option value="MENSUEL">Chaque mois</option>
-            </select>
-          </div>
         </div>
-        <label style={labelStyle}>Taux de vacances (%)</label>
-        <input type="number" min={0} step="0.1" value={tauxVacances} onChange={(e) => setTauxVacances(e.target.value)} className="champ-sans-fleches" style={{ ...champStyle, marginBottom: 6 }} />
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>Minimum légal au Québec : 4 %, ou 6 % après 3 ans de service.</p>
+        <nav className="gestion" aria-label="Rapports et accès">
+          <a href="/gerant/comptabilite/rapports/employes" target="_blank" rel="noreferrer" title="PDF, Excel ou imprimer"><Icone nom="imprimante" taille={16} />Liste des employés</a>
+          {acces.productivite && <Link href="/gerant/rapports"><Icone nom="graphique" taille={16} />Productivité</Link>}
+          {acces.roles && <Link href="/gerant/parametres/acces"><Icone nom="cadenas" taille={16} />Qui voit quoi</Link>}
+          {eteints > 0 && <button type="button" aria-expanded={inactifs} onClick={() => setInactifs((v) => !v)}><Icone nom={inactifs ? "oeilBarre" : "personne"} taille={16} />{inactifs ? "Cacher les comptes désactivés" : `Comptes désactivés (${eteints})`}</button>}
+          {peutImporter && <BoutonImporterFichier apiUrl="/api/employes/importer" libelle="depuis Excel" libellePluriel="employé" />}
+        </nav>
       </div>
-
-      {erreur && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--danger-fond)", border: "1px solid var(--danger)", borderRadius: 12, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
-          <Icone nom="alerte" taille={16} couleur="var(--danger)" /> {erreur}
-        </div>
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: onAnnuler ? "1fr 1fr" : "1fr", gap: 8 }}>
-        <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-          {enCours ? "Création…" : "Créer le compte"}
-        </button>
-        {onAnnuler && <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onAnnuler}>Annuler</BoutonAction>}
-      </div>
-    </form>
+    </>
   );
 }
-
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const labelStyle = { fontSize: 12, color: "var(--text-muted)", display: "block", marginBottom: 4, marginTop: 10 };

@@ -1,56 +1,37 @@
-import { obtenirSession, aAccesSection, estDeveloppeur, nomAffichageRole, estNiveauMaxOuDev, niveauRole, ROLES_VALIDES } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { obtenirInfosEntreprise } from "@/lib/config";
-import { dateAujourdhuiQuebec, limitesJourQuebec, jourSemaineQuebec } from "@/lib/temps";
-import { momentQuebec } from "@/lib/immobilierVisuel";
-import { etatsEquipe, heuresParEmploye } from "@/lib/equipeVisuel";
 import { redirect } from "next/navigation";
+import { obtenirSession, aAccesSection, estDeveloppeur, nomAffichageRole, estNiveauMaxOuDev, niveauRole, ROLES_VALIDES } from "@/lib/auth";
+import { ordreCasiers } from "@/lib/employesVisuel";
+import { apercuEmploye, chargerEmployes } from "@/lib/tableauEmployes";
 import EnTete from "../../components/EnTete";
 import EmployesClient from "./EmployesClient";
 
-export default async function GestionEmployes() {
+// Employés : qui est au travail et ce que fait chacun, sa journée, ses heures
+// de la semaine, à côté de l'aperçu de celui choisi. ?voir=<id> : celui à
+// montrer ; ?nouveau=1 : le formulaire d'un nouveau compte.
+export default async function GestionEmployes(props) {
+  const { voir, nouveau } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "employes"))) redirect("/gerant");
 
-  // Seulement ce que la liste affiche — jamais le mot de passe haché ni le NIP
-  const employes = await prisma.user.findMany({
-    select: { id: true, nom: true, courriel: true, role: true, actif: true, assignation: true, telephone: true, numeroEmploye: true },
-    orderBy: { nom: "asc" },
-  });
-  const nomsRoles = Object.fromEntries(await Promise.all(ROLES_VALIDES.map(async (r) => [r, await nomAffichageRole(r)])));
+  const [donnees, ouvrirBons, noms] = await Promise.all([
+    chargerEmployes(session), aAccesSection(session, "operations"),
+    Promise.all(ROLES_VALIDES.map(async (r) => [r, await nomAffichageRole(r)])),
+  ]);
+  const acces = { ...donnees.acces, ouvrirBons };
   // Un employé (même un GERANT) ne peut créer de compte qu'à son propre
   // niveau de sécurité ou en dessous — seul le niveau 4/développeur voit
   // tous les rôles.
   const rolesAssignables = estNiveauMaxOuDev(session) ? ROLES_VALIDES : ROLES_VALIDES.filter((r) => niveauRole(r) <= niveauRole(session.role));
-
-  // En-tête : qui est au travail en ce moment (chrono sur un bon, tâche
-  // interne, quart en cours) et les heures poinçonnées depuis lundi
-  const maintenant = new Date();
-  const indexJour = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].indexOf(jourSemaineQuebec(maintenant));
-  const lundi = new Date(`${dateAujourdhuiQuebec()}T12:00:00Z`);
-  lundi.setUTCDate(lundi.getUTCDate() - indexJour);
-  const debutSemaine = limitesJourQuebec(lundi.toISOString().slice(0, 10)).debut;
-  const semaine = { OR: [{ fin: null }, { fin: { gte: debutSemaine } }] };
-  const [entrees, entreesInternes, quarts, entreprise] = await Promise.all([
-    prisma.entreeTemps.findMany({ where: semaine, select: { employeId: true, debut: true, fin: true, probleme: { select: { bon: { select: { numero: true } } } } } }),
-    prisma.entreeTempsInterne.findMany({ where: semaine, select: { employeId: true, debut: true, fin: true, tacheInterne: { select: { nom: true } } } }),
-    prisma.quart.findMany({ where: { fin: null }, select: { employeId: true, type: true }, orderBy: { debut: "asc" } }),
-    obtenirInfosEntreprise(),
-  ]);
-  const etats = etatsEquipe({
-    chronos: entrees.filter((e) => !e.fin).map((e) => ({ employeId: e.employeId, bon: e.probleme?.bon?.numero || "" })),
-    internes: entreesInternes.filter((e) => !e.fin).map((e) => ({ employeId: e.employeId, tache: e.tacheInterne?.nom || "Tâche interne" })),
-    quarts,
-  });
-  const heures = heuresParEmploye([...entrees, ...entreesInternes], debutSemaine, maintenant);
+  const demande = typeof voir === "string" && donnees.employes.some((e) => e.id === voir) ? voir : null;
+  // Le premier montré : celui de la première fiche du bandeau
+  const premier = demande || ordreCasiers(donnees.employes, acces)[0]?.id || null;
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <EmployesClient
-        employes={employes} moi={session.id} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} peutImporter={estDeveloppeur(session)}
-        etats={etats} heures={heures} nomEntreprise={entreprise.nomEntreprise}
-        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        key={demande || ""} {...donnees} acces={acces} moi={session.id} nomsRoles={Object.fromEntries(noms)} rolesAssignables={rolesAssignables}
+        demande={demande} premier={premier} apercuInitial={premier ? await apercuEmploye(premier, acces) : null} nouveauInitial={nouveau === "1"} peutImporter={estDeveloppeur(session)}
       />
     </div>
   );

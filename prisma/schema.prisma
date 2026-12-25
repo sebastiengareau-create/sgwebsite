@@ -72,6 +72,7 @@ model User {
   heuresJour           HeuresJourEmploye[]
   quarts               Quart[] // pointage de présence (arrivée, départ, dîner, pause) — lib/quarts.js
   photosAjoutees       Photo[]
+  photo                PhotoEmploye? // la sienne, sur son badge (lib/photoEmploye.js)
   paies                Paie[]
   retenues             RetenueEmploye[] // REER, assurance collective… retenus à chaque paie
   rendezVousAssignes   RendezVous[] @relation("RendezVousAssignes") // rendez-vous du calendrier qui lui sont assignés
@@ -1327,6 +1328,17 @@ model HeuresJourEmploye {
   @@unique([employeId, date])
 }
 
+// Photo d'un employé (lib/photoEmploye.js) : une au plus, sur son badge dans
+// l'accueil des Employés ; ses initiales sans elle
+model PhotoEmploye {
+  id        String   @id @default(cuid())
+  employeId String   @unique
+  employe   User     @relation(fields: [employeId], references: [id], onDelete: Cascade)
+  donnees   Bytes
+  ajoutePar String?
+  ajouteLe  DateTime @default(now())
+}
+
 // ---------- PAIE (logiciel non certifié — voir lib/paie.js et les avertissements dans l'interface) ----------
 
 // Un lot regroupe une ou plusieurs paies traitées ensemble (traitement par
@@ -1376,7 +1388,7 @@ model CorrectionQuart {
   employeId  String? // employé concerné ; vide pour un verrouillage de période
   employeNom String?
   jour       String // "AAAA-MM-JJ" (Québec) du quart, ou début de la période
-  action     String // "AJOUT" | "MODIFICATION" | "SUPPRESSION" | "VERROUILLAGE" | "REOUVERTURE" | "PRIME" | "PAYE" (temps payé ajusté)
+  action     String // "AJOUT" | "MODIFICATION" | "SUPPRESSION" | "VERROUILLAGE" | "REOUVERTURE" | "PRIME" | "PAYE" (temps payé ajusté) | "ACCEPTATION" (sortie mise toute seule, confirmée)
   ancienne   String? // valeur avant, en clair (heure du Québec)
   nouvelle   String? // valeur après
   raison     String?
