@@ -21,7 +21,7 @@ import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } fr
 
 // comptoir : facture comptoir (lib/comptoir.js) — même formulaire, sans
 // véhicule, photos ni date prévue ; client de passage possible
-export default function NouveauBon({ clientsExistants, calendrierActif = true, comptoir = false }) {
+export default function NouveauBon({ clientsExistants, calendrierActif = true, comptoir = false, clientInitial = null }) {
   const router = useRouter();
   const [clientSelectionne, setClientSelectionne] = useState(null);
   // Facture comptoir sans dossier client : « Client de passage »
@@ -106,6 +106,14 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
     setChoixVehicule(parDefaut);
     setVehicule(VEHICULE_VIDE);
   }
+
+  // Venu de l'accueil des Clients : le client est déjà choisi
+  const dejaChoisi = useRef(false);
+  useEffect(() => {
+    const c = !dejaChoisi.current && clientInitial && clientsExistants.find((x) => x.id === clientInitial);
+    dejaChoisi.current = true;
+    if (c) choisirClient(c);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function changerClientPourNouveau() {
     setClientSelectionne(null);

@@ -17,7 +17,7 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
-const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
+const clientsV = await import("../lib/clientsVisuel.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
@@ -612,11 +612,12 @@ test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses
   assert.deepEqual(vend("Auvents du Québec", {}, true), ["auvent", "PIECES"]);
 });
 
-test("bandeaux photo : l'image des Bons, de l'Inventaire et des Fournisseurs suit la déclinaison VR", () => {
+test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs et des Clients suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
   assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
   assert.equal(imageDecor("fournisseurs", "large", 2, true), "/bandeaux/fournisseurs-vr-large-2.webp");
+  assert.equal(imageDecor("clients", "etroit", 2, true), "/bandeaux/clients-vr-etroit-2.webp");
   // L'image étroite ne montre que des boîtes : la même partout. Sans Inventaire, la large aussi
   for (const decor of ["fournisseurs", "fournisseurs-boites"]) for (const vr of [false, true]) assert.equal(imageDecor(decor, "etroit", 1, vr), "/bandeaux/fournisseurs-etroit-1.webp");
   assert.equal(imageDecor("fournisseurs-boites", "large", 1, true), "/bandeaux/fournisseurs-boites-large-1.webp");
@@ -647,26 +648,139 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   }
 });
 
-test("clients : villages par ville, accents et majuscules confondus", () => {
-  const c = (ville) => ({ ville });
-  const { villes, sansVille } = villagesDesClients([
-    ...Array.from({ length: 12 }, () => c("Saint-Jean-sur-Richelieu")), c("saint-jean-sur-richelieu "),
-    c("Chambly"), c("Chambly"), c("Chambly"), c("Iberville"), c(""), c(null), c("Montréal"), c("Montreal"),
-  ], { maisons: 6 });
-  assert.equal(sansVille, 2);
-  assert.deepEqual(villes.map((v) => [v.ville, v.nb, v.maisons]), [["Saint-Jean-sur-Richelieu", 13, 6], ["Chambly", 3, 1], ["Montréal", 2, 1], ["Iberville", 1, 1]]);
-  assert.equal(cleVille("  Saint-Hyacinthe "), "saint-hyacinthe");
-});
+// ---------- Clients (lib/clientsVisuel.js) ----------
+{
+  const { etatsDe, clientsEtat, premierClient, estAttendu, arriveeBon, etatTravaux, carteClient, piedCle, phraseClients, quandAttendu, momentRendezVous, dureeRendezVous, vehiculeEtat, vehiculeDuRendezVous, clientDuRendezVous,
+    indexParNom, moisEntre, totalDu, totalEnRetard, villesDesClients, cleVille, attendusParJour, relancesParMois, nouveauxClients, visitesDe, rythmeVisites, delaiPaiement, payeParAnnee, repartirPaiements } = clientsV;
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const MAINTENANT = new Date("2026-12-23T15:00:00Z"); // mercredi, 10 h au Québec
+  const dans = (n) => new Date(MAINTENANT.getTime() + n * 86400000).toISOString();
+  const f = (id, jours, solde) => ({ id, numero: id, dateEmission: dans(-jours), solde });
+  const civic = { id: "v1", annee: 2019, marque: "Honda", modele: "Civic", plaque: "F42 KTR" }, f150 = { id: "v2", annee: 2021, marque: "Ford", modele: "F-150", plaque: "FKL 2290" };
+  const jean = { id: "j", nom: "Jean Tremblay", cree: "2026-12-02", vehicules: [civic, f150], rdv: { date: "2026-12-28T13:00:00Z", motif: "Freins", vehiculeId: "v2" }, loin: [{ id: "v1", visite: dans(-300), etat: "PRET" }] };
+  const cote = { id: "c", nom: "Paysagement Côté", cree: "2025-12-20", vehicules: [f150, civic], bons: [{ id: "b", etat: "COURS", bo: 1, arrivee: dans(-3), vehiculeId: "v1", travaux: [] }], du: [f("FA-1", 43, 842.15), f("FA-2", 19, 397.6)] };
+  const roy = { id: "r", nom: "Sylvie Roy", cree: "2025-12-30", du: [f("FA-3", 5, 2000)] };
+  const fort = { id: "f", nom: "Patrick Fortin", cree: "2024-02-01", vehicules: [civic], loin: [{ id: "v1", visite: "2026-03-18T15:00:00Z", etat: "SANS_COURRIEL", travail: "Pneus" }] };
+  const lent = { id: "l", nom: "Annie Ouellet", cree: "2026-01-01", vehicules: [f150], bons: [{ id: "b2", etat: "ATTENTE", bo: 0, arrivee: dans(-0.1), travaux: [] }] };
+  const jour = { id: "z", nom: "Alain Caron", cree: "2023-05-05" };
+  const tous = [jour, roy, jean, fort, cote, lent];
 
-test("clients : nouveaux du mois et phrase de l'en-tête", () => {
-  const t = (x) => x.replace(/\u00a0/g, " ");
-  // Le 1er novembre à 3 h UTC est encore le 31 octobre au Québec
-  const clients = [{ creeLe: "2026-11-03T15:00:00Z" }, { creeLe: "2026-11-01T03:00:00Z" }, { creeLe: "2026-10-20T15:00:00Z" }];
-  assert.equal(nouveauxDuMois(clients, "2026-11"), 1);
-  assert.equal(t(phraseClients({ nb: 240, nouveaux: 6, aRecevoir: 1820.5, nbSolde: 4, villes: 12 })), "240 clients dans 12 villes, dont 6 nouveaux ce mois-ci · 1 820,50 $ à recevoir de 4 clients.");
-  assert.equal(phraseClients({ nb: 1, villes: 1 }), "1 client · aucun solde à recevoir.");
-  assert.match(phraseClients({ nb: 0 }), /^Aucun client/);
-});
+  test("clients : la situation de chacun, et le même dans plusieurs colonnes", () => {
+    assert.deepEqual(etatsDe(jean), ["ATTENDU"]); // déjà attendu : pas la peine de le relancer
+    assert.deepEqual(etatsDe(cote), ["CHEZ", "DOIT"]);
+    assert.deepEqual(etatsDe(jour), []);
+    assert.deepEqual(clientsEtat(tous, "CHEZ", MAINTENANT).map((c) => c.id), ["c", "l"]); // depuis le plus longtemps
+    assert.deepEqual(clientsEtat(tous, "DOIT", MAINTENANT).map((c) => c.id), ["c", "r"]); // en retard avant le plus gros solde
+    assert.deepEqual(clientsEtat(tous, "RELANCER", MAINTENANT).map((c) => c.id), ["f"]);
+    assert.equal(totalDu(cote), 1239.75);
+    assert.equal(totalEnRetard(cote, MAINTENANT), 842.15);
+    assert.deepEqual([premierClient(tous, MAINTENANT)].map((p) => [p.client.id, p.etat]), [["j", "ATTENDU"]]);
+    assert.deepEqual([premierClient([jour], MAINTENANT)].map((p) => [p.client.id, p.etat]), [["z", "JOUR"]]);
+    assert.equal(premierClient([], MAINTENANT), null);
+  });
+
+  test("clients : attendu tant que son bon est prévu plus tard, chez nous ensuite", () => {
+    assert.equal(estAttendu({ etat: "PLANIFIE", datePrevue: dans(2) }, MAINTENANT), true);
+    assert.equal(estAttendu({ etat: "ATTENTE", datePrevue: dans(0.1) }, MAINTENANT), true); // cet après-midi
+    assert.equal(estAttendu({ etat: "ATTENTE", datePrevue: dans(-0.1) }, MAINTENANT), false);
+    assert.equal(estAttendu({ etat: "ATTENTE", datePrevue: null }, MAINTENANT), false);
+    assert.equal(estAttendu({ etat: "TRAVAIL", datePrevue: dans(1) }, MAINTENANT), false); // commencé d'avance : il est là
+    assert.equal(arriveeBon({ datePrevue: dans(-1), creeLe: dans(-9) }, MAINTENANT), dans(-1));
+    assert.equal(arriveeBon({ datePrevue: dans(1), creeLe: dans(-9) }, MAINTENANT), dans(-9));
+    assert.deepEqual(["TRAVAIL", "PRET", "COURS", "ATTENTE"].map((etat) => etatTravaux({ etat, bo: 0 })), ["Au travail", "Prêt", "Commencé", "À commencer"]);
+    assert.equal(etatTravaux({ etat: "COURS", bo: 1 }), "Attend une pièce");
+  });
+
+  test("clients : ce que disent les cartes, la fiche de la clé et la phrase", () => {
+    const carte = (c, e) => { const { gauche, droite, ton } = carteClient(c, e, MAINTENANT); return [t(gauche), t(droite), ton]; };
+    assert.deepEqual(carte(jean, "ATTENDU"), ["Freins", "lun. 8 h", undefined]);
+    assert.deepEqual(carte(cote, "CHEZ"), ["Attend une pièce", "3 jours", undefined]);
+    assert.deepEqual(carte(cote, "DOIT"), ["13 j de retard", "1 240 $", "danger"]);
+    assert.deepEqual(carte(roy, "DOIT"), ["du 18 déc.", "2 000 $", undefined]);
+    assert.deepEqual(carte(fort, "RELANCER"), ["à appeler", "9 mois", undefined]);
+    assert.deepEqual(piedCle(cote.bons[0], MAINTENANT).map(t), ["3 jours", "depuis le 20 déc."]);
+    assert.deepEqual(piedCle(lent.bons[0], MAINTENANT).map(t), ["Auj.", "depuis 7 h 36"]);
+    assert.equal(phraseClients(tous, { maintenant: MAINTENANT }), "2 clients ont leur véhicule chez nous, 1 est attendu. 1 a un paiement en retard.");
+    assert.equal(phraseClients([cote], { vr: true, maintenant: MAINTENANT }), "1 client a son VR chez nous, personne n'est attendu. 1 a un paiement en retard.");
+    assert.equal(phraseClients([jour], { maintenant: MAINTENANT }), "Aucun véhicule chez nous, personne n'est attendu. Aucun solde à recevoir.");
+    assert.match(phraseClients([]), /^Aucun client/);
+    assert.deepEqual(["2026-12-23T20:00:00Z", "2026-12-24T13:30:00Z", "2027-01-12T14:00:00Z"].map((d) => t(quandAttendu(d, MAINTENANT))), ["auj. 15 h", "demain 8 h 30", "12 janv."]);
+    assert.equal(t(momentRendezVous(jean.rdv.date)), "Lundi 28 déc. à 8 h");
+    assert.deepEqual([45, 60, 90, 180].map((m) => t(dureeRendezVous(m))), ["45 min", "1 h", "1 h 30", "3 h"]);
+    assert.equal(moisEntre("2026-03-18T15:00:00Z", "2026-12-17T15:00:00Z"), 8);
+    assert.equal(moisEntre("2026-03-18T15:00:00Z", "2026-12-18T15:00:00Z"), 9);
+  });
+
+  test("clients : le bon véhicule, et un rendez-vous pris en ligne relié au bon dossier", () => {
+    assert.equal(vehiculeEtat(jean, "ATTENDU").id, "v2");
+    assert.equal(vehiculeEtat(cote, "CHEZ").id, "v1");
+    assert.equal(vehiculeEtat(jour, "JOUR"), null);
+    const v = [civic, f150];
+    assert.equal(vehiculeDuRendezVous({ plaque: "fkl2290" }, null, v), f150);
+    assert.equal(vehiculeDuRendezVous({ annee: 2019, marque: "HONDA", modele: "civic" }, null, v), civic);
+    assert.equal(vehiculeDuRendezVous({ annee: 2012, marque: "Honda", modele: "Civic" }, null, v), null); // une autre Civic
+    assert.equal(vehiculeDuRendezVous(null, "Ford F-150 rouge", v), f150);
+    assert.equal(vehiculeDuRendezVous(null, null, v), null); // lequel ? on ne devine pas
+    assert.equal(vehiculeDuRendezVous(null, null, [civic]), civic);
+    const a = { id: "a", nom: "Hélène Côté", telephone: "(450) 555-0123", courriel: null }, b = { id: "b", nom: "Hélène Côté", telephone: "450 555-0199", courriel: "helene@courriel.example" };
+    const noms = indexParNom([a, b]);
+    const pour = (r) => clientDuRendezVous(r, noms)?.id ?? null;
+    assert.equal(pour({ clientNom: "COTE Helene", clientTelephone: "1-450-555-0123" }), "a");
+    assert.equal(pour({ clientNom: "Hélène Côté", clientCourriel: "Helene@Courriel.example" }), "b");
+    assert.equal(pour({ clientNom: "Hélène Côté" }), null); // deux du même nom, rien d'autre
+    assert.equal(pour({ clientNom: "Hélène Côté", clientTelephone: "450 555-0123", clientCourriel: "helene@courriel.example" }), null); // les deux conviennent
+    assert.equal(pour({ clientNom: "Luc Côté", clientTelephone: "450 555-0123" }), null);
+  });
+
+  test("clients : les villes, accents et majuscules confondus, la plus nombreuse d'abord", () => {
+    const c = (ville) => ({ ville });
+    assert.deepEqual(villesDesClients([c("Oka"), c("Montréal"), c("Montréal"), c("montreal "), c(""), c(null), c("Chambly"), c("Chambly")]).map((v) => [v.nom, v.n]), [["Montréal", 3], ["Chambly", 2], ["Oka", 1]]);
+    assert.equal(cleVille("  SAINT-Jérôme "), cleVille("Saint Jerome"));
+  });
+
+  test("clients : attendus par jour, à relancer par mois, nouveaux de l'année", () => {
+    const jours = attendusParJour(tous, MAINTENANT);
+    assert.equal(jours[0].cle, "2026-12-23");
+    assert.deepEqual(jours.filter((j) => j.n), [{ cle: "2026-12-28", n: 1 }]);
+    assert.equal(jours.length, 10); // deux semaines, sans samedis ni dimanches vides
+    assert.ok(attendusParJour([{ rdv: { date: "2026-12-26T15:00:00Z" } }], MAINTENANT).some((j) => j.cle === "2026-12-26" && j.n === 1));
+    assert.deepEqual(relancesParMois([fort, jean], 6, MAINTENANT).map((x) => x.n), [0, 0, 0, 1, 0, 0, 0]);
+    assert.deepEqual(relancesParMois([{ loin: [{ visite: dans(-700) }] }], 6, MAINTENANT).at(-1), { mois: 12, n: 1, plus: true });
+    const cles = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`);
+    const n = nouveauxClients(tous, cles, MAINTENANT);
+    assert.equal(n.annee, 2); // Jean et Annie
+    assert.equal(n.avant, 1); // Côté ; Roy est arrivée après le 23 décembre 2025
+    assert.deepEqual([n.mois[0], n.mois[11]], [{ cle: "2026-01", n: 1 }, { cle: "2026-12", n: 1 }]);
+  });
+
+  test("clients : rythme des visites, délai de paiement et payé par année", () => {
+    const midi = (cle) => `${cle}T16:00:00Z`;
+    const visites = visitesDe(["2026-06-01", "2026-06-03", "2025-12-01", "2025-06-02", "2024-12-01"].map(midi)); // revenu deux jours plus tard : la même
+    assert.deepEqual(visites, ["2024-12-01", "2025-06-02", "2025-12-01", "2026-06-01"]);
+    assert.equal(rythmeVisites(visites), "aux 6 mois");
+    assert.equal(rythmeVisites(visites.slice(2)), null); // pas assez de visites pour une habitude
+    assert.equal(rythmeVisites(["2026-01-01", "2026-01-31", "2026-03-02"]), "chaque mois");
+    assert.equal(rythmeVisites(["2026-01-01", "2026-01-15", "2026-01-29"]), "aux 2 semaines");
+    assert.equal(rythmeVisites(["2020-01-01", "2022-01-01", "2024-01-01"]), "aux 2 ans");
+    const paye = (cle, jours, montant) => ({ statut: "PAYEE", totalAvecTaxes: montant, montantPaye: montant, dateEmission: midi(cle), datePaiement: new Date(Date.parse(midi(cle)) + jours * 86400000).toISOString() });
+    const factures = [paye("2026-06-01", 30, 100), paye("2025-06-02", 0, 200), paye("2024-12-01", 28, 50), { statut: "IMPAYEE", totalAvecTaxes: 500, montantPaye: 25, dateEmission: midi("2026-12-01") }, { ...paye("2026-02-01", 0, 999), statut: "ANNULEE" }];
+    assert.equal(delaiPaiement(factures), 28);
+    assert.equal(delaiPaiement(factures.slice(0, 1)), null);
+    assert.deepEqual(payeParAnnee(factures, MAINTENANT), { total: 375, annees: [{ an: 2024, total: 50 }, { an: 2025, total: 200 }, { an: 2026, total: 125 }] });
+    assert.deepEqual(payeParAnnee([], MAINTENANT), { total: 0, annees: [] });
+  });
+
+  test("clients : un paiement couvre la plus ancienne facture d'abord, le surplus va sur la dernière", () => {
+    const deux = [{ id: "a", solde: 842.15 }, { id: "b", solde: 397.6 }];
+    const montants = (parts) => parts.map((p) => [p.id, p.paiements.map((x) => x.montant)]);
+    assert.deepEqual(montants(repartirPaiements(deux, [{ montant: 1239.75 }])), [["a", [842.15]], ["b", [397.6]]]);
+    assert.deepEqual(montants(repartirPaiements(deux, [{ montant: 500 }])), [["a", [500]]]);
+    assert.deepEqual(montants(repartirPaiements(deux, [{ montant: 900, modePaiement: "COMPTANT" }, { montant: 400, modePaiement: "INTERAC" }])), [["a", [842.15]], ["b", [57.85, 400]]]);
+    assert.deepEqual(repartirPaiements(deux, [{ montant: 900, modePaiement: "COMPTANT" }])[1].paiements, [{ montant: 57.85, modePaiement: "COMPTANT" }]);
+    const total = repartirPaiements(deux, [{ montant: 0.1 }, { montant: 1300.2 }]).flatMap((p) => p.paiements).reduce((s, x) => s + x.montant, 0);
+    assert.equal(Math.round(total * 100), 130030); // pas un cent de perdu
+  });
+}
 
 // ---------- Soumissions (lib/soumissionsVisuel.js) ----------
 {

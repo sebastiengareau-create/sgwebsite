@@ -3,6 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { trouverDoublonsClient, messageDoublons } from "@/lib/clients";
 import { normaliserProvince, normaliserCodePostal } from "@/lib/adresse";
+import { apercuDuClient } from "@/lib/tableauClients";
+
+// Le détail d'un client, pour l'aperçu à côté du tableau
+export async function GET(request, props) {
+  const params = await props.params;
+  const session = await obtenirSession();
+  if (!(await aAccesSection(session, "clients"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const client = await apercuDuClient(params.id);
+  return client ? NextResponse.json(client) : NextResponse.json({ erreur: "Client introuvable." }, { status: 404 });
+}
 
 export async function PATCH(request, props) {
   const params = await props.params;

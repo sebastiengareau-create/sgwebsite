@@ -1,352 +1,244 @@
 "use client";
 
-import { useState, useEffect } from "react";
+// Clients, sur le modèle des Fournisseurs : en tête, le tableau des clés —
+// une par client dont le véhicule est chez nous (BandeauPhoto.js) —, puis les
+// quatre chiffres (ChiffresClients.js), le tableau — attendus, chez nous, à
+// recevoir, à relancer ; le même client peut être dans plusieurs colonnes —,
+// la liste de tous, de A à Z (VisuelClient.js) et, à côté, l'aperçu de celui
+// choisi (ApercuClient.js). Une ville touchée ne montre que ses clients.
+// Styles : .cli-*, globals.css ; règles et textes : lib/clientsVisuel.js.
+
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import HeroRue from "../../components/HeroRue";
-import TuileVehicule from "../../components/TuileVehicule";
-import VillagesClients from "./VillagesClients";
-import { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } from "@/lib/clientsVisuel";
-import { CLIENT } from "@/lib/client";
-import BoutonImporterFichier from "../../components/BoutonImporterFichier";
-import ChampsVehicule, { VEHICULE_VIDE } from "../../components/ChampsVehicule";
-import SelectProvince from "../../components/SelectProvince";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
-import { useOrdreFiches } from "../../components/NavigationFiches";
-import { libelleVehicule } from "@/lib/vehicules";
-import { ligneVille, PROVINCE_DEFAUT } from "@/lib/adresse";
-import { formaterTelephone } from "@/lib/telephone";
+import { jourBon, pluriel } from "@/lib/bonsVisuel";
+import { estVr } from "@/lib/client";
+import {
+  ETATS_CLIENT as ETATS, ORDRE_ETATS, cleVille, clientsEtat, etatsDe, maxColonne, nomVehicule, parNom, phraseClients, piedCle, premierClient, totalDu, vehiculeEtat, villesDesClients,
+} from "@/lib/clientsVisuel";
+import { argent, nombre } from "@/lib/format";
 import { correspondRecherche } from "@/lib/recherche";
-import { argent } from "@/lib/format";
-import { Icone, TEINTES, BoutonPlein, BoutonAction, GroupeLiens, Panneau, Pastille, TitrePanneau, stylePanneau, Avatar, FOND_MARQUE } from "../../components/StyleSection";
+import BandeauPhoto from "../../components/BandeauPhoto";
+import { ChampRecherche } from "../../components/BarreListe";
+import BoutonImporterFichier from "../../components/BoutonImporterFichier";
+import { useOrdreFiches } from "../../components/NavigationFiches";
+import { BoutonPlein, Icone } from "../../components/StyleSection";
+import ApercuClient from "./ApercuClient";
+import ChiffresClients from "./ChiffresClients";
+import { FormulaireCreation } from "./FormulaireClient";
+import { CarteClient, RangeesClients } from "./VisuelClient";
 
-// Clients affichés d'un coup, puis par tranche avec « Afficher plus » : des
-// milliers de fiches à l'écran alourdissent la page, surtout sur cellulaire.
-// La recherche et les filtres portent toujours sur tous les clients.
-const TRANCHE = 100;
+const PAGE = "/secretaire/clients";
+const VUES = [["TABLEAU", "grille", "Tableau"], ["LISTE", "listePlate", "Liste"]];
+const MAX_VILLES = 4; // en boutons ; les autres ensemble
+const AUTRES = "autres";
+const TRANCHE = 100; // rangées de la liste à la fois
 
-export default function ClientsClient({ clients, peutImporter, nouveauInitial, nomEntreprise = "", moisCourant = "", visuel = null }) {
+// Ce qui se cherche : ses coordonnées, ses véhicules, ses bons ouverts, ses
+// factures impayées et son rendez-vous
+const motsClient = (c) => [
+  c.nom, c.numero, c.telephone, c.courriel, c.adresse, c.ville, c.codePostal, c.garantie, ...(c.vehicules || []).flatMap((v) => [v.annee, v.marque, v.modele, v.version, v.plaque, v.niv]),
+  ...(c.bons || []).map((b) => b.numero), ...(c.du || []).map((f) => f.numero), c.rdv?.motif,
+];
+
+// clients, delai, mois, sansDossier : chargerClients ; demande : celui à montrer
+// (?voir=) ; apercuInitial : le détail du premier montré ; acces : { bons,
+// calendrier } ; heure : celle du serveur
+export default function ClientsClient({ clients, delai, mois, sansDossier, demande = null, apercuInitial, nouveauInitial, acces, comptesTresorerie, nomEntreprise, peutImporter, heure }) {
   const router = useRouter();
+  const [vue, setVue] = useState("TABLEAU");
+  const [filtre, setFiltre] = useState(""); // liste : une colonne du tableau, « NOUVEAUX », ou tous
+  const [ville, setVille] = useState(null); // sa clé, ou « autres »
   const [recherche, setRecherche] = useState("");
-  const [nombreAffiches, setNombreAffiches] = useState(TRANCHE);
-  const [afficherFormulaire, setAfficherFormulaire] = useState(false);
-  const [seulementSolde, setSeulementSolde] = useState(false);
-  // Ville choisie dans l'en-tête (un village), ou null
-  const [ville, setVille] = useState(null);
+  const q = useDeferredValue(recherche).trim();
+  const [limite, setLimite] = useState(TRANCHE);
+  const [maintenant, setMaintenant] = useState(() => new Date(heure));
+  useEffect(() => setMaintenant(new Date()), [clients]);
+  const [choix, setChoix] = useState(demande ? { id: demande, etat: null } : null); // { id, etat } ; sinon le premier attendu
+  const [ouvert, setOuvert] = useState(!!demande); // aperçu par-dessus la page (petit écran)
+  const [message, setMessage] = useState(null); // après une action : { id, texte, alerte }
+  const [version, setVersion] = useState(0); // l'aperçu se relit
+  const [formulaire, setFormulaire] = useState(nouveauInitial);
+  const haut = useRef(null);
+  useEffect(() => { if (nouveauInitial) router.replace(PAGE, { scroll: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setLimite(TRANCHE), [q, filtre, ville, vue]);
 
-  // « Nouveau client » de la recherche rapide (?nouveau=1) : ouvre le formulaire,
-  // puis retire le paramètre de l'adresse.
-  useEffect(() => {
-    if (!nouveauInitial) return;
-    router.replace("/secretaire/clients");
-    setAfficherFormulaire(true);
-  }, [nouveauInitial, router]);
-  const [filtre, setFiltre] = useState("TOUS");
+  // Les villes : les plus nombreuses, chacune son bouton
+  const villes = useMemo(() => villesDesClients(clients), [clients]);
+  const boutons = useMemo(() => {
+    if (villes.length <= MAX_VILLES + 1) return villes;
+    const autres = villes.slice(MAX_VILLES);
+    return [...villes.slice(0, MAX_VILLES), { cle: AUTRES, nom: "Autres villes", n: autres.reduce((s, v) => s + v.n, 0) }];
+  }, [villes]);
+  const dansVille = useMemo(() => {
+    if (!ville) return () => true;
+    if (ville !== AUTRES) return (c) => cleVille(c.ville) === ville;
+    const nommees = new Set(boutons.map((v) => v.cle));
+    return (c) => !!cleVille(c.ville) && !nommees.has(cleVille(c.ville));
+  }, [ville, boutons]);
+  const colonnes = useMemo(() => Object.fromEntries(ORDRE_ETATS.map((e) => [e, clientsEtat(clients, e, maintenant)])), [clients, maintenant]);
+  const visibles = useMemo(() => Object.fromEntries(ORDRE_ETATS.map((e) => [e, colonnes[e].filter(dansVille)])), [colonnes, dansVille]);
 
-  const avecSolde = clients.filter((c) => c.soldeDu > 0.005);
-  const totalARecevoir = avecSolde.reduce((s, c) => s + c.soldeDu, 0);
+  // Celui de l'aperçu, et la situation qu'on y montre : ce qui a été choisi,
+  // tant que c'est encore vrai
+  const premier = useMemo(() => premierClient(clients, maintenant), [clients, maintenant]);
+  const affiche = (choix && clients.find((c) => c.id === choix.id)) || premier?.client;
+  const siens = affiche ? etatsDe(affiche) : [];
+  const voulu = affiche?.id === choix?.id ? choix?.etat : premier?.etat;
+  const etat = siens.includes(voulu) ? voulu : siens[0] || "JOUR";
+  const [colonne, setColonne] = useState(etat); // téléphone : une colonne à la fois
 
-  const clientsFiltres = clients.filter((c) => {
-    if (seulementSolde && !(c.soldeDu > 0.005)) return false;
-    if (ville && cleVille(c.ville) !== ville) return false;
-    if (!FILTRES[filtre].garde(c)) return false;
-    const q = recherche.trim().toLowerCase();
-    if (!q) return true;
-    const champs = [
-      c.nom, c.telephone, c.courriel, c.adresse, c.ville, c.province, c.codePostal,
-      ...c.vehicules.flatMap((v) => [v.plaque, v.niv, libelleVehicule(v)]),
-    ];
-    return correspondRecherche(q, champs);
+  // Une recherche passe par la liste, dans tout le carnet
+  const vueMontree = q ? "LISTE" : vue;
+  const filtree = q ? "" : filtre;
+  const liste = useMemo(() => {
+    const annee = mois[mois.length - 1].slice(0, 4);
+    const base = q ? clients.filter((c) => correspondRecherche(q, ...motsClient(c))).sort(parNom)
+      : filtree === "NOUVEAUX" ? clients.filter((c) => c.cree.startsWith(annee)).sort((a, b) => b.cree.localeCompare(a.cree) || parNom(a, b)) : filtree ? colonnes[filtree] : [...clients].sort(parNom);
+    return base.filter(dansVille);
+  }, [clients, colonnes, q, filtree, dansVille, mois]);
+  useOrdreFiches("clients", vueMontree === "LISTE" ? liste.map((c) => c.id) : [...new Set(ORDRE_ETATS.flatMap((e) => visibles[e].map((c) => c.id)))]);
+
+  function ouvrir(c, e = null) {
+    setChoix({ id: c.id, etat: e || etatsDe(c)[0] || "JOUR" });
+    setMessage(null);
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    (document.getElementById(`client-${affiche?.id}-${etat}`) || document.getElementById(`client-${affiche?.id}`))?.focus({ preventScroll: true });
+  }
+  function voir(v, f = "") {
+    setVue(v);
+    setFiltre(f);
+    if (v === "TABLEAU") setRecherche("");
+  }
+  // Cartes du haut : la même une deuxième fois ramène au tableau
+  const choixCarte = vueMontree === "LISTE" && !q && filtre ? filtre : null;
+  const choisirCarte = (c) => { setRecherche(""); return choixCarte === c ? voir("TABLEAU") : voir("LISTE", c); };
+  function nouveau() {
+    setFormulaire(true);
+    requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  // Encaissé, relancé, corrigé… : la page et l'aperçu se relisent
+  function change(avis) {
+    setChoix({ id: affiche.id, etat });
+    setMessage(avis && { id: affiche.id, ...avis });
+    setVersion((n) => n + 1);
+    router.refresh();
+  }
+  function cree(c) {
+    setFormulaire(false);
+    setChoix({ id: c.id, etat: null });
+    setMessage({ id: c.id, texte: "Client ajouté." });
+    setOuvert(true);
+    router.refresh();
+  }
+
+  // Bandeau : les clés chez nous, depuis le plus longtemps. Un clic ouvre
+  // l'aperçu.
+  const papiers = colonnes.CHEZ.slice(0, 3).map((c) => {
+    const vehicule = nomVehicule(vehiculeEtat(c, "CHEZ")), pied = piedCle(c.bons[0], maintenant);
+    return {
+      id: c.id, href: `${PAGE}?voir=${c.id}`, genre: "fiche", nom: c.nom, detail: vehicule, pied, texte: [c.nom, vehicule, `chez nous ${pied[1]}`].filter(Boolean).join(", "),
+      onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(c, "CHEZ"); },
+    };
   });
-  useOrdreFiches("clients", clientsFiltres.map((c) => c.id));
 
-  const avecVehicule = clients.filter((c) => c.vehicules.length > 0).length;
-  const avecGarantie = clients.filter((c) => c.garantieProlongee).length;
-
-  // En-tête : les villages des clients, notre local au bout de la route
-  const vr = CLIENT.typeVehicules === "vr";
-  const { villes } = villagesDesClients(clients);
-  const nouveaux = nouveauxDuMois(clients, moisCourant);
-  function voirListe() {
-    setNombreAffiches(TRANCHE);
-    requestAnimationFrame(() => document.getElementById("liste-clients")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }
+  const sommes = {
+    ATTENDU: (l) => `${l.length > 1 ? "d'ici le" : "le"} ${jourBon(l[l.length - 1].rdv.date)}`,
+    CHEZ: (l) => `${argent(l.reduce((s, c) => s + c.bons.reduce((t, b) => t + (b.montant || 0), 0), 0), 0)} de travaux`,
+    DOIT: (l) => `${argent(l.reduce((s, c) => s + totalDu(c), 0), 0)} à recevoir`,
+    RELANCER: () => `${delai} mois sans visite`,
+  };
+  // Au téléphone, une ville montre la colonne où il y a quelqu'un
+  const colonneVue = (!visibles[colonne]?.length && ORDRE_ETATS.find((e) => visibles[e].length)) || (ORDRE_ETATS.includes(colonne) ? colonne : "ATTENDU");
+  const nomVille = boutons.find((v) => v.cle === ville)?.nom;
 
   return (
-    <div className="conteneur-page">
-      {visuel && (
-        <div style={{ marginBottom: 16 }}>
-          <HeroRue
-            visuel={visuel} badge="🧑‍🤝‍🧑 CLIENTS"
-            phrase={phraseClients({ nb: clients.length, nouveaux, aRecevoir: totalARecevoir, nbSolde: avecSolde.length, villes: villes.length })}
-            puces={[
-              `👥 ${clients.length} client${clients.length > 1 ? "s" : ""}`,
-              nouveaux > 0 && `🆕 ${nouveaux} ce mois-ci`,
-              avecSolde.length > 0 ? `💳 ${argent(totalARecevoir)} à recevoir` : "✅ Aucun solde à recevoir",
-              `${vr ? "🚐" : "🚗"} ${avecVehicule} avec ${vr ? "VR" : "véhicule"}`,
-              avecGarantie > 0 && `🛡️ ${avecGarantie} garantie${avecGarantie > 1 ? "s" : ""} prolongée${avecGarantie > 1 ? "s" : ""}`,
-            ].filter(Boolean)}
-            scene={<VillagesClients villages={villes} visuel={visuel} nomEntreprise={nomEntreprise} villeActive={ville} onChoisir={(cle) => { setVille((v) => (v === cle ? null : cle)); voirListe(); }} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 12 }}>
-              {avecSolde.length > 0 && (
-                <button type="button" className={`contact-ciel${seulementSolde ? " plein" : ""}`} onClick={() => { setSeulementSolde((v) => !v); voirListe(); }}>
-                  💳 {seulementSolde ? "Tous les clients" : avecSolde.length > 1 ? `Voir les ${avecSolde.length} avec un solde` : "Voir le client avec un solde"}
-                </button>
-              )}
-              <Link href="/secretaire/clients/rappels" className="contact-ciel">🔔 Rappels d&apos;entretien</Link>
-              <span style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.9, textShadow: "none" }}>Touche une ville pour voir ses clients</span>
-            </div>
-          </HeroRue>
-        </div>
-      )}
-
-      {/* Formulaire ouvert : il a son propre bouton Annuler */}
-      {afficherFormulaire ? (
-        <div style={{ marginBottom: 20 }}>
-          <FormulaireCreation onCree={() => { setAfficherFormulaire(false); router.refresh(); }} onAnnuler={() => setAfficherFormulaire(false)} />
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-          <BoutonPlein icone="utilisateurPlus" onClick={() => setAfficherFormulaire(true)}>Nouveau client</BoutonPlein>
-          {peutImporter && <BoutonImporterFichier apiUrl="/api/clients/importer" libelle="depuis Excel" libellePluriel="client" />}
-        </div>
-      )}
-
-
-      <GroupeLiens
-        titre="Rapports" teinte={TEINTES.vert}
-        liens={[
-          { href: "/gerant/comptabilite/rapports/comptes-clients", target: "_blank", icone: "banque", label: "Comptes à recevoir", detail: "Soldes dus par client et par âge" },
-          { href: "/gerant/comptabilite/rapports/clients", target: "_blank", icone: "imprimante", label: "Liste des clients", detail: "PDF, Excel ou imprimer" },
-        ]}
-      />
-
-      <div id="liste-clients" style={{ scrollMarginTop: 90 }} />
-      <Panneau titre={seulementSolde ? "Clients avec un solde" : "Clients"}>
-        {(ville || seulementSolde) && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-            {ville && (
-              <button type="button" onClick={() => setVille(null)} style={puceFiltre}>
-                📍 {villes.find((v) => v.cle === ville)?.ville || ville} <span aria-hidden="true">✕</span>
-              </button>
-            )}
-            {seulementSolde && (
-              <button type="button" onClick={() => setSeulementSolde(false)} style={puceFiltre}>
-                💳 Avec un solde <span aria-hidden="true">✕</span>
-              </button>
-            )}
+    <>
+      <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor="clients" titre="Clients" phrase={phraseClients(clients, { vr: estVr, maintenant })} papiers={papiers}>
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" onClick={nouveau}><Icone nom="utilisateurPlus" taille={17} /><span>Nouveau<span className="long"> client</span></span></button>
+            {acces.calendrier && <Link className="bouton-bandeau second" href="/secretaire/calendrier/nouveau" title="Donner un rendez-vous"><Icone nom="calendrier" taille={16} />Rendez-vous</Link>}
           </div>
-        )}
-        <div style={{ position: "relative", marginBottom: 10 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", display: "flex" }}>
-            <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-          </span>
-          <input
-            value={recherche}
-            onChange={(e) => { setRecherche(e.target.value); setNombreAffiches(TRANCHE); }}
-            placeholder="Nom, ville, téléphone, courriel, plaque, NIV, véhicule…"
-            style={{ ...champStyle, marginBottom: 0, padding: "11px 12px 11px 40px", fontSize: 14, borderRadius: 12 }}
-          />
-        </div>
+        </BandeauPhoto>
+      </div>
+      <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
+        {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} /></div>}
+        <ChiffresClients clients={clients} mois={mois} delai={delai} rendezVous={acces.calendrier} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 12, background: "var(--bg)", marginBottom: 14 }}>
-          {Object.entries(FILTRES).map(([cle, f]) => (
-            <FiltrePill key={cle} actif={filtre === cle} onClick={() => { setFiltre(cle); setNombreAffiches(TRANCHE); }} label={f.label} nombre={clients.filter(f.garde).length} />
-          ))}
-        </div>
-
-        {clientsFiltres.length > 0 && (
-          <div style={{ display: "flex", padding: "0 6px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--marque, var(--accent))" }}>
-            <span style={{ flex: 1 }}>{clientsFiltres.length} client{clientsFiltres.length > 1 ? "s" : ""}</span>
-            <span>Dossier</span>
-          </div>
-        )}
-        {clientsFiltres.slice(0, nombreAffiches).map((c, i) => (
-          <Link key={c.id} href={`/secretaire/clients/${c.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 6px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-              <Avatar nom={c.nom} alerte={c.soldeDu > 0.005} titreAlerte="Solde à payer" />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {c.nom}
-                </div>
-                <div style={{ fontSize: 12.5, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {c.numero && <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>#{c.numero}{" · "}</span>}
-                  {[c.telephone, c.adresse, ligneVille(c)].filter(Boolean).join(" · ") || "Aucune coordonnée"}
-                </div>
-                {(c.soldeDu > 0.005 || c.garantieProlongee) && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 5 }}>
-                    {c.soldeDu > 0.005 && <Pastille couleur="var(--danger)" fond="var(--danger-fond)">{argent(c.soldeDu)} dû</Pastille>}
-                    {c.garantieProlongee && <Pastille couleur="var(--bleu)" fond="var(--bleu-fond)">Garantie prolongée</Pastille>}
-                  </div>
-                )}
+        <div className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`}>
+          <section className="factures-liste bons-liste" aria-label="Clients">
+            <div className="barre-liste">
+              <div className="vues-bons" role="group" aria-label="Affichage">
+                {VUES.map(([cle, icone, nom]) => <button key={cle} type="button" aria-pressed={vueMontree === cle} onClick={() => voir(cle)}><Icone nom={icone} taille={15} />{nom}{cle === "LISTE" && <span>{nombre(clients.length, 0)}</span>}</button>)}
               </div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, flexShrink: 0, fontSize: 12, color: "var(--text-muted)" }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <Icone nom="presse" taille={14} /> {c._count.bons} bon{c._count.bons !== 1 ? "s" : ""}
-                </span>
-                {c.vehicules.length > 1 && <span>{c.vehicules.length} {vr ? "VR" : "véhicules"}</span>}
-              </div>
-              {c.vehicules[0] && (
-                <span title={libelleVehicule(c.vehicules[0]) || undefined} style={{ display: "inline-flex" }}>
-                  <TuileVehicule cle={c.vehicules[0].id} vr={vr} taille={40} />
-                </span>
-              )}
-              <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
+              <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder={`Nom, téléphone, ${estVr ? "VR" : "plaque"}, NIV…`} label="Chercher un client" />
             </div>
-          </Link>
-        ))}
-        {clientsFiltres.length > nombreAffiches && (
-          <button
-            onClick={() => setNombreAffiches((n) => n + TRANCHE)}
-            style={{ width: "100%", marginTop: 10, padding: 11, borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: "pointer", border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)" }}
-          >
-            Afficher plus — {clientsFiltres.length - nombreAffiches} autre{clientsFiltres.length - nombreAffiches > 1 ? "s" : ""}
-          </button>
-        )}
-        {clientsFiltres.length === 0 && clients.length > 0 && (
-          <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>{recherche ? `Aucun client ne correspond à « ${recherche} ».` : "Aucun client pour ce filtre."}</p>
-        )}
-        {clients.length === 0 && !afficherFormulaire && (
-          <p style={{ color: "var(--text-muted)", fontSize: 13, margin: 0 }}>
-            Aucun client encore — ajoute-en un avec « Nouveau client », ou démarre un{" "}
-            <Link href="/secretaire/nouveau" style={{ color: "var(--accent-ombre)", fontWeight: 700 }}>nouveau bon de travail</Link>.
-          </p>
-        )}
-      </Panneau>
-    </div>
+            {boutons.length > 1 && (
+              <div className="puces dus" role="group" aria-label="Ville">
+                {boutons.map((v) => <button key={v.cle} type="button" aria-pressed={ville === v.cle} onClick={() => setVille(ville === v.cle ? null : v.cle)}><span>{v.nom}</span><b>{nombre(v.n, 0)}</b>{ville === v.cle && <em aria-hidden="true">✕</em>}</button>)}
+              </div>
+            )}
+
+            {vueMontree === "TABLEAU" && clients.length > 0 && (
+              <>
+                <div className="etats-bons" role="group" aria-label="Clients à afficher">
+                  {ORDRE_ETATS.map((e) => <button key={e} type="button" aria-pressed={colonneVue === e} onClick={() => setColonne(e)} style={{ "--c": ETATS[e].couleur }}>{ETATS[e].nom}<b>{visibles[e].length}</b></button>)}
+                </div>
+                <div className="tableau-bons cli-tableau">
+                  {ORDRE_ETATS.map((e) => {
+                    const { nom, icone, couleur, aide, vide } = ETATS[e], leurs = visibles[e], reste = leurs.length - maxColonne(e);
+                    return (
+                      <section key={e} className={`colonne${colonneVue === e ? " montre" : ""}`} style={{ "--c": couleur }} aria-label={nom}>
+                        <h2 title={aide}><Icone nom={icone} taille={17} couleur={couleur} />{nom}<b>{leurs.length}</b></h2>
+                        {leurs.length > 0 && <div className="somme">{sommes[e](leurs)}</div>}
+                        {leurs.slice(0, maxColonne(e)).map((c) => <CarteClient key={c.id} c={c} etat={e} maintenant={maintenant} choisie={c.id === affiche?.id && e === etat} pareil={c.id === affiche?.id && e !== etat} onClick={() => ouvrir(c, e)} />)}
+                        {leurs.length === 0 && <p>{ville ? "Personne dans cette ville" : vide}</p>}
+                        {reste > 0 && <button type="button" className="suite" onClick={() => voir("LISTE", e)}>{reste > 1 ? `Voir les ${reste} autres` : "Voir l'autre"}</button>}
+                        {e === "ATTENDU" && sansDossier > 0 && acces.calendrier && !ville && <Link className="suite" href="/secretaire/calendrier" title="Pris par des gens qui n'ont pas encore de dossier">{pluriel(sansDossier, "autre")} rendez-vous sans dossier</Link>}
+                      </section>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {vueMontree === "LISTE" && (
+              <>
+                {filtree ? (
+                  <p className="note">Seulement : {filtree === "NOUVEAUX" ? `nouveaux en ${mois[mois.length - 1].slice(0, 4)}` : ETATS[filtree].nom.toLowerCase()} ({nombre(liste.length, 0)}) — <button type="button" onClick={() => voir("LISTE")}>voir tous les clients</button></p>
+                ) : liste.length > 0 && <div className="inv-tri"><b>{liste.length > 1 ? `${nombre(liste.length, 0)} clients` : "1 client"}</b><span>Payé depuis le 1er janvier</span></div>}
+                {liste.length > 0 && <RangeesClients clients={liste.slice(0, limite)} maintenant={maintenant} choisi={affiche?.id} onOuvrir={(c) => ouvrir(c, ORDRE_ETATS.includes(filtree) ? filtree : null)} />}
+                {liste.length > limite && <button type="button" className="inv-plus" onClick={() => setLimite((n) => n + TRANCHE)}>Afficher plus ({nombre(liste.length - limite, 0)} autres)</button>}
+              </>
+            )}
+
+            {(vueMontree === "TABLEAU" ? !clients.length : !liste.length) && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={!clients.length ? "utilisateurs" : q ? "loupe" : "crochet"} taille={26} couleur="var(--success)" /></span>
+                <p>{q ? `Aucun client ne correspond à « ${recherche.trim()} »${nomVille ? ` dans ${ville === AUTRES ? "les autres villes" : nomVille}` : ""}.` : !clients.length ? "Aucun client encore : ajoute le premier, ou il s'ajoutera tout seul avec son premier bon de travail." : "Aucun client pour ce choix."}</p>
+                {!clients.length && !formulaire && <div style={{ marginTop: 14 }}><BoutonPlein icone="utilisateurPlus" onClick={nouveau}>Nouveau client</BoutonPlein></div>}
+              </div>
+            )}
+          </section>
+          {affiche && (
+            <ApercuClient
+              c={affiche} etat={etat} onEtat={(e) => { setMessage(null); setChoix({ id: affiche.id, etat: e }); }} initial={apercuInitial} version={version} acces={acces} comptesTresorerie={comptesTresorerie}
+              nomEntreprise={nomEntreprise} ouvert={ouvert} maintenant={maintenant} message={message?.id === affiche.id ? message : null} onChange={change} onFermer={fermer}
+            />
+          )}
+        </div>
+        <nav className="gestion" aria-label="Rappels et rapports">
+          <Link href={`${PAGE}/rappels`}><Icone nom="cloche" taille={16} />Rappels d&apos;entretien</Link>
+          <Link href="/gerant/comptabilite/rapports/comptes-clients" target="_blank"><Icone nom="banque" taille={16} />Comptes à recevoir</Link>
+          <Link href="/gerant/comptabilite/rapports/clients" target="_blank"><Icone nom="imprimante" taille={16} />Liste des clients</Link>
+        </nav>
+        {peutImporter && <div style={{ marginTop: 12 }}><BoutonImporterFichier apiUrl="/api/clients/importer" libelle="depuis Excel" libellePluriel="client" /></div>}
+      </div>
+    </>
   );
 }
-
-const puceFiltre = {
-  display: "inline-flex", alignItems: "center", gap: 7, padding: "6px 12px", borderRadius: 999, cursor: "pointer",
-  fontSize: 13, fontWeight: 700, color: "var(--text)", border: "1.5px solid var(--marque, var(--accent))",
-  background: "color-mix(in srgb, var(--marque, var(--accent)) 12%, var(--surface))",
-};
-
-// Filtres de la liste : clients qui ont déjà eu des bons, qui ont un
-// véhicule au dossier, ou les deux
-const FILTRES = {
-  TOUS: { label: "Tous", garde: () => true },
-  BONS: { label: "Avec bons", garde: (c) => c._count.bons > 0 },
-  VEHICULE: { label: "Avec véhicule", garde: (c) => c.vehicules.length > 0 },
-  LES_DEUX: { label: "Les deux", garde: (c) => c._count.bons > 0 && c.vehicules.length > 0 },
-};
-
-function FiltrePill({ actif, onClick, label, nombre }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: actif ? 700 : 600,
-        padding: "8px 14px", borderRadius: 9, whiteSpace: "nowrap", cursor: "pointer", border: "none",
-        background: actif ? FOND_MARQUE : "transparent", color: actif ? "#fff" : "var(--text-muted)",
-        boxShadow: actif ? "0 3px 8px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
-      }}
-    >
-      {label}
-      <span style={{ fontSize: 11.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.25)" : "var(--surface-alt)", color: actif ? "#fff" : "var(--text-muted)" }}>{nombre}</span>
-    </button>
-  );
-}
-
-function FormulaireCreation({ onCree, onAnnuler }) {
-  const [nom, setNom] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [courriel, setCourriel] = useState("");
-  const [adresse, setAdresse] = useState("");
-  const [ville, setVille] = useState("");
-  const [province, setProvince] = useState(PROVINCE_DEFAUT);
-  const [codePostal, setCodePostal] = useState("");
-  const [garantieProlongee, setGarantieProlongee] = useState("");
-  const [vehicule, setVehicule] = useState(VEHICULE_VIDE);
-  const [erreur, setErreur] = useState("");
-  const [enCours, setEnCours] = useState(false);
-  const remplir = remplisseurAdresse({ ville, setAdresse, setVille, setProvince, setCodePostal });
-
-  async function creer(e, confirmerDoublon = false) {
-    e?.preventDefault();
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch("/api/clients", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nom, telephone, courriel, adresse, ville, province, codePostal, garantieProlongee, vehicule, confirmerDoublon }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      // Homonyme ou même téléphone/courriel : créer quand même sur confirmation
-      if (data.doublonPossible && window.confirm(`${data.erreur}\n\nCréer quand même un nouveau client ?`)) {
-        return creer(null, true);
-      }
-      setErreur(data.erreur || "Erreur lors de la création.");
-      return;
-    }
-    onCree();
-  }
-
-  return (
-    <form onSubmit={creer}>
-      <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
-        <TitrePanneau icone="utilisateurPlus" teinte={TEINTES.ambre} titre="Nouveau client" sousTitre="Ses coordonnées — tout est modifiable ensuite dans sa fiche." />
-        <label style={labelStyle}>Nom complet *</label>
-        <input required value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : Jean Tremblay" style={champStyle} />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Téléphone</label>
-            <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Courriel</label>
-            <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Adresse</label>
-        <ChampAdresse valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} style={champStyle} />
-        <label style={labelStyle}>Ville</label>
-        <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} style={champStyle} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <label style={labelStyle}>Province</label>
-            <SelectProvince valeur={province} onChange={setProvince} style={champStyle} />
-          </div>
-          <div style={{ width: 120 }}>
-            <label style={labelStyle}>Code postal</label>
-            <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Garantie prolongée — numéro de contrat</label>
-        <div style={{ position: "relative" }}>
-          <span style={{ position: "absolute", left: 12, top: 19, transform: "translateY(-50%)", display: "flex", pointerEvents: "none" }}>
-            <Icone nom="bouclier" taille={16} couleur="var(--text-muted)" />
-          </span>
-          <input value={garantieProlongee} onChange={(e) => setGarantieProlongee(e.target.value)} placeholder="Optionnel" style={{ ...champStyle, paddingLeft: 38, marginBottom: 0 }} />
-        </div>
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="vehicule" teinte={TEINTES.bleu} titre="Véhicule" sousTitre="Optionnel — d'autres pourront s'ajouter à la fiche." />
-        <ChampsVehicule valeur={vehicule} onChange={setVehicule} />
-      </div>
-
-      {erreur && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--danger-fond)", border: "1px solid var(--danger)", borderRadius: 12, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
-          <Icone nom="alerte" taille={16} couleur="var(--danger)" /> {erreur}
-        </div>
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: onAnnuler ? "1fr 1fr" : "1fr", gap: 8 }}>
-        <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-          {enCours ? "Création…" : "Créer le client"}
-        </button>
-        {onAnnuler && <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onAnnuler}>Annuler</BoutonAction>}
-      </div>
-    </form>
-  );
-}
-
-const labelStyle = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 4, marginTop: 10 };
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};

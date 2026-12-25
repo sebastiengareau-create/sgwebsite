@@ -12,15 +12,19 @@ import BandeauSection from "@/app/components/BandeauSection";
 import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
 import { libelleRoleCourt } from "@/lib/calendrierVisuel";
 
-export default function RendezVousForm({ clientsExistants, employes = [] }) {
+// Un seul véhicule au dossier : celui-là ; plusieurs : à préciser
+const vehiculeParDefaut = (c) => (c?.vehicules.length === 1 ? c.vehicules[0].id : c?.vehicules.length ? "" : "nouveau");
+
+// clientInitial : le client déjà choisi, ou null
+export default function RendezVousForm({ clientsExistants, employes = [], clientInitial: c0 = null }) {
   const router = useRouter();
-  const [clientSelectionne, setClientSelectionne] = useState(null);
-  const [rechercheClient, setRechercheClient] = useState("");
+  const [clientSelectionne, setClientSelectionne] = useState(c0);
+  const [rechercheClient, setRechercheClient] = useState(c0?.nom || "");
   const [afficherSuggestions, setAfficherSuggestions] = useState(false);
   const boiteRef = useRef(null);
 
   const [clientNom, setClientNom] = useState("");
-  const [clientTelephone, setClientTelephone] = useState("");
+  const [clientTelephone, setClientTelephone] = useState(c0?.telephone || "");
   // Nouveau client : coordonnées gardées avec le rendez-vous, copiées dans son
   // dossier à la conversion en bon (la province vient du code postal)
   const [clientCourriel, setClientCourriel] = useState("");
@@ -30,7 +34,7 @@ export default function RendezVousForm({ clientsExistants, employes = [] }) {
   const remplirAdresse = remplisseurAdresse({ ville: clientVille, setAdresse: setClientAdresse, setVille: setClientVille, setCodePostal: setClientCodePostal });
   // Véhicule : un véhicule du dossier du client (son id), "nouveau"
   // (formulaire ci-dessous) ou "" (non précisé)
-  const [choixVehicule, setChoixVehicule] = useState("nouveau");
+  const [choixVehicule, setChoixVehicule] = useState(vehiculeParDefaut(c0));
   const [vehicule, setVehicule] = useState(VEHICULE_VIDE);
   const [note, setNote] = useState("");
   const [date, setDate] = useState(dateAujourdhuiQuebec());
@@ -77,7 +81,7 @@ export default function RendezVousForm({ clientsExistants, employes = [] }) {
     setRechercheClient(c.nom);
     setClientTelephone(c.telephone || "");
     setAfficherSuggestions(false);
-    setChoixVehicule(c.vehicules.length === 1 ? c.vehicules[0].id : c.vehicules.length ? "" : "nouveau");
+    setChoixVehicule(vehiculeParDefaut(c));
     setVehicule(VEHICULE_VIDE);
   }
   function changerClientPourNouveau() {

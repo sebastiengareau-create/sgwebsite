@@ -33,6 +33,10 @@ def option(nom, defaut):
 
 
 # ---------- Objets de Poly Haven ----------
+def option_texte(nom, defaut):
+    return ARGS[ARGS.index(nom) + 1] if nom in ARGS else defaut
+
+
 def lire(url):
     demande = urllib.request.Request(url, headers={"User-Agent": "decors-bandeaux/1.0"})
     return urllib.request.urlopen(demande, timeout=120).read()
@@ -75,6 +79,7 @@ if ARGS[0] == "tout":
     sys.exit()
 
 import bpy
+import bmesh
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Matrix, Vector
 
@@ -962,10 +967,196 @@ def fournisseurs():
     lampe((14, -12, 7), (5, 0, 1.5), 4, 700, (.72, .84, 1))
 
 
+# ---------- Clients : le tableau des clés ----------
+def decoupe(contour, epaisseur, m, arrondi, pose):
+    """Une plaque découpée au contour (x, z), arrondie, son milieu à y = 0."""
+    n, e = len(contour), epaisseur / 2
+    o = maille([(x, y, z) for y in (-e, e) for x, z in contour], [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], m, True)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+    if arrondi:
+        b = o.modifiers.new("arrondi", "BEVEL")
+        b.width, b.segments, b.limit_method, b.angle_limit = arrondi, 4, "ANGLE", math.radians(50)
+    o.modifiers.new("normales", "WEIGHTED_NORMAL").keep_sharp = True
+    o.matrix_world = pose
+    return o
+
+
+def arc(cx, cz, r, a, b, n=14):
+    return [(cx + r * math.cos(math.radians(a + (b - a) * i / n)), cz + r * math.sin(math.radians(a + (b - a) * i / n))) for i in range(n + 1)]
+
+
+def coins_ronds(l, h, r, bas=None):
+    """Rectangle aux coins ronds, plus étroit du bas (`bas`)."""
+    b = (bas or l) / 2
+    return arc(l / 2 - r, h / 2 - r, r, 0, 90) + arc(-l / 2 + r, h / 2 - r, r, 90, 180) + arc(-b + r, -h / 2 + r, r, 180, 270) + arc(b - r, -h / 2 + r, r, 270, 360)
+
+
+def anneau(rayon, fil, m, pose, n=72, k=14):
+    points = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        for j in range(k):
+            c = 2 * math.pi * j / k
+            points.append(((rayon + fil * math.cos(c)) * math.cos(a), fil * math.sin(c), (rayon + fil * math.cos(c)) * math.sin(a)))
+    maille(points, [(i * k + j, (i + 1) % n * k + j, (i + 1) % n * k + (j + 1) % k, i * k + (j + 1) % k) for i in range(n) for j in range(k)], m, True).matrix_world = pose
+
+
+def dents(l, long, graine, pas=.0031):
+    """Le contour d'une lame de clé, pointée vers le bas, taillée d'un côté."""
+    r, z, cote = random.Random(graine), 0, []
+    while z > -long + .008:
+        creux = r.choice((.0, .0009, .0016, .0024))
+        cote += [(l / 2 - creux, z - pas * .25), (l / 2 - creux, z - pas * .8)]
+        z -= pas * 1.05
+    return [(-l / 2, 0), *[(-l / 2, -long + .004), (-l * .12, -long), (l * .1, -long)], *cote[::-1], (l / 2, 0)]
+
+
+def cle_auto(pose, m, sorte):
+    """Clé d'auto suspendue par le haut (0, 0, 0) : 0, télécommande et lame ;
+    1, clé intelligente cerclée de chrome ; 2, clé noire à deux boutons."""
+    def bouton(q, signe, l, h, teinte="touche"):
+        decoupe(coins_ronds(l, h, min(.0036, h * .36)), .0018, m[teinte], .0007, q)
+        q = q @ T((0, -.00105, -.0002))
+        if signe == "alarme":
+            anneau(.0021, .00035, m["signe"], q)
+        elif signe == "coffre":
+            boite((.0058, .0002, .0016), m["signe"], .0004, q, 2)
+        else:
+            boite((.0044, .0002, .0034), m["signe"], .0004, q @ T((0, 0, -.0009)), 2)
+            anneau(.0014, .0003, m["signe"], q @ T((.0011 if signe == "ouvre" else 0, 0, .0011)))
+
+    def lame(z, long, graine):
+        decoupe(coins_ronds(.0165, .008, .002), .0088, m["chrome"], .001, pose @ T((0, 0, z + .0015)))
+        decoupe(dents(.0088, long, graine), .0023, m["acier"], .0003, pose @ T((0, 0, z)))
+        boite((.0016, .0026, long * .75), m["creux"], .0004, pose @ T((-.0012, 0, z - long * .42)), 2)
+
+    anneau(.0052, .0014, m["chrome"], pose @ T((0, 0, -.0005)))
+    if sorte == 0:
+        tete = pose @ T((0, 0, -.034))
+        decoupe(coins_ronds(.0385, .064, .0125, .029), .0125, m["plastique"], .0042, tete)
+        decoupe(coins_ronds(.029, .041, .008, .023), .0016, m["mat"], .0006, tete @ T((0, -.0062, -.001)))
+        for k, signe in enumerate(("ouvre", "ferme", "alarme")):
+            bouton(tete @ T((0, -.0076, .0115 - k * .0125)), signe, .0205 - k * .0018, .0098, "alarme" if signe == "alarme" else "touche")
+        lame(-.069, .036, 3)
+    elif sorte == 1:
+        tete = pose @ T((0, 0, -.044))
+        decoupe(coins_ronds(.0405, .080, .0165, .036), .0100, m["chrome"], .0024, tete)
+        decoupe(coins_ronds(.0372, .0766, .0152, .0326), .0128, m["plastique"], .0032, tete)
+        for k, signe in enumerate(("ferme", "ouvre", "coffre", "alarme")):
+            bouton(tete @ T((0, -.0068, .0215 - k * .0135)), signe, .0225, .0108, "alarme" if signe == "alarme" else "touche")
+    else:
+        tete = pose @ T((0, 0, -.0265))
+        decoupe(coins_ronds(.0430, .049, .0165, .030), .0115, m["plastique"], .0042, tete)
+        for k, signe in enumerate(("ferme", "ouvre")):
+            bouton(tete @ T((0, -.0062, .0085 - k * .0145)), signe, .0215, .0116)
+        lame(-.053, .044, 8)
+
+
+def cuir(pose, m):
+    """Une lanière de cuir pliée sur l'anneau, son rivet."""
+    decoupe(coins_ronds(.0150, .062, .0050), .0030, m["cuir"], .0010, pose @ T((0, 0, -.026)))
+    for s_ in (-1, 1):
+        for k in range(17):
+            boite((.0004, .0033, .0018), m["fil"], .0001, pose @ T((s_ * .0060, 0, -.002 - k * .0030)), 1)
+    tournee([(0, -.0030), (.0024, -.0026), (.0030, -.0016), (.0030, .0016)], m["laiton"], pose @ T((0, 0, -.004)))
+
+
+def cle_plate(pose, m, metal, graine, long=.034):
+    """Clé plate (porte et soutes d'un VR), suspendue par le haut."""
+    decoupe(arc(0, -.0115, .0125, -62, 242, 40), .0021, m[metal], .0004, pose)
+    anneau(.0034, .0007, m["creux"], pose @ T((0, -.0008, -.0045)))
+    decoupe(coins_ronds(.0125, .0066, .001), .0004, m["creux"], .0001, pose @ T((0, -.00105, -.0142)))
+    decoupe(dents(.0084, long, graine, .0036), .0020, m[metal], .0003, pose @ T((0, 0, -.0215)))
+    boite((.0014, .0023, long * .8), m["creux"], .0003, pose @ T((-.0014, 0, -.0215 - long * .42)), 2)
+
+
+def clients():
+    vr = SCENE.endswith("vr")
+    atelier(150, option("--ciel", .55))
+    pxm = .00064  # mètres par pixel, au tableau
+    d = 1.7
+    camera((.05, -d, .05), (0, 0, 0), 2 * math.atan(L / 2 * pxm / d), d, 4)
+    X = lambda x: (x - L / 2) * pxm
+    Z = lambda y: (H / 2 - y) * pxm
+    metal = lambda nom, c, r=.25: matiere(nom, c, r, 1)
+    m = {
+        "plastique": matiere("plastique", (.012, .013, .015), .22, vernis=.5), "mat": matiere("mat", (.022, .024, .027), .5),
+        "touche": matiere("touche", (.06, .065, .072), .45), "alarme": matiere("alarme", (.45, .02, .015), .4), "signe": matiere("signe", (.75, .77, .8), .5),
+        "chrome": metal("chrome", (.78, .79, .81), .12), "acier": metal("acier", (.62, .63, .65), .28), "laiton": metal("laiton", (.72, .52, .24), .27),
+        "nickel": metal("nickel", (.66, .66, .65), .22), "creux": metal("creux", (.22, .22, .23), .45),
+        "cuir": matiere("cuir", (.27, .105, .035), .55), "fil": matiere("fil", (.62, .50, .33), .8), "flotteur": matiere("flotteur", hexa("#c8451c"), .62),
+    }
+    # le panneau perforé : un trou aux 25 mm, percé pour de vrai
+    pas, rt, e, n, ox, oz = .0254, .0031, .0016, 20, .0062 if ETROIT else .0021, .0094
+    panneau = matiere("panneau", hexa(option_texte("--panneau", "#465362")), .42, .15, vernis=.15)
+    pts, faces = [], []
+    for i in range(-24, 25):
+        for j in range(-6, 7):
+            cx, cz, b = i * pas + ox, j * pas + oz, len(pts)
+            for k in range(n):
+                a = 2 * math.pi * (k + .5) / n
+                c, s_ = math.cos(a), math.sin(a)
+                t = pas / 2 / max(abs(c), abs(s_))
+                pts += [(cx + t * c, 0, cz + t * s_), (cx + (rt + .0005) * c, 0, cz + (rt + .0005) * s_), (cx + rt * c, .0005, cz + rt * s_), (cx + rt * c, e, cz + rt * s_)]
+            for k in range(n):
+                p, q = b + 4 * k, b + 4 * ((k + 1) % n)
+                faces += [(p + u, q + u, q + u + 1, p + u + 1) for u in range(3)]
+            # les quatre coins de la case
+            for a in (45, 135, 225, 315):
+                pts.append((cx + math.copysign(pas / 2, math.cos(math.radians(a))), 0, cz + math.copysign(pas / 2, math.sin(math.radians(a)))))
+            for q_, a in enumerate((45, 135, 225, 315)):
+                k = int(a / 360 * n - .5)
+                faces.append((b + 4 * k, b + 4 * n + q_, b + 4 * ((k + 1) % n)))
+    maille(pts, faces, panneau)
+    maille([(-2, .02, -1), (2, .02, -1), (2, .02, 1), (-2, .02, 1)], [(0, 1, 2, 3)], matiere("derriere", (.01, .011, .013), .9))
+    col_ = lambda i: i * pas + ox  # colonne de trous, comptée du milieu de l'image
+    zc = 2 * pas + oz  # rangée des crochets
+    # par client : la colonne de son crochet, et sa carte juste à gauche (milieu, y, pente)
+    if ETROIT:
+        places, vides, el, eh, k = [(10, 983, 111, -.6), (16, 1220, 114, .7)], (3, -3, -9), 158, 140, .93
+    else:
+        places, vides, el, eh, k = [(4, 736, 110, -.7), (10, 974, 114, .6), (16, 1212, 109, -.4)], (-2, -8, -14), 154, 122, .9
+    aimant = matiere("aimant", (.02, .021, .024), .32, .2, vernis=.4)
+    for i, colonne in enumerate([p[0] for p in places] + list(vides)):
+        x, z = col_(colonne), zc
+        # le crochet : une plaque, une tige, le bout relevé
+        decoupe(coins_ronds(.012, .026, .004), .0022, m["nickel"], .0007, T((x, -.0012, z - .0040)))
+        cylindre((x, 0, z), (x, -.026, z - .001), .0021, m["nickel"])
+        cylindre((x, -.0255, z - .0012), (x, -.0305, z + .0055), .0021, m["nickel"])
+        if i >= min(N, len(places)):
+            continue
+        r = random.Random(11 + i * 5)
+        # l'anneau et ses clés
+        ra = .0125 * k
+        ax, az = x, z + .0021 - ra + .0012 - .0034
+        for dy in (0, .0017):
+            anneau(ra, .0009, m["chrome"], T((ax, -.0125 + dy, az)) @ R(0, 0, r.uniform(-7, 7)))
+        bas = T((ax, -.0125, az - ra)) @ Matrix.Scale(k, 4)
+        if vr:  # la clé de la porte, celle des soutes
+            metaux = ("laiton", "nickel") if i != 1 else ("nickel", "laiton")
+            cle_plate(bas @ T((-.001, .002, .0045)) @ R(4, 9 + r.uniform(-3, 3), 6) @ Matrix.Scale(1.1, 4), m, metaux[0], 3 + i, .040)
+            cle_plate(bas @ T((.001, -.0035, .0045)) @ R(-3, -13 + r.uniform(-3, 3), -8) @ Matrix.Scale(1.1, 4), m, metaux[1], 30 + i, .036)
+        else:
+            cle_auto(bas @ T((0, -.001, .0035)) @ R(r.uniform(-2, 2), (3, -3, 2)[i], (6, -7, 4)[i]), m, i)
+        if i == 2:
+            cuir(bas @ T((.004, .0065, .003)) @ R(2, -14 if vr else -19, 0), m)
+        elif vr and i == 0:  # un flotteur, comme au quai
+            decoupe(coins_ronds(.0165, .049, .0075), .0150, m["flotteur"], .0055, bas @ T((.004, .0080, .003)) @ R(2, -19, 0) @ T((0, 0, -.027)))
+        # sa carte, tenue par un aimant
+        _, cx, cy, rz = places[i]
+        q = T((X(cx), -.0011, Z(cy))) @ R(0, rz, 0) @ R(90, 0, 0)
+        boite((el * pxm, eh * pxm, .0007), papier(), .0003, q, 2)
+        PAPIERS.append(rectangle(q, el * pxm, eh * pxm, .0004))
+        a = q @ T((0, eh * pxm / 2 - .0052, .0032))
+        tournee([(0, -.0032), (.0062, -.0032), (.0068, -.0024), (.0068, .002), (.0062, .003), (0, .003)][::-1], aimant, a @ R(90, 0, 0))
+    lampe((-.35, -.95, .80), (.22, 0, 0), .30, option("--lampe", 25), (1, .93, .84))
+    lampe((1.0, -.9, .25), (.2, 0, 0), .5, 4, (.80, .88, 1))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

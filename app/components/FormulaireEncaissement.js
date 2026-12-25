@@ -18,8 +18,9 @@ let prochaineCle = 1;
 // excedentEnCredit : le total peut dépasser le solde — l'excédent est gardé
 // en crédit au client (lib/creditClient.js) ; l'appelant envoie alors
 // excedentEnCredit à l'API.
+// factures : combien le paiement en couvre (solde : leur total).
 // onConfirmer(paiements) retourne un message d'erreur, ou null.
-export default function FormulaireEncaissement({ comptesTresorerie, solde, onConfirmer, onAnnuler, depot = false, excedentEnCredit = false }) {
+export default function FormulaireEncaissement({ comptesTresorerie, solde, onConfirmer, onAnnuler, depot = false, excedentEnCredit = false, factures = 1 }) {
   const nouvelleLigne = (montant, modePaiement = "CARTE_DEBIT") => ({
     cle: prochaineCle++, montant: montant > 0 ? montant.toFixed(2) : "", modePaiement,
     compteTresorerieId: compteSuggere(comptesTresorerie, modePaiement), reference: "",
@@ -104,20 +105,20 @@ export default function FormulaireEncaissement({ comptesTresorerie, solde, onCon
         </div>
       ) : (
       <div style={{ fontSize: 12, display: "flex", justifyContent: "space-between", gap: 8, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
-        <span style={{ color: "var(--text-muted)" }}>Solde de la facture : {argent(solde)}</span>
+        <span style={{ color: "var(--text-muted)" }}>{factures > 1 ? `Solde des ${factures} factures` : "Solde de la facture"} : {argent(solde)}</span>
         <span style={{ fontWeight: 700, color: depasse ? "var(--danger)" : reste > 0.005 ? "var(--accent)" : "var(--success)" }}>
-          {depasse ? `${argent((-reste))} de trop` : enCredit ? `${argent((-reste))} en crédit` : reste > 0.005 ? `Reste à payer : ${argent(reste)}` : "Payée au complet"}
+          {depasse ? `${argent((-reste))} de trop` : enCredit ? `${argent((-reste))} en crédit` : reste > 0.005 ? `Reste à payer : ${argent(reste)}` : factures > 1 ? "Payées au complet" : "Payée au complet"}
         </span>
       </div>
       )}
       {!depot && reste > 0.005 && !depasse && (
         <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: 0 }}>
-          La facture restera impayée avec un solde de {argent(reste)}, à encaisser plus tard.
+          {factures > 1 ? `Les plus anciennes seront payées d'abord. Il restera ${argent(reste)} à encaisser plus tard.` : `La facture restera impayée avec un solde de ${argent(reste)}, à encaisser plus tard.`}
         </p>
       )}
       {enCredit && (
         <p style={{ fontSize: 11.5, color: "var(--success)", margin: 0 }}>
-          🎟️ La facture sera payée au complet ; l'excédent de {argent((-reste))} sera gardé en crédit au client, pour une prochaine facture ou un remboursement.
+          🎟️ {factures > 1 ? "Les factures seront payées" : "La facture sera payée"} au complet ; l'excédent de {argent((-reste))} sera gardé en crédit au client, pour une prochaine facture ou un remboursement.
         </p>
       )}
       {erreur && <p style={{ color: "var(--danger)", fontSize: 11.5, margin: 0 }}>{erreur}</p>}

@@ -19,9 +19,17 @@ export async function POST(request, props) {
   if (!rdv) return NextResponse.json({ erreur: "Rendez-vous introuvable." }, { status: 404 });
   if (rdv.bonId) return NextResponse.json({ erreur: "Déjà transformé en bon." }, { status: 409 });
 
+  // clientId, vehiculeId : le dossier et le véhicule reconnus pour un
+  // rendez-vous pris en ligne (accueil des Clients) — le bon va à son nom, sans
+  // créer un deuxième dossier ni un deuxième véhicule
+  const { confirmerBonNonFacture, clientId: reconnu, vehiculeId: vehiculeReconnu } = await request.json().catch(() => ({}));
+  if (!rdv.clientId && typeof reconnu === "string" && (await prisma.client.count({ where: { id: reconnu } }))) {
+    await prisma.rendezVous.update({ where: { id: rdv.id }, data: { clientId: reconnu } });
+    rdv.clientId = reconnu;
+  }
+
   // Profil avertirBonNonFacture : le client a déjà un bon pas encore
   // facturé — créer seulement si l'utilisateur le confirme
-  const { confirmerBonNonFacture } = await request.json().catch(() => ({}));
   if (CLIENT.avertirBonNonFacture && !confirmerBonNonFacture) {
     const bons = await trouverBonsNonFactures({ clientId: rdv.clientId, nom: rdv.clientNom, telephone: rdv.clientTelephone, courriel: rdv.clientCourriel });
     if (bons.length) {
@@ -49,7 +57,7 @@ export async function POST(request, props) {
 
   // Véhicule du rendez-vous (site de réservation ou calendrier) → versé au
   // dossier du client, sans doublon si ce véhicule y est déjà
-  const vehiculeId = await verserVehiculeAuDossier(clientId, rdv.vehiculeDetails);
+  const vehiculeId = await verserVehiculeAuDossier(clientId, rdv.vehiculeDetails, typeof vehiculeReconnu === "string" ? vehiculeReconnu : null);
 
   // Le bon reste « En attente » jusqu'au premier poinçon, planifié à la date
   // du rendez-vous — un rendez-vous à venir apparaît sous sa journée prévue.
