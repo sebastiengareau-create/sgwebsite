@@ -1570,8 +1570,11 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   avec taxes) : soumissions en attente ou approuvées, travaux ouverts, bons
   prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
   derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**
-  (`BonsClient.js`) : quatre étapes — Planifié, En attente, En cours, Prêt —,
-  une à la fois au téléphone ; chaque carte montre la pièce du travail
+  (`BonsClient.js`) : quatre colonnes — Planifié, En attente, En cours,
+  Facturé —, une à la fois au téléphone. Un bon prêt reste en tête de « En
+  cours », en vert, marqué « Prêt à facturer », jusqu'à sa facture ; Facturé
+  montre les bons des sept derniers jours (huit au plus), avec leur paiement,
+  et ouvre la vue Facturés. Chaque carte montre la pièce du travail
   (`public/pieces/`, choisie d'après ses mots par `lib/visuelBon.js`, avec
   auvent, climatiseur, propane… pour les VR), le client, le travail, le
   véhicule, le temps fait sur le temps prévu, « Pièce à recevoir » s'il y a un

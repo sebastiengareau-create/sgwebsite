@@ -5,7 +5,7 @@
 // (resumeBons, lib/bonsVisuel.js ; chiffresBons, lib/tableauBons.js).
 
 import { argent } from "@/lib/format";
-import { COLONNES, ETATS_BON } from "@/lib/bonsVisuel";
+import { ETAPES, ETATS_BON } from "@/lib/bonsVisuel";
 import CarteBarres from "../components/CarteBarres";
 
 const JOUR = new Intl.DateTimeFormat("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -27,7 +27,7 @@ export default function ChiffresBons({ resume: r, prets, chiffres, choix, onChoi
           barres={barres(soumissions.slice(0, 5).map((s) => ({ cle: s.id, total: s.montant, couleur: s.approuvee ? "#2f8f4f" : "#b9a5da", titre: `${s.client} : ${argent(s.montant, 0)}${s.approuvee ? ", approuvée en ligne" : ""}` })))} />
         <CarteBarres icone="outils" teinte="#3b74c9" titre="Travaux ouverts" valeur={argent(r.ouverts.total, 0)} aide="Voir la liste des bons pas encore prêts — montants avec taxes, prévus quand le temps des travaux est connu"
           note={r.ouverts.n ? `${pluriel(r.ouverts.n, "bon")}${r.ouverts.travail ? ` · ${r.ouverts.travail} au travail` : ""}` : "aucun bon ouvert"} actif={choix === "TRAVAUX"} onClick={() => onChoix("TRAVAUX")}
-          barres={COLONNES.slice(0, 3).map((c) => ({ cle: c, total: r.colonnes[c].total, couleur: ETATS_BON[c].couleur, titre: `${ETATS_BON[c].libelle} : ${argent(r.colonnes[c].total, 0)}` }))} />
+          barres={ETAPES.slice(0, 3).map((e) => ({ cle: e, total: r.etapes[e].total, couleur: ETATS_BON[e].couleur, titre: `${ETATS_BON[e].libelle} : ${argent(r.etapes[e].total, 0)}` }))} />
         <CarteBarres icone="crochet" teinte="#2f8f4f" titre="Prêts à facturer" valeur={argent(r.prets.total, 0)} aide="Voir la liste des bons prêts"
           note={r.prets.n ? `${pluriel(r.prets.n, "bon")}${r.prets.aviser ? ` · ${pluriel(r.prets.aviser, "client")} à aviser` : ""}` : "aucun bon"} actif={choix === "PRET"} onClick={() => onChoix("PRET")}
           barres={barres(prets.slice(0, 5).map((c) => ({ cle: c.id, total: c.montant, couleur: "#2f8f4f", titre: `${c.client} : ${argent(c.montant, 0)}` })))} />

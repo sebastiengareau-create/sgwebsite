@@ -11,7 +11,7 @@ import Link from "next/link";
 import { argent } from "@/lib/format";
 import { compresserImage } from "@/lib/images";
 import { POSITIONS_ARRIVEE } from "@/lib/photosArrivee";
-import { ETATS_BON, colonneDe, duree, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
+import { ETATS_BON, duree, etapeDe, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
 import { GENRES_VEHICULE, imageGenre } from "@/lib/visuelBon";
 import { etatFacture, soldeFacture } from "@/lib/facturesVisuel";
 import { BoutonsAvisPret, etatAvisPret } from "../components/AvisPret";
@@ -66,7 +66,7 @@ function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
   const [refus, setRefus] = useState(null);
   const [aviser, setAviser] = useState(false);
   const { etat } = d;
-  const rang = Math.max(0, ETAPES.indexOf(colonneDe(etat))); // planifié : la première étape, à venir
+  const rang = Math.max(0, ETAPES.indexOf(etapeDe(etat))); // planifié : la première étape, à venir
   const fait = heuresFaites(d.temps, maintenant);
   const { prevu, qui } = d.temps;
   const montreTemps = !d.comptoir && rang < 2 && (fait > 0 || prevu);

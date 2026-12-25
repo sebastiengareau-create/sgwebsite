@@ -4,7 +4,7 @@ import { pageAccueil } from "@/lib/accueil";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { bonsFacturesCourants, moisAnciensBons } from "@/lib/listeBons";
 import { apercuDuBon, bonsOuverts, chiffresBons } from "@/lib/tableauBons";
-import { colonneDe } from "@/lib/bonsVisuel";
+import { colonneDe, etapeDe } from "@/lib/bonsVisuel";
 import EnTete from "../components/EnTete";
 import BonsClient from "./BonsClient";
 
@@ -24,14 +24,14 @@ export default async function EspaceSecretaire(props) {
     bonsOuverts(), bonsFacturesCourants(), moisAnciensBons(), chiffresBons(), obtenirInfosEntreprise(),
   ]);
   const etape = ETAPES[statut] || null;
-  const premier = cartes.find((c) => !etape || colonneDe(c.etat) === etape) || cartes[0];
+  const premier = cartes.find((c) => !etape || etapeDe(c.etat) === etape) || cartes[0];
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <BonsClient
         cartes={cartes} factures={factures} moisAnciens={moisAnciens} chiffres={chiffres} apercuInitial={premier ? await apercuDuBon(premier.id) : null}
-        colonneInitiale={etape} vueInitiale={statut === "TERMINE" ? "FACTURES" : "TABLEAU"} nomEntreprise={nomEntreprise} heure={new Date().toISOString()}
+        colonneInitiale={etape && colonneDe(etape)} vueInitiale={statut === "TERMINE" ? "FACTURES" : "TABLEAU"} nomEntreprise={nomEntreprise} heure={new Date().toISOString()}
       />
     </div>
   );

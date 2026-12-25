@@ -18,7 +18,7 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { villagesDesClients, nouveauxDuMois, phraseClients, cleVille } = await import("../lib/clientsVisuel.js");
-const { ETATS_BON, COLONNES, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
+const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
@@ -325,7 +325,7 @@ test("équipe : phrase de l'en-tête", () => {
 
 const sansInsecables = (x) => x.replace(/\u00a0/g, " ");
 
-test("bons : l'état d'un bon, puis l'ordre de travail (au travail, en cours, prêts, en attente, planifiés)", () => {
+test("bons : l'état d'un bon, puis l'ordre de travail (prêts à facturer, au travail, en cours, en attente, planifiés)", () => {
   const aujourdhui = "2026-11-29";
   const etat = (b, chrono) => etatBon(b, { chrono, aujourdhui });
   assert.equal(etat({ statut: "EN_ATTENTE", datePrevue: null }), "ATTENTE");
@@ -339,7 +339,7 @@ test("bons : l'état d'un bon, puis l'ordre de travail (au travail, en cours, pr
   assert.deepEqual(trierBons([
     c("p2", "PLANIFIE", "2026-11-01", { datePrevue: "2026-12-05" }), c("a2", "ATTENTE", "2026-11-28"), c("t", "TRAVAIL", "2026-11-28"), c("a1", "ATTENTE", "2026-11-20"),
     c("p1", "PLANIFIE", "2026-11-02", { datePrevue: "2026-12-01" }), c("r", "PRET", "2026-11-01", { pretLe: "2026-11-29" }), c("c", "COURS", "2026-11-10"),
-  ]).map((x) => x.id), ["t", "c", "r", "a1", "a2", "p1", "p2"]);
+  ]).map((x) => x.id), ["r", "t", "c", "a1", "a2", "p1", "p2"]);
   assert.equal(numeroCourt("2026-114"), "114");
   assert.equal(numeroCourt("B42"), "B42");
 });
@@ -371,6 +371,11 @@ test("bons : ce que dit le bas d'une carte", () => {
   assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z" }), ["client à aviser", "attention"]);
   assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z", avisLe: "2026-11-29T15:42:00Z" }), ["avisé à 10 h 42", null]);
   assert.deepEqual(pied({ etat: "PRET", pretLe: "2026-11-27T15:00:00Z", interne: true }), ["prêt le 27 nov.", null]); // personne à aviser
+  const facture = (plus) => ({ etat: "FACTURE", date: "2026-11-27T15:00:00Z", facture: { statut: "IMPAYEE", dateEmission: "2026-11-27T15:00:00Z", totalAvecTaxes: 100, montantPaye: 0, ...plus } });
+  assert.deepEqual(pied(facture({ statut: "PAYEE" })), ["27 nov. · payée", null]);
+  assert.deepEqual(pied(facture()), ["27 nov. · à payer", null]);
+  assert.deepEqual(pied(facture({ dateEmission: "2026-09-01T15:00:00Z" })), ["27 nov. · en retard", "danger"]);
+  assert.deepEqual(pied({ etat: "FACTURE", date: "2026-11-27T15:00:00Z", facture: null }), ["27 nov.", null]);
   assert.equal(heuresFaites({ fait: 1, actifs: ["2026-11-29T17:00:00Z", "2026-11-29T17:30:00Z"] }, maintenant), 2.5);
   assert.equal(sansInsecables(heureBon("2026-11-29T05:00:00Z")), "0 h");
   assert.equal(sansInsecables(duree(1.999)), "2 h 00");
@@ -383,14 +388,18 @@ test("bons : chiffres du haut et planchettes du bandeau, une de chaque étape d'
   const r = resumeBons(cartes);
   assert.deepEqual(r.ouverts, { n: 4, total: 275, travail: 1 });
   assert.deepEqual(r.prets, { n: 2, total: 500, aviser: 1 });
-  assert.deepEqual(COLONNES.map((c) => [r.colonnes[c].n, r.colonnes[c].total]), [[1, 25], [1, 50], [2, 200], [2, 500]]);
+  assert.deepEqual(ETAPES.map((e) => [r.etapes[e].n, r.etapes[e].total]), [[1, 25], [1, 50], [2, 200], [2, 500]]);
   const ids = (max) => choisirPlanchettes(cartes, max).map((x) => x.id);
   assert.deepEqual(ids(4), ["t", "r1", "a", "p"]); // chrono en marche ou non : tous deux « en cours »
   assert.deepEqual(ids(2), ["t", "r1"]);
   assert.deepEqual(ids(5), ["t", "c", "r1", "a", "p"]); // puis un deuxième tour
   assert.deepEqual(ids(10), cartes.map((x) => x.id));
   assert.deepEqual(choisirPlanchettes([], 4), []);
-  assert.ok(COLONNES.every((c) => ETATS_BON[c]));
+  assert.ok([...COLONNES, ...ETAPES].every((c) => ETATS_BON[c]));
+  // Au tableau : un bon prêt reste dans « En cours », la dernière colonne est « Facturé »
+  assert.equal(ETATS_BON[COLONNES.at(-1)].libelle, "Facturé");
+  assert.deepEqual(Object.keys(ETATS_BON).map((e) => [e, colonneDe(e), etapeDe(e)]), [["PLANIFIE", "PLANIFIE", "PLANIFIE"], ["ATTENTE", "ATTENTE", "ATTENTE"], ["COURS", "COURS", "COURS"], ["TRAVAIL", "COURS", "COURS"], ["PRET", "COURS", "PRET"], ["FACTURE", "FACTURE", "FACTURE"]]);
+  assert.ok(Object.keys(ETATS_BON).every((e) => COLONNES.includes(colonneDe(e))), "aucun bon hors du tableau");
 });
 
 test("bons : temps prévu — la soumission acceptée d'abord, sinon le temps habituel de l'atelier", () => {
