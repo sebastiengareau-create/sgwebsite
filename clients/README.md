@@ -1574,7 +1574,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   Facturé —, une à la fois au téléphone. Un bon prêt reste en tête de « En
   cours », en vert, marqué « Prêt à facturer », jusqu'à sa facture ; Facturé
   montre les bons des sept derniers jours (huit au plus), avec leur paiement,
-  et ouvre la vue Facturés. Chaque carte montre la pièce du travail
+  mais descend toujours au moins aussi bas que la plus longue des trois autres
+  colonnes, avec des bons plus anciens au besoin (`useColonneFactures.js`) ;
+  la suite est dans la vue Facturés. Chaque carte montre la pièce du travail
   (`public/pieces/`, choisie d'après ses mots par `lib/visuelBon.js`, avec
   auvent, climatiseur, propane… pour les VR), le client, le travail, le
   véhicule, le temps fait sur le temps prévu, « Pièce à recevoir » s'il y a un
@@ -1755,12 +1757,12 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   véhicule, nombre de jours), des clés de VR pour la déclinaison VR —, la
   phrase et deux boutons : « Nouveau client » et « Rendez-vous ». Puis
   **quatre cartes** (attendus d'ici deux semaines, à recevoir, à relancer,
-  nouveaux de l'année ; un clic filtre la liste) et le **tableau** :
-  attendus (rendez-vous à venir, ou bon prévu un autre jour), chez nous (bon
+  nouveaux de l'année ; un clic filtre la liste). La page s'ouvre sur la
+  **liste** : tous, de A à Z, avec leur situation et ce qu'ils ont payé cette
+  année, 100 à la fois ; la recherche (nom, téléphone, plaque ou VR, NIV,
+  numéro de bon ou de facture) y mène. À côté, le **tableau** : attendus (rendez-vous à venir, ou bon prévu un autre jour), chez nous (bon
   ouvert), à recevoir, à relancer. Le même client peut être dans plusieurs
-  colonnes. **Liste** : tous, de A à Z, avec leur situation et ce qu'ils ont
-  payé cette année, 100 à la fois ; la recherche (nom, téléphone, plaque ou
-  VR, NIV, numéro de bon ou de facture) y mène. Les quatre villes les plus
+  colonnes. Les quatre villes les plus
   nombreuses en boutons, les autres ensemble ; accents et majuscules
   confondus (`cleVille`). Le véhicule est un dessin de son genre, ou sa
   vraie photo quand il y en a une d'une arrivée.
@@ -1786,13 +1788,13 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   ou de propane pour la déclinaison VR —, la phrase et deux boutons :
   « Nouveau fournisseur » et « Commander ». Puis **quatre cartes** (à
   commander, en route, à payer, achats de l'année à côté des mois d'avant ;
-  un clic filtre la liste) et le **tableau** : à commander, en route, à
+  un clic filtre la liste). La page s'ouvre sur la **liste** : tous, les plus
+  gros achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce)
+  y mène. À côté, le **tableau** : à commander, en route, à
   payer, à jour. Une carte est une chose à faire : le même fournisseur peut
   être dans plusieurs colonnes. Chacun a l'image de ce qu'il vend
   (`vignetteFournisseur`, `lib/visuelBon.js`) : d'après son nom, sinon la
-  plupart de ses pièces, sinon ses factures. **Liste** : tous, les plus gros
-  achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce) y
-  mène. Pastilles par genre de marchandise.
+  plupart de ses pièces, sinon ses factures. Pastilles par genre de marchandise.
   À droite, l'**aperçu** (`ApercuFournisseur.js`, `?voir=`) : ses trois
   montants, chacun ouvrant ses pièces à commander (à cocher ; ajoutées au
   brouillon ouvert chez lui, rien ne part sans être vérifié sur la
@@ -1925,16 +1927,16 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   et « Scanner » (le scan ouvre l'aperçu de la pièce ; un code inconnu
   s'associe à une pièce). Puis **quatre cartes** (valeur du stock par
   catégorie, à commander, en commande, vendu ce mois-ci à côté des cinq
-  mois d'avant ; un clic filtre la liste) et le **tableau** : à commander,
-  en commande, reçues (7 jours), dorment (6 mois sans vente) — une pièce
+  mois d'avant ; un clic filtre la liste). La page s'ouvre sur la **liste**
+  (tri retenu sur l'appareil, pièces désactivées, étiquettes en lot). À côté,
+  le **tableau** : à commander, en commande, reçues (7 jours), dorment (6 mois sans vente) — une pièce
   dans une seule colonne, la plupart dans aucune. Chaque carte montre la
   photo de la pièce, sinon l'image de son genre (`vignettePiece`,
   `lib/visuelBon.js`), et la jauge de son stock : ce qui est en route en
   hachuré, le minimum au trait. À commander : la suggestion des Commandes
   (`lib/reapprovisionnement.js`), sauf pour une pièce sans minimum ni
   rythme de vente, à 0 parce qu'on ne la garde pas (`suggestionSuivie`).
-  Autres vues : **Liste** (tri retenu sur l'appareil, pièces désactivées,
-  étiquettes en lot) et **Kits**. Pastilles par catégorie ; une recherche
+  Troisième vue : **Kits**. Pastilles par catégorie ; une recherche
   (description, numéros, code-barres, emplacement) passe toujours par la
   liste. À droite, l'**aperçu** (`ApercuPiece.js`, `?voir=`,
   `GET /api/inventaire/<id>`, `lib/tableauInventaire.js`) : stock, ventes

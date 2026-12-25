@@ -18,7 +18,7 @@ register("data:text/javascript," + encodeURIComponent(`
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const clientsV = await import("../lib/clientsVisuel.js");
-const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
+const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
@@ -595,6 +595,18 @@ test("bons : une photo du modèle seulement quand le titre dit la même auto, av
   assert.deepEqual(anneesAChercher(rav4), [2021, 2020, 2022]);
   assert.deepEqual(anneesAChercher({ annee: 2021, marque: "Toyota" }), []);
   assert.equal(new URL(adresseRecherche({ marque: "Ford", modele: 'F-150 "XLT"' }, 2020)).searchParams.get("gsrsearch"), 'intitle:"2020 Ford F-150 XLT" filetype:bitmap');
+});
+
+test("bons : la colonne Facturé, jamais plus courte que les autres avant de replier", () => {
+  assert.equal(nbFacturesMontrees([1, 1, 2], 34), 8); // une grosse semaine : huit au plus
+  assert.equal(nbFacturesMontrees([1, 0, 1], 3), 3);
+  assert.equal(nbFacturesMontrees([4, 15, 6], 3), 15); // autant que la plus fournie, plus loin que sept jours
+  assert.equal(nbFacturesMontrees([0, 0, 0], 0), 0);
+  // Ses cartes sont plus petites : il en faut d'autres pour descendre aussi bas
+  assert.equal(nbCartesManquantes({ bas: 900, cible: 1200, pas: 130 }), 3);
+  assert.equal(nbCartesManquantes({ bas: 1200, cible: 1200, pas: 130 }), 0);
+  assert.equal(nbCartesManquantes({ bas: 1300, cible: 1200, pas: 130 }), 0);
+  assert.equal(nbCartesManquantes({ bas: 0, cible: 1200, pas: 0 }), 0);
 });
 
 test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses pièces ou ses factures", () => {

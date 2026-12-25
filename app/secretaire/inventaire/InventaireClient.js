@@ -56,7 +56,7 @@ export default function InventaireClient({
   peutGererCategories, peutImporter, scannerInitial, nouvelleInitiale, sitesPieces = null, heure,
 }) {
   const router = useRouter();
-  const [vue, setVue] = useState("TABLEAU");
+  const [vue, setVue] = useState("LISTE");
   const [filtre, setFiltre] = useState(""); // liste : une colonne du tableau, « VENDUES », ou tout
   const [categorie, setCategorie] = useState(null);
   const [toutesCategories, setToutesCategories] = useState(false);
@@ -138,9 +138,9 @@ export default function InventaireClient({
     if (v === "TABLEAU") setRecherche("");
     if (v !== "LISTE") setEtiquettes(null);
   }
-  // Cartes du haut : la même une deuxième fois ramène au tableau
-  const choixCarte = vueMontree !== "LISTE" || q || etiquettes ? null : filtre || "TOUT";
-  const choisirCarte = (c) => { setEtiquettes(null); setRecherche(""); return choixCarte === c ? voir("TABLEAU") : voir("LISTE", c === "TOUT" ? "" : c); };
+  // Cartes du haut : la même une deuxième fois ramène à la liste complète
+  const choixCarte = vueMontree !== "LISTE" || q || etiquettes ? null : filtre || null;
+  const choisirCarte = (c) => { setEtiquettes(null); setRecherche(""); voir("LISTE", c === "TOUT" || choixCarte === c ? "" : c); };
   const montrer = (ref) => requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
   function ouvrirFormulaire(genre, codeBarre = "") {
