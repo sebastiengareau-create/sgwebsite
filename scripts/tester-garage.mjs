@@ -15,8 +15,13 @@ register("data:text/javascript," + encodeURIComponent(`
     try { return await next(specifier, context); }
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
+  export async function load(url, context, next) {
+    if (!url.endsWith(".json")) return next(url, context);
+    return { format: "module", shortCircuit: true, source: "export default " + await (await import("node:fs/promises")).readFile(new URL(url), "utf8") };
+  }
 `));
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
+const { separerMarque, typeConnuVr } = await import("../lib/catalogueVr.js");
 const clientsV = await import("../lib/clientsVisuel.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
@@ -25,7 +30,7 @@ const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, heuresParEmploye, formaterHeures, phraseEquipe, couleurRole, auTravail, texteEtat, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
-const { heureRdv, nomCourt, placesDuJour, phraseJour, plageRdv, etatBonRdv, initiales, colonnesEmployes, occupationJour, dinerDuJour, rdvDeplacable, heureDepot, dateLocaleDepot, libelleHeure } = await import("../lib/calendrierVisuel.js");
+const cal = await import("../lib/calendrierVisuel.js");
 const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
@@ -178,83 +183,159 @@ test("NIV photographié : le reste de la photo ne donne pas de faux NIV", () => 
   assert.equal(nivDepuisTexte("SAFETY GLASS LAMINATED TEMPERED AS1 AS2 DOT 28 M50 43R 001234 E1 FORD MOTOR"), null);
 });
 
-test("calendrier : heure, nom court et places du jour dans l'ordre, sans les annulés", () => {
-  assert.equal(heureRdv("2026-11-30T14:00:00Z"), "9 h 00"); // 9 h à Montréal (UTC−5)
-  assert.equal(heureRdv("2026-07-02T18:30:00Z"), "14 h 30"); // UTC−4 l'été
-  assert.equal(nomCourt("Denis Ouellet"), "Denis O.");
-  assert.equal(nomCourt("Marie-Ève de la Roche"), "Marie-Ève R.");
-  assert.equal(nomCourt("Garage"), "Garage");
-  const rdvs = [
-    { id: "c", date: "2026-11-30T19:00:00Z", statut: "CONFIRME", clientNom: "Luc Roy", motif: "Pneus d'hiver — luc@exemple.com" },
-    { id: "a", date: "2026-11-30T13:00:00Z", statut: "CONFIRME", bonId: "b1", bon: { vehiculeId: "v9" }, clientNom: "Ana Lee", motif: "Changement d'huile" },
-    { id: "x", date: "2026-11-30T14:00:00Z", statut: "ANNULE", clientNom: "Zoé Roy", motif: "Freins" },
-    { id: "b", date: "2026-11-30T15:00:00Z", statut: "CONFIRME", clientNom: "Paul Côté", motif: "Inspection (remarque)" },
-  ];
-  const places = placesDuJour(rdvs, new Date("2026-11-30T17:00:00Z"));
-  assert.deepEqual(places.map((p) => [p.id, p.etat]), [["a", "ARRIVE"], ["b", "ATTENDU"], ["c", "A_VENIR"]]);
-  assert.equal(places[0].cle, "v9"); // le véhicule du bon : même couleur que dans l'atelier
-  assert.equal(places[1].cle, "b"); // sans bon : la clé du rendez-vous
-  assert.equal(places[1].motif, "Inspection");
-  assert.equal(places[2].motif, "Pneus d'hiver");
-  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places, rdvs }), "Aujourd'hui : 3 rendez-vous · le prochain à 14 h 00, Luc Roy (Pneus d'hiver).");
-  assert.equal(phraseJour({ jour: "2026-12-03", aujourdhui: "2026-11-30", places, rdvs }), "Jeudi 3 décembre : 3 rendez-vous.");
-  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: [] }), "Aucun rendez-vous aujourd'hui.");
-  assert.equal(phraseJour({ jour: "2026-11-30", aujourdhui: "2026-11-30", places: places.slice(0, 2), rdvs }), "Aujourd'hui : 2 rendez-vous, tous passés.");
-});
+// Le mardi 12 janvier 2027 à 10 h 20, à Montréal (UTC−5)
+const MARDI = new Date("2027-01-12T15:20:00Z");
+const rdv = (id, date, duree = 60, r = {}) => cal.situer({ id, date, duree, nom: "Ana Lee", motif: "Vidange", source: "LOCAL", ...r });
+const uni = (texte) => texte.replace(/\u00a0/g, " ");
+const HEURES = { lun: { ouverture: "08:00", fermeture: "17:00" }, mar: { ouverture: "08:00", fermeture: "17:00" }, mer: { ouverture: "08:00", fermeture: "12:00" }, jeu: { ouverture: "08:00", fermeture: "17:00" }, ven: { ouverture: "08:00", fermeture: "17:00" }, sam: null, dim: null };
+const REGLES = { heures: HEURES, diner: { debut: "12:00", fin: "13:00" }, periodes: [], places: 2, intervalle: 30 };
 
-test("calendrier : plage, état du bon, initiales, colonnes par mécanicien et occupation", () => {
-  assert.equal(plageRdv("2026-11-30T14:00:00Z", 90), "9 h 00 – 10 h 30");
-  assert.equal(etatBonRdv({}).cle, "SANS_BON");
-  const bon = (b) => etatBonRdv({ bonId: "b", bon: { numero: "B-1", statut: "EN_ATTENTE", ...b } }).cle;
-  assert.equal(bon({}), "EN_ATTENTE");
-  assert.equal(bon({ statut: "EN_COURS" }), "EN_COURS");
-  assert.equal(bon({ statut: "EN_COURS", chronos: ["Guy"] }), "AU_TRAVAIL");
-  assert.equal(bon({ pretLe: "2026-11-30" }), "PRET");
+test("calendrier : où en est un rendez-vous — attendu, en retard, arrivé, d'après son bon", () => {
+  const etat = (r) => cal.etatRdv(r, MARDI);
+  assert.equal(etat(rdv("a", "2027-01-12T18:00:00Z")), "PLANIFIE");
+  assert.equal(etat(rdv("a", "2027-01-12T15:16:00Z")), "PLANIFIE"); // 4 minutes : pas encore un retard
+  assert.equal(etat(rdv("a", "2027-01-12T15:00:00Z")), "RETARD");
+  assert.equal(cal.minutesRetard(rdv("a", "2027-01-12T15:00:00Z"), MARDI), 20);
+  assert.equal(etat(rdv("a", "2027-01-12T14:40:00Z", 30)), "RETARD"); // une heure au moins
+  assert.equal(etat(rdv("a", "2027-01-12T14:00:00Z", 60)), "SANS_BON"); // sa place est finie
+  assert.equal(etat(rdv("a", "2027-01-12T15:00:00Z", 60, { annule: true })), "ANNULE");
+  const bon = (b) => cal.etatBonRdv({ statut: "EN_ATTENTE", ...b });
+  assert.equal(bon({}), "ATTENTE");
+  assert.equal(bon({ statut: "EN_COURS" }), "COURS");
+  assert.equal(bon({ chronos: ["Guy"], pretLe: "2027-01-12" }), "COURS");
+  assert.equal(bon({ pretLe: "2027-01-12" }), "PRET");
   assert.equal(bon({ facture: { statut: "IMPAYEE" } }), "FACTURE");
-  assert.equal(bon({ facture: { statut: "PAYEE" } }), "PAYE");
-  assert.equal(bon({ facture: { statut: "ANNULEE" }, pretLe: "2026-11-30" }), "PRET"); // facture annulée : le bon reprend son état
-  assert.equal(initiales("Guillaume Roy"), "GR");
-  assert.equal(initiales("Christian"), "C");
-  const employes = [
-    { id: "s", nom: "Sophie", role: "SECRETAIRE" }, { id: "g", nom: "Guillaume", role: "MECANICIEN" },
-    { id: "c", nom: "Christian", role: "MECANICIEN" }, { id: "m", nom: "Marc", role: "GERANT" },
-  ];
-  const rdvs = [{ employeId: "g", statut: "CONFIRME" }, { employeId: "s", statut: "CONFIRME" }, { employeId: null, statut: "ANNULE" }];
-  assert.deepEqual(colonnesEmployes(employes, rdvs).map((c) => [c.id, c.nb]), [["c", 0], ["g", 1], ["s", 1]]);
-  rdvs.push({ statut: "CONFIRME" });
-  assert.deepEqual(colonnesEmployes(employes, rdvs).map((c) => c.id), [null, "c", "g", "s"]);
-  assert.deepEqual(colonnesEmployes([], []).map((c) => c.nom), ["Non assigné"]);
-  const heures = { ouverture: "08:00", fermeture: "12:00" }; // 4 h
-  const r = (iso, dureeMinutes, statut = "CONFIRME") => ({ date: iso, dureeMinutes, statut });
-  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60), r("2026-11-30T13:30:00Z", 60)], heures), 38); // 8 h–9 h 30 = 1,5 h sur 4
-  assert.equal(occupationJour([r("2026-11-30T16:00:00Z", 120)], heures), 25); // 11 h–13 h, borné à midi
-  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 240, "ANNULE")], heures), 0);
-  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], null), 0);
-  // Dîner de 10 h à 11 h : 3 h disponibles, la partie du dîner ne compte pas
-  const diner = { debut: "10:00", fin: "11:00" };
-  assert.deepEqual(dinerDuJour(heures, diner), { debut: 10, fin: 11 });
-  assert.deepEqual(dinerDuJour(heures, { debut: "11:30", fin: "13:00" }), { debut: 11.5, fin: 12 }); // borné à la fermeture
-  assert.equal(dinerDuJour(heures, { debut: "13:00", fin: "14:00" }), null); // après la fermeture
-  assert.equal(dinerDuJour(null, diner), null); // jour fermé
-  assert.equal(occupationJour([r("2026-11-30T14:00:00Z", 120)], heures, diner), 33); // 9 h–11 h → 1 h sur 3
-  assert.equal(occupationJour([r("2026-11-30T13:00:00Z", 60)], heures, diner), 33);
+  assert.equal(bon({ facture: { statut: "ANNULEE" }, pretLe: "2027-01-12" }), "PRET"); // facture annulée : le bon reprend son état
+  const avec = (date, ouvert, r) => etat(rdv("a", date, 60, { bon: { etat: "ATTENTE", ouvert }, ...r }));
+  assert.equal(avec("2027-01-14T15:00:00Z", "2027-01-11T15:00:00Z"), "PLANIFIE"); // bon ouvert d'avance
+  assert.equal(avec("2027-01-12T18:00:00Z", "2027-01-12T15:00:00Z"), "ATTENTE"); // arrivé plus tôt
+  assert.equal(avec("2027-01-12T18:00:00Z", "2027-01-12T15:00:00Z", { source: "BON" }), "PLANIFIE"); // planifié depuis le bon
+  assert.equal(avec("2027-01-12T15:00:00Z", "2027-01-11T15:00:00Z"), "ATTENTE"); // l'heure est venue
+  assert.equal(cal.rdvDeplacable({ bon: { etat: "COURS" } }), true);
+  assert.equal(cal.rdvDeplacable({ bon: { etat: "FACTURE" } }), false);
+  assert.equal(cal.rdvDeplacable({ annule: true }), false);
+  assert.equal(cal.motifCourt("Pneus d'hiver — vibration (à droite)"), "Pneus d'hiver");
+  assert.equal(cal.remarqueMotif("Pneus d'hiver (bruit à droite) — luc@exemple.com"), "bruit à droite");
 });
 
-test("calendrier : glisser-déposer — heure arrondie au quart d'heure, bornée à la grille", () => {
+test("calendrier : jours, semaines et mois en clair, à l'heure du Québec", () => {
+  assert.equal(cal.heureDecimale("2026-07-02T18:30:00Z"), 14.5); // UTC−4 l'été
+  assert.equal(uni(cal.libelleHeure(9.25)), "9 h 15");
+  assert.equal(uni(cal.libelleHeure(13)), "13 h");
+  assert.equal(uni(cal.libelleDuree(0.5)), "30 min");
+  assert.equal(uni(cal.libelleDuree(1.5)), "1 h 30");
+  assert.equal(cal.lundi("2027-01-17"), "2027-01-11"); // dimanche
+  assert.deepEqual(cal.semaineDe("2027-01-12").slice(-1), ["2027-01-17"]);
+  const janvier = cal.semainesDuMois("2027-01-12");
+  assert.deepEqual([janvier.length, janvier[0][0], janvier[4][6]], [5, "2026-12-28", "2027-01-31"]);
+  assert.equal(cal.decalerMois("2027-01-31", 1), "2027-02-01");
+  assert.equal(cal.decalerMois("2027-01-31", -1), "2026-12-01");
+  assert.equal(cal.prochainJourOuvert("2027-01-16", HEURES), "2027-01-18"); // samedi → lundi
+  assert.equal(cal.prochainJourOuvert("2027-01-16", {}), "2027-01-16");
+  assert.equal(cal.libelleSemaine(cal.joursDes("2027-01-11", 5), "2027-01-12"), "11 au 15 janvier");
+  assert.equal(cal.libelleSemaine(cal.joursDes("2026-12-28", 5), "2027-01-12"), "28 décembre au 1er janvier");
+  assert.equal(cal.libelleSemaine(cal.joursDes("2028-02-07", 5), "2027-01-12"), "7 au 11 février 2028");
+  assert.deepEqual(["2027-01-12", "2027-01-13", "2027-01-14", "2027-01-21"].map((j) => uni(cal.jourProche(j, "2027-01-12"))), ["Aujourd'hui", "Demain", "Jeudi 14", "21 janv."]);
+  assert.deepEqual(["2027-01-12", "2027-01-15", "2026-12-18"].map((j) => cal.jourTitre(j, "2027-01-12")), ["Aujourd'hui, mardi 12 janvier", "Vendredi 15 janvier", "Vendredi 18 décembre 2026"]);
+  assert.deepEqual(["2027-01-12T14:00:00Z", "2027-01-11T22:00:00Z", "2027-01-06T14:00:00Z"].map((d) => uni(cal.momentPasse(d, MARDI))), ["aujourd'hui à 9 h", "hier à 17 h", "le 6 janv."]);
+  const periode = (debut, fin) => uni(cal.libellePeriode({ debut, fin }));
+  assert.equal(periode("2027-01-15T18:00:00Z", "2027-01-15T22:00:00Z"), "Vendredi 15 janvier, 13 h à 17 h");
+  assert.equal(periode("2027-01-15T05:00:00Z", "2027-01-16T04:59:59.999Z"), "Vendredi 15 janvier, toute la journée");
+  assert.equal(periode("2026-12-21T05:00:00Z", "2027-01-05T04:59:59.999Z"), "Du 21 décembre au 4 janvier");
+});
+
+test("calendrier : heures prises, dîner et périodes bloquées, selon le nombre de places", () => {
+  const h = HEURES.mer; // 8 h à midi
+  assert.deepEqual(cal.dinerDuJour(h, { debut: "10:00", fin: "11:00" }), { debut: 10, fin: 11 });
+  assert.deepEqual(cal.dinerDuJour(h, { debut: "11:30", fin: "13:00" }), { debut: 11.5, fin: 12 }); // borné à la fermeture
+  assert.equal(cal.dinerDuJour(h, { debut: "13:00", fin: "14:00" }), null); // après la fermeture
+  assert.equal(cal.dinerDuJour(null, REGLES.diner), null); // jour fermé
+  const conge = { id: "p", debut: "2027-01-12T18:00:00Z", fin: "2027-01-12T20:00:00Z" }; // 13 h à 15 h
+  assert.deepEqual(cal.plagesOuvertes("2027-01-12", { ...REGLES, periodes: [conge] }), [{ debut: 8, fin: 12 }, { debut: 15, fin: 17 }]);
+  assert.deepEqual(cal.plagesOuvertes("2027-01-16", REGLES), []);
+  assert.equal(cal.portionDuJour({ debut: "2027-01-11T05:00:00Z", fin: "2027-01-14T04:59:59.999Z" }, "2027-01-14"), null);
+  assert.deepEqual(cal.portionDuJour({ debut: "2027-01-11T05:00:00Z", fin: "2027-01-14T04:59:59.999Z" }, "2027-01-12"), { debut: 0, fin: 24 });
+
+  // 8 h ouvertes × 2 places ; trois à la fois comptent pour deux
+  const matin = ["a", "b", "c"].map((id) => rdv(id, "2027-01-12T13:00:00Z", 120));
+  const j = cal.journee("2027-01-12", matin, REGLES, MARDI);
+  assert.deepEqual([j.ouvert, j.total, j.prises, j.part], [true, 16, 4, 25]);
+  assert.equal(j.libres, (1.5 + 4) * 2); // à partir de 10 h 30
+  assert.equal(cal.journee("2027-01-11", [], REGLES, MARDI).libres, 0); // hier
+  assert.deepEqual(cal.journee("2027-01-16", matin, REGLES, MARDI), { ouvert: false, total: 0, prises: 0, libres: 0, part: 0 });
+  assert.deepEqual(cal.chargeEmploye("2027-01-12", [rdv("a", "2027-01-12T13:00:00Z", 120), rdv("b", "2027-01-12T14:00:00Z", 90)], REGLES), { prises: 2.5, total: 8 });
+});
+
+test("calendrier : la prochaine place libre suit les règles des réservations en ligne", () => {
+  const mecaniciens = [{ id: "marc" }, { id: "luc" }], jours = cal.joursDes("2027-01-12", 7);
+  const places = (rdvs, options = {}) => {
+    const parJour = new Map();
+    for (const r of rdvs) parJour.set(r.jour, [...(parJour.get(r.jour) || []), r]);
+    return cal.placesLibres({ jours, parJour, regles: REGLES, mecaniciens, maintenant: MARDI, ...options });
+  };
+  // Passé 10 h 20 : à 10 h 30, avec le moins occupé, jusqu'au dîner
+  const marc = rdv("a", "2027-01-12T18:00:00Z", 120, { employeId: "marc" });
+  assert.deepEqual(places([marc]), [{ jour: "2027-01-12", debut: 10.5, fin: 12, employeId: "luc" }]);
+  assert.deepEqual(places([marc], { employeId: "marc", duree: 2 })[0], { jour: "2027-01-12", debut: 15, fin: 17, employeId: "marc" });
+  // Toute la journée prise des deux côtés : le lendemain ; une seule par jour
+  const plein = ["x", "y"].map((id) => rdv(id, "2027-01-12T13:00:00Z", 540));
+  assert.deepEqual(places(plein, { max: 3 }).map((p) => [p.jour, p.debut, p.fin]), [["2027-01-13", 8, 10], ["2027-01-14", 8, 10], ["2027-01-15", 8, 10]]);
+  assert.deepEqual(places([], { duree: 6 }), []); // ne tient pas entre l'ouverture, le dîner et la fermeture
+  assert.equal(places([], { regles: { ...REGLES, periodes: [{ debut: "2027-01-12T05:00:00Z", fin: "2027-01-13T04:59:59.999Z" }] } })[0].jour, "2027-01-13");
+  assert.equal(places([], { mecaniciens: [] })[0].employeId, null);
+});
+
+test("calendrier : blocs côte à côte, bornes de la grille et glisser-déposer au quart d'heure", () => {
+  const liste = [rdv("a", "2027-01-12T13:00:00Z", 120), rdv("b", "2027-01-12T14:00:00Z", 60), rdv("c", "2027-01-12T15:00:00Z", 60), rdv("d", "2027-01-12T18:00:00Z", 60)];
+  const { places, max } = cal.disposerCouloirs(liste);
+  assert.deepEqual(["a", "b", "c", "d"].map((id) => [places.get(id).couloir, places.get(id).sur]), [[0, 2], [1, 2], [0, 1], [0, 1]]);
+  assert.equal(max, 2);
+  // Un bloc de 5 minutes en montre plus : le suivant se met à côté
+  const courts = [rdv("a", "2027-01-12T13:00:00Z", 5), rdv("b", "2027-01-12T13:10:00Z", 60)];
+  assert.equal(cal.disposerCouloirs(courts).max, 1);
+  assert.equal(cal.disposerCouloirs(courts, 0.4).max, 2);
+  assert.deepEqual(cal.bornesGrille(["2027-01-12", "2027-01-16"], HEURES), { debut: 8, fin: 17 });
+  assert.deepEqual(cal.bornesGrille(["2027-01-12"], HEURES, [rdv("a", "2027-01-12T22:30:00Z", 60)]), { debut: 8, fin: 19 }); // après la fermeture
+  assert.deepEqual(cal.bornesGrille(["2027-01-16"], HEURES), { debut: 8, fin: 17 });
+
   const grille = { debutGrille: 7, finGrille: 19, hauteurHeure: 72 };
-  assert.equal(heureDepot({ ...grille, y: 144 }), 9); // 2 h sous 7 h
-  assert.equal(heureDepot({ ...grille, y: 144 + 20 }), 9.25); // 20 px ≈ 17 min → 9 h 15
-  assert.equal(heureDepot({ ...grille, y: 144 + 8 }), 9); // 7 min → 9 h
-  assert.equal(heureDepot({ ...grille, y: -50 }), 7); // au-dessus de la grille
-  assert.equal(heureDepot({ ...grille, y: 5000, dureeMinutes: 90 }), 17.5); // doit finir avant 19 h
-  assert.equal(dateLocaleDepot("2026-12-21", 9.75), "2026-12-21T09:45:00");
-  assert.equal(dateLocaleDepot("2026-12-21", 13), "2026-12-21T13:00:00");
-  assert.equal(libelleHeure(9.25), "9 h 15");
-  assert.equal(rdvDeplacable({ statut: "CONFIRME" }), true);
-  assert.equal(rdvDeplacable({ statut: "ANNULE" }), false);
-  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "EN_COURS" } }), true);
-  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "TERMINE", facture: { statut: "ENVOYEE" } } }), false);
-  assert.equal(rdvDeplacable({ statut: "CONFIRME", bonId: "b", bon: { statut: "TERMINE", facture: { statut: "ANNULEE" } } }), true);
+  assert.equal(cal.heureDepot({ ...grille, y: 144 }), 9); // 2 h sous 7 h
+  assert.equal(cal.heureDepot({ ...grille, y: 144 + 20 }), 9.25); // 20 px ≈ 17 min → 9 h 15
+  assert.equal(cal.heureDepot({ ...grille, y: 144 + 8 }), 9); // 7 min → 9 h
+  assert.equal(cal.heureDepot({ ...grille, y: -50 }), 7); // au-dessus de la grille
+  assert.equal(cal.heureDepot({ ...grille, y: 5000, dureeMinutes: 90 }), 17.5); // doit finir avant 19 h
+  assert.equal(cal.dateLocaleDepot("2026-12-21", 9.75), "2026-12-21T09:45:00");
+  assert.equal(cal.dateLocaleDepot("2026-12-21", 13), "2026-12-21T13:00:00");
+});
+
+test("calendrier : l'équipe, les panneaux « Réservé », les rappels et la phrase du bandeau", () => {
+  const employes = [
+    { id: "s", nom: "Sophie Roy", role: "SECRETAIRE" }, { id: "g", nom: "Marc Giroux", role: "MECANICIEN" },
+    { id: "c", nom: "Christian", role: "MECANICIEN" }, { id: "m", nom: "Marc Allard", role: "MECANICIEN" }, { id: "x", nom: "Guy", role: "GERANT" },
+  ];
+  const equipe = cal.equipeCalendrier(employes, [{ employeId: "s" }]);
+  assert.deepEqual(equipe.map((m) => [m.id, m.prenom, m.lettre, m.mecanicien]), [["c", "Christian", "C", true], ["m", "Marc A.", "M", true], ["g", "Marc G.", "M", true], ["s", "Sophie", "S", false]]);
+  assert.equal(new Set(equipe.map((m) => m.teinte)).size, 4);
+
+  const bon = { etat: "COURS", ouvert: "2027-01-12T13:00:00Z" };
+  const rdvs = [
+    rdv("arrive", "2027-01-12T13:00:00Z", 120, { bon }), rdv("tard", "2027-01-12T15:00:00Z", 60, { nom: "Karine Roy" }),
+    rdv("bientot", "2027-01-12T15:50:00Z"), rdv("pm", "2027-01-12T18:00:00Z", 60, { motif: "Freins — bruit" }), rdv("annule", "2027-01-12T19:00:00Z", 60, { annule: true }),
+    rdv("demain", "2027-01-13T14:00:00Z", 60, { nom: "Luc Roy" }), rdv("rappele", "2027-01-13T15:00:00Z", 60, { rappel: "2027-01-12T15:00:00Z" }), rdv("jeudi", "2027-01-14T14:00:00Z"),
+  ];
+  assert.deepEqual(cal.panneaux(rdvs, MARDI).map(({ r, tard, pied }) => [r.id, tard, uni(pied)]), [["tard", true, "20 min de retard"], ["bientot", false, "Dans 30 min"], ["pm", false, "Freins"]]);
+  assert.deepEqual(cal.panneaux(rdvs, new Date("2027-01-12T23:00:00Z")).map(({ r, pied }) => [r.id, pied]), [["demain", "Demain"], ["rappele", "Demain"]]);
+  const suivante = cal.prochaineJournee(rdvs, MARDI);
+  assert.deepEqual([suivante.jour, suivante.attendus.length, suivante.aRappeler.map((r) => r.id)], ["2027-01-13", 2, ["demain"]]);
+  assert.equal(cal.premierRdv(rdvs, MARDI).id, "tard");
+  assert.equal(cal.premierRdv(rdvs.slice(0, 1), MARDI).id, "arrive");
+  assert.equal(cal.premierRdv([], MARDI), null);
+  const phrase = (liste, options) => uni(cal.phraseCalendrier(liste, { maintenant: MARDI, ...options }));
+  assert.equal(phrase(rdvs), "1 véhicule est arrivé, 3 sont attendus. Karine Roy a 20 minutes de retard.");
+  assert.equal(phrase([rdvs[0], rdvs[3]], { vr: true }), "1 VR est arrivé, 1 est attendu. Prochain : Ana Lee à 13 h.");
+  assert.equal(phrase([rdvs[0], rdvs[5]]), "1 véhicule est arrivé aujourd'hui, plus personne d'attendu. Ensuite : Luc Roy, demain à 9 h.");
+  assert.equal(phrase([rdvs[7]]), "Aucun rendez-vous aujourd'hui. Le prochain : Ana Lee, jeudi 14 à 9 h.");
+  assert.equal(phrase([]), "Aucun rendez-vous aujourd'hui. Personne d'attendu dans les sept prochains jours.");
 });
 
 const PIECE = { id: "p", nom: "Filtre", actif: true, qte: 5, qteMin: 0, qteMax: null, coutant: 10, prix: 25, emplacement: "A-01", fournisseurs: [] };
@@ -561,6 +642,14 @@ test("bons : la vignette du travail et le dessin du véhicule existent et disent
   for (const nom of Object.keys(GENRES_VEHICULE)) assert.ok(existsSync(new URL(`../public${imageGenre(nom)}`, import.meta.url)), nom);
 });
 
+test("catalogue de VR : le modèle suivi de son plan, la marque écrite d'un trait", () => {
+  assert.deepEqual([typeConnuVr("Forest River", "Forester 3011"), typeConnuVr("Jayco", "REDHAWK"), typeConnuVr("Keystone", "Montana 3121RL")], ["Classe C", "Classe C", "Sellette (fifth wheel)"]);
+  assert.deepEqual([typeConnuVr("Subaru", "Forester"), typeConnuVr("Jayco", ""), typeConnuVr(null, null)], [null, null, null]);
+  assert.deepEqual(separerMarque("Forest River Forester 3011"), { marque: "Forest River", modele: "Forester 3011" });
+  assert.deepEqual(separerMarque("Honda Civic Touring"), { marque: "Honda", modele: "Civic Touring" });
+  assert.deepEqual(separerMarque("RAV4"), { marque: "", modele: "RAV4" });
+});
+
 test("visuel d'une facture de fournisseur : le genre de dépense, puis les pièces", () => {
   const dit = (texte, options = {}) => vignetteDepense([texte], options);
   for (const [texte, nom] of Object.entries({
@@ -624,12 +713,13 @@ test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses
   assert.deepEqual(vend("Auvents du Québec", {}, true), ["auvent", "PIECES"]);
 });
 
-test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs et des Clients suit la déclinaison VR", () => {
+test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des Clients et du Calendrier suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
   assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
   assert.equal(imageDecor("fournisseurs", "large", 2, true), "/bandeaux/fournisseurs-vr-large-2.webp");
   assert.equal(imageDecor("clients", "etroit", 2, true), "/bandeaux/clients-vr-etroit-2.webp");
+  assert.equal(imageDecor("calendrier", "large", 4, true), "/bandeaux/calendrier-vr-large-4.webp");
   // L'image étroite ne montre que des boîtes : la même partout. Sans Inventaire, la large aussi
   for (const decor of ["fournisseurs", "fournisseurs-boites"]) for (const vr of [false, true]) assert.equal(imageDecor(decor, "etroit", 1, vr), "/bandeaux/fournisseurs-etroit-1.webp");
   assert.equal(imageDecor("fournisseurs-boites", "large", 1, true), "/bandeaux/fournisseurs-boites-large-1.webp");

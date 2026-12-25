@@ -35,7 +35,7 @@ export async function POST(request) {
       after(() => notifier("RENDEZVOUS_WEB", {
         titre: "📅 Rendez-vous annulé en ligne",
         corps: `${rdv.clientNom} · ${dateRendezVous(rdv.date)} · ${rdv.motif}`,
-        url: "/secretaire/calendrier",
+        url: `/secretaire/calendrier?voir=${rdv.id}`,
         tag: `rdv-${rdv.id}`,
       }));
     }
@@ -120,7 +120,7 @@ export async function POST(request) {
   after(() => notifier("RENDEZVOUS_WEB", {
     titre: "📅 Nouveau rendez-vous en ligne",
     corps: [rdv.clientNom, dateRendezVous(rdv.date), rdv.motif, rdv.vehiculeInfo].filter(Boolean).join(" · "),
-    url: "/secretaire/calendrier",
+    url: `/secretaire/calendrier?voir=${rdv.id}`,
     tag: `rdv-${rdv.id}`,
   }));
   return NextResponse.json({ ok: true, id: rdv.id });

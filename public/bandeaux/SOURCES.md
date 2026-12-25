@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -14,6 +14,7 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Boîtes de carton (Fournisseurs) | cardboard_box_01 |
 | Asphalte (Fournisseurs) | asphalt_02 |
 | Cour d'entrepôts (lumière et reflets des Fournisseurs) | overcast_industrial_courtyard |
+| Stationnement (fond, auto, lumière et reflets du Calendrier) | rooftop_day |
 
 Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice, camions et
 motorisé (`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans
@@ -23,7 +24,8 @@ d'un atelier de VR), les pneus et le propane des Fournisseurs
 `fournisseurs-boites` : sans Inventaire, seulement des boîtes à côté des
 camions ; l'image étroite est la même pour les trois.
 Le tableau des clés des Clients (`clients-vr` : des clés de VR), ses crochets
-et ses clés sont modelés dans le script.
+et ses clés sont modelés dans le script. Les panneaux du Calendrier, leurs
+poteaux et le motorisé de `calendrier-vr` aussi.
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

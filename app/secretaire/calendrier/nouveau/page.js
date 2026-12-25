@@ -1,12 +1,14 @@
 import { obtenirSession } from "@/lib/auth";
+import { estJour } from "@/lib/calendrierVisuel";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import EnTete from "../../../components/EnTete";
 import RendezVousForm from "./RendezVousForm";
 
-// ?client=<id> : le rendez-vous est pour lui (accueil des Clients)
+// ?client=<id> : le rendez-vous est pour lui (accueil des Clients) ; ?date=,
+// ?heure= et ?employe= : la place libre choisie au calendrier
 export default async function NouveauRendezVousPage(props) {
-  const { client } = (await props.searchParams) || {};
+  const { client, date, heure, employe } = (await props.searchParams) || {};
   const session = await obtenirSession();
 
   const parametreCalendrier = await prisma.parametre.findUnique({ where: { cle: "module_calendrier" } });
@@ -23,7 +25,10 @@ export default async function NouveauRendezVousPage(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <RendezVousForm clientsExistants={clients} employes={employes} clientInitial={(typeof client === "string" && clients.find((c) => c.id === client)) || null} />
+      <RendezVousForm
+        clientsExistants={clients} employes={employes} clientInitial={(typeof client === "string" && clients.find((c) => c.id === client)) || null}
+        place={{ date: estJour(date) ? date : null, heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(heure) ? heure : null, employeId: employes.some((e) => e.id === employe) ? employe : null }}
+      />
     </div>
   );
 }
