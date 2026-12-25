@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import EnTete from "../../../components/EnTete";
 import RendezVousForm from "./RendezVousForm";
 
-export default async function NouveauRendezVousPage() {
+// ?client=<id> : le rendez-vous est pour lui (accueil des Clients)
+export default async function NouveauRendezVousPage(props) {
+  const { client } = (await props.searchParams) || {};
   const session = await obtenirSession();
 
   const parametreCalendrier = await prisma.parametre.findUnique({ where: { cle: "module_calendrier" } });
@@ -21,7 +23,7 @@ export default async function NouveauRendezVousPage() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <RendezVousForm clientsExistants={clients} employes={employes} />
+      <RendezVousForm clientsExistants={clients} employes={employes} clientInitial={(typeof client === "string" && clients.find((c) => c.id === client)) || null} />
     </div>
   );
 }

@@ -1712,8 +1712,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
-  Comptes à payer, Inventaire et Fournisseurs) : une image réaliste de la situation, environ 220 pixels de
-  haut, où les vraies données de l'installation sont imprimées sur les
+  Comptes à payer, Inventaire, Fournisseurs et Clients) : une image réaliste
+  de la situation, environ 220 pixels de haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :
   `public/bandeaux/SOURCES.md`), une version étroite au téléphone et à la
@@ -1748,16 +1748,36 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   seulement si le chiffre de contrôle concorde, jamais un bout de texte
   collé ; O et Q lus pour 0, I pour 1, positions 9 et 15 à 17 en chiffres)
   et confirmé avant d'être inscrit.
-- **Accueil des Clients** (`/secretaire/clients`) : en tête, sous le ciel du
-  moment, **les villages des clients** (`VillagesClients.js`,
-  `lib/clientsVisuel.js`, vérifié par `npm run test:garage`) — notre local au
-  bout de la route, puis une grappe de maisons par ville (selon son nombre de
-  clients ; accents et majuscules confondus, `cleVille`) avec son panneau
-  (nom, nombre) ; un clic filtre la liste sur cette ville (5 villes au
-  bureau, 3 au téléphone). Phrase (clients, villes, nouveaux du mois, à
-  recevoir), puces, boutons « Voir les N avec un solde » et Rappels
-  d'entretien ; filtres en puces à retirer ; dernier véhicule de chaque
-  client en vignette dessinée (`TuileVehicule`).
+- **Clients** (`/secretaire/clients`, `lib/clientsVisuel.js`, vérifié par
+  `npm run test:garage`) : sur le modèle des Fournisseurs. En tête, le
+  **bandeau photo** (`BandeauPhoto.js`) — le tableau des clés : une clé par
+  client dont le véhicule est chez nous, depuis le plus longtemps (nom,
+  véhicule, nombre de jours), des clés de VR pour la déclinaison VR —, la
+  phrase et deux boutons : « Nouveau client » et « Rendez-vous ». Puis
+  **quatre cartes** (attendus d'ici deux semaines, à recevoir, à relancer,
+  nouveaux de l'année ; un clic filtre la liste) et le **tableau** :
+  attendus (rendez-vous à venir, ou bon prévu un autre jour), chez nous (bon
+  ouvert), à recevoir, à relancer. Le même client peut être dans plusieurs
+  colonnes. **Liste** : tous, de A à Z, avec leur situation et ce qu'ils ont
+  payé cette année, 100 à la fois ; la recherche (nom, téléphone, plaque ou
+  VR, NIV, numéro de bon ou de facture) y mène. Les quatre villes les plus
+  nombreuses en boutons, les autres ensemble ; accents et majuscules
+  confondus (`cleVille`). Le véhicule est un dessin de son genre, ou sa
+  vraie photo quand il y en a une d'une arrivée.
+  Un **rendez-vous pris en ligne** n'est relié à personne : le client est
+  reconnu au même nom et au même téléphone ou courriel (`clientDuRendezVous`)
+  — au moindre doute, il est compté à part, « sans dossier ».
+  À droite, l'**aperçu** (`ApercuClient.js`, `?voir=`,
+  `GET /api/clients/<id>`) : ses véhicules, puis selon la situation son
+  rendez-vous, son bon travail par travail, ses factures impayées (à cocher,
+  encaissées d'un coup : la plus ancienne d'abord, le surplus en crédit,
+  `POST /api/clients/<id>/encaisser`) ou sa dernière visite ; ce qu'il a payé
+  par année, le rythme de ses visites et son délai de paiement habituels (des
+  médianes), sa garantie, son crédit. Un seul gros bouton : ouvrir son bon,
+  voir le bon, encaisser ou préparer le rappel. **Le rappel d'entretien se
+  lit au complet avant de partir** : rien n'est envoyé sans un dernier clic.
+  Le nouveau bon et le nouveau rendez-vous s'ouvrent avec le client déjà
+  choisi (`?client=<id>`).
 - **Fournisseurs** (`/gerant/fournisseurs`, `lib/fournisseurVisuel.js`,
   vérifié par `npm run test:comptabilite`) : sur le modèle de
   l'Inventaire. En tête, le **bandeau photo** (`BandeauPhoto.js`) — les

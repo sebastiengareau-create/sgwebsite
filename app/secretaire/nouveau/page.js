@@ -4,7 +4,9 @@ import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import NouveauBonForm from "./NouveauBonForm";
 
-export default async function NouveauBonPage() {
+// ?client=<id> : le bon est pour lui (accueil des Clients)
+export default async function NouveauBonPage(props) {
+  const { client } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "operations"))) redirect("/login");
   const [clients, moduleCalendrier] = await Promise.all([
@@ -18,7 +20,7 @@ export default async function NouveauBonPage() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <NouveauBonForm clientsExistants={clients} calendrierActif={moduleCalendrier?.valeur !== "inactif"} />
+      <NouveauBonForm clientsExistants={clients} calendrierActif={moduleCalendrier?.valeur !== "inactif"} clientInitial={typeof client === "string" ? client : null} />
     </div>
   );
 }

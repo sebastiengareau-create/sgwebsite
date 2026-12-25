@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -22,6 +22,8 @@ d'un atelier de VR), les pneus et le propane des Fournisseurs
 (`fournisseurs-vr`) sont ceux des vignettes (`scripts/vignettes-pieces.py`).
 `fournisseurs-boites` : sans Inventaire, seulement des boîtes à côté des
 camions ; l'image étroite est la même pour les trois.
+Le tableau des clés des Clients (`clients-vr` : des clés de VR), ses crochets
+et ses clés sont modelés dans le script.
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

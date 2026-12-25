@@ -1,42 +1,34 @@
-import { obtenirSession, aAccesSection, estDeveloppeur } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import { obtenirSession, aAccesSection, estDeveloppeur } from "@/lib/auth";
+import { premierClient } from "@/lib/clientsVisuel";
 import { obtenirInfosEntreprise } from "@/lib/config";
-import { momentQuebec } from "@/lib/immobilierVisuel";
-import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { lireParametre } from "@/lib/parametres";
+import { apercuDuClient, chargerClients } from "@/lib/tableauClients";
+import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
 import EnTete from "../../components/EnTete";
 import ClientsClient from "./ClientsClient";
 
+// Clients : le tableau de qui est attendu, chez nous, à encaisser ou à
+// relancer, à côté de l'aperçu de celui choisi. ?voir=<id> : celui à montrer ;
+// ?nouveau=1 : le formulaire d'un nouveau client.
 export default async function ListeClients(props) {
-  const searchParams = await props.searchParams;
+  const { voir, nouveau } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "clients"))) redirect("/mecanicien");
 
-  const [clientsBruts, facturesImpayees] = await Promise.all([
-    // Seulement ce que la liste affiche ou fouille (ClientsClient) — le
-    // nombre de bons suffit, pas besoin de charger chaque bon
-    prisma.client.findMany({
-      select: {
-        id: true, numero: true, nom: true, telephone: true, courriel: true, adresse: true, ville: true, province: true, codePostal: true, garantieProlongee: true, creeLe: true,
-        // id : le véhicule dessiné comme dans l'atelier (même couleur)
-        vehicules: { select: { id: true, annee: true, marque: true, modele: true, version: true, niv: true, plaque: true }, orderBy: { creeLe: "desc" } },
-        _count: { select: { bons: true } },
-      },
-      orderBy: { nom: "asc" },
-    }),
-    prisma.facture.findMany({ where: { statut: "IMPAYEE" }, select: { totalAvecTaxes: true, montantPaye: true, bon: { select: { clientId: true } } } }),
-  ]);
-  const soldeParClient = {};
-  for (const f of facturesImpayees) soldeParClient[f.bon.clientId] = (soldeParClient[f.bon.clientId] || 0) + Math.max(0, f.totalAvecTaxes - f.montantPaye); // retour (négatif) : rien à encaisser
-  const clients = clientsBruts.map((c) => ({ ...c, soldeDu: soldeParClient[c.id] || 0 }));
+  const [bons, calendrier, moduleCalendrier] = await Promise.all([aAccesSection(session, "operations"), aAccesSection(session, "calendrier"), lireParametre("module_calendrier")]);
+  if (bons) await assurerComptesTresorerie();
+  const [donnees, comptesTresorerie, { nomEntreprise }] = await Promise.all([chargerClients(), bons ? obtenirComptesTresoreriePourSelection() : [], obtenirInfosEntreprise()]);
+  const demande = typeof voir === "string" && donnees.clients.some((c) => c.id === voir) ? voir : null;
+  const premier = demande || premierClient(donnees.clients)?.client.id;
 
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <ClientsClient
-        clients={clients} peutImporter={estDeveloppeur(session)} nouveauInitial={searchParams?.nouveau === "1"}
-        nomEntreprise={(await obtenirInfosEntreprise()).nomEntreprise} moisCourant={dateAujourdhuiQuebec().slice(0, 7)}
-        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
+        key={demande || ""} {...donnees} demande={demande} apercuInitial={premier ? await apercuDuClient(premier) : null} nouveauInitial={nouveau === "1"}
+        acces={{ bons, calendrier: calendrier && moduleCalendrier !== "inactif" }} comptesTresorerie={comptesTresorerie} nomEntreprise={nomEntreprise}
+        peutImporter={estDeveloppeur(session)} heure={new Date().toISOString()}
       />
     </div>
   );

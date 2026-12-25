@@ -360,7 +360,10 @@ test("Lettre de bienvenue : adresse web et mot de passe chiffré", () => {
   assert.ok(!c.includes("passe"));
   assert.equal(dechiffrer(c), "Mot de passe é 123");
   assert.notEqual(chiffrer("a"), chiffrer("a"));
-  assert.equal(dechiffrer(c.slice(0, -2) + "xx"), null);
+  // Données changées : refusées. Le premier caractère, toujours remplacé par un
+  // autre (« xx » à la fin pouvait redonner les mêmes données, une fois sur 256)
+  const [debut, donnees] = [c.slice(0, c.lastIndexOf(".") + 1), c.slice(c.lastIndexOf(".") + 1)];
+  assert.equal(dechiffrer(debut + (donnees[0] === "A" ? "B" : "A") + donnees.slice(1)), null);
   assert.equal(dechiffrer("n'importe quoi"), null);
 });
 
