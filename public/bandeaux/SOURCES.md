@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -20,6 +20,7 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Atelier par le pare-brise (Vue d'ensemble) | autoshop_01 |
 | Lac par le pare-brise (`ensemble-vr`) | radkow_lake |
 | Moulure de bois du tableau de bord (`ensemble-vr`) | black_walnut_veneer_01 |
+| Montre (Feuilles de temps) | digital_wrist_watch |
 
 Papiers, enveloppes, terminal, téléphone, calendrier, calculatrice, camions et
 motorisé (`bons-vr`, l'image des Bons de la déclinaison VR) sont modelés dans
@@ -39,7 +40,10 @@ dessine les graduations, les aiguilles et les voyants allumés
 de temps de l'Horodateur aussi (`horodateur-vr` : un motorisé derrière la
 porte) ; le cadran est sans aiguilles et la carte dans la fente est vide,
 l'appli dessine l'heure et imprime les cartes
-(`app/mecanicien/BandeauHorodateur.js`).
+(`app/mecanicien/BandeauHorodateur.js`). Le sous-main de cuir des Feuilles de
+temps, l'étampe et le tampon encreur aussi (`feuilles-vr` : le motorisé en
+miniature à la place du tampon) ; l'appli imprime les feuilles
+(`app/gerant/feuilles-temps/BandeauFeuilles.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

@@ -13,7 +13,7 @@ import { Icone } from "../../components/StyleSection";
 
 export const SEMAINE_NORMALE = 40; // au-delà, taux et demi (lib/heuresPaie.js)
 
-export const initiales = (nom) => { const m = nom.trim().split(/\s+/); return `${m[0]?.[0] || "?"}${m.length > 1 ? m[m.length - 1][0] : ""}`.toUpperCase(); };
+export const initiales = (nom) => { const m = nom.replace(/\s*\(.*\)\s*$/, "").trim().split(/\s+/); return `${m[0]?.[0] || "?"}${m.length > 1 ? m[m.length - 1][0] : ""}`.toUpperCase(); };
 
 export function AvatarEmploye({ e, acces }) {
   return (

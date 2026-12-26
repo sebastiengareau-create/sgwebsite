@@ -37,7 +37,7 @@ const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
 const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
-const { etatPeriode, totauxFeuilles, rubanJours, cartesPointage, heuresNormales, phraseFeuilles, segmentsJour, fenetreChronologie, minutesQuebec } = await import("../lib/quartsVisuel.js");
+const fdt = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible,
   echeanceFacture, joursRetard, ordonnerImpayees, facturationAnnee, variation } = await import("../lib/facturesVisuel.js");
 const { lignesFacture, totauxFacture } = await import("../lib/apercuFacture.js");
@@ -1356,75 +1356,129 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 
 // ---------- Feuilles de temps (lib/quartsVisuel.js) ----------
 {
-  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
-  const jour = (dateStr, o = {}) => ({ dateStr, quarts: [], segments: [], payees: 0, bons: 0, internes: 0, nonAttribue: 0, efficacite: null, enCours: false, anomalies: [], ...o });
-  const feuille = (id, role, jours, o = {}) => ({
-    employe: { id, nom: `${id} Tremblay`, role }, jours,
-    total: { payees: jours.reduce((s, j) => s + j.payees, 0), bons: jours.reduce((s, j) => s + j.bons, 0), internes: 0, nonAttribue: 0, efficacite: null },
-    heuresSupplementaires: 0, heuresFeries: 0, nbAnomalies: jours.reduce((s, j) => s + j.anomalies.length, 0), nbBloquantes: jours.reduce((s, j) => s + j.anomalies.filter((a) => a.bloquante).length, 0), ...o,
-  });
-  const periode = { debut: "2026-11-15", fin: "2026-11-28" }; // dimanche au samedi, 2 semaines
-  const feuilles = [
-    feuille("Marc", "MECANICIEN", [jour("2026-11-16", { payees: 8, bons: 6 }), jour("2026-11-17", { payees: 9, bons: 7, anomalies: [{ texte: "x", bloquante: true }] })], { heuresSupplementaires: 2 }),
-    feuille("Julie", "SECRETAIRE", [jour("2026-11-16", { payees: 7.5 }), jour("2026-11-28", { payees: 4, enCours: true })]),
-  ];
+  const t = (x) => String(x).replace(/[\u00a0\u202f]/g, " ");
+  const jour = (dateStr, o = {}) => ({ dateStr, quarts: [], segments: [], payees: 0, bons: 0, internes: 0, nonAttribue: 0, enCours: false, anomalies: [], ...o });
+  const feuille = (nom, role, jours, o = {}) => {
+    const reste = jours.flatMap((j) => j.anomalies.filter((a) => !a.verifie)), somme = (cle) => jours.reduce((s, j) => s + j[cle], 0);
+    return {
+      employe: { id: nom, nom, role }, jours, total: { payees: somme("payees"), bons: somme("bons"), internes: somme("internes"), nonAttribue: 0 },
+      heuresSupplementaires: 0, heuresFeries: 0, feries: [], prime: 0, semaines: [], nbAnomalies: reste.length, nbBloquantes: reste.filter((a) => a.bloquante).length, ...o,
+    };
+  };
+  const quart = (id, debut, fin, type = "TRAVAIL") => ({ id, type, debut, fin });
+  // deux semaines, du 27 décembre au 9 janvier ; 13 h UTC = 8 h au Québec
+  const periode = { debut: "2026-12-27", fin: "2027-01-09" }, an = { dateStr: "2027-01-01", nom: "Jour de l'An", heures: 7.6 };
+  const heures = Object.fromEntries(["dim", "lun", "mar", "mer", "jeu", "ven", "sam"].slice(1, 6).map((n) => [n, { ouverture: "08:00", fermeture: "17:00" }]));
+  const kevin = feuille("Kevin Côté", "MECANICIEN", [
+    jour("2027-01-01"), jour("2027-01-05", { payees: 8, bons: 6, anomalies: [{ id: "k1", code: "COUPURE_FERMEE_AUTO", texte: "Dîner sans fin. À vérifier.", bloquante: false }], quarts: [quart("q5", "2027-01-05T13:00:00Z", "2027-01-05T21:30:00Z")], segments: [quart("k1", "2027-01-05T17:00:00Z", "2027-01-05T21:30:00Z", "DINER")] }),
+    jour("2027-01-07", { anomalies: [{ id: "k2", code: "DEPART_OUBLIE", texte: "Départ non pointé.", bloquante: true }], quarts: [quart("k2", "2027-01-07T13:02:00Z", null)] }),
+  ], { heuresFeries: 7.6, feries: [an] });
+  const nathalie = feuille("Nathalie Roy", "GERANT", [jour("2027-01-04", { payees: 9 }), jour("2027-01-09", { payees: 4 })], { heuresSupplementaires: 5 });
+  const luc = feuille("Luc Bergeron", "MECANICIEN", [jour("2027-01-04", { payees: 8, bons: 7, internes: 1 }), jour("2027-01-06", { payees: 13, bons: 6, anomalies: [{ id: "l1", code: "QUART_LONG", texte: "Quart de plus de 12 h. À vérifier.", bloquante: false }] })]);
+  const finie = fdt.etatPeriode({ terminee: true, bloquantes: 1 }), encours = fdt.etatPeriode({}), approuvee = fdt.etatPeriode({ verrou: { par: "A" }, terminee: true }), prete = fdt.etatPeriode({ terminee: true });
+  const equipe = [nathalie, luc, kevin];
 
-  test("feuilles de temps : état de la période", () => {
-    assert.equal(etatPeriode({ verrou: { par: "A" } }).code, "VERROUILLEE");
-    assert.equal(etatPeriode({ terminee: true, bloquantes: 2 }).code, "A_CORRIGER");
-    assert.equal(etatPeriode({ terminee: true }).code, "A_APPROUVER");
-    assert.equal(etatPeriode({}).code, "EN_COURS");
-  });
-
-  test("feuilles de temps : totaux, heures normales et cartes du râtelier", () => {
-    const tot = totauxFeuilles(feuilles);
-    assert.equal(tot.payees, 28.5);
-    assert.equal(tot.sup, 2);
-    assert.equal(tot.anomalies, 1);
-    assert.equal(tot.bloquantes, 1);
-    assert.equal(tot.enCours, 1);
-    assert.equal(heuresNormales(periode.debut, periode.fin), 80);
-    const c = cartesPointage(feuilles, 80);
-    assert.deepEqual(c.map((x) => [x.prenom, x.payees, x.anomalies, x.enCours]), [["Marc", 17, 1, false], ["Julie", 11.5, 0, true]]);
-    assert.ok(Math.abs(c[0].ratio - 17 / 80) < 1e-9);
+  test("feuilles de temps : l'état de la période et de chaque feuille", () => {
+    assert.deepEqual([finie, prete, encours, approuvee].map((e) => e.code), ["A_CORRIGER", "A_APPROUVER", "EN_COURS", "VERROUILLEE"]);
+    assert.deepEqual(equipe.map((f) => fdt.etatFeuille(f, finie)), ["PRETE", "VERIFIER", "CORRIGER"]);
+    assert.equal(fdt.etatFeuille(nathalie, encours), "COURS");
+    assert.equal(fdt.etatFeuille(kevin, approuvee), "APPROUVEE");
+    assert.deepEqual(fdt.ordonnerFeuilles(equipe, finie).map((f) => f.employe.nom), ["Kevin Côté", "Luc Bergeron", "Nathalie Roy"]);
+    assert.ok(fdt.ORDRE_FEUILLES.every((e) => fdt.ETATS_FEUILLE[e].etampe));
   });
 
-  test("feuilles de temps : ruban des jours de la période", () => {
-    const r = rubanJours(feuilles, periode, "2026-11-20");
-    assert.equal(r.length, 14);
-    assert.equal(r[0].lettre, "D");
-    assert.equal(r[0].finDeSemaine, true);
-    assert.equal(r[1].heures, 15.5);
-    assert.equal(r[1].employes, 2);
-    assert.equal(r[1].ratio, 1);
-    assert.equal(r[2].anomalies, 1);
-    assert.equal(r[2].bloquantes, 1);
-    assert.equal(r[5].aujourdhui, true);
-    assert.equal(r[13].futur, true);
-    assert.equal(r[13].enCours, true);
+  test("feuilles de temps : ce qu'il reste à régler, dans l'ordre et en clair", () => {
+    const p = fdt.problemesFeuille(kevin);
+    assert.deepEqual(p.map((x) => [x.geste, t(x.court), x.bloquante]), [["SORTIE", "Sortie de jeudi 7 oubliée", true], ["RETOUR", "Dîner de mardi 5 jamais terminé", false]]);
+    assert.equal(p[0].pointage.id, "k2");
+    const [long] = fdt.problemesFeuille(luc);
+    assert.deepEqual([long.geste, t(long.titre), t(long.action), long.bouton], ["VOIR", "Plus de 12 heures de suite mercredi 6", "Corriger ses heures de mercredi", "Corriger ses heures"]);
+    // Vérifié (« C'est correct ») : plus rien à régler
+    const verifie = feuille("Luc Bergeron", "MECANICIEN", [jour("2027-01-06", { payees: 13, anomalies: [{ id: "l1", code: "QUART_LONG", texte: "x", bloquante: false, verifie: { par: "A" } }] })]);
+    assert.deepEqual([fdt.problemesFeuille(verifie), fdt.etatFeuille(verifie, prete), fdt.caseDuJour(verifie, "2027-01-06", { aujourdhui: "2027-01-12" }).ton], [[], "PRETE", ""]);
   });
 
-  test("feuilles de temps : phrase de l'en-tête", () => {
-    const tot = totauxFeuilles(feuilles);
-    assert.equal(t(phraseFeuilles({ ...periode, totaux: tot, nbEmployes: 2, etat: etatPeriode({ terminee: true, bloquantes: 1 }) })),
-      "Du 15 nov. au 28 nov. : 28,50 h payées à 2 employés, dont 2,00 h supplémentaires · 1 anomalie (1 à corriger) · à approuver.");
-    assert.equal(phraseFeuilles({ ...periode, totaux: totauxFeuilles([]), nbEmployes: 0, etat: etatPeriode({}) }), "Du 15 nov. au 28 nov. : aucun pointage pour l'instant.");
+  test("feuilles de temps : la sortie oubliée et la fin du dîner, d'un clic", () => {
+    const [p] = fdt.problemesFeuille(kevin), chronos = [{ genre: "bon", id: "c1", jour: "2027-01-07", debut: "2027-01-07T17:33:00Z" }, { genre: "bon", id: "c2", jour: "2027-01-06", debut: "2027-01-06T17:33:00Z" }];
+    const oubli = fdt.oubliDeSortie(p, heures, chronos);
+    assert.deepEqual([oubli.id, oubli.fin, oubli.ferme, oubli.poincons.map((c) => c.id)], ["k2", null, "17:00", ["c1"]]);
+    const diner = { type: "DINER", debut: "2027-01-05T17:00:00Z" }; // midi
+    assert.deepEqual(fdt.retoursProposes(diner, { diner: { debut: "12:00", fin: "13:00" }, minutes: 30 }), ["12:30", "13:00"]);
+    assert.deepEqual(fdt.retoursProposes(diner, { diner: { debut: "12:00", fin: "12:30" }, minutes: 30 }), ["12:30"]);
+    assert.deepEqual(fdt.retoursProposes(diner, { minutes: 0 }), ["12:30"]);
+    assert.deepEqual(fdt.retoursProposes({ type: "PAUSE", debut: "2027-01-05T15:00:00Z" }, { diner: { debut: "12:00", fin: "13:00" } }), ["10:15"]);
   });
 
-  test("feuilles de temps : chronologie d'une journée (heure du Québec)", () => {
-    // 13 h UTC = 8 h au Québec en novembre
-    assert.equal(minutesQuebec("2026-11-16T13:00:00Z"), 8 * 60);
-    const j = jour("2026-11-16", {
-      quarts: [{ id: "q", type: "TRAVAIL", debut: "2026-11-16T12:30:00Z", fin: "2026-11-16T21:30:00Z" }],
-      segments: [{ id: "d", type: "DINER", debut: "2026-11-16T17:00:00Z", fin: "2026-11-16T17:30:00Z" }],
-    });
-    assert.deepEqual(segmentsJour(j).map((s) => [s.type, s.debut, s.fin, s.ouvert]), [["TRAVAIL", 450, 990, false], ["DINER", 720, 750, false]]);
-    assert.deepEqual(fenetreChronologie([j]), { min: 420, max: 1080 }); // 7 h à 18 h
-    const tard = jour("2026-11-17", { quarts: [{ id: "q2", type: "TRAVAIL", debut: "2026-11-17T11:10:00Z", fin: null }] });
-    const s = segmentsJour(tard)[0];
-    assert.equal(s.ouvert, true); // départ non pointé
-    assert.equal(s.debut, 370);
-    assert.deepEqual(fenetreChronologie([j, tard]), { min: 360, max: 1080 }); // dès 6 h
+  test("feuilles de temps : les heures à payer comptent le congé férié", () => {
+    assert.equal(fdt.heuresAPayer(kevin), 15.6);
+    assert.equal(fdt.heuresDuJourAPayer(kevin, kevin.jours[0]), 7.6);
+    const tot = fdt.totauxFeuilles(equipe);
+    assert.deepEqual([tot.aPayer, tot.payees, tot.feries, tot.sup], [49.6, 42, 7.6, 5]);
+    assert.deepEqual([tot.corriger, tot.verifier].map((l) => l.map((f) => f.employe.nom)), [["Kevin Côté"], ["Luc Bergeron"]]);
+    assert.equal(fdt.heuresNormalesFaites(nathalie), 8);
+    // La part du temps : seulement ceux qui travaillent sur les bons
+    assert.deepEqual(fdt.partDuTravail(equipe), { part: 66, siens: [{ id: "Luc Bergeron", nom: "Luc Bergeron", part: 62 }, { id: "Kevin Côté", nom: "Kevin Côté", part: 75 }] });
+    assert.equal(fdt.partDuTravail([nathalie]).part, null);
+    assert.equal(fdt.partDuTravail(equipe, false).siens.length, 1); // aux tâches internes
+  });
+
+  test("feuilles de temps : les jours montrés et leurs cases", () => {
+    const s = fdt.semainesMontrees(equipe, periode, heures), options = { aujourdhui: "2027-01-08" };
+    assert.deepEqual(s.map((x) => [t(x.titre), t(x.court), x.jours.length]), [["Semaine du 27 décembre", "27 déc. au 2 janv.", 5], ["Semaine du 3 janvier", "3 au 9 janvier", 6]]); // samedi 9 : Nathalie
+    assert.equal(fdt.semainesMontrees([], periode).flatMap((x) => x.jours).length, 10); // rien de réglé : lundi au vendredi
+    const voir = (f, cle, o) => { const c = fdt.caseDuJour(f, cle, { ...options, ...o }); return [c.ton, t(c.dit)]; };
+    assert.deepEqual(voir(kevin, "2027-01-07"), ["rouge", "Oubli"]);
+    assert.deepEqual(voir(kevin, "2027-01-07", { verrou: true }), ["libre", "–"]);
+    assert.deepEqual(voir(kevin, "2027-01-05"), ["jaune", "8 h"]);
+    assert.deepEqual(voir(kevin, "2027-01-01"), ["ferie", "7 h 36"]);
+    assert.deepEqual(voir(luc, "2027-01-09"), ["futur", "–"]);
+    const carres = fdt.carresFeuille(kevin, s, options);
+    assert.equal(carres.colonnes, 6);
+    assert.equal(carres.cases.map((c) => c.ton[0] || ".").join(""), "vvvvfv" + "vjvrvv");
+    assert.deepEqual(["Marc Roy", "Marie-Christine Bouchard-Lévesque", "Al", "Kevin Paradis (démo)"].map(fdt.nomCourt), ["Marc Roy", "Marie-Christine B.", "Al", "Kevin Paradis"]);
+  });
+
+  test("feuilles de temps : la phrase de l'en-tête et la ligne du téléphone", () => {
+    const dite = (l, e, o) => t(fdt.phraseFeuilles(l, periode, e, o));
+    assert.equal(dite(equipe, finie), "La période est finie : 49 h 36 à payer. Il reste 1 feuille à corriger avant d'approuver, celle de Kevin.");
+    assert.equal(dite([nathalie], prete), "Tout est en ordre : 13 h à payer à 1 personne, dont 5 h en plus. Il ne reste qu'à approuver.");
+    assert.match(dite([luc, nathalie], encours), /^34 h à payer pour l'instant, à 2 personnes\. Il y a 1 feuille à vérifier, celle de Luc\.$/);
+    assert.match(dite(equipe, approuvee, { paie: true }), /^Période approuvée : .* la paie peut se faire\.$/);
+    assert.equal(dite([], encours), "Aucun pointage du 27 décembre au 9 janvier.");
+    assert.equal(t(fdt.celles([feuille("Émile Roy", "GERANT", []), kevin])), ", celles d'Émile et de Kevin");
+    assert.deepEqual(fdt.ligneFeuilles(equipe, finie).map(t), ["49 h 36", "à payer, 1 feuille à corriger"]);
+    assert.deepEqual(["2027-01-01", "2027-01-07"].map((d) => t(fdt.jourComplet(d))), ["vendredi 1er janvier", "jeudi 7 janvier"]);
+  });
+
+  test("feuilles de temps : la journée heure par heure (heure du Québec)", () => {
+    assert.equal(fdt.minutesQuebec("2027-01-05T13:00:00Z"), 8 * 60);
+    const j = jour("2027-01-05", { quarts: [quart("q", "2027-01-05T12:30:00Z", "2027-01-05T21:30:00Z")], segments: [quart("d", "2027-01-05T17:00:00Z", "2027-01-05T17:30:00Z", "DINER")] });
+    assert.deepEqual(fdt.segmentsJour(j).map((s) => [s.type, s.debut, s.fin, s.ouvert]), [["TRAVAIL", 450, 990, false], ["DINER", 720, 750, false]]);
+    assert.deepEqual(fdt.fenetreChronologie([j]), { min: 420, max: 1080 }); // 7 h à 18 h
+    const tard = jour("2027-01-06", { quarts: [quart("q2", "2027-01-06T11:10:00Z", null)] }), [s] = fdt.segmentsJour(tard);
+    assert.deepEqual([s.ouvert, s.debut], [true, 370]); // sortie oubliée
+    assert.deepEqual(fdt.fenetreChronologie([j, tard]), { min: 360, max: 1080 }); // dès 6 h
+    const soir = jour("2027-01-06", { quarts: [quart("q3", "2027-01-06T22:00:00Z", "2027-01-07T02:00:00Z")] }); // 17 h à 21 h
+    assert.deepEqual(fdt.fenetreChronologie([soir], { heures }), { min: 960, max: 1260 });
+    // Sans quart : ses travaux ; un quart de soir s'arrête à minuit
+    const travaux = jour("2027-01-06", { selonTaches: true, tranchesTaches: [{ debut: "2027-01-06T13:00:00Z", fin: "2027-01-06T15:00:00Z" }] });
+    assert.deepEqual(fdt.segmentsJour(travaux).map((x) => [x.debut, x.fin, x.taches]), [[480, 600, true]]);
+    assert.equal(fdt.segmentsJour(jour("2027-01-06", { quarts: [quart("n", "2027-01-07T01:00:00Z", "2027-01-07T07:00:00Z")] }))[0].fin, 1440);
+  });
+
+  test("feuilles de temps : les corrections en clair", () => {
+    const dite = (o) => { const c = fdt.correctionEnClair({ jour: "2027-01-07", raison: null, ...o }); return [c.quoi, c.avant, c.apres].map((x) => x && t(x)); };
+    const q = (de, a, nom = "Travail", j = "2027-01-07") => `${nom} · ${j} ${de} – ${a}`;
+    assert.deepEqual(dite({ action: "MODIFICATION", ancienne: q("07:58", "en cours"), nouvelle: q("07:58", "17:00") }), ["Sortie de jeudi 7 janvier", "aucune", "17 h"]);
+    assert.deepEqual(dite({ action: "MODIFICATION", ancienne: q("08:30", "17:00"), nouvelle: q("08:00", "17:00") }), ["Arrivée de jeudi 7 janvier", "8 h 30", "8 h"]);
+    assert.deepEqual(dite({ action: "MODIFICATION", ancienne: q("08:30", "17:00", "Travail", "2027-01-06"), nouvelle: q("08:00", "16:00") }), ["Travail de jeudi 7 janvier", "mercredi 6, 8 h 30 à 17 h", "8 h à 16 h"]);
+    assert.deepEqual(dite({ action: "AJOUT", nouvelle: q("12:00", "12:30", "Dîner") }), ["Dîner de jeudi 7 janvier", "pas poinçonné", "12 h à 12 h 30"]);
+    assert.deepEqual(dite({ action: "SUPPRESSION", ancienne: q("10:00", "10:15", "Pause") }), ["Pause de jeudi 7 janvier", "10 h à 10 h 15", "supprimée"]);
+    assert.deepEqual(dite({ action: "PRIME", ancienne: "0.00 $", nouvelle: "150.00 $" }), ["Prime", "aucune", "150 $"]);
+    assert.deepEqual(dite({ action: "PRIME", ancienne: "150.50 $", nouvelle: "0.00 $" }), ["Prime", "150,50 $", "retirée"]);
+    assert.deepEqual(dite({ action: "ACCEPTATION", ancienne: "Quart de plus de 12 h. À vérifier.", nouvelle: "8,00 h payées" }), ["Journée de jeudi 7 janvier", null, "vérifiée, rien de changé"]);
+    assert.deepEqual(dite({ action: "ACCEPTATION", quartId: "x", nouvelle: q("08:00", "17:00") }), ["Sortie de jeudi 7 janvier", null, "17 h, confirmée"]);
+    assert.deepEqual(dite({ action: "REOUVERTURE" }), ["Période", "approuvée", "rouverte"]);
   });
 }
 

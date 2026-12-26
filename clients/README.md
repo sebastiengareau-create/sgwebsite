@@ -234,13 +234,15 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   heures supplémentaires à la semaine, efficacité (présence comparée au temps
   sur les bons), anomalies, corrections consignées, verrouillage et export
   CSV / Excel, et **rapport de temps pour la paie en PDF** (« PDF sommaire »
-  et « PDF détaillé » de la barre de la période, `/api/feuilles-temps/pdf`, `lib/pdfFeuillesTemps.js`) :
+  et « PDF détaillé » du menu « Rapport », `/api/feuilles-temps/pdf`, `lib/pdfFeuillesTemps.js`) :
   période, approuvée ou non, règles de calcul, sommaire de l'équipe — heures
-  payées, régulières, supplémentaires, fériés et prime de chaque employé, et
+  à payer (fériés compris, comme à l'écran), dont les régulières,
+  supplémentaires et fériés, et prime de chaque employé, et
   le total de l'équipe —, puis le détail de chaque employé (jours, quarts
   payés, présence, dîner, pauses, anomalies, semaines) avec son total, et
   les lignes de signature — le sommaire s'arrête au total de l'équipe
-  (`?vue=sommaire`) ; à imprimer ou enregistrer, ou « Courriel » :
+  (`?vue=sommaire`), et la feuille d'une seule personne, qu'elle peut signer
+  (« Sa feuille en PDF », `?employe=<id>`) ; à imprimer ou enregistrer, ou « Envoyer » :
   envoyé en pièce jointe au courriel entré (cinq au plus, sommaire ou
   détaillé, message facultatif, dernier courriel retenu sur l'appareil ;
   POST `/api/feuilles-temps/pdf`, exige l'envoi de courriel configuré). **Règles de calcul** (arrondi, arrivée avant l'ouverture,
@@ -250,32 +252,38 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   même s'ils ne pointent que l'arrivée et le départ — un dîner pointé plus
   long est déduit en entier, et le temps entre deux quarts du même jour
   compte comme dîner pris (`dinerDeduit`, `lib/quartsCalculs.js`, vérifié
-  par `npm run test:quarts`). Pointage **ajouté à la main** (« Ajouter un pointage » de la
-  barre de la période — employé, date, type, début et fin — ou « + Ajouter »
+  par `npm run test:quarts`). Pointage **ajouté à la main** (« Pointage » de la
+  barre de la période — employé, date, type, début et fin — ou « Ajouter »
   sous un jour), corrigé ou supprimé dans la fenêtre de l'appli, la raison
-  toujours demandée (« Supprimer » aussi dans la fenêtre de correction).
+  toujours demandée (« Supprimer » dans la fenêtre de correction).
   **Temps payé ajusté** (« Ajuster le temps payé » sur un quart terminé) :
   payé de … à …, à la minute près, sans toucher au pointage
   (`Quart.payeDebut`, `payeFin`, `payeAjustePar` ; PATCH `/api/quarts/<id>`
   avec `paye`) — ni arrondi ni calage sur l'ouverture, le dîner déduit comme
   d'habitude, raison obligatoire au journal, « Revenir au calcul » ;
-  « Dernière tâche terminée à 15:30, payé 30 min après » avec « Payer
-  jusqu'à 15:30 » dès 10 minutes d'écart (`payeApresTaches`,
+  « Dernier travail fini à 15 h 30, payé 0 h 30 après » avec « Payer
+  jusqu'à 15 h 30 » dès 10 minutes d'écart (`payeApresTaches`,
   `lib/quartsCalculs.js`, vérifié par `npm run test:quarts`) ; corriger le
   pointage annule l'ajustement ; repris par la paie, les exports et le PDF
-  (« ajusté »). En tête des feuilles de temps, l'**horodateur mural** sous
-  le ciel du moment (`HorodateurMural.js`, `lib/quartsVisuel.js`, vérifié
-  par `npm run test:garage`) — l'horloge à pointer et le râtelier des
-  cartes de pointage, une par employé (couleur de son rôle, heures payées
-  et jauge vers les heures normales, orange au-delà ; étiquette rouge des
-  anomalies, point vert au travail ; plaque : en cours, à approuver, à
-  corriger, approuvée 🔒), un clic ouvre sa feuille ; barre de la période
-  (navigation, état, Approuver et verrouiller, CSV, Excel), **ruban des
-  jours** (heures payées de l'équipe jour par jour, point rouge d'une
-  anomalie, aujourd'hui encadré), chiffres, puis une carte par employé
-  (avatar à la couleur de son rôle, ses jours en ruban, ses chiffres, prime)
-  et, ouverte, la **chronologie** de chaque journée (travail vert, dîner
-  ambre, pause bleue ; départ non pointé en pointillé). Actif, la paie et
+  (« ajusté »). La page (`app/gerant/feuilles-temps`, `lib/quartsVisuel.js`,
+  vérifié par `npm run test:garage`) : en tête, les feuilles de l'équipe sur
+  un bureau (`BandeauFeuilles.js` ; un motorisé miniature pour la déclinaison
+  VR) — nom, heures à payer, ses jours en petits carrés, étampe « À corriger »,
+  « À vérifier », « Prête » ou « Approuvée » —, un clic ouvre la sienne ; un
+  grand bouton selon la situation : corriger, puis approuver, puis « Faire la
+  paie » (`/gerant/paie/nouveau?debut=&fin=`, avec l'accès « Paie »). Trois
+  vues : **par personne** (à corriger d'abord, la raison en rouge), **par
+  jour** (un tableau, totaux par semaine et pour l'équipe), **corrections**
+  (qui a changé quoi, et pourquoi). À côté, la feuille choisie
+  (`ApercuFeuille.js`) : une sortie ou un dîner sans fin réglé d'un clic (mêmes
+  heures proposées qu'aux Employés), **« C'est correct »** pour une journée à
+  vérifier sans rien changer (POST `/api/feuilles-temps/accepter`, consigné au
+  journal ; l'avis revient si la journée change ensuite), heures régulières, en
+  plus et de congé férié — le **congé férié compte dans les heures à payer**
+  montrées, le calcul de la paie reste le même —, prime, puis chaque jour en
+  **chronologie** (travail vert, dîner ambre, pause bleue, sortie oubliée en
+  rouge). Au téléphone : pas d'image, les feuilles à corriger d'abord, le
+  reste derrière « … ». Actif, la paie et
   la productivité prennent les heures de présence au lieu de l'horaire
   d'ouverture — pour tout employé payé à l'heure, quel que soit son rôle
   (secrétaire, gérant et niveau 4 compris) : sans quart pointé, pas

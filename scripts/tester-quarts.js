@@ -5,7 +5,7 @@
 //
 // Aucune base de données n'est lue.
 const assert = require("node:assert/strict");
-const { calculerJours, arrondirInstant, totaliser } = require("../lib/quartsCalculs");
+const { calculerJours, arrondirInstant, totaliser, traceAcceptation, marquerVerifiees } = require("../lib/quartsCalculs");
 const { calculerHeuresPeriode } = require("../lib/heuresPaie");
 const { dateHeureQuebecVersUTC } = require("../lib/temps");
 
@@ -223,6 +223,24 @@ test("Temps payé ajusté : le dîner pointé est déduit une seule fois", () =>
 test("Quart en cours : tâche en cours, rien de signalé après la dernière tâche", () => {
   const j = calculerJours({ quarts: [quart("08:00", null)], entreesBons: [{ debut: h(J, "08:00"), fin: h(J, "09:00") }], reglages: regles15, maintenant: h(J, "11:00") }).get(J);
   assert.equal(j.quarts[0].payeApresTaches, 0);
+});
+test("Sortie oubliée hier : la journée d'aujourd'hui n'est pas un chevauchement", () => {
+  const demain = "2026-11-11";
+  const jours = calculerJours({ quarts: [quart("08:00", null), { id: "d", type: "TRAVAIL", debut: h(demain, "08:00"), fin: h(demain, "16:00") }], reglages: sansArrondi, maintenant });
+  assert.deepEqual([jours.get(J), jours.get(demain)].map((j) => j.anomalies.map((a) => [a.code, a.id])), [[["DEPART_OUBLIE", "08:00"]], []]);
+  // Deux entrées le même jour, la première sans sortie : toujours signalé
+  const memeJour = calculerJours({ quarts: [quart("08:00", null), quart("13:00", "16:00")], reglages: sansArrondi, maintenant }).get(J);
+  assert.ok(memeJour.anomalies.some((a) => a.code === "CHEVAUCHEMENT" && a.bloquante));
+});
+test("« C'est correct » : vérifié tant que la journée ne change pas, jamais pour un oubli qui bloque", () => {
+  const long = calculerJours({ quarts: [quart("06:00", "19:00")], reglages: sansArrondi, maintenant }).get(J), trace = { ...traceAcceptation(long, long.anomalies[0]), parNom: "Nathalie", creeLe: maintenant };
+  assert.equal(trace.nouvelle, "13,00 h payées");
+  assert.equal(marquerVerifiees(long, [])[0].verifie, undefined);
+  assert.equal(marquerVerifiees(long, [trace])[0].verifie.par, "Nathalie");
+  const change = calculerJours({ quarts: [quart("06:00", "20:00")], reglages: sansArrondi, maintenant }).get(J);
+  assert.equal(marquerVerifiees(change, [trace])[0].verifie, undefined);
+  const oublie = calculerJours({ quarts: [quart("08:00", null)], reglages: sansArrondi, maintenant }).get(J);
+  assert.equal(marquerVerifiees(oublie, [{ ...traceAcceptation(oublie, oublie.anomalies[0]), parNom: "N" }])[0].verifie, undefined);
 });
 
 console.log(`\n${reussis} tests réussis.`);
