@@ -831,9 +831,12 @@ a { color: inherit; }
 .sou-apercu .lignes .non em { font-style: normal; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .sou-apercu .totaux .retirer { margin-left: 8px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
 .sou-apercu .duo { display: flex; flex-wrap: wrap; gap: 8px; }
-.sou-apercu .duo > button, .sou-apercu .envois > .principal { flex: 1 1 0; width: auto; min-width: 0; font-size: 14px; }
+.sou-apercu .duo > button, .sou-apercu .envois > :is(.principal, .calme) { flex: 1 1 0; width: auto; min-width: 0; font-size: 14px; }
+.sou-apercu .duo.empile { display: grid; }
 .sou-apercu .duo > :only-child { font-size: 15px; }
 .sou-apercu .contour { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border-radius: 11px; border: 1.5px solid var(--marque); background: var(--surface); color: var(--text); font-family: inherit; font-weight: 700; cursor: pointer; }
+.sou-apercu .envois > .calme { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sou-apercu .envois > .calme:hover { border-color: var(--marque); }
 .sou-apercu .contour:disabled { opacity: 0.5; cursor: not-allowed; }
 .sou-apercu .dire { margin: 0; font-size: 13px; font-weight: 600; }
 .sou-apercu .autres:has(> :only-child) { grid-template-columns: 1fr; }
@@ -944,6 +947,8 @@ a { color: inherit; }
 .gestion { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .gestion > * { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .gestion > :hover, .gestion > [aria-expanded="true"] { border-color: var(--marque); }
+.gestion.haut { margin: 0 0 12px; } .gestion.haut svg { color: var(--marque); }
+@media (max-width: 480px) { .gestion.haut { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto); } .gestion.haut > * { justify-content: center; padding: 0 6px; font-size: 12.5px; } .gestion.haut > button:first-child { grid-column: 1 / -1; } }
 
 /* ---------- Inventaire (app/secretaire/inventaire) ---------- */
 /* Même tableau et même aperçu que les Bons de commande. La jauge : le stock en
@@ -2923,8 +2928,43 @@ a.ens-rang { text-decoration: none; }
 .ens-etapes > :is(a, span) { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); text-decoration: none; white-space: nowrap; }
 .ens-etapes > a:hover { border-color: var(--marque); }
 .ens-etapes i { width: 9px; height: 9px; border-radius: 9px; }
-.ens-etapes .depots { border: 0; margin-left: auto; padding: 0; background: none; color: var(--text-muted); }
-.ens-etapes .depots b { color: var(--text); }
+
+/* Travaux en cours et dépôts reçus sur ceux-ci (profil) */
+.ens-travaux { container-type: inline-size; margin-bottom: 12px; }
+.ens-travaux .bande { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.ens-travaux .bande > * { min-width: 0; box-sizing: border-box; padding: 11px 13px; color: var(--text); text-decoration: none; }
+.ens-travaux .bande > a:hover { background: var(--surface-alt); }
+.ens-travaux .somme { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.ens-travaux .somme .rond { flex: 0 0 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #c4741a; }
+.ens-travaux .dit, .ens-travaux .etape { display: grid; align-content: center; }
+.ens-travaux .dit > span, .ens-travaux .etape > span { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.ens-travaux .dit > b, .ens-travaux .etape > b { font-size: 21px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ens-travaux small { font-size: 12px; color: var(--text-muted); }
+.ens-travaux .etape { border-top: 1px solid var(--border); }
+.ens-travaux .etape + .etape { border-left: 1px solid var(--border); }
+.ens-travaux .etape i { width: 9px; height: 9px; border-radius: 9px; }
+.ens-travaux .depots { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; border-top: 1px solid var(--border); background: color-mix(in srgb, #2f8f4f 10%, var(--surface)); }
+.ens-travaux .depots .dit > b { color: var(--ens-bon); }
+.ens-travaux .depots.vide { background: none; }
+.ens-travaux .depots.vide .dit > b { color: var(--text-muted); }
+.ens-travaux ul { display: flex; flex-wrap: wrap; align-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ens-travaux li { min-width: 0; max-width: 100%; }
+.ens-travaux li > * { display: flex; align-items: center; gap: 8px; min-height: 34px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; text-decoration: none; }
+.ens-travaux li > * > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ens-travaux li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ens-travaux li button { font-weight: 600; cursor: pointer; }
+.ens-travaux li > :is(a, button):hover { border-color: var(--marque); }
+@container (min-width: 600px) {
+  .ens-travaux .bande { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
+  .ens-travaux .somme { grid-column: auto; }
+  .ens-travaux .etape { border-top: 0; border-left: 1px solid var(--border); }
+  .ens-travaux .depots:has(ul) { grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+}
+@container (min-width: 960px) {
+  .ens-travaux .bande { grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, .72fr)) minmax(0, 2.45fr); }
+  .ens-travaux .bande > * { padding: 12px 14px; }
+  .ens-travaux .depots { grid-column: auto; border-top: 0; border-left: 1px solid var(--border); }
+}
 .ens-conseil { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); background: color-mix(in srgb, #e8a33d 11%, var(--surface)); font-size: 13px; line-height: 1.45; }
 .ens-conseil svg { flex-shrink: 0; margin-top: 1px; }
 .ens-conseil a { font-weight: 700; color: var(--marque); }

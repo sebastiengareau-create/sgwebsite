@@ -30,7 +30,7 @@ export function StatutSoumission({ etat }) {
 
 // Une approuvée devient un bon ; profil soumissionFacturerDirect : elle se
 // facture telle quelle, ou les deux au choix avec soumissionTransfererBon
-export const FAIT_BON = !CLIENT.soumissionFacturerDirect || CLIENT.soumissionTransfererBon;
+const FAIT_BON = !CLIENT.soumissionFacturerDirect || CLIENT.soumissionTransfererBon;
 export const FAIT_FACTURE = CLIENT.soumissionFacturerDirect;
 
 const pourcent = (n) => String(n).replace(".", ",");
@@ -167,9 +167,12 @@ function Contenu({ d, message, maintenant, nomEntreprise, comptesTresorerie, onC
     />
   );
   const choix = [
-    FAIT_BON && { cle: "bon", icone: "outils", nom: FAIT_FACTURE ? "Créer le bon" : "Créer le bon de commande", court: "Créer le bon", fait: "Création du bon…", agir: () => creerBon() },
-    FAIT_FACTURE && { cle: "facture", icone: "document", nom: "Facturer", court: FAIT_BON ? "facturer" : "Facturer", fait: "Facture en préparation…", agir: facturer },
+    FAIT_FACTURE && { cle: "facture", icone: "document", nom: "Facturer", court: "Facturer", fait: "Facture en préparation…", agir: facturer },
+    FAIT_BON && { cle: "bon", icone: "outils", nom: FAIT_FACTURE ? "Transférer en bon de commande" : "Créer le bon de commande", court: FAIT_FACTURE ? "transférer en bon de commande" : "Créer le bon", fait: "Création du bon…", agir: () => creerBon() },
   ].filter(Boolean);
+  // Profil soumissionFacturerDirect : les deux boutons sont là dès le début,
+  // sans attendre la réponse du client ; sinon, une fois approuvée
+  const enTete = approuvee || (FAIT_FACTURE && etat !== "REFUSEE");
 
   return (
     <>
@@ -195,12 +198,12 @@ function Contenu({ d, message, maintenant, nomEntreprise, comptesTresorerie, onC
           </>
         ) : (
           <>
-            {approuvee && (
-              <div className="duo">
+            {enTete && (
+              <div className={`duo${choix.length > 1 ? " empile" : ""}`}>
                 {choix.map((c, i) => <button key={c.cle} type="button" className={i ? "contour" : "principal"} disabled={!!enCours} onClick={c.agir}><Icone nom={c.icone} taille={18} />{enCours === c.cle ? c.fait : c.nom}</button>)}
               </div>
             )}
-            {aEnvoyer && <><p className="dire">{etat === "RELANCER" ? "Relancer" : etat === "ENVOYEE" ? "Renvoyer à" : "Envoyer à"} {client.nom} :</p>{envois("principal")}</>}
+            {aEnvoyer && <><p className="dire">{etat === "RELANCER" ? "Relancer" : etat === "ENVOYEE" ? "Renvoyer à" : "Envoyer à"} {client.nom} :</p>{envois(enTete ? "calme" : "principal")}</>}
             {etat === "REFUSEE" && <Link href={`${page}/modifier`} className="principal"><Icone nom="crayon" taille={18} />Modifier et proposer de nouveau</Link>}
             {panneau === "envoi" && <div className="aviser">{envois()}</div>}
             <div className="autres">
@@ -215,7 +218,7 @@ function Contenu({ d, message, maintenant, nomEntreprise, comptesTresorerie, onC
                 <button type="button" disabled={!!enCours} onClick={() => marquerEnvoyee("lien")}>C&apos;est envoyé</button>
               </p>
             )}
-            {!approuvee && (
+            {!enTete && (
               <p className="oui">
                 {etat === "REFUSEE" ? "Le client a changé d'idée ?" : "Le client a déjà dit oui ?"}{" "}
                 {choix.map((c, i) => <span key={c.cle}>{i > 0 && " ou "}<button type="button" disabled={!!enCours} onClick={c.agir}>{enCours === c.cle ? c.fait : c.court}</button></span>)}
@@ -235,7 +238,7 @@ function Contenu({ d, message, maintenant, nomEntreprise, comptesTresorerie, onC
 const RANG = { A_ENVOYER: 0, ENVOYEE: 1, RELANCER: 1, APPROUVEE: 2, REFUSEE: 2 }; // acceptée : tout est fait
 function Etapes({ etat }) {
   const rang = RANG[etat] ?? 4;
-  const noms = ["À envoyer", "Envoyée", etat === "REFUSEE" ? "Refusée" : "Approuvée", etat === "FACTUREE" || etat === "ANNULEE" || !FAIT_BON ? "Facturée" : "Bon créé"];
+  const noms = ["À envoyer", "Envoyée", etat === "REFUSEE" ? "Refusée" : "Approuvée", etat === "FACTUREE" || etat === "ANNULEE" || (FAIT_FACTURE && etat !== "BON") ? "Facturée" : "Bon créé"];
   return (
     <ol className="etapes" aria-label="Étapes de la soumission">
       {noms.map((nom, i) => <li key={nom} className={i < rang ? "fait" : i === rang ? "ici" : undefined} aria-current={i === rang ? "step" : undefined}><i>{i < rang ? "✓" : ""}</i>{nom}</li>)}

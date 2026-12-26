@@ -27,7 +27,7 @@ import { DossiersParMoisACharger } from "../../../components/DossiersParMois";
 import { ChampRecherche } from "../../../components/BarreListe";
 import { useMoisCharges, useRechercheServeur } from "../../../components/useHistorique";
 import { BoutonPlein, Icone } from "../../../components/StyleSection";
-import ApercuSoumission, { FAIT_BON, StatutSoumission } from "./ApercuSoumission";
+import ApercuSoumission, { FAIT_FACTURE, StatutSoumission } from "./ApercuSoumission";
 import ChiffresSoumissions from "./ChiffresSoumissions";
 
 const NOUVELLE = "/secretaire/operations/soumissions/nouvelle";
@@ -50,7 +50,7 @@ export default function SoumissionsClient({ cartes, acceptees, moisAnciens, taux
   useEffect(() => setMaintenant(new Date()), [cartes]);
 
   const resume = useMemo(() => resumeSoumissions(cartes), [cartes]);
-  const suite = FAIT_BON ? "à mettre en bon" : "à facturer";
+  const suite = FAIT_FACTURE ? "à facturer" : "à mettre en bon";
   const q = recherche.trim().toLowerCase();
   // Recherche : les soumissions déjà chargées sont filtrées tout de suite,
   // puis le serveur répond avec tout l'historique

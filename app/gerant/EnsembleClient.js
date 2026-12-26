@@ -15,7 +15,7 @@ import { etatRdv, jourLong } from "@/lib/calendrierVisuel";
 import { CLIENT, estVr } from "@/lib/client";
 import { totalDepenses } from "@/lib/comptesAPayerVisuel";
 import {
-  NIVEAUX, avisDuJour, aPayerBientot, benefice, decalerMois, deMois, dernierMontre, facturesEnRetard, majuscule, mesuresSante, moisDemande, nomDuMois, noteBenefice, noteRevenus, paieSuivante, phraseEnsemble, rythmeDuMois, seuilDuMois, seuilRentabilite,
+  NIVEAUX, avisDuJour, aPayerBientot, benefice, decalerMois, deMois, dernierMontre, facturesEnRetard, majuscule, mesuresSante, moisDemande, nomDuMois, noteBenefice, noteRevenus, paieSuivante, phraseEnsemble, resumeTravaux, rythmeDuMois, seuilDuMois, seuilRentabilite,
   totalSoldes, travauxEnCours,
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
@@ -27,6 +27,7 @@ import MenuBandeau from "../components/MenuBandeau";
 import { Icone } from "../components/StyleSection";
 import { ApercuAvis, ApercuPeriode, ApercuTravail } from "./ApercuEnsemble";
 import BandeauEnsemble from "./BandeauEnsemble";
+import CarteTravaux from "./CarteTravaux";
 import { VueArgent, VueJour, VueRentabilite } from "./VuesEnsemble";
 
 const BLEU = "#2f6fbf", VERT = "#2f8f4f", BRIQUE = "#c2611f", MAUVE = "#8a6bbd";
@@ -68,6 +69,7 @@ export default function EnsembleClient({ d }) {
     [d, prets, paie, compta, aujourdhui, maintenant],
   );
   const travaux = useMemo(() => travauxEnCours(d.cartes, d.chronos, maintenant), [d.cartes, d.chronos, maintenant]);
+  const resume = useMemo(() => d.depots && resumeTravaux(d.cartes, d.depots), [d.cartes, d.depots]);
   const du = useMemo(() => totalSoldes(d.factures), [d.factures]), aPayer = useMemo(() => totalDepenses(d.depenses), [d.depenses]);
   const absents = d.rdvs.filter((r) => etatRdv(r, maintenant) === "RETARD");
   const complet = { ...d, prets, paie, aPayer, absents };
@@ -156,6 +158,8 @@ export default function EnsembleClient({ d }) {
             )}
           </div>
         </div>
+
+        {resume && <CarteTravaux r={resume} liens={acces.bons} />}
 
         <div className={`factures-grille bons-grille${objet || apercuMois ? "" : " sans-apercu"}`}>
           <section className="factures-liste bons-liste" aria-label="Vue d'ensemble">

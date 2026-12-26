@@ -5,7 +5,7 @@
 //   node scripts/tester-garage.mjs
 //
 // Aucune base de données n'est lue.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
@@ -952,7 +952,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 // ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------
 {
   const { moisDemande, dernierMontre, decalerMois, seuilRentabilite, seuilDuMois, rythmeDuMois, calculerSanteFinanciere, niveauScore, niveauReserve, mesuresSante, echelleCadran, echelleGraphique, milliers, surCent, visuelPoste, noteRevenus,
-    noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, phraseEnsemble, TONS, VOYANTS } = await import("../lib/ensembleVisuel.js");
+    noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, resumeTravaux, phraseEnsemble, TONS, VOYANTS } = await import("../lib/ensembleVisuel.js");
   const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
   const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"); // mardi, 10 h 20 au Québec
   const ilYA = (n) => new Date(MAINTENANT.getTime() - n * 86400000).toISOString();
@@ -1099,6 +1099,32 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.deepEqual([8, 10].map((h) => chronoLong(debut(h), MAINTENANT).ton), ["ambre", "rouge"]);
     const [w] = travauxEnCours(cartes, [{ id: "c1", debut: debut(2), nom: "Luc", bonId: "2", travail: "Courroie" }, { id: "c2", debut: debut(9), nom: "Luc", bonId: "2" }, { id: "c3", debut: debut(1), nom: "Dave", bonId: "9" }], MAINTENANT);
     assert.deepEqual([w.id, w.travail, w.noms, w.chronos.length, w.long.ton], ["bon:2", "Courroie", ["Luc"], 2, "ambre"]);
+  });
+
+  test("Vue d'ensemble : carte des travaux en cours — bons en attente et en cours, dépôts reçus sur ceux-ci seulement", () => {
+    const carte = (id, etat, avantTaxes, plus) => ({ id, etat, numero: `B-${id}`, client: `Client ${id}`, avantTaxes, interne: false, ...plus });
+    const cartes = [carte("1", "ATTENTE", 0), carte("2", "PLANIFIE", 100), carte("3", "COURS", 250.5), carte("4", "TRAVAIL", 1000), carte("5", "PRET", 400), carte("6", "COURS", 9000, { interne: true })];
+    // Deux dépôts sur le bon 4, un repassé au crédit du client (0), un sur le bon interne et un sur un bon déjà facturé
+    const depots = [{ bonId: "4", montant: 500 }, { bonId: "1", montant: 750 }, { bonId: "4", montant: 500.25 }, { bonId: "3", montant: 0 }, { bonId: "6", montant: 80 }, { bonId: "99", montant: 60 }];
+    const r = resumeTravaux(cartes, depots);
+    assert.deepEqual([r.total, r.attente, r.cours, r.internes], [1750.5, { n: 2, planifies: 1 }, { n: 3, prets: 1 }, 1]);
+    assert.equal(r.depots.total, 1750.25);
+    assert.deepEqual(r.depots.bons, [{ id: "4", numero: "B-4", client: "Client 4", montant: 1000.25 }, { id: "1", numero: "B-1", client: "Client 1", montant: 750 }]);
+    assert.deepEqual(resumeTravaux([], []), { total: 0, attente: { n: 0, planifies: 0 }, cours: { n: 0, prets: 0 }, internes: 0, depots: { total: 0, bons: [] } });
+  });
+
+  // Demandes de VR Premium (clients/vr-premium/CLIENT.md) qu'une refonte de page
+  // ne doit pas reléguer : la carte sous les chiffres, avant les trois vues ; ses
+  // accès de l'Inventaire au-dessus des pièces
+  test("VR Premium : la carte des travaux en cours et les accès de l'Inventaire restent en haut de leur page", () => {
+    const place = (fichier, ...reperes) => { const texte = readFileSync(new URL(`../${fichier}`, import.meta.url), "utf8"); return reperes.map((r) => texte.indexOf(r)); };
+    const enOrdre = (l) => assert.ok(l.every((p, i) => p > 0 && (!i || p > l[i - 1])), l.join(" "));
+    enOrdre(place("app/gerant/EnsembleClient.js", 'className="factures-cartes"', "<CarteTravaux", "<VueJour"));
+    enOrdre(place("app/secretaire/inventaire/InventaireClient.js", "Rechercher chez nos fournisseurs", 'className="barre-liste"'));
+  });
+  test("Fournisseurs : « Comptes à payer » est dans le bandeau, à côté de « Commander », pas au bas de la page", () => {
+    const texte = readFileSync(new URL("../app/gerant/fournisseurs/FournisseursClient.js", import.meta.url), "utf8"), bandeau = texte.slice(texte.indexOf("<BandeauPhoto"), texte.indexOf("</BandeauPhoto>"));
+    assert.ok(bandeau.includes("Commander</Link>") && bandeau.includes("Comptes à payer</Link>"));
   });
 
   test("Vue d'ensemble : la phrase du bandeau", () => {

@@ -155,10 +155,11 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
         <BandeauPhoto decor={stock ? "fournisseurs" : "fournisseurs-boites"} titre="Fournisseurs" phrase={phraseFournisseurs(fournisseurs, stock, maintenant)} papiers={papiers}>
           <div className="rangee">
-            <button type="button" className="bouton-bandeau" onClick={nouveau}><Icone nom="plus" taille={17} /><span>Nouveau<span className="long"> fournisseur</span></span></button>
+            <button type="button" className="bouton-bandeau" onClick={nouveau} title="Nouveau fournisseur"><Icone nom="plus" taille={17} />Nouveau</button>
             {stock
               ? <Link className="bouton-bandeau second" href={COMMANDES} title="Toutes les commandes de pièces"><Icone nom="panier" taille={16} />Commander</Link>
               : <Link className="bouton-bandeau second" href={`${COMPTES}?nouvelle=1`} title="Entrer la facture d'un fournisseur"><Icone nom="document" taille={16} />Facture</Link>}
+            <Link className="bouton-bandeau second" href={COMPTES} title="Les factures des fournisseurs à payer"><Icone nom="banque" taille={16} />Comptes à payer</Link>
           </div>
         </BandeauPhoto>
       </div>
@@ -234,9 +235,8 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Commandes, comptes et rapports">
+        <nav className="gestion" aria-label="Commandes, recherche et rapports">
           {stock && <Link href={COMMANDES}><Icone nom="panier" taille={16} />Commandes de pièces</Link>}
-          <Link href={COMPTES}><Icone nom="banque" taille={16} />Comptes à payer</Link>
           {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
           <Link href="/gerant/comptabilite/rapports/fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Liste des fournisseurs</Link>
           {inactifs > 0 && <button type="button" onClick={() => { setRecherche(""); setGenre(null); voir("LISTE", "INACTIFS"); montrer(grille); }}><Icone nom="bloque" taille={16} />{pluriel(inactifs, "désactivé")}</button>}
