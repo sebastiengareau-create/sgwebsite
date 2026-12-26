@@ -4,14 +4,15 @@
 // temps, au mur d'un atelier (un motorisé derrière la porte pour la
 // déclinaison VR). L'appli y met ce qui est vrai : l'heure sur le cadran, sa
 // carte dans la fente, et une carte par chrono en marche ; un clic ouvre le
-// travail. Styles : .hor-mur, globals.css ; géométrie des images :
-// lib/decorsBandeaux.js.
+// travail. Au téléphone, pas d'image (elle n'est pas chargée) : sa carte en une
+// ligne et ses boutons, pour laisser la place aux travaux. Styles : .hor-mur,
+// globals.css ; géométrie des images : lib/decorsBandeaux.js.
 
 import { heureDecimale } from "@/lib/calendrierVisuel";
 import { estVr } from "@/lib/client";
 import { DECORS, TAILLES_DECOR, imageDecor, surImage } from "@/lib/decorsBandeaux";
 import { heureDe } from "@/lib/employesVisuel";
-import { dureeChrono } from "@/lib/horodateurVisuel";
+import { dureeChrono, ligneHorloge } from "@/lib/horodateurVisuel";
 import { useSeconde } from "./MorceauxHorodateur";
 
 const ACCENT = estVr ? "#b98a34" : "#e0601f";
@@ -42,7 +43,7 @@ function Mur({ variante, cartes, horloge, depart, onCarte }) {
   return (
     <div className={`decor ${variante}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={imageDecor("horodateur", variante, poches.length, estVr)} alt="" width={l} height={h} decoding="async" />
+      <img src={imageDecor("horodateur", variante, poches.length, estVr)} alt="" width={l} height={h} loading="lazy" decoding="async" />
       <Cadran coins={c.cadran} depart={depart} />
       <div className="sur talon" style={surImage(c.carte)}><small>{horloge[0]}</small><b>{horloge[1]}</b><small>{horloge[2]}</small></div>
       {poches.map((x, i) => {
@@ -68,7 +69,7 @@ export default function BandeauHorodateur({ titre, phrase, cartes, horloge, depa
       <Mur variante="etroit" {...mur} />
       <Mur variante="large" {...mur} />
       <div className="voile" />
-      <div className="texte"><h1>{titre}</h1><p>{phrase}</p>{children}</div>
+      <div className="texte"><h1>{titre}</h1><p>{phrase}</p><p className="ligne">{ligneHorloge(horloge)}</p>{children}</div>
     </section>
   );
 }

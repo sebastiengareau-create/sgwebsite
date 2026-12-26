@@ -12,8 +12,8 @@ import MonQuart from "./MonQuart";
 
 // Horodateur d'une installation sans atelier (ex. la Ferme, sections du garage
 // retirées) : les quarts et les tâches internes, sous la scène de la
-// déclinaison ; ni bons de travail, ni bons à venir. Le garage et le VR ont
-// HorodateurClient.js.
+// déclinaison (sans elle au téléphone) ; ni bons de travail, ni bons à venir.
+// Le garage et le VR ont HorodateurClient.js.
 export default async function SansAtelier({ session }) {
   const estGerant = estGerantOuDev(session);
   const [taches, quart, { envoyees, avertir }, { nomEntreprise }] = await Promise.all([
@@ -29,7 +29,7 @@ export default async function SansAtelier({ session }) {
   const puce = { display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.22)", whiteSpace: "nowrap", fontSize: 12.5, fontWeight: 700, textShadow: "none" };
   return (
     <div className="conteneur-page">
-      <HeroRue
+      <div className="hor-scene"><HeroRue
         visuel={{ ...visuel, prenom: (session.nom || "").trim().split(/\s+/)[0] }} badge="⏱️ HORODATEUR"
         phrase={estGerant ? "Qui est au travail, en ce moment." : "Pointe ton quart et tes tâches de la journée."}
         scene={<SceneDeclinaison variante={VARIANTE_SECTEUR} moment={visuel.moment} saison={visuel.saison} mois={visuel.mois} nomEntreprise={nomEntreprise} hauteurMax={230} cle="horodateur" />}
@@ -40,7 +40,7 @@ export default async function SansAtelier({ session }) {
           </span>
         </div>
       </HeroRue>
-      <div style={{ height: 14 }} />
+      <div style={{ height: 14 }} /></div>
 
       {(envoyees > 0 || avertir) && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
@@ -58,6 +58,8 @@ export default async function SansAtelier({ session }) {
       {quart && <MonQuart travail={quart.travail} coupure={quart.coupure} nbChronos={mesChronos} />}
 
       <div style={{ height: 8 }} />
+
+      <SectionTachesInternes taches={taches} monId={session.id} />
 
       {estGerant && (
         <div style={stylePanneau}>
@@ -78,8 +80,6 @@ export default async function SansAtelier({ session }) {
           ))}
         </div>
       )}
-
-      <SectionTachesInternes taches={taches} monId={session.id} />
     </div>
   );
 }
