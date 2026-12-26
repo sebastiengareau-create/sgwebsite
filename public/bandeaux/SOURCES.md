@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -6,7 +6,7 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 
 | Élément | Poly Haven |
 |---|---|
-| Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés) | autoshop_01 |
+| Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés et de l'Horodateur) | autoshop_01 |
 | Bureau de noyer | black_walnut_veneer_01 |
 | Planchette à pince | clipboard |
 | Stylo | stationery_supplies |
@@ -35,7 +35,11 @@ les aimants du vestiaire des Employés (la même image pour toutes les
 déclinaisons). Le tableau de bord de la Vue d'ensemble (`ensemble-vr` : celui
 d'un motorisé) aussi ; ses cadrans sont vides et ses voyants éteints, l'appli
 dessine les graduations, les aiguilles et les voyants allumés
-(`app/gerant/BandeauEnsemble.js`).
+(`app/gerant/BandeauEnsemble.js`). L'horloge à pointer, le râtelier et les cartes
+de temps de l'Horodateur aussi (`horodateur-vr` : un motorisé derrière la
+porte) ; le cadran est sans aiguilles et la carte dans la fente est vide,
+l'appli dessine l'heure et imprime les cartes
+(`app/mecanicien/BandeauHorodateur.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

@@ -1,7 +1,7 @@
 "use client";
 
-// Atelier illustré du garage (Horodateur), dessiné à partir de la
-// journée : le bâtiment et son enseigne au nom de l'entreprise, une porte
+// Atelier illustré du garage (page de connexion, portail du client, en-tête
+// des documents), dessiné à partir des bons reçus : le bâtiment et son enseigne au nom de l'entreprise, une porte
 // par bon en cours — le véhicule monté sur le pont avec le mécanicien quand
 // un chrono est en marche —, et dans la cour les véhicules en attente ou
 // prêts (travaux terminés), avec leur pastille (lib/garageVisuel.js). Toucher un
@@ -181,9 +181,9 @@ function PilePneus({ x, sol, etages }) {
 
 // L'atelier. portes : véhicules aux portes (bons en cours) ; cour : la
 // rangée du fond de la cour, devant : la rangée de devant (plus bas, en
-// quinconce) — dispositionAtelier() ; nomEntreprise : l'enseigne ;
+// quinconce) ; nomEntreprise : l'enseigne ;
 // vr : motorisés et roulottes ; mois : 1 à 12 (saison des pneus)
-// aVendre : véhicules à vendre (vehiculesAVendrePourAtelier) ; hrefVente(v) → leur fiche
+// aVendre : véhicules à vendre, [{ id, etat : "VENTE", cle, prix, texte }] ; hrefVente(v) → leur fiche
 export function AtelierIllustre({ portes, cour, devant = [], aVendre = [], nomEntreprise, vr = false, moment, saison, mois, hrefDe, hrefVente, couleurEnseigne = "#e07338", maxPortes = 6, hauteurMax = 240, hauteurMin = 130, cle = "a" }) {
   const router = useRouter();
   const ciel = cielDe(moment, saison);

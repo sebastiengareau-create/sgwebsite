@@ -1562,23 +1562,39 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   silhouette de la déclinaison (`secteurMarque` : atelier orange du garage,
   VR dorés du Premium, grange de la Ferme, plex de l'Immobilier, tours de la
   Copropriété).
-- **Atelier illustré** (`HeroAtelier.js`, `AtelierIllustre.js`,
-  `lib/garageVisuel.js`, vérifié par `npm run test:garage`), en tête de
-  l'Horodateur — enseigne au nom de l'entreprise, une porte par bon en cours
-  (véhicule monté sur le pont avec le mécanicien quand un chrono est en
-  marche ; jusqu'à 8 portes, 6 en VR), véhicules en attente ou prêts (client
-  avisé) dans la cour avec les bons en cours qui attendent une porte — deux
-  rangées quand une ne suffit plus, si bien qu'une vingtaine de bons tiennent
-  dans la scène ; au téléphone, un échantillon de chaque état et « + N
-  autres » (`dispositionAtelier`) —, un clic ouvre le bon ; autos, ou
-  motorisés et roulottes pour un garage de VR (`typeVehicules`) ; pneus
-  empilés en saison (bonbonnes de propane en VR), neige l'hiver, ciel selon
-  l'heure. À la connexion d'un profil VR (`SceneDeclinaison.js`), la même
-  scène avec sa cour de vente : fanions et enseigne « À VENDRE ».
-- **Horodateur** (`/mecanicien`) : en tête, l'atelier illustré avec les bons
-  actifs, les poinçons du moment et les bons à venir ; carte de chaque bon à la
-  bande de la couleur de la déclinaison, verte avec un halo quand un chrono
-  y tourne. **Bons de commande / Factures** (`/secretaire`) : tout sur une
+- **Atelier illustré** (`AtelierIllustre.js`, `lib/garageVisuel.js`, vérifié
+  par `npm run test:garage`) : l'atelier dessiné, enseigne au nom de
+  l'entreprise, à la connexion (`SceneDeclinaison.js`), en tête des documents
+  et au portail du client ; autos, ou motorisés et roulottes pour un garage de
+  VR (`typeVehicules`), avec sa cour de vente : fanions et enseigne
+  « À VENDRE » ; pneus empilés en saison (bonbonnes de propane en VR), neige
+  l'hiver, ciel selon l'heure.
+- **Horodateur** (`/mecanicien`, `lib/horodateurVisuel.js`, vérifié par
+  `npm run test:garage` ; données : `lib/tableauHorodateur.js`) : garage et
+  VR. En tête, le **bandeau photo** (`BandeauHorodateur.js`) : l'horloge à
+  pointer, à l'heure, avec sa carte (arrivée, temps travaillé), et le râtelier
+  des cartes de temps, une par chrono en marche — les retards d'abord pour le
+  gérant, la sienne d'abord pour un mécanicien ; une auto dans l'atelier, ou un
+  motorisé en VR. Les boutons du bandeau pointent le quart (module Pointage de
+  quart) : arrivée, pause, dîner, retour, départ — pause, dîner et départ
+  arrêtent les chronos. **Quatre chiffres**. **Trois vues** (`?vue=`) :
+  **L'équipe** (gérant) — qui dépasse le temps prévu, qui est sur un bon ou une
+  tâche interne, qui n'a pas de chrono, le personnel au poste (bureau,
+  comptoir : `tientUnChrono`), qui est attendu, qui a fini, puis les bons à
+  continuer et à commencer ; **À faire** — son travail en cours, le dernier à
+  reprendre, ce que le calendrier lui réserve, les bons commencés sans
+  personne, ceux à commencer (les plus vieux d'abord), ceux des autres
+  (« Aider »), les tâches internes, les bons prêts et ceux à venir, avec
+  Démarrer ou Arrêter sur chaque ligne ; **Ma journée** — la journée heure par
+  heure et la semaine. À côté (`ApercuHorodateur.js`), le travail choisi : son
+  chrono à la seconde, les travaux du bon, les pièces, Photo et Ouvrir le bon.
+  Au téléphone, son chrono passe en premier, en grand. **Les retards sont pour
+  le gérant** : un mécanicien voit qui est sur quel bon et depuis quand, pas le
+  temps prévu d'un autre qui l'a dépassé (`sansRetard`, appliqué au serveur) ;
+  il voit le sien. Démarrer et Arrêter disent leur intention au serveur
+  (`action`) : appuyer deux fois ne repart pas le chrono. Sans atelier (la
+  Ferme), la page des quarts et des tâches internes (`SansAtelier.js`).
+- **Bons de commande / Factures** (`/secretaire`) : tout sur une
   page, comme l'onglet Factures. En tête, le **bandeau photo**
   (`BandeauBons.js`) : les bons ouverts sur les planchettes devant l'atelier —
   une auto, ou un motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de
@@ -1641,7 +1657,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   prêt et « Remettre en cours » — la même carte sous la facture d'un bon
   facturé ; un chrono qui
   repart sur le bon le remet en cours ; prêt aussi au tableau des bons,
-  dans la cour de l'atelier illustré et chez le client ; l'avis après la
+  à l'horodateur et chez le client ; l'avis après la
   facturation reste dans la section Facture — et ses
   chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
   solde). Le comptoir garde sa fiche sobre. **Ordre des tâches** : flèches

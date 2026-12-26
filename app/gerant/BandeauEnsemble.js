@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { estVr } from "@/lib/client";
-import { DECORS, TAILLES_DECOR, imageDecor, matriceVers } from "@/lib/decorsBandeaux";
+import { DECORS, TAILLES_DECOR, imageDecor, surImage } from "@/lib/decorsBandeaux";
 import { VOYANTS, deMois, echelleCadran, milliers, niveauReserve, pourcent } from "@/lib/ensembleVisuel";
 import { argent, nombre } from "@/lib/format";
 import { Icone } from "../components/StyleSection";
@@ -20,8 +20,6 @@ const N = "\u00a0", DEBUT = 135, TOUR = 270; // les graduations, en degrés
 const ECLAIRE = { bon: "#43c572", moyen: "#e9a52f", danger: "#ff5a48", eteint: "#4a5361" };
 const polaire = (r, a) => [r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)].map((v) => Math.round(v * 100) / 100);
 export const arc = (r, a, b) => { const [x1, y1] = polaire(r, a), [x2, y2] = polaire(r, b); return `M${x1} ${y1}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x2} ${y2}`; };
-const larg = (c) => Math.round(c[1][0] - c[0][0]), haut = (c) => Math.round(c[2][1] - c[1][1]);
-const surImage = (coins) => ({ width: larg(coins), height: haut(coins), transform: matriceVers(coins, larg(coins), haut(coins)) });
 
 // max, pas : l'échelle ; sous : petites graduations par pas ; valeur : où
 // pointe l'aiguille (null : au repos) ; zones : [[de, à, couleur]] ; repere :
