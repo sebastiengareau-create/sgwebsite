@@ -52,11 +52,12 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   QuickBooks (bouton « Connecter QuickBooks »), ni connexion possible
   (`/api/quickbooks/connect` et `callback` refusés). Les variables
   `QUICKBOOKS_*` de Railway peuvent rester, elles ne servent pas.
-- `actionRapideInventaire: true` — dans la Vue d'ensemble du gérant, les
-  **actions rapides** offrent « Inventaire » au lieu de « Employé / Paie »
-  (la paie reste accessible par le menu).
+- `actionRapideInventaire: true` — dans la Vue d'ensemble, le menu
+  **« Nouveau »** offre « Pièce » (l'ajouter à l'inventaire) au lieu de
+  « Paie » (la paie reste accessible par le menu).
 - `rechercheFournisseursInventaire: true` — sur la page **Inventaire**, un
-  bouton « 🔎 Rechercher chez nos fournisseurs » sous « Scanner une pièce »
+  bouton « Rechercher chez nos fournisseurs » au-dessus des pièces, avec
+  « Véhicules à vendre » et « Commandes de pièces » (pas au bout de la liste),
   ouvre la recherche sur les sites des fournisseurs (ceux de Paramètres →
   « Rechercher des pièces ») sans passer par une commande en brouillon. On n'y
   colle pas de résultat : pour l'ajouter, passer par une commande.
@@ -146,8 +147,10 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   actives sont offertes dans la recherche, avec leur stock affiché. À la
   réception suivante, le stock remonte ; le coût moyen ne tient compte que
   des pièces reçues (les pièces manquantes sont déjà sorties).
-- `soumissionFacturerDirect: true` — dans **Soumissions**, un seul bouton
-  **« ✓ Facturé »** au lieu de « Accepter → créer le bon » : la facture
+- `soumissionFacturerDirect: true` — dans **Soumissions**, un bouton
+  **« Facturer »** bien visible sur chaque soumission en attente, sans
+  attendre que le client l'approuve en ligne, au lieu de « Accepter → créer le
+  bon » : la facture
   reprend **exactement ce qui a été entré** — heures estimées × taux horaire,
   pièces estimées à leur prix, plus TPS/TVQ (même total que l'estimé de la
   liste), sans fournitures d'atelier ni escompte
@@ -158,8 +161,8 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   Sur le bon, la facture imprimée et le PDF, ces pièces sont regroupées dans
   une section « Pièces » **au début, avant les tâches**, comme sur la
   soumission (`lib/piecesSoumission.js`).
-- `soumissionTransfererBon: true` — à côté de « Facturer », un bouton
-  **« ➜ Transférer en bon de commande »** sur chaque soumission en attente :
+- `soumissionTransfererBon: true` — sous « Facturer », un bouton
+  **« Transférer en bon de commande »** sur chaque soumission en attente :
   la soumission devient un vrai bon à suivre (comme « Accepter et créer le
   bon » du modèle de base, `POST /api/soumissions/[id]/accepter`) — les
   descriptions des tâches sont reprises, le temps se poinçonne sur le bon,
@@ -204,11 +207,15 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   (`lib/numeroPieceFacture.js`). Vaut aussi pour les pièces d'une soumission
   facturée choisies dans l'inventaire ; une pièce entrée en texte libre
   (sans fiche) garde son nom seul.
-- `depotsTravauxEnCours: true` — Vue d'ensemble : au bas de la carte
-  **« Travaux en cours »**, en plus petit, le total des **dépôts reçus** sur
-  ces bons en attente et en cours (dépôts du bon ou de la soumission qui l'a
-  créé, pas encore appliqués à une facture) et le nombre de bons qui en ont
-  un : « 💰 Dépôts reçus : 1 500,00 $ · 2 bons » (`app/gerant/page.js`).
+- `depotsTravauxEnCours: true` — Vue d'ensemble : une carte **« Travaux en
+  cours »** sous les quatre chiffres, dans les trois vues
+  (`app/gerant/CarteTravaux.js`, `resumeTravaux` dans
+  `lib/ensembleVisuel.js`). Elle montre les bons **en attente** et **en
+  cours** (un clic les ouvre), leur valeur à ce jour (avant taxes, sans les
+  bons internes) et le total des **dépôts reçus** sur ceux-ci (dépôts du bon
+  ou de la soumission qui l'a créé, pas encore appliqués à une facture), avec
+  les clients qui les ont faits. **Demandée par VR Premium : ne pas la réduire
+  ni la déplacer plus bas dans la page.**
 - `grillesInspection: ["sommaire-mecanique", "sommaire-maison"]` et
   `libellesEtatsInspection` — sa feuille papier **Inspection sommaire** en
   inspection numérique : « Aspect mécanique » (9 sections, 45 points) et

@@ -36,7 +36,7 @@ const Vignette = ({ nom }) => <span className="ens-im"><img src={imageTravail(no
 export function VueJour({ d, avis, travaux, choix, choisir, maintenant }) {
   const { acces, cartes, chronos, depots, ventes, conseil } = d, resume = resumeBons(cartes), montres = new Set(travaux.map((t) => t.c.id));
   const ailleurs = chronos.filter((t) => !t.bonId || !montres.has(t.bonId)), n = cartes.length, total = resume.ouverts.total + resume.prets.total;
-  const dit = <>{n ? `${pluriel(n, "bon")} ouvert${n > 1 ? "s" : ""}` : "Aucun bon ouvert"}{n > 0 && <>, <b>{argent(total, 0)}</b></>}</>;
+  const dit = <>{n ? `${pluriel(n, "bon")} ouvert${n > 1 ? "s" : ""}` : "Aucun bon ouvert"}{n > 0 && !depots && <>, <b>{argent(total, 0)}</b></>}</>; // avec la carte des travaux en cours, un seul total
   return (
     <div>
       {GROUPES.map(([cle, nom, couleur]) => {
@@ -91,7 +91,6 @@ export function VueJour({ d, avis, travaux, choix, choisir, maintenant }) {
             const contenu = <><i style={{ background: ETATS_BON[e].couleur }} />{ETAPES_DITES[e][0]} <b>{resume.etapes[e].n}</b></>;
             return acces.bons ? <Link key={e} href={`/secretaire?statut=${ETAPES_DITES[e][1]}`}>{contenu}</Link> : <span key={e}>{contenu}</span>;
           })}
-          {depots && <span className="depots"><Icone nom="banque" taille={15} />{depots.total > 0 ? <>Dépôts reçus : <b>{argent(depots.total, 0)}</b> sur {pluriel(depots.n, "bon")}</> : "Aucun dépôt reçu"}</span>}
         </div>
       )}
 

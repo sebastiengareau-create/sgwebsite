@@ -1541,12 +1541,14 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   en mois de dépenses. Il montre toujours le mois en cours. À gauche, la
   phrase du jour et le menu « Nouveau ». Quatre chiffres : revenus, bénéfice,
   à recevoir, en banque ; sans comptabilité (module inactif et aucune
-  écriture), à recevoir et à payer seulement.
+  écriture), à recevoir et à payer seulement. Dessous, avec
+  `depotsTravauxEnCours`, la carte **« Travaux en cours »**
+  (`CarteTravaux.js`) : les bons en attente et en cours, leur valeur à ce
+  jour et les dépôts reçus sur ceux-ci, avec les clients qui les ont faits.
   Trois vues (`VuesEnsemble.js`) : **Aujourd'hui** (l'urgent, à prévoir, les
   travaux en cours avec le temps fait sur le temps prévu — un chrono de plus
   de 8 h ressort en orange, de 10 h en rouge —, les VR à vendre avec
-  `vehiculesAVendre`, le total des dépôts reçus avec `depotsTravauxEnCours`,
-  le conseil du mois), **Argent** (douze mois de revenus et de dépenses, et la
+  `vehiculesAVendre`, le conseil du mois), **Argent** (douze mois de revenus et de dépenses, et la
   santé financière avec ses cinq mesures) et **Rentabilité** (sur chaque
   100 $ facturés, d'où vient l'argent, où il va ; le mois ou l'année). La vue
   et le mois restent dans l'adresse (`?annee=&mois=&vue=&periode=annee`).
@@ -1715,8 +1717,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   l'étape, la signature et le message du client, les travaux (« non retenu »
   pour ceux qu'il a décochés), le total et les dépôts. On y envoie ou relance
   par courriel ou texto (`BoutonsEnvoi.js`), copie le lien, crée le bon — ou
-  facture directement, profil `soumissionFacturerDirect` —, encaisse ou
-  retire un dépôt, modifie, supprime, remet en attente. **Envoyée** : par
+  facture directement, profil `soumissionFacturerDirect` : ses boutons sont
+  alors en tête sur chaque soumission en attente, approuvée ou non —, encaisse
+  ou retire un dépôt, modifie, supprime, remet en attente. **Envoyée** : par
   courriel, par texto, ou lien copié puis « C'est envoyé »
   (`Soumission.envoyeeLe` et `envoyeeA`). États, textes et calculs :
   `lib/soumissionsVisuel.js`, vérifié par `npm run test:garage` ; données :
@@ -1998,8 +2001,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   ne part sans être vérifié sur la commande. Aussi : recevoir la commande,
   imprimer les étiquettes des pièces reçues, ajuster le stock, changer le
   prix, corriger la fiche, prendre ou reprendre la photo. Au bas :
-  commandes, étiquettes, kit, recherche chez les fournisseurs, rapports,
-  catégories (gérant). L'écart avec le grand livre ne s'affiche en haut que
+  commandes, étiquettes, kit, rapports, catégories (gérant). Avec
+  `rechercheFournisseursInventaire` ou `vehiculesAVendre`, la recherche chez
+  les fournisseurs, les véhicules à vendre et les commandes sont plutôt
+  au-dessus des pièces. L'écart avec le grand livre ne s'affiche en haut que
   s'il y en a un (`AlignementInventaire.js`).
   **Photo d'une pièce** (`photoPiece`, activée partout, `lib/photoPiece.js`) :
   une par pièce, facultative, prise dans « Nouvelle pièce », dans l'aperçu
