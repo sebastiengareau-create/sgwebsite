@@ -1822,8 +1822,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   l'Inventaire. En tête, le **bandeau photo** (`BandeauPhoto.js`) — les
   camions des trois livraisons attendues les plus pressées (fournisseur,
   commande, jour d'arrivée ou « En retard »), à côté de boîtes et de pneus,
-  ou de propane pour la déclinaison VR —, la phrase et deux boutons :
-  « Nouveau fournisseur » et « Commander ». Puis **quatre cartes** (à
+  ou de propane pour la déclinaison VR —, la phrase et trois boutons :
+  « Nouveau » (fournisseur), « Commander » (« Facture » sans l'Inventaire) et
+  « Comptes à payer », toujours à côté. Puis **quatre cartes** (à
   commander, en route, à payer, achats de l'année à côté des mois d'avant ;
   un clic filtre la liste). La page s'ouvre sur la **liste** : tous, les plus
   gros achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce)

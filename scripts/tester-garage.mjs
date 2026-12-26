@@ -1122,6 +1122,10 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     enOrdre(place("app/gerant/EnsembleClient.js", 'className="factures-cartes"', "<CarteTravaux", "<VueJour"));
     enOrdre(place("app/secretaire/inventaire/InventaireClient.js", "Rechercher chez nos fournisseurs", 'className="barre-liste"'));
   });
+  test("Fournisseurs : « Comptes à payer » est dans le bandeau, à côté de « Commander », pas au bas de la page", () => {
+    const texte = readFileSync(new URL("../app/gerant/fournisseurs/FournisseursClient.js", import.meta.url), "utf8"), bandeau = texte.slice(texte.indexOf("<BandeauPhoto"), texte.indexOf("</BandeauPhoto>"));
+    assert.ok(bandeau.includes("Commander</Link>") && bandeau.includes("Comptes à payer</Link>"));
+  });
 
   test("Vue d'ensemble : la phrase du bandeau", () => {
     const c = (etat, vehicule = "2019 Honda Civic") => ({ etat, vehicule, creeLe: ilYA(1) }), janvier = { mois: 1 };
