@@ -10,6 +10,7 @@ const FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 // Rapport de temps pour la paie, en PDF : ?debut=AAAA-MM-JJ&fin=AAAA-MM-JJ
 // [&vue=sommaire] (sommaire de l'équipe seul ; sinon le rapport détaillé)
 // — sommaire de l'équipe, détail et total de chaque employé (lib/pdfFeuillesTemps.js).
+// &employe=<id> : la feuille d'une seule personne.
 export async function GET(request) {
   const session = await obtenirSession();
   if (!(await accesFeuillesTemps(session))) return new Response(JSON.stringify({ erreur: "Accès refusé." }), { status: 403 });
@@ -22,11 +23,14 @@ export async function GET(request) {
 
   const detail = parametres.get("vue") !== "sommaire";
   const [donnees, { nomEntreprise }] = await Promise.all([chargerFeuillesTemps(debut, fin), obtenirInfosEntreprise()]);
-  const pdf = await genererPdfFeuillesTemps(donnees, { debut, fin, nomEntreprise, detail });
+  const employe = parametres.get("employe") || null, lui = employe && donnees.feuilles.find((f) => f.employe.id === employe)?.employe;
+  if (employe && !lui) return new Response(JSON.stringify({ erreur: "Aucun pointage de cette personne dans la période." }), { status: 404 });
+  const pdf = await genererPdfFeuillesTemps(donnees, { debut, fin, nomEntreprise, detail, employe });
+  const nom = lui ? `feuille-de-temps-${lui.nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, " ").trim().replace(/ /g, "-").toLowerCase()}` : `rapport-de-temps${detail ? "" : "-sommaire"}`;
   return new Response(pdf, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="rapport-de-temps${detail ? "" : "-sommaire"}-${debut}-au-${fin}.pdf"`,
+      "Content-Disposition": `inline; filename="${nom}-${debut}-au-${fin}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

@@ -6,7 +6,10 @@ import NouveauLotClient from "./NouveauLotClient";
 import Link from "next/link";
 import { quartsActif } from "@/lib/quarts";
 
-export default async function NouveauLotPaie() {
+// ?debut=&fin= : la période, depuis les Feuilles de temps approuvées
+export default async function NouveauLotPaie(props) {
+  const { debut, fin } = (await props.searchParams) || {};
+  const date = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : null);
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "paie"))) redirect("/gerant");
 
@@ -30,7 +33,7 @@ export default async function NouveauLotPaie() {
           </div>
         </div>
       )}
-      <NouveauLotClient employes={employes} />
+      <NouveauLotClient employes={employes} debut={date(debut)} fin={date(fin)} />
     </div>
   );
 }

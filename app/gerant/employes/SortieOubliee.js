@@ -2,8 +2,9 @@
 
 // Une sortie oubliée (ou un poinçon qui tourne encore), corrigée d'un clic dans
 // l'aperçu : à l'heure de fermeture, à celle déjà mise, ou à une autre heure.
-// Partagé par l'aperçu d'un employé (ApercuEmploye.js) et celui de la Vue
-// d'ensemble (app/gerant/ApercuEnsemble.js). Styles : .voir, globals.css.
+// Partagé par l'aperçu d'un employé (ApercuEmploye.js), celui de la Vue
+// d'ensemble (app/gerant/ApercuEnsemble.js) et sa feuille de temps
+// (app/gerant/feuilles-temps/ApercuFeuille.js). Styles : .voir, globals.css.
 
 import { useRef, useState } from "react";
 import { libelleHeure } from "@/lib/calendrierVisuel";
@@ -44,12 +45,13 @@ export function useSortieOubliee(oubli, agir) {
 }
 
 // oublis : ceux de la personne, le premier est celui à corriger ; sortie :
-// useSortieOubliee
-export default function SortieOubliee({ oublis, aujourdhui, sortie: { oubli, heure, setHeure, champ, corriger, choisirHeure }, occupe }) {
+// useSortieOubliee ; doux : en jaune, rien n'est bloqué ; suite : ce qui vient
+// ensuite, dit autrement
+export default function SortieOubliee({ oublis, aujourdhui, doux, suite, sortie: { oubli, heure, setHeure, champ, corriger, choisirHeure }, occupe }) {
   const { titre, texte } = texteOubli(oubli, aujourdhui), ferme = finProposee(oubli);
   const duree = heure && (dateHeureLocaleVersUTC(finChoisie(oubli, heure)) - new Date(oubli.debut)) / 3600000;
   return (
-    <div className="bloc voir">
+    <div className={`bloc voir${doux ? " doux" : ""}`}>
       <b>{titre}</b>{texte}
       {heure === null ? (
         <div>
@@ -65,6 +67,7 @@ export default function SortieOubliee({ oublis, aujourdhui, sortie: { oubli, heu
           {duree > 0 && <small>{duree > 16 ? "Le lendemain : " : "Soit "}{texteHeures(duree)} après son {oubli.genre === "quart" ? "entrée" : "début"}</small>}
         </form>
       )}
+      {suite}
       {oublis.length > 1 && <p>Ensuite : {texteOubli(oublis[1], aujourdhui).court.toLowerCase()}{oublis.length > 2 && `, et ${oublis.length - 2} de plus`}.</p>}
     </div>
   );

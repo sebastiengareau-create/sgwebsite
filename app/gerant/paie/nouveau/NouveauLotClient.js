@@ -7,10 +7,11 @@ import { dateAujourdhuiQuebec } from "@/lib/temps";
 import BandeauSection from "../../../components/BandeauSection";
 import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "../../../components/StyleSection";
 
-export default function NouveauLotClient({ employes }) {
+// debut, fin : la période déjà choisie (Feuilles de temps)
+export default function NouveauLotClient({ employes, debut = null, fin = null }) {
   const router = useRouter();
-  const [periodeDebut, setPeriodeDebut] = useState("");
-  const [periodeFin, setPeriodeFin] = useState(dateAujourdhuiQuebec());
+  const [periodeDebut, setPeriodeDebut] = useState(debut || "");
+  const [periodeFin, setPeriodeFin] = useState(fin || dateAujourdhuiQuebec());
   const [dateVersement, setDateVersement] = useState(dateAujourdhuiQuebec());
   const [typePaie, setTypePaie] = useState("REGULIERE");
   const [vacancesForfaitaire, setVacancesForfaitaire] = useState(false);

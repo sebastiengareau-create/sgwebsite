@@ -57,13 +57,14 @@ async function ajusterPaye(session, quart, paye, raison) {
   return consigner({ payeDebut, payeFin, payeAjustePar: session.nom }, decrirePaye(payeDebut, payeFin));
 }
 
-// Sortie oubliée, vérifiée depuis l'accueil des Employés : { sortie } est la
+// Sortie oubliée, vérifiée depuis l'accueil des Employés ou sa feuille de temps : { sortie } est la
 // vraie heure de départ, { sortie: null } confirme celle mise toute seule.
 // L'arrivée reste celle du pointage, calée sur l'ouverture comme avant :
-// debutOriginal reste vide (lib/quartsCalculs.js).
+// debutOriginal reste vide (lib/quartsCalculs.js). Un dîner ou une pause sans
+// fin (Feuilles de temps) se règle pareil : { sortie } est l'heure du retour.
+const RAISONS_SORTIE = { TRAVAIL: "Sortie oubliée", DINER: "Fin du dîner oubliée", PAUSE: "Fin de la pause oubliée" };
 async function verifierSortie(session, quart, sortie) {
   const erreur = (texte, status = 400) => NextResponse.json({ erreur: texte }, { status });
-  if (quart.type !== "TRAVAIL") return erreur("Seul un quart de travail a une sortie.");
   const jour = dateQuebecStr(quart.debut);
   const consigner = async (data, trace) => {
     await prisma.$transaction(async (tx) => {
@@ -78,14 +79,14 @@ async function verifierSortie(session, quart, sortie) {
   }
   if (!FORMAT.test(sortie)) return erreur("Heure de sortie invalide.");
   const fin = dateHeureLocaleVersUTC(sortie);
-  if (fin <= quart.debut) return erreur("La sortie doit être après l'entrée.");
-  if (fin > new Date()) return erreur("La sortie ne peut pas être dans le futur.");
+  if (fin <= quart.debut) return erreur(quart.type === "TRAVAIL" ? "La sortie doit être après l'entrée." : "La fin doit être après le début.");
+  if (fin > new Date()) return erreur(quart.type === "TRAVAIL" ? "La sortie ne peut pas être dans le futur." : "La fin ne peut pas être dans le futur.");
   if (fin - quart.debut > 24 * 3600000) return erreur("Un quart ne peut pas durer plus de 24 heures.");
   return consigner({
     fin, payeDebut: null, payeFin: null, payeAjustePar: null,
     ...(quart.modifiePar || quart.ajoutePar ? {} : { finOriginal: quart.fin }),
     modifiePar: session.nom, modifieLe: new Date(),
-  }, { action: "MODIFICATION", ancienne: decrireQuart(quart), raison: "Sortie oubliée" });
+  }, { action: "MODIFICATION", ancienne: decrireQuart(quart), raison: RAISONS_SORTIE[quart.type] });
 }
 
 // Correction d'un quart par le gérant : heures de début et de fin. Chaque

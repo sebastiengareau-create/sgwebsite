@@ -340,6 +340,8 @@ test("Semaine à cheval sur deux périodes : réglée dans la période où elle 
   const p2 = calculerHeuresPeriode({ entrees, debutStr: "2026-03-05", finStr: "2026-03-18", horaire });
   egal(p2.heuresRegulieres, 16, "40 – 24");
   egal(p2.heuresSupplementaires, 10, "supplémentaires");
+  // Montrées par semaine (Feuilles de temps) : la même règle, sans changer la paie
+  assert.deepEqual(p2.semaines.filter((s) => s.supplementaires > 0), [{ dimanche: "2026-03-01", supplementaires: 10 }]);
 });
 test("Jour férié chômé : indemnité de 1/20 des 4 semaines précédentes", () => {
   // Journée des patriotes, lundi 18 mai 2026 ; 4 semaines de 37 h avant

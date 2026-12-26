@@ -1,7 +1,9 @@
 # Génère les images réalistes des bandeaux (public/bandeaux/*.webp) : Bons,
 # Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients,
 # Calendrier et Employés (app/components/BandeauPhoto.js) ; Vue d'ensemble
-# (app/gerant/BandeauEnsemble.js).
+# (app/gerant/BandeauEnsemble.js) ; Horodateur
+# (app/mecanicien/BandeauHorodateur.js) ; Feuilles de temps
+# (app/gerant/feuilles-temps/BandeauFeuilles.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -15,6 +17,8 @@
 # (celle du décor de Poly Haven) ou le motorisé modelé ici (calendrier-vr).
 # La Vue d'ensemble deux : le tableau de bord d'une auto, l'atelier par le
 # pare-brise (ensemble), ou celui d'un motorisé, au bord d'un lac (ensemble-vr).
+# Les Feuilles de temps deux : à côté de l'étampe, un tampon encreur (feuilles)
+# ou le motorisé en miniature (feuilles-vr).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -29,7 +33,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
+SCENES = {"feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -54,7 +58,7 @@ def telecharger():
     voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("rooftop_day", "8k"), ("overcast_industrial_courtyard", "4k"))]
     asphalte = fichiers("asphalt_02")
     voulus += [(asphalte[k]["2k"]["jpg"]["url"], f"asphalt_02/{k}.jpg") for k in ("Diffuse", "Rough", "nor_gl")]
-    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01", "plastic_thermos", "garden_gloves_01"):
+    for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01", "plastic_thermos", "garden_gloves_01", "digital_wrist_watch"):
         blend = fichiers(nom)["blend"]["2k"]["blend"]
         voulus.append((blend["url"], f"{nom}/{nom}.blend"))
         voulus += [(v["url"], f"{nom}/{k}") for k, v in blend["include"].items() if ".." not in k]
@@ -488,6 +492,8 @@ def motorise(pose, dossier):
             p = pose @ T((.10 + .10 * (y / VR_DEMI) ** 2 - .045 + (.035 if y > .97 else 0), s * y, .84)) @ R(0, 0, -90)
             tournee([(0, -.03), (r * .7, -.025), (r, 0), (r * 1.05, .03)], phare, p, 24)
             tournee([(r * 1.05, -.012), (r * 1.25, -.004), (r * 1.27, .03)], chrome, p, 24)
+        if s > 0 and SCENE.startswith("feuilles"):  # en miniature, celui du fond semblerait flotter
+            continue
         boite((.16, .24, .46), plastique, .05, pose @ T((-.02, s * 1.62, 1.92)))  # rétroviseurs
         boite((.05, .40, .05), plastique, .02, pose @ T((.16, s * 1.42, 2.22)) @ R(0, 0, s * -18))
         boite((.004, .19, .38), chrome, .001, pose @ T((.065, s * 1.62, 1.92)))
@@ -1722,10 +1728,86 @@ def pointeuse():
     lampe((1.9, -1.5, .4), (.4, 0, 0), .7, 8, (.80, .88, 1))
 
 
+# ---------- Feuilles de temps : le sous-main, les feuilles de l'équipe et l'étampe ----------
+def feuilles_temps():
+    vr = SCENE.endswith("vr")
+    bureau(option("--ciel", 200))
+    u = METRES_PAR_PIXEL
+    X = lambda x: (x - L / 2) * u
+    Y = lambda y: (H / 2 - y) * u / math.sin(ELEVATION)
+    peau = cuir("sous-main", hexa(option_texte("--cuir", "#1f3a34")), 900, .56, .4)
+    # le sous-main de cuir, du bord gauche jusqu'à l'étampe, posé sur le noyer
+    droite, haut, bas, ep = X(1238 if ETROIT else 1206), Y(9), Y(214), .0042
+    larg, haute = droite + 2.2, haut - bas
+    boite((larg, haute, ep), peau, .0019, T((droite - larg / 2, (haut + bas) / 2, ep / 2)), 5)
+    fil = matiere("fil", hexa("#c9a565"), .7)
+    def couture(p1, p2, pas=.0068):
+        p1, p2 = Vector(p1), Vector(p2)
+        n = int((p2 - p1).length / pas)
+        for i in range(n):
+            a, b = p1.lerp(p2, (i + .16) / n), p1.lerp(p2, (i + .84) / n)
+            cylindre(a, b, .00062, fil, 8)
+    r_ = .0085
+    couture((X(-10), haut - r_, ep), (droite - r_, haut - r_, ep))
+    couture((X(-10), bas + r_, ep), (droite - r_, bas + r_, ep))
+    couture((droite - r_, bas + r_, ep), (droite - r_, haut - r_, ep))
+    # les feuilles : une par employé
+    l, h = 121 * u, 166 * u / math.sin(ELEVATION)
+    places = [(1022, 111, -1.3), (1154, 109, .9)] if ETROIT else [(716, 111, -1.3), (846, 109, .9), (976, 112, -.7), (1106, 110, 1.4)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        r = random.Random(40 + i)
+        feuille(l, h, poser(x + 2.5, y + 2, rz + r.uniform(1, 1.8), ep + .0004), 0, i * 7 + 1)
+        PAPIERS.append(feuille(l, h, poser(x, y, rz, ep + .0016), .004, i + 3))
+    # l'étampe : le manche de bois tourné, la bague, le bloc et son caoutchouc
+    bois = matiere("manche", hexa("#8a4a22"), .32, vernis=.55)
+    a = bois.node_tree
+    veine = a.nodes.new("ShaderNodeTexNoise")
+    veine.inputs["Scale"].default_value, veine.inputs["Detail"].default_value = 14, 6
+    sens = a.nodes.new("ShaderNodeMapping")
+    sens.inputs["Scale"].default_value = (22, 2.2, 22)
+    a.links.new(a.nodes.new("ShaderNodeTexCoord").outputs["Object"], sens.inputs[0])
+    a.links.new(sens.outputs[0], veine.inputs[0])
+    rampe = a.nodes.new("ShaderNodeValToRGB")
+    rampe.color_ramp.elements[0].color, rampe.color_ramp.elements[1].color = (*hexa("#5b2c12"), 1), (*hexa("#b06a35"), 1)
+    rampe.color_ramp.elements[0].position, rampe.color_ramp.elements[1].position = .3, .72
+    a.links.new(veine.outputs[0], rampe.inputs[0])
+    a.links.new(rampe.outputs[0], a.nodes["Principled BSDF"].inputs["Base Color"])
+    laiton, noir = matiere("laiton", (.78, .57, .26), .24, 1), matiere("noir", (.015, .016, .018), .5)
+    rouge = matiere("caoutchouc", hexa("#7d231d"), .6)
+    # couchée sur le côté : l'axe du manche dans le plan de la table
+    g = 1.42
+    q = poser(1310 if ETROIT else 1292, 152 if vr else 146, 34, .0168 * g) @ Matrix.Scale(g, 4)
+    profil = [(0, .052), (.006, .0515), (.0115, .049), (.0145, .043), (.0150, .036), (.0132, .028), (.0098, .020), (.0078, .012), (.0076, .004), (.0092, -.002), (.0110, -.006), (0, -.006)]
+    tournee(profil, bois, q, 64)
+    tournee([(0, -.0055), (.0112, -.0058), (.0118, -.0068), (.0118, -.0112), (.0112, -.0122), (0, -.0122)], laiton, q, 64)
+    boite((.054, .0125, .024), bois, .0022, q @ T((0, -.0184, 0)), 5)
+    boite((.0545, .0022, .0245), noir, .0006, q @ T((0, -.0257, 0)), 2)
+    boite((.052, .0028, .0222), rouge, .0005, q @ T((0, -.0281, 0)), 2)
+    if vr:  # le motorisé des autres images, en miniature, sur son socle incliné
+        petit = .84 if ETROIT else 1
+        dossier, k, pente = tempfile.mkdtemp(), petit * .172 / VR_LONG, option("--pente", 32)
+        base, a_, long = poser(1307 if ETROIT else 1291, 64, option("--tourne", 3)), petit * .029, petit * .094
+        montee = 2 * a_ * math.tan(math.radians(pente))
+        coin = maille([(sx * long, y, z) for sx in (-1, 1) for y, z in ((-a_, 0), (a_, 0), (a_, .004), (-a_, montee + .004))],
+                      [(0, 1, 2, 3), (4, 7, 6, 5), (0, 3, 7, 4), (3, 2, 6, 7), (1, 5, 6, 2)], matiere("socle", hexa("#2a1a12"), .3, vernis=.5))
+        coin.matrix_world = base
+        arete = coin.modifiers.new("arrondi", "BEVEL")
+        arete.width, arete.segments = .0012, 3
+        motorise(base @ T((0, 0, montee / 2 + .004)) @ R(-pente) @ Matrix.Scale(k, 4) @ T((-VR_LONG / 2, 0, 0)), dossier)
+        lampe((X(1307 if ETROIT else 1290) - .1, -1.0, .75), (X(1307 if ETROIT else 1290), .06, .03), .22, option("--devant", 5.0), (1, .95, .88))
+    else:  # le tampon encreur, dans sa boîte de métal ouverte
+        e = poser(1309 if ETROIT else 1290, 44, -8, .0055) @ Matrix.Scale(1.0 if ETROIT else 1.12, 4)
+        boite((.098, .062, .011), matiere("boite", (.02, .024, .03), .3, .6, vernis=.4), .0035, e, 5)
+        boite((.086, .050, .0012), matiere("feutre", hexa(option_texte("--encre", "#1d2f63")), .95, reflet=.1), .0006, e @ T((0, 0, .0058)), 2)
+        boite((.090, .054, .0008), matiere("rebord", (.55, .56, .58), .3, 1), .0004, e @ T((0, 0, .0053)), 2)
+    for o in modele("digital_wrist_watch"):
+        o.matrix_world = poser(916 if ETROIT else 598, 104, -14, ep) @ Matrix.Scale(1.22, 4) @ o.matrix_world
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
+{"feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
