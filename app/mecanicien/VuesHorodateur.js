@@ -1,7 +1,7 @@
 "use client";
 
-// Les trois vues de l'Horodateur : les travaux à faire, dans l'ordre où les
-// prendre, un gros bouton par ligne ; l'équipe (gérant), les temps dépassés
+// Les trois vues de l'Horodateur : les tâches internes, puis les travaux à
+// faire dans l'ordre où les prendre, un gros bouton par ligne ; l'équipe (gérant), les temps dépassés
 // d'abord ; et sa journée, heure par heure, avec sa semaine. Styles :
 // .hor-rang, .hor-internes, .hor-jour, .hor-fil et .hor-sem, globals.css.
 
@@ -87,6 +87,7 @@ export function VueTravaux({ travaux, internes, q, moiId, gerant, ...commun }) {
   if (rien) return <div className="vide"><span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={q ? "loupe" : "crochet"} taille={26} couleur="var(--success)" /></span><p>{q ? "Aucun travail ne correspond à cette recherche." : "Aucun bon ouvert pour le moment."}</p></div>;
   return (
     <div>
+      {taches.length > 0 && <><Groupe nom="Tâches internes" n={taches.length} couleur={MAUVE} droite="Sans bon" /><Internes taches={taches} moiId={moiId} {...commun} /></>}
       {miens.length > 0 && <div className="hor-miens"><Groupe nom="En ce moment" n={miens.length} couleur={VERT} />{rangs(miens)}</div>}
       {reprendre.length > 0 && <div className="hor-miens"><Groupe nom="À reprendre" n={1} couleur={VERT} droite="Ton dernier travail" />{rangs(reprendre, { reprendre: true })}</div>}
       {prevus.length + attendus.length > 0 && <Groupe nom="Prévu pour toi" n={prevus.length + attendus.length} couleur={BLEU} droite={`${dureeChrono(prevues)} de travail`} />}
@@ -100,7 +101,6 @@ export function VueTravaux({ travaux, internes, q, moiId, gerant, ...commun }) {
       {continuer.length > 0 && <Groupe nom="À continuer" n={continuer.length} couleur={AMBRE} droite="Personne dessus" />}{rangs(continuer)}
       {commencer.length > 0 && <Groupe nom="À commencer" n={commencer.length} couleur={AMBRE} droite="Personne dessus" />}{rangs(commencer)}
       {autres.length > 0 && <Groupe nom={gerant ? "En marche" : "Avec les autres"} n={autres.length} couleur={GRIS} />}{rangs(autres)}
-      {taches.length > 0 && <><Groupe nom="Tâches internes" n={taches.length} couleur={MAUVE} droite="Sans bon" /><Internes taches={taches} moiId={moiId} {...commun} /></>}
       {prets.length > 0 && <Repli nom="Prêts" dit={`${prets.length}, ${prets.slice(0, 2).map((l) => l.bon.court || l.bon.client).join(" et ")}${prets.length > 2 ? "…" : ""}`} ouvert={!!q}>{rangs(prets, { sansBouton: true })}</Repli>}
       {nAvenir > 0 && <Repli nom="À venir" dit={avenir.length === 1 ? `${nAvenir}, ${avenir[0].libelle.toLowerCase()}` : `${nAvenir}, dont ${avenir[0].lignes.length} ${avenir[0].libelle.toLowerCase()}`} ouvert={!!q}>{avenir.map((j) => <Fragment key={j.cle}><p className="hor-date">{j.libelle}</p>{rangs(j.lignes)}</Fragment>)}</Repli>}
     </div>

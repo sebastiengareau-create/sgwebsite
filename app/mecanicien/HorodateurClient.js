@@ -3,10 +3,13 @@
 // Horodateur : en tête, l'horloge à pointer et le râtelier des cartes de temps
 // (BandeauHorodateur.js) ; quatre chiffres ; une des trois vues
 // (VuesHorodateur.js : L'équipe pour le gérant, À faire, Ma journée) et, à
-// côté, le travail choisi (ApercuHorodateur.js). Au téléphone, son chrono passe
-// en premier, en grand. La vue reste dans l'adresse (?vue=faire|jour).
+// côté, le travail choisi (ApercuHorodateur.js). Au téléphone, la place va aux
+// travaux : ni image ni phrase, les chiffres sur une ligne, la recherche
+// derrière sa loupe ; son chrono d'abord, puis À faire, pour le gérant aussi.
+// La vue reste dans l'adresse (?vue=equipe|faire|jour).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { pluriel } from "@/lib/bonsVisuel";
@@ -33,11 +36,11 @@ const POINTAGE = {
 };
 
 // d : chargerHorodateur
-export default function HorodateurClient({ d }) {
+export default function HorodateurClient({ d, telephone }) {
   const { gerant, moi, quart, aujourdhui, bons, internes, acces } = d, router = useRouter(), adresse = useSearchParams(), gestes = usePoincons();
   const [choix, setChoix] = useState(null); // le travail (ou le bon sans travail) à côté
   const [ouvert, setOuvert] = useState(false); // l'aperçu par-dessus la page (petit écran)
-  const [q, setQ] = useState(""), clique = useRef(null);
+  const [q, setQ] = useState(""), [cherche, setCherche] = useState(false), clique = useRef(null), barre = useRef(null);
   const [maintenant, setMaintenant] = useState(() => new Date(d.charge));
   useEffect(() => {
     setMaintenant(new Date());
@@ -56,9 +59,12 @@ export default function HorodateurClient({ d }) {
   const chronos = useMemo(() => chronosEnMarche({ bons, internes }, maintenant), [bons, internes, maintenant]), miens = chronos.filter((c) => c.employeId === moiId);
   const cartes = cartesRatelier(chronos, { moiId, gerant, maintenant }), { groupes, absents } = equipeEnCe(d.equipe, chronos, { quarts: d.quarts, aujourdhui, temps });
 
-  const vues = [gerant && ["equipe", "utilisateurs", "L'équipe"], ["faire", "outils", "À faire"], moi && ["jour", "calendrier", "Ma journée"]].filter(Boolean);
+  const equipe = gerant && ["equipe", "utilisateurs", "L'équipe"], faire = ["faire", "outils", "À faire"];
+  const vues = [...(telephone ? [faire, equipe] : [equipe, faire]), moi && ["jour", "calendrier", "Ma journée"]].filter(Boolean);
   const vue = (vues.find(([v]) => v === adresse.get("vue")) || vues[0])[0];
   function voir(v) { window.history.replaceState(null, "", v === vues[0][0] ? "/mecanicien" : `/mecanicien?vue=${v}`); setOuvert(false); }
+  // Au téléphone, la loupe ouvre la recherche ; la refermer montre tout
+  function chercher() { if (cherche || q) { setQ(""); setCherche(false); } else { flushSync(() => setCherche(true)); barre.current?.querySelector("input")?.focus(); } }
 
   // À côté : ce qu'on a choisi ; sinon son chrono, ou le pire retard pour le
   // gérant ; sinon le prochain travail à prendre
@@ -102,8 +108,9 @@ export default function HorodateurClient({ d }) {
 
         <div className={`factures-grille bons-grille${objet ? "" : " sans-apercu"}`}>
           <section className="factures-liste bons-liste" aria-label="Horodateur">
-            <div className="barre-liste">
+            <div ref={barre} className={`barre-liste${vues.length > 1 && !cherche && !q ? " repliee" : ""}`}>
               {vues.length > 1 && <div className="vues-bons" role="group" aria-label="Affichage">{vues.map(([v, icone, nom]) => <button key={v} type="button" aria-pressed={vue === v} onClick={() => voir(v)}><Icone nom={icone} taille={15} />{nom}</button>)}</div>}
+              {vues.length > 1 && vue !== "jour" && <button type="button" className="loupe" onClick={chercher} aria-expanded={cherche || !!q} aria-label="Chercher un travail"><Icone nom="loupe" taille={18} /></button>}
               {vue !== "jour" && <ChampRecherche valeur={q} onChange={setQ} placeholder={vue === "equipe" ? "Employé, véhicule, travail…" : "Véhicule, client, travail…"} label="Chercher un travail" />}
             </div>
             {vue === "equipe" && <VueEquipe {...commun} {...{ groupes, absents, q, acces }} commencer={travaux.commencer} continuer={travaux.continuer} />}

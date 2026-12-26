@@ -1583,19 +1583,25 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   **L'équipe** (gérant) — qui dépasse le temps prévu, qui est sur un bon ou une
   tâche interne, qui n'a pas de chrono, le personnel au poste (bureau,
   comptoir : `tientUnChrono`), qui est attendu, qui a fini, puis les bons à
-  continuer et à commencer ; **À faire** — son travail en cours, le dernier à
+  continuer et à commencer ; **À faire** — les tâches internes d'abord (demandé
+  par le propriétaire), son travail en cours, le dernier à
   reprendre, ce que le calendrier lui réserve, les bons commencés sans
   personne, ceux à commencer (les plus vieux d'abord), ceux des autres
-  (« Aider »), les tâches internes, les bons prêts et ceux à venir, avec
+  (« Aider »), les bons prêts et ceux à venir, avec
   Démarrer ou Arrêter sur chaque ligne ; **Ma journée** — la journée heure par
   heure et la semaine. À côté (`ApercuHorodateur.js`), le travail choisi : son
   chrono à la seconde, les travaux du bon, les pièces, Photo et Ouvrir le bon.
-  Au téléphone, son chrono passe en premier, en grand. **Les retards sont pour
+  **Au téléphone, la place va aux travaux** (demandé par le propriétaire) : ni
+  image ni phrase, les boutons du quart sous une ligne (arrivée, temps
+  travaillé), son chrono, les quatre chiffres du gérant serrés sur une rangée,
+  la recherche derrière sa loupe ; la page s'ouvre sur À faire, pour le gérant
+  aussi. **Les retards sont pour
   le gérant** : un mécanicien voit qui est sur quel bon et depuis quand, pas le
   temps prévu d'un autre qui l'a dépassé (`sansRetard`, appliqué au serveur) ;
   il voit le sien. Démarrer et Arrêter disent leur intention au serveur
   (`action`) : appuyer deux fois ne repart pas le chrono. Sans atelier (la
-  Ferme), la page des quarts et des tâches internes (`SansAtelier.js`).
+  Ferme), la page des quarts et des tâches internes (`SansAtelier.js`), sans son
+  dessin au téléphone.
 - **Bons de commande / Factures** (`/secretaire`) : tout sur une
   page, comme l'onglet Factures. En tête, le **bandeau photo**
   (`BandeauBons.js`) : les bons ouverts sur les planchettes devant l'atelier —

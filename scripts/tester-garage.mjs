@@ -826,7 +826,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 
 // ---------- Horodateur (lib/horodateurVisuel.js) ----------
 {
-  const { carteHorloge, cartesRatelier, chronoLisible, chronosEnMarche, dureeChrono, equipeEnCe, etatQuartMoi, etatTravail, filJournee, listeTravaux, phraseGerant, phraseMecanicien, prevuDuBon, sansRetard, tempsTravail, textePrevu, texteReste } = await import("../lib/horodateurVisuel.js");
+  const { carteHorloge, cartesRatelier, chronoLisible, chronosEnMarche, dureeChrono, equipeEnCe, etatQuartMoi, etatTravail, filJournee, ligneHorloge, listeTravaux, phraseGerant, phraseMecanicien, prevuDuBon, sansRetard, tempsTravail, textePrevu, texteReste } = await import("../lib/horodateurVisuel.js");
   const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
   const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"), temps = { charge: MAINTENANT, maintenant: MAINTENANT }; // mardi, 10 h 20 au Québec
   const a = (hhmm, jour = JOUR) => new Date(`${jour}T${hhmm}:00-05:00`).toISOString();
@@ -930,6 +930,8 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.deepEqual(carte(dave, null), ["Aujourd'hui", "4 h", "de travail"]);
     assert.deepEqual(carte(null, null), ["Aujourd'hui", "10 h 20", ""]);
     assert.deepEqual(carte(personne("x", "Neuf"), null), ["Aujourd'hui", "10 h 20", ""]);
+    const ligne = (...x) => ligneHorloge(carte(...x)); // au téléphone
+    assert.deepEqual([ligne(marc, la), ligne(marc, pause), ligne(personne("x", "Neuf"), dehors), ligne(dave, dehors), ligne(dave, null)], ["Arrivée 7 h 52, travail 2 h 12", "Pause depuis 10 h 10, travail 2 h 12", "Arrivée à pointer", "Départ 10 h, travail 4 h", "Aujourd'hui 4 h de travail"]);
     const dit = (moi, quart, lesBons = bons) => t(phraseMecanicien({ moi, quart, chronos: chronosEnMarche({ bons: lesBons, internes }, MAINTENANT), travaux: listeTravaux(lesBons, moi, JOUR), aujourdhui: JOUR, temps }));
     assert.equal(dit(marc, la), "Freins avant, Honda Civic : il te reste 1 h 25. Ensuite, Hyundai Kona à 13 h.");
     assert.equal(dit(kevin, la), "Diagnostic moteur, Grand Caravan : 30 min de plus que prévu.");
@@ -937,6 +939,13 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.equal(dit(personne("x", "Neuf"), dehors), "Pointe ton arrivée pour commencer ta journée. 4 bons attendent quelqu'un.");
     assert.equal(dit(dave, dehors), "Ta journée est finie : 4 h de travail.");
     assert.equal(dit(emile, la, []), "Tu n'as aucun chrono en marche. Prochain travail : Pneus d'hiver à 17 h.");
+  });
+
+  test("Horodateur : les tâches internes en tête de « À faire » ; au téléphone, la place va aux travaux, pas à l'image", () => {
+    const lire = (f) => readFileSync(new URL(`../app/${f}`, import.meta.url), "utf8"), vue = lire("mecanicien/VuesHorodateur.js"), corps = vue.slice(vue.indexOf("if (rien)"));
+    const places = ['nom="Tâches internes"', 'nom="En ce moment"', 'nom="Prévu pour toi"', 'nom="À commencer"'].map((x) => corps.indexOf(x));
+    assert.ok(places.every((p, i) => p > 0 && (!i || p > places[i - 1])));
+    assert.match(lire("globals.css"), /@media \(max-width: 699\.9px\)[^{]*\{\s*\.bandeau-photo\.hor-mur \.decor[^{]*\{ display: none; \}/);
   });
 
   test("Horodateur : sa journée, dans l'ordre", () => {

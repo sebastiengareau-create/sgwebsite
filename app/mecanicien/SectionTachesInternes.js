@@ -18,7 +18,7 @@ function dureeHeures(debutISO, finISO) {
 }
 
 export default function SectionTachesInternes({ taches, monId }) {
-  const [ouvert, setOuvert] = useState(false);
+  const [ouvert, setOuvert] = useState(true);
   const enCoursCompte = taches.filter((t) => t.entreesTemps.some((e) => e.employeId === monId && !e.fin)).length;
 
   return (
