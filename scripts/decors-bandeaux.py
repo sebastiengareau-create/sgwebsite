@@ -29,7 +29,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0)}  # papiers : large, étroit
+SCENES = {"bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1552,10 +1552,180 @@ def bord():
     lampe((X(1000), -.35, .55), (X(975), .01, Z(110)), .35, option("--dessus-lampe", 1.2), (.86, .93, 1))
 
 
+# ---------- Horodateur : l'horloge à pointer et le râtelier des cartes ----------
+def salle(image, gauche):
+    """Derrière la porte : le motorisé dans la grande salle (fond des Bons VR)."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+
+    photo = Image.open(image).convert("RGB")
+    k = photo.width / (L + 40)
+    photo = photo.crop((int(gauche * k), 0, int((gauche + L) * k), photo.height)).resize((L * 2, H * 2)).filter(ImageFilter.GaussianBlur(option("--flou", 2.2)))
+    vue = (np.asarray(photo, dtype=np.float32) / 255) ** 2.2 * option("--clarte", .9)
+    return vue
+
+
+def fond_plat(vue):
+    import numpy as np
+
+    photo = bpy.data.images.new("derriere", L * 2, H * 2, float_buffer=True)
+    photo.colorspace_settings.name = "Linear Rec.709"
+    photo.pixels.foreach_set(np.dstack([vue, np.ones(vue.shape[:2])])[::-1].astype(np.float32).ravel())
+    photo.pack()
+    a = sc.world.node_tree
+    texte, fond, melange, chemin = (a.nodes.new("ShaderNode" + n) for n in ("TexImage", "Background", "MixShader", "LightPath"))
+    texte.image, texte.extension = photo, "EXTEND"
+    a.links.new(a.nodes.new("ShaderNodeTexCoord").outputs["Window"], texte.inputs[0])
+    a.links.new(texte.outputs[0], fond.inputs[0])
+    a.links.new(chemin.outputs["Is Camera Ray"], melange.inputs[0])
+    a.links.new(a.nodes["Background"].outputs[0], melange.inputs[1])
+    a.links.new(fond.outputs[0], melange.inputs[2])
+    a.links.new(melange.outputs[0], a.nodes["World Output"].inputs[0])
+
+
+def bloc_peint(nom, couleur):
+    """Bloc de béton peint : un relief grenu et des creux sous la peinture."""
+    m = peinture(nom, couleur)
+    a = m.node_tree
+    b = a.nodes["Principled BSDF"].inputs
+    b["Metallic"].default_value, b["Coat Weight"].default_value = 0, .05
+    pos = a.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    gros, fin, somme, relief = a.nodes.new("ShaderNodeTexNoise"), a.nodes.new("ShaderNodeTexVoronoi"), a.nodes.new("ShaderNodeMath"), a.nodes.new("ShaderNodeBump")
+    gros.inputs["Scale"].default_value, gros.inputs["Detail"].default_value, fin.inputs["Scale"].default_value = 160, 8, 260
+    for n in (gros, fin):
+        a.links.new(pos, n.inputs["Vector"])
+    somme.operation = "MULTIPLY_ADD"
+    somme.inputs[1].default_value = .55
+    a.links.new(fin.outputs[0], somme.inputs[0])
+    a.links.new(gros.outputs[0], somme.inputs[2])
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .55, .0022
+    a.links.new(somme.outputs[0], relief.inputs["Height"])
+    a.links.new(relief.outputs[0], b["Normal"])
+    return m
+
+
+def martelee(nom, couleur):
+    """Peinture martelée des vieux boîtiers d'atelier."""
+    m = matiere(nom, couleur, .34, .35, vernis=.25)
+    a = m.node_tree
+    grain, relief = a.nodes.new("ShaderNodeTexVoronoi"), a.nodes.new("ShaderNodeBump")
+    grain.feature, grain.inputs["Scale"].default_value = "SMOOTH_F1", 330
+    a.links.new(a.nodes.new("ShaderNodeNewGeometry").outputs["Position"], grain.inputs["Vector"])
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .30, .0009
+    a.links.new(grain.outputs[0], relief.inputs["Height"])
+    a.links.new(relief.outputs[0], a.nodes["Principled BSDF"].inputs["Normal"])
+    return m
+
+
+def pointeuse():
+    vr = SCENE.endswith("vr")
+    pxm, d = .0015, 2.6  # mètres par pixel au mur, distance
+    atelier(option("--tour", 150), option("--ciel", .62))
+    if vr:
+        fond_plat(salle(os.path.join(OBJETS, "fond-vr-100.png"), option("--gauche", 60 if ETROIT else 306)))
+    else:
+        pare_brise("autoshop_01", option("--vers", 324.6), option("--horizon-vu", 74.0), option("--champ", 101.0), option("--clarte", .85), option("--flou", 1.6))
+    camera((0, -d, 0), (0, 0, 0), 2 * math.atan(L / 2 * pxm / d), d - .05, 5.6)
+
+    def P(x, y, avance=0):  # le point qui se voit au pixel (x, y), avancé devant le mur
+        k = pxm * (d - avance) / d
+        return ((x - L / 2) * k, -avance, (H / 2 - y) * k)
+    taille = lambda px, avance=0: px * pxm * (d - avance) / d
+    mur = bloc_peint("mur", hexa(option_texte("--mur", "#8d979d")))
+    joint = matiere("joint", hexa(option_texte("--mur", "#8d979d")), .8)
+    boitier = martelee("boitier", hexa(option_texte("--boitier", "#2c3138")))
+    plaque = martelee("plaque", hexa("#1d2126"))
+    email = matiere("email", (.83, .83, .81), .30, vernis=.7)
+    chrome, acier = matiere("chrome", (.76, .77, .79), .13, 1), matiere("acier", (.55, .56, .58), .30, 1)
+    noir = matiere("noir", (.010, .011, .013), .6)
+    ratelier = peinture("ratelier", hexa(option_texte("--ratelier", "#39424c")))
+    fond = matiere("fond", (.018, .021, .026), .75)
+    laiton = matiere("laiton", (.72, .52, .24), .28, 1)
+    verte = matiere("verte", (.02, .3, .08), .3, lueur=(.15, 1, .35), force=6)
+    if ETROIT:
+        bord_mur, xh, x1, pas, l = 884, 1000, 1172, 134, 120
+    else:
+        bord_mur, xh, x1, pas, l = 614, 727, 904, 132, 112
+    # le mur : des blocs de 39 x 19 cm, en quinconce, leurs joints en creux
+    xm = P(bord_mur, 0)[0]
+    maille([(xm + .004, .0042, -1), (4, .0042, -1), (4, .0042, 1), (xm + .004, .0042, 1)], [(0, 1, 2, 3)], joint)
+    for r in range(-3, 4):
+        for c in range(-1, 9):
+            x = xm + (c + (.5 if r % 2 else 0)) * .400 + .195
+            g, dr = max(x - .195, xm), x + .195
+            if dr - g > .02:
+                boite((dr - g, .06, .190), mur, .0060, T(((g + dr) / 2, .030, .078 + r * .200)), 3)
+    # l'embrasure de la porte : un cadre d'acier peint
+    for dx, larg, av in ((-.006, .052, .016), (-.036, .016, .030)):
+        boite((larg, .10, 2), peinture("cadre", hexa("#3a4149")), .004, T((xm + dx, .05 - av, 0)))
+    # l'horloge : le boîtier, son devant, le cadran
+    e = .105
+    x, _, z = P(xh, 111, e)
+    boite((taille(168, e), e, taille(206, e)), boitier, .0150, T((x, -e / 2, z)), 8)
+    xb, _, zb = P(xh, 73, e + .004)
+    q, R0 = T((xb, -e, zb)), taille(60, e)
+    tournee([(R0 + .0030, .002), (R0 + .0030, -.0050), (R0 + .0016, -.0090), (R0 - .0012, -.0104), (R0 - .0040, -.0088), (R0 - .0052, -.0040)], chrome, q, 128)
+    tournee([(R0 - .0052, -.0040), (R0 - .0060, -.0012), (R0 - .0062, -.0008), (0, -.0008)], email, q, 128)
+    ECRANS["cadran"] = rectangle(q @ T((0, -.0008, 0)) @ R(90), 2 * R0, 2 * R0, 0)
+    # la carte dans la fente, son guide de chrome dessous
+    av = e + .010
+    xg, _, zg = P(xh, 201, av)
+    boite((taille(118, av), .030, taille(17, av)), acier, .0042, T((xg, -e - .004, zg)), 6)
+    boite((taille(104, av), .012, taille(5, av)), noir, .001, T((xg, -e - .008, P(xh, 193.5, av)[2])))
+    hc, yc = 70, 168
+    k = T(P(xh, yc, e + .006)) @ R(0, .8, 0) @ R(94, 0, 0)
+    boite((taille(98, e), taille(hc, e), .0009), papier(), .0003, k, 2)
+    ECRANS["carte"] = rectangle(k, taille(98, e), taille(62, e), .0006)
+    ECRANS["carte"] = [p + Vector((0, 0, taille(4, e))) for p in ECRANS["carte"]]
+    # un voyant, une serrure, quatre vis
+    for vx, vy in ((-73, -92), (73, -92), (-73, 92), (73, 92)):
+        px_, _, pz_ = P(xh + vx, 111 + vy, e)
+        tournee([(0, -.0012), (.0030, -.0010), (.0036, 0)], acier, T((px_, -e, pz_)), 24)
+    xv, _, zv = P(xh - 66, 124, e)
+    tournee([(0, -.0030), (.0026, -.0022), (.0034, 0)], verte, T((xv, -e, zv)), 24)
+    xv, _, zv = P(xh + 66, 124, e)
+    tournee([(0, -.0040), (.0052, -.0040), (.0062, -.0028), (.0062, 0)], laiton, T((xv, -e, zv)), 32)
+    boite((.0014, .001, .0062), noir, .0002, T((xv, -e - .0042, zv)), 1)
+    # le râtelier : un dos, des montants, une poche par carte
+    n = 2 if ETROIT else 4
+    g, dr = x1 - pas / 2 - 6, x1 + (n - .5) * pas + 6
+    a = P(g, 10, .004), P(dr, 214, .004)
+    boite((a[1][0] - a[0][0], .008, a[0][2] - a[1][2]), fond, .001, T(((a[0][0] + a[1][0]) / 2, -.004, (a[0][2] + a[1][2]) / 2)))
+    pr = .040
+    for i in range(n + 1):
+        cx, _, cz = P(x1 + (i - .5) * pas, 112, pr)
+        boite((.0085, pr, taille(208, pr)), ratelier, .0018, T((cx, -pr / 2, cz)))
+    for yb in (215,):
+        cx, _, cz = P((g + dr) / 2, yb, pr)
+        boite((taille(dr - g, pr), pr, .0085), ratelier, .0018, T((cx, -pr / 2, cz)))
+    for i in range(n):
+        cx, _, cz = P(x1 + i * pas, 199, pr)
+        larg = taille(pas, pr) - .0085
+        boite((larg, .0024, taille(30, pr)), ratelier, .0010, T((cx, -pr + .003, cz)))
+        cz = P(0, 184, pr)[2]
+        cylindre((cx - larg / 2, -pr + .003, cz), (cx + larg / 2, -pr + .003, cz), .0034, ratelier, 20)
+        boite((taille(92, pr), .0024, taille(23, pr)), acier, .0012, T((cx, -pr + .0012, P(0, 200, pr)[2])))
+        etiquette = T((cx, -pr + .0006, P(0, 200, pr)[2]))
+        boite((taille(86, pr), .0024, taille(17.5, pr)), papier(), .0004, etiquette)
+        ECRANS[f"nom{i}"] = rectangle(etiquette @ T((0, -.0013, 0)) @ R(90), taille(86, pr), taille(17.5, pr), 0)
+        for s_ in (-1, 1):
+            tournee([(0, -.0014), (.0020, -.0011), (.0027, 0)], acier, T((cx + s_ * larg * .465, -pr + .0018, P(0, 200, pr)[2])), 20)
+        if i >= N:
+            continue
+        r = random.Random(60 + i * 3)
+        q = T(P(x1 + i * pas + r.uniform(-1.5, 1.5), 108, .022)) @ R(0, r.uniform(-.9, .9), 0) @ R(92.5, 0, 0)
+        lm, hm = taille(l, .022), taille(178, .022)
+        boite((lm, hm, .0009), papier(), .0004, q, 2)
+        visible = taille(160, .022)
+        PAPIERS.append([p for p in rectangle(q @ T((0, (hm - visible) / 2, 0)), lm, visible, .0006)])
+    lampe((-1.1, -1.9, 1.5), (.25, 0, 0), .55, option("--lampe", 62), (1, .95, .88))
+    lampe((1.9, -1.5, .4), (.4, 0, 0), .7, 8, (.80, .88, 1))
+
+
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord}[SCENE]()
+{"bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -1583,7 +1753,7 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
             image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
             image.alpha_composite(planchettes)
         image = image.convert("RGB")
-        if SCENE.startswith(("bons", "calendrier", "ensemble")):  # l'atelier, un peu plus clair et plus vif
+        if SCENE.startswith(("bons", "calendrier", "ensemble", "horodateur")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
         image.save(SORTIE, quality=82, method=6)

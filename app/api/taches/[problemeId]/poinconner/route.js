@@ -4,6 +4,10 @@ import { obtenirSession } from "@/lib/auth";
 import { assurerQuartPourTache } from "@/lib/quarts";
 import { bonEstVerrouille, MESSAGE_BON_VERROUILLE, passerBonEnCoursSiEnAttente } from "@/lib/bons";
 
+// Démarre ou arrête le chrono de la personne sur cette tâche. action
+// (« demarrer » ou « arreter ») : ce qu'elle voyait en cliquant ; si c'est déjà
+// fait (d'un autre appareil), rien ne change. Sans action : l'inverse de ce qui
+// est en cours.
 export async function POST(request, props) {
   const params = await props.params;
   const session = await obtenirSession();
@@ -11,6 +15,7 @@ export async function POST(request, props) {
 
   const employeId = session.id;
   const problemeId = params.problemeId;
+  const { action } = await request.json().catch(() => ({}));
 
   try {
     const utilisateur = await prisma.user.findUnique({ where: { id: employeId } });
@@ -29,6 +34,7 @@ export async function POST(request, props) {
 
     const active = await prisma.entreeTemps.findFirst({ where: { employeId, problemeId, fin: null } });
 
+    if (active ? action === "demarrer" : action === "arreter") return NextResponse.json({ statut: active ? "demarre" : "arrete" });
     if (active) {
       await prisma.entreeTemps.update({ where: { id: active.id }, data: { fin: new Date() } });
       return NextResponse.json({ statut: "arrete" });

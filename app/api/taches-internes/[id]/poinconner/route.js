@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { assurerQuartPourTache } from "@/lib/quarts";
 
+// action (« demarrer » ou « arreter ») : comme pour la tâche d'un bon
+// (app/api/taches/[problemeId]/poinconner)
 export async function POST(request, props) {
   const params = await props.params;
   const session = await obtenirSession();
@@ -10,6 +12,7 @@ export async function POST(request, props) {
 
   const employeId = session.id;
   const tacheInterneId = params.id;
+  const { action } = await request.json().catch(() => ({}));
 
   try {
     const utilisateur = await prisma.user.findUnique({ where: { id: employeId } });
@@ -25,6 +28,7 @@ export async function POST(request, props) {
 
     const active = await prisma.entreeTempsInterne.findFirst({ where: { employeId, tacheInterneId, fin: null } });
 
+    if (active ? action === "demarrer" : action === "arreter") return NextResponse.json({ statut: active ? "demarre" : "arrete" });
     if (active) {
       await prisma.entreeTempsInterne.update({ where: { id: active.id }, data: { fin: new Date() } });
       return NextResponse.json({ statut: "arrete" });

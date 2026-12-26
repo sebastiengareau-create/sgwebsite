@@ -1,7 +1,6 @@
-// Vérifie l'atelier illustré de l'Horodateur (lib/garageVisuel.js) :
-// chaque bon pas encore facturé y paraît une fois — en cours aux portes
-// (chrono en marche d'abord), en attente ou prêt (travaux terminés) dans la cour ;
-// pour un atelier de VR, les VR à vendre dans la cour de vente.
+// Vérifie les règles et les textes des pages du garage et du VR (lib/*Visuel.js
+// et les calculs qu'elles montrent) : bons, factures, soumissions, calendrier,
+// employés, horodateur, vue d'ensemble, inventaire, fournisseurs, clients…
 //
 //   node scripts/tester-garage.mjs
 //
@@ -27,13 +26,13 @@ const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, cho
 const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
-const { DECORS, TAILLES_DECOR, imageDecor, matriceVers } = await import("../lib/decorsBandeaux.js");
+const { DECORS, TAILLES_DECOR, imageDecor, matriceVers, surImage } = await import("../lib/decorsBandeaux.js");
 const { etatsEquipe, formaterHeures, couleurRole, auTravail, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { anciennete, enCours, etatEmploye, fenetreJournee, ficheCasier, finChoisie, finConfirmable, finProposee, groupeEmploye, heuresJour, heuresJours, jourDePaie, joursMontres, numeroCourt: numeroEmploye, ordreCasiers, partSurLesBons, phraseEmployes, prochainePaie, quandJour, semaineDePaie, tempsDuTravail, texteFait, texteHeures, texteOubli, titreSemaine } = await import("../lib/employesVisuel.js");
 const { preparerPhoto } = await import("../lib/photoEmploye.js");
 const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const cal = await import("../lib/calendrierVisuel.js");
-const { vehiculesAtelier, dispositionAtelier, vehiculesAVendrePourAtelier, vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
+const { vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
@@ -67,56 +66,9 @@ function test(nom, fn) {
   }
 }
 
-test("Atelier : chaque bon à sa place", () => {
-  const bons = [
-    { id: "a", numero: "1001", statut: "EN_ATTENTE", vehicule: { id: "v1", marque: "Honda", modele: "Civic", annee: 2019 }, client: { nom: "Jean" } },
-    { id: "b", numero: "1002", statut: "EN_COURS" },
-    { id: "c", numero: "1003", statut: "EN_COURS", pretLe: "2026-11-27" },
-    { id: "d", numero: "1004", statut: "EN_COURS" },
-  ];
-  const { portes, cour } = vehiculesAtelier(bons, { d: ["Maude"] });
-  assert.deepEqual(portes.map((v) => [v.id, v.etat]), [["d", "TRAVAIL"], ["b", "COURS"]], "chrono en marche d'abord");
-  assert.deepEqual(cour.map((v) => [v.id, v.etat]), [["c", "PRET"], ["a", "ATTENTE"]], "prêts près de la porte, puis en attente");
-  assert.match(cour[1].texte, /Bon 1001 · Honda Civic 2019 · Jean · en attente/);
-  assert.match(portes[0].texte, /au travail : Maude/);
-  assert.equal(CONSEILS_MOIS_GARAGE.length, 12, "un conseil par mois");
-});
-
-test("Atelier d'une vingtaine de bons : portes, deux rangées, échantillon", () => {
-  const bons = [
-    ...Array.from({ length: 3 }, (_, i) => ({ id: `t${i}`, numero: `${i}`, statut: "EN_COURS" })),
-    ...Array.from({ length: 12 }, (_, i) => ({ id: `c${i}`, numero: `${i}`, statut: "EN_COURS" })),
-    ...Array.from({ length: 2 }, (_, i) => ({ id: `p${i}`, numero: `${i}`, statut: "EN_COURS", pretLe: "2026-11-27" })),
-    ...Array.from({ length: 3 }, (_, i) => ({ id: `a${i}`, numero: `${i}`, statut: "EN_ATTENTE" })),
-  ];
-  const atelier = vehiculesAtelier(bons, { t0: ["A"], t1: ["B"], t2: ["C"] });
-  const grande = dispositionAtelier(atelier, { maxPortes: 8, maxParRangee: 7 });
-  assert.equal(grande.portes.length, 8, "toutes les portes occupées");
-  assert.deepEqual(grande.portes.slice(0, 3).map((v) => v.etat), ["TRAVAIL", "TRAVAIL", "TRAVAIL"], "chronos aux portes");
-  assert.equal(grande.cachees, 0, "les 20 bons paraissent");
-  assert.equal(grande.portes.length + grande.fond.length + grande.devant.length, 20);
-  assert.deepEqual([grande.fond.length, grande.devant.length], [6, 6], "deux rangées égales");
-  assert.deepEqual(grande.fond.slice(0, 2).map((v) => v.etat), ["PRET", "PRET"], "prêts près de la porte");
-  assert.equal(grande.devant.at(-1).etat, "ATTENTE", "en attente au bout");
-  const tel = dispositionAtelier(atelier, { maxPortes: 3, maxParRangee: 2 });
-  assert.equal(tel.portes.length + tel.fond.length + tel.devant.length + tel.cachees, 20, "rien de perdu");
-  assert.equal(tel.cachees, 13);
-  assert.deepEqual([...tel.fond, ...tel.devant].map((v) => v.etat), ["PRET", "PRET", "COURS", "ATTENTE"], "chaque état a sa place");
-  const petit = dispositionAtelier(vehiculesAtelier(bons.slice(15, 18)), { maxPortes: 8, maxParRangee: 7 });
-  assert.deepEqual([petit.fond.length, petit.devant.length], [3, 0], "une seule rangée quand elle suffit");
-});
-
-test("Atelier de VR : cour de vente et calendrier", () => {
-  const liste = vehiculesAVendrePourAtelier([
-    { id: "x", numero: "VV-001", prixDemande: 112900, vehicule: { id: "v9", marque: "Jayco", modele: "Eagle", annee: 2024 } },
-    { id: "y", numero: "VV-002", prixDemande: 0, vehicule: null },
-  ]);
-  assert.deepEqual(liste.map((v) => [v.id, v.etat, v.cle]), [["x", "VENTE", "v9"], ["y", "VENTE", "y"]]);
-  assert.match(liste[0].prix, /^112\s900 \$$/, "prix arrondi, à la québécoise");
-  assert.match(liste[0].texte, /VV-001 · Jayco Eagle 2024 · 112\s900 \$ demandé · à vendre/);
-  assert.equal(liste[1].prix, null, "sans prix demandé, pas d'étiquette");
-  assert.equal(liste[1].texte, "VV-002 · à vendre");
-  assert.equal(CONSEILS_MOIS_VR.length, 12, "un conseil par mois");
+test("conseil du mois : un par mois, au garage et en VR", () => {
+  assert.equal(CONSEILS_MOIS_GARAGE.length, 12);
+  assert.equal(CONSEILS_MOIS_VR.length, 12);
   assert.match(CONSEILS_MOIS_VR[9].texte, /Hivernisation/, "octobre : hivernisation");
 });
 
@@ -829,7 +781,7 @@ test("fournisseurs : l'image et le rayon de ce qu'il vend, d'après son nom, ses
   assert.deepEqual(vend("Auvents du Québec", {}, true), ["auvent", "PIECES"]);
 });
 
-test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des Clients, du Calendrier et de la Vue d'ensemble suit la déclinaison VR", () => {
+test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des Clients, du Calendrier, de la Vue d'ensemble et de l'Horodateur suit la déclinaison VR", () => {
   assert.equal(imageDecor("bons", "large", 4), "/bandeaux/bons-large-4.webp");
   assert.equal(imageDecor("bons", "large", 4, true), "/bandeaux/bons-vr-large-4.webp");
   assert.equal(imageDecor("inventaire", "large", 3, true), "/bandeaux/inventaire-vr-large-3.webp");
@@ -838,6 +790,7 @@ test("bandeaux photo : l'image des Bons, de l'Inventaire, des Fournisseurs, des 
   assert.equal(imageDecor("calendrier", "large", 4, true), "/bandeaux/calendrier-vr-large-4.webp");
   assert.equal(imageDecor("ensemble", "large", 0), "/bandeaux/ensemble-large-0.webp");
   assert.equal(imageDecor("ensemble", "etroit", 0, true), "/bandeaux/ensemble-vr-etroit-0.webp");
+  assert.equal(imageDecor("horodateur", "large", 3, true), "/bandeaux/horodateur-vr-large-3.webp");
   // L'image étroite ne montre que des boîtes : la même partout. Sans Inventaire, la large aussi
   for (const decor of ["fournisseurs", "fournisseurs-boites"]) for (const vr of [false, true]) assert.equal(imageDecor(decor, "etroit", 1, vr), "/bandeaux/fournisseurs-etroit-1.webp");
   assert.equal(imageDecor("fournisseurs-boites", "large", 1, true), "/bandeaux/fournisseurs-boites-large-1.webp");
@@ -855,7 +808,10 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
       for (let n = 0; n <= d.papiers.length; n += 1) {
         for (const vr of [false, true]) assert.ok(existsSync(new URL(`../public${imageDecor(decor, variante, n, vr)}`, import.meta.url)), imageDecor(decor, variante, n, vr));
       }
-      const surfaces = [...d.papiers.map((coins) => ({ ...d.papier, coins })), d.ecran, d.calendrier, d.lcd].filter(Boolean);
+      assert.ok(!d.noms || d.noms.length === d.papiers.length, `${decor} ${variante} : une étiquette par poche`);
+      // L'horloge, sa carte et les étiquettes de l'Horodateur : à leur grandeur
+      const poses = [d.cadran, d.carte, ...(d.noms || [])].filter(Array.isArray).map((coins) => { const { width: l, height: h } = surImage(coins); return { l, h, coins }; });
+      const surfaces = [...d.papiers.map((coins) => ({ ...d.papier, coins })), d.ecran, d.calendrier, d.lcd, ...poses].filter(Boolean);
       for (const { l, h, coins } of surfaces) {
         const m = matriceVers(coins, l, h);
         [[0, 0], [l, 0], [l, h], [0, h]].forEach(([x, y], i) => {
@@ -867,6 +823,131 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     }
   }
 });
+
+// ---------- Horodateur (lib/horodateurVisuel.js) ----------
+{
+  const { carteHorloge, cartesRatelier, chronoLisible, chronosEnMarche, dureeChrono, equipeEnCe, etatQuartMoi, etatTravail, filJournee, listeTravaux, phraseGerant, phraseMecanicien, prevuDuBon, sansRetard, tempsTravail, textePrevu, texteReste } = await import("../lib/horodateurVisuel.js");
+  const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
+  const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"), temps = { charge: MAINTENANT, maintenant: MAINTENANT }; // mardi, 10 h 20 au Québec
+  const a = (hhmm, jour = JOUR) => new Date(`${jour}T${hhmm}:00-05:00`).toISOString();
+  const chrono = (id, nom, debut) => ({ id: `${id}-${debut}`, employeId: id, nom, debut });
+  const tache = (id, nom, plus) => ({ id, nom, vignette: "freins", prevu: null, fait: 0, mien: 0, actifs: [], photos: 0, inspection: null, ...plus });
+  const bon = (numero, court, taches, plus) => ({ id: `b${numero}`, numero: String(numero), client: "Client", vehicule: `2019 ${court}`, court, datePrevue: null, creeLe: a("08:00", "2027-01-05"), pretLe: null, avenir: false, pour: null, taches, pieces: [], ...plus });
+  const segment = (genre, debut, fin, plus) => ({ genre, id: `${genre}${debut}`, debut: a(debut), fin: fin && a(fin), ...plus });
+  const personne = (id, nom, plus) => ({ id, nom, role: "MECANICIEN", nomRole: "Mécanicien", journee: [], prevus: [], jours: {}, ...plus });
+
+  test("Horodateur : le temps d'un travail, chronos en marche compris ; de trop à partir d'une minute", () => {
+    const freins = tache("t1", "Freins avant", { prevu: 2, fait: 0.5, actifs: [chrono("m", "Marc Dufour", a("09:20"))] }), x = tempsTravail(freins, MAINTENANT);
+    assert.deepEqual([x.fait, x.reste, x.trop, x.part], [1.5, 0.5, false, 75]);
+    assert.equal(t(texteReste(x)), "Reste 30 min");
+    assert.equal(t(texteReste(tempsTravail({ ...freins, prevu: 1 }, MAINTENANT))), "30 min de trop");
+    assert.deepEqual([tempsTravail({ ...freins, prevu: 1.5 }, MAINTENANT)].map((y) => [texteReste(y), y.trop]), [["Temps écoulé", false]]);
+    assert.equal(texteReste(tempsTravail({ ...freins, prevu: null }, MAINTENANT)), "");
+    assert.equal(t(texteReste(tempsTravail({ ...freins, prevu: 3 }, new Date(+MAINTENANT + 2000)))), "Reste 1 h 30"); // la minute entamée compte
+    // Deux personnes sur le même travail : leurs temps s'additionnent
+    assert.equal(tempsTravail({ ...freins, actifs: [...freins.actifs, chrono("l", "Luc", a("10:05"))] }, MAINTENANT).fait, 1.75);
+    assert.deepEqual([0.005, 0.5, 59.99 / 60, 1.4167, 26].map((h) => t(dureeChrono(h))), ["0 min", "30 min", "59 min", "1 h 25", "26 h"]);
+    assert.deepEqual([0, 0.58667, 26.5].map(chronoLisible), ["0:00:00", "0:35:12", "26:30:00"]);
+    assert.deepEqual([1 / 60, 0.75, 1, 1.5, 2, null].map((h) => t(textePrevu(h))), ["1 min prévue", "45 min prévues", "1 h prévue", "1 h 30 prévue", "2 h prévues", ""]);
+    assert.equal(prevuDuBon(bon(1, "Kona", [freins, tache("t2", "Pneus", { prevu: 0.5 })])), 2.5);
+    assert.equal(prevuDuBon(bon(1, "Kona", [freins, tache("t2", "Pneus")])), null); // un travail sans temps connu
+    assert.equal(prevuDuBon(bon(1, "Kona", [])), null);
+  });
+
+  test("Horodateur : un mécanicien ne reçoit pas de quoi dire qu'un autre est en retard", () => {
+    const autre = tache("t1", "Courroie", { prevu: 1, fait: 2, actifs: [chrono("l", "Luc", a("08:20"))] });
+    assert.deepEqual([sansRetard(autre, "m")].map((x) => [x.prevu, x.fait, x.actifs.length]), [[null, 0, 1]]);
+    assert.equal(sansRetard(autre, "l"), autre); // le sien : tout
+    const arrete = tache("t2", "Pneus", { prevu: 1, fait: 1.5, mien: 0.5 });
+    assert.deepEqual([sansRetard(arrete, "m")].map((x) => [x.prevu, x.fait]), [[null, 1.5]]);
+    assert.equal(sansRetard({ ...arrete, mien: 1.5 }, "m").prevu, 1); // lui seul y a travaillé
+    assert.equal(sansRetard({ ...arrete, prevu: 2 }, "m").prevu, 2); // pas de retard : rien à cacher
+  });
+
+  const marc = personne("m", "Marc Dufour", { journee: [segment("poste", "07:52", null), segment("bon", "08:06", "09:30", { bon: { id: "b1191" }, tacheId: "t5", travail: "Vidange d'huile", vehicule: "Ford Escape" }), segment("pause", "09:30", "09:45"), segment("bon", "09:45", null, { bon: { id: "b1194" }, tacheId: "t1", travail: "Freins avant", vehicule: "Honda Civic" })], jours: { [JOUR]: { h: 2.2, b: 2, vif: true } }, prevus: [{ id: "r1", bonId: null, debut: a("13:00"), duree: 1, travail: "Vidange d'huile", vehicule: "Hyundai Kona" }] });
+  const kevin = personne("k", "Kevin Côté", { journee: [segment("poste", "07:59", null)] }), sara = personne("s", "Sara Nguyen", { journee: [segment("poste", "08:00", null), segment("bon", "08:10", "10:05", { bon: { id: "b1191" } }), segment("pause", "10:10", null, { diner: false })] });
+  const luc = personne("l", "Luc Bergeron", { journee: [segment("poste", "08:05", null), segment("bon", "08:10", "09:40", { bon: { id: "b1" } })] }), emile = personne("e", "Émile Gagnon", { prevus: [{ id: "r2", debut: a("17:00"), duree: 1, travail: "Pneus d'hiver", vehicule: "" }] });
+  const julie = personne("j", "Julie Caron", { role: "SECRETAIRE", nomRole: "Secrétaire", journee: [segment("poste", "07:45", null)] }), dave = personne("d", "Dave Morin", { journee: [segment("poste", "06:00", "10:00")], jours: { [JOUR]: { h: 4, b: 3 } } });
+  const freins = tache("t1", "Freins avant", { prevu: 2, actifs: [chrono("m", "Marc Dufour", a("09:45"))] }), diagnostic = tache("t2", "Diagnostic moteur", { prevu: 1.5, actifs: [chrono("k", "Kevin Côté", a("08:20"))] });
+  const bons = [
+    bon(1194, "Honda Civic", [freins, tache("t3", "Liquide de frein")]), bon(1193, "Grand Caravan", [diagnostic]),
+    bon(1191, "Ford Escape", [tache("t5", "Vidange d'huile", { fait: 1.4, prevu: 1.5 })]), bon(1207, "Subaru Outback", [tache("t6", "Bras de suspension", { prevu: 1.5 })], { creeLe: a("08:00", "2027-01-08") }),
+    bon(1204, "Nissan Rogue", [tache("t7", "Pneus d'hiver")], { creeLe: a("08:00", "2027-01-04") }), bon(1208, "Hyundai Kona", [tache("t8", "Batterie", { prevu: 0.5 })], { pour: { employeId: "m", nom: "Marc Dufour", debut: a("14:30"), duree: 1 } }),
+    bon(1305, "Sprinter", [tache("t9", "Suspension", { fait: 2 })], { pretLe: a("09:00") }), bon(1310, "Ram 1500", [tache("t10", "Alignement")], { avenir: true, datePrevue: a("09:00", "2027-01-13") }),
+    bon(1311, "Silverado", [tache("t11", "Alignement")], { avenir: true, datePrevue: a("09:00", "2027-01-20") }),
+  ];
+  const internes = [{ id: "i1", nom: "Ménage", actifs: [] }], chronos = chronosEnMarche({ bons, internes }, MAINTENANT);
+
+  test("Horodateur : les travaux dans l'ordre où les prendre", () => {
+    const noms = (l) => l.map((x) => x.bon.court), x = listeTravaux(bons, marc, JOUR);
+    assert.deepEqual(noms(x.miens), ["Honda Civic"]);
+    assert.equal(x.reprendre, null); // un chrono est en marche
+    assert.deepEqual([noms(x.prevus), x.attendus.map((p) => p.vehicule)], [["Hyundai Kona"], ["Hyundai Kona"]]);
+    assert.deepEqual([noms(x.continuer), noms(x.commencer), noms(x.autres), noms(x.prets)], [["Ford Escape"], ["Nissan Rogue", "Subaru Outback"], ["Grand Caravan"], ["Sprinter"]]);
+    assert.deepEqual(x.avenir.map((j) => [j.libelle, noms(j.lignes)]), [["Demain", ["Ram 1500"]], ["Mercredi 20 janvier", ["Silverado"]]]);
+    // Son chrono arrêté : son dernier travail d'abord ; pas s'il est prêt, ni si un autre l'a repris
+    const apres = { ...marc, journee: marc.journee.slice(0, 3) }, arretes = bons.map((b) => (b.id === "b1194" ? { ...b, taches: b.taches.map((y) => ({ ...y, actifs: [] })) } : b));
+    const y = listeTravaux(arretes, apres, JOUR);
+    assert.deepEqual([y.reprendre.bon.court, y.reprendre.tache.nom, noms(y.continuer)], ["Ford Escape", "Vidange d'huile", []]);
+    assert.equal(listeTravaux(arretes.map((b) => (b.id === "b1191" ? { ...b, pretLe: a("09:35") } : b)), apres, JOUR).reprendre, null);
+    // Le bon réservé à un autre reste offert, avec son nom ; le développeur n'a ni prévu, ni repris
+    assert.deepEqual(noms(listeTravaux(bons, kevin, JOUR).commencer), ["Nissan Rogue", "Hyundai Kona", "Subaru Outback"]);
+    const z = listeTravaux(bons, null, JOUR);
+    assert.deepEqual([z.miens, z.prevus, z.attendus, z.reprendre, z.autres.length], [[], [], [], null, 2]);
+    assert.deepEqual(bons.map((b) => etatTravail(b, b.taches[0], MAINTENANT)), ["MARCHE", "TROP", "COMMENCE", "FAIRE", "FAIRE", "PREVU", "PRET", "PREVU", "PREVU"]);
+  });
+
+  test("Horodateur : le râtelier — les retards d'abord pour le gérant, la sienne pour un mécanicien", () => {
+    const vu = (l) => l.map((c) => [c.prenom, t(c.bande), t(dureeChrono(c.ecoule)), c.ton, t(c.pied), c.part === null]);
+    assert.deepEqual(vu(cartesRatelier(chronos, { moiId: null, gerant: true, maintenant: MAINTENANT })), [["Kevin", "30 min de trop", "2 h", "trop", "sur 1 h 30 prévue", false], ["Marc", "Reste 1 h 25", "35 min", "", "sur 2 h prévues", false]]);
+    assert.deepEqual(vu(cartesRatelier(chronos, { moiId: "m", gerant: false, maintenant: MAINTENANT })), [["Marc", "Ton chrono", "35 min", "moi", "sur 2 h prévues", false], ["Kevin", "Depuis 8 h 20", "2 h", "", "Bon 1193", true]]);
+    // Une tâche interne passe après les bons ; un temps déjà fait compte sur le temps prévu
+    const avec = chronosEnMarche({ bons: [bon(1, "Kona", [tache("t", "Freins", { prevu: 4, fait: 2, actifs: [chrono("l", "Luc Roy", a("09:20"))] })])], internes: [{ id: "i1", nom: "Ménage", actifs: [chrono("s", "Sara Nguyen", a("08:20"))] }] }, MAINTENANT);
+    assert.deepEqual(vu(cartesRatelier(avec, { moiId: null, gerant: true, maintenant: MAINTENANT })), [["Luc", "Reste 1 h", "1 h", "", "3 h sur 4 h", false], ["Sara", "Depuis 8 h 20", "2 h", "", "Sans bon", true]]);
+  });
+
+  test("Horodateur : où en est chacun ; le bureau n'est pas « sans chrono »", () => {
+    const { groupes, absents } = equipeEnCe([marc, kevin, sara, luc, emile, julie, dave, personne("p", "Paul Roy")], chronos, { quarts: true, aujourdhui: JOUR, temps });
+    assert.deepEqual(groupes.map((g) => [g.cle, g.membres.map((m) => [m.e.nom, t(m.fait.titre), t(m.fait.sous), t(m.droite)])]), [
+      ["TROP", [["Kevin Côté", "Diagnostic moteur", "Grand Caravan", ""]]], ["BON", [["Marc Dufour", "Freins avant", "Honda Civic", ""]]],
+      ["SANS", [["Luc Bergeron", "Aucun chrono", "Depuis 9 h 40", "40 min sans chrono"], ["Sara Nguyen", "En pause", "Depuis 10 h 10", "10 min de pause"]]],
+      ["BUREAU", [["Julie Caron", "Au poste", "Secrétaire", ""]]], ["ATTENDU", [["Émile Gagnon", "Attendu", "Un travail prévu à 17 h", ""]]], ["FINI", [["Dave Morin", "Journée finie", "Sortie à 10 h", "4 h aujourd'hui"]]],
+    ]);
+    assert.deepEqual(absents.map((e) => e.nom), ["Paul Roy"]);
+    const travaux = listeTravaux(bons, null, JOUR);
+    assert.equal(t(phraseGerant({ groupes, travaux })), "Kevin et Marc sont sur un bon et Sara est en pause. Kevin dépasse de 30 min sur Grand Caravan.");
+    assert.equal(phraseGerant({ groupes: [], travaux }), "Personne n'est sur un bon en ce moment. 4 bons attendent quelqu'un.");
+  });
+
+  test("Horodateur : la carte dans l'horloge et la phrase, selon son quart", () => {
+    const la = { travail: { debut: a("07:52") }, coupure: null }, pause = { ...la, coupure: { type: "PAUSE", debut: a("10:10") } }, dehors = { travail: null, coupure: null };
+    assert.deepEqual([la, pause, dehors, null].map(etatQuartMoi), ["LA", "COUPURE", "DEHORS", "SANS"]);
+    const carte = (moi, quart) => carteHorloge(moi, quart, { aujourdhui: JOUR, temps }).map(t);
+    assert.deepEqual(carte(marc, la), ["Arrivée", "7 h 52", "Travail 2 h 12"]);
+    assert.deepEqual(carte(marc, pause), ["Pause depuis", "10 h 10", "Travail 2 h 12"]);
+    assert.deepEqual(carte(personne("x", "Neuf"), dehors), ["Arrivée", "—", "à pointer"]);
+    assert.deepEqual(carte(dave, dehors), ["Départ", "10 h", "Travail 4 h"]);
+    assert.deepEqual(carte(dave, null), ["Aujourd'hui", "4 h", "de travail"]);
+    assert.deepEqual(carte(null, null), ["Aujourd'hui", "10 h 20", ""]);
+    assert.deepEqual(carte(personne("x", "Neuf"), null), ["Aujourd'hui", "10 h 20", ""]);
+    const dit = (moi, quart, lesBons = bons) => t(phraseMecanicien({ moi, quart, chronos: chronosEnMarche({ bons: lesBons, internes }, MAINTENANT), travaux: listeTravaux(lesBons, moi, JOUR), aujourdhui: JOUR, temps }));
+    assert.equal(dit(marc, la), "Freins avant, Honda Civic : il te reste 1 h 25. Ensuite, Hyundai Kona à 13 h.");
+    assert.equal(dit(kevin, la), "Diagnostic moteur, Grand Caravan : 30 min de plus que prévu.");
+    assert.equal(dit(sara, pause), "Bonne pause. Au retour : Vidange d'huile, Ford Escape.");
+    assert.equal(dit(personne("x", "Neuf"), dehors), "Pointe ton arrivée pour commencer ta journée. 4 bons attendent quelqu'un.");
+    assert.equal(dit(dave, dehors), "Ta journée est finie : 4 h de travail.");
+    assert.equal(dit(emile, la, []), "Tu n'as aucun chrono en marche. Prochain travail : Pneus d'hiver à 17 h.");
+  });
+
+  test("Horodateur : sa journée, dans l'ordre", () => {
+    assert.deepEqual(filJournee(marc, MAINTENANT).map((x) => [t(x.heure), x.titre, t(x.sous), x.heures === null ? null : t(dureeChrono(x.heures)), !!x.vif]), [
+      ["7 h 52", "Arrivée", "", null, false], ["8 h 06", "Vidange d'huile", "Ford Escape", "1 h 24", false], ["9 h 30", "Pause", "Retour à 9 h 45", "15 min", false], ["9 h 45", "Freins avant", "Honda Civic", "35 min", true], ["13 h", "Vidange d'huile", "Hyundai Kona", "1 h", false],
+    ]);
+    // Arrivé et au travail à la même minute : l'arrivée d'abord ; le départ, en dernier
+    const court = personne("x", "Neuf", { journee: [segment("bon", "08:00", "09:00"), segment("poste", "08:00", "09:00")] });
+    assert.deepEqual(filJournee(court, MAINTENANT).map((x) => x.titre), ["Arrivée", "Travail sur un bon", "Départ"]);
+  });
+}
 
 // ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------
 {

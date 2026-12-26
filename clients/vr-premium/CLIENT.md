@@ -251,10 +251,6 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   le poste « Pièces achetées pour un bon (actif) » (débite 1200), montant
   avant taxes = coûtant entré sur le bon (`lib/piecesSoumission.js`).
 
-- Octobre 2026 : les cartes compactes de l'horodateur
-  (`horodateurBonsReplies`), faites pour VR Premium, sont devenues le
-  comportement du modèle de base.
-
 - Jusqu'en septembre 2026, VR Premium avait sa propre branche
   `client-vr-premium`. Ses différences sont devenues ce profil ; elle roule
   maintenant `main`.
