@@ -7,10 +7,11 @@ import { redirect } from "next/navigation";
 import EnTete from "../../../components/EnTete";
 import RendezVousForm from "./RendezVousForm";
 
-// ?client=<id> : le rendez-vous est pour lui (accueil des Clients) ; ?date=,
+// ?client=<id> : le rendez-vous est pour lui (accueil des Clients) ; ?vehicule=
+// et ?motif= : son véhicule et le travail (Entreposage de pneus) ; ?date=,
 // ?heure= et ?employe= : la place libre choisie au calendrier
 export default async function NouveauRendezVousPage(props) {
-  const { client, date, heure, employe } = (await props.searchParams) || {};
+  const { client, vehicule, motif, date, heure, employe } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "calendrier"))) redirect("/mecanicien");
 
@@ -29,6 +30,7 @@ export default async function NouveauRendezVousPage(props) {
       <EnTete nom={session.nom} role={session.role} />
       <RendezVousForm
         clientsExistants={clients} employes={employes} rdvs={rdvs} heureServeur={new Date().toISOString()} clientInitial={(typeof client === "string" && clients.find((c) => c.id === client)) || null}
+        vehiculeInitial={typeof vehicule === "string" ? vehicule : null} motifInitial={typeof motif === "string" ? motif.slice(0, 200) : ""}
         place={{ date: estJour(date) ? date : null, heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(heure) ? heure : null, employeId: employes.some((e) => e.id === employe) ? employe : null }}
       />
     </div>

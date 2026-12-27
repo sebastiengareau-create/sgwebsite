@@ -33,17 +33,18 @@ const PAGE = "/secretaire/operations/soumissions";
 const FORMULAIRE = "soumission-formulaire";
 const SANS = ["courriel", "garantieProlongee"]; // une soumission ne les garde pas
 
-// cartes : soumissionsOuvertes, pour les autres papiers du bandeau
-export default function SoumissionForm({ clientsExistants, inventaire = [], tauxHoraireClient, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", soumissionExistante, vientDEtreCreee, cartes = [], rentabilite = false, coutHoraireMecanicien = 0 }) {
+// cartes : soumissionsOuvertes, pour les autres papiers du bandeau ; depart :
+// une nouvelle soumission commencée ailleurs, { client, vehiculeId, travail }
+export default function SoumissionForm({ clientsExistants, inventaire = [], tauxHoraireClient, tpsTaux, tvqTaux, tpsNumero = "", tvqNumero = "", soumissionExistante, vientDEtreCreee, depart = null, cartes = [], rentabilite = false, coutHoraireMecanicien = 0 }) {
   const router = useRouter();
   const clientDejaLie = soumissionExistante?.client
     ? clientsExistants.find((c) => c.id === soumissionExistante.client.id) || soumissionExistante.client
-    : null;
+    : depart?.client || null;
 
   const [clientSelectionne, setClientSelectionne] = useState(clientDejaLie);
   // Nom du client sur cette soumission seulement (corrigé au besoin) — le
   // dossier, le véhicule et le reste ne changent pas
-  const [nomSurSoumission, setNomSurSoumission] = useState(clientDejaLie ? (soumissionExistante.clientNom || clientDejaLie.nom) : "");
+  const [nomSurSoumission, setNomSurSoumission] = useState(clientDejaLie ? (soumissionExistante?.clientNom || clientDejaLie.nom) : "");
   // Nouveau client : adresse complète, comme sur un bon (versée à son dossier
   // si la soumission devient un bon)
   const [nouveau, setNouveau] = useState({
@@ -54,7 +55,10 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
   // "nouveau" (formulaire, versé au dossier si la soumission devient un bon)
   // ou "" (non précisé)
   const [choixVehicule, setChoixVehicule] = useState(() => {
-    if (!soumissionExistante) return "nouveau";
+    if (!soumissionExistante) {
+      const siens = clientDejaLie?.vehicules || [];
+      return siens.length === 1 ? siens[0].id : siens.length ? siens.find((v) => v.id === depart?.vehiculeId)?.id || "" : "nouveau";
+    }
     if (soumissionExistante.vehiculeId && clientDejaLie?.vehicules?.some((v) => v.id === soumissionExistante.vehiculeId)) return soumissionExistante.vehiculeId;
     return soumissionExistante.vehiculeDetails || !clientDejaLie?.vehicules?.length ? "nouveau" : "";
   });
@@ -68,7 +72,7 @@ export default function SoumissionForm({ clientsExistants, inventaire = [], taux
           tempsEstime: String(t.tempsEstime),
           pieces: t.pieces.map(ligneDuFormulaire),
         }))
-      : [nouvelleTache()]
+      : [{ ...nouvelleTache(), description: depart?.travail || "" }]
   );
   // Pièces de la section du haut (PIECES_EN_HAUT) : toutes celles de la soumission
   const [piecesHaut, setPiecesHaut] = useState(() =>

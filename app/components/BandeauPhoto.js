@@ -6,7 +6,7 @@
 // la déclinaison VR), les factures à côté du terminal, les soumissions à
 // signer, les enveloppes à payer, les tablettes de pièces, les camions des
 // livraisons, le tableau des clés, les places réservées du stationnement, les
-// casiers du vestiaire — où les vraies données sont imprimées sur les papiers.
+// casiers du vestiaire, étiquettes d'un jeu de pneus — où les vraies données sont imprimées sur les papiers.
 // Un clic sur un papier ouvre sa fiche. À gauche (dessous au téléphone), le
 // titre, la phrase du jour et les boutons. Autour de 220 px : la liste paraît
 // sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
@@ -59,10 +59,10 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur, p
 }
 
 // decor : bons | factures | soumissions | payer | inventaire | fournisseurs |
-// fournisseurs-boites | clients | calendrier | employes ; papiers : [{ id, href, texte (au
+// fournisseurs-boites | clients | calendrier | employes | pneus ; papiers : [{ id, href, texte (au
 // survol et pour les lecteurs d'écran), genre (planchette, lettre, enveloppe,
 // etiquette, camion, fiche, place, casier ; « camion tard », « place tard »,
-// « casier voir » en rouge ; « casier pause », « casier pas », « casier fini »),
+// « casier voir » en rouge ; « casier pause », « casier pas », « casier fini » ; « casier jeu » : un jeu de pneus),
 // entete, numero, nom, detail, note, montant, tampon, couleur, pied : [gauche,
 // droite], onClick }], les plus pressants d'abord ; papiersEtroit : ceux de l'image étroite s'ils diffèrent ; ecrans :
 // { ecran, calendrier, lcd } ; children : les boutons

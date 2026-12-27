@@ -3,6 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { refusPneus, pourPrisma } from "@/lib/pneus";
 import { normaliserJeu } from "@/lib/pneusCalculs";
+import { apercuDuJeu } from "@/lib/tableauPneus";
+
+// Aperçu d'un jeu, à côté du plan de l'entrepôt
+export async function GET(request, props) {
+  const { id } = await props.params;
+  const refus = await refusPneus(await obtenirSession());
+  if (refus) return NextResponse.json({ erreur: refus.erreur }, { status: refus.status });
+  const jeu = await apercuDuJeu(id);
+  return jeu ? NextResponse.json(jeu) : NextResponse.json({ erreur: "Jeu de pneus introuvable." }, { status: 404 });
+}
 
 // Corrige la fiche d'un jeu (marque, dimension, détail pneu par pneu,
 // équipement…). L'emplacement et l'état changent par un geste (…/geste), qui

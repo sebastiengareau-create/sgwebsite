@@ -6,7 +6,7 @@
 # (app/gerant/feuilles-temps/BandeauFeuilles.js) ; Paie
 # (app/gerant/paie/BandeauPaie.js) ; Comptabilité
 # (app/gerant/comptabilite/BandeauCompta.js) ; Productivité
-# (app/gerant/rapports/BandeauProductivite.js).
+# (app/gerant/rapports/BandeauProductivite.js) ; Entreposage de pneus.
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -32,6 +32,9 @@
 # (productivite-chrono, cadran vide), que l'appli pend aux crochets. Pour voir
 # la scène avec ses chronomètres : --montre 1. Rendues avec --qualite 72 (200
 # pour le chronomètre).
+# L'Entreposage de pneus deux : des piles étiquetées devant les rayonnages
+# (pneus) ou un motorisé (pneus-vr) ; et une pile à part (pneus-pile), que
+# l'appli pose à chaque place du plan. Rendues avec --qualite 32.
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -46,7 +49,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
+SCENES = {"pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -96,7 +99,7 @@ if ARGS[0] == "tout":
         for variante, maximum in zip(("large", "etroit"), maxima):
             for n in range(0 if maximum is None else maximum + 1):  # None : la même image que la scène principale
                 planches = scene == "compta-pieces"  # deux fichiers : -or et -argent
-                sortie = os.path.join(ARGS[1], f"{scene}.webp" if planches or scene == "productivite-chrono" else f"{scene}-{variante}-{n}.webp")
+                sortie = os.path.join(ARGS[1], f"{scene}.webp" if planches or scene in ("productivite-chrono", "pneus-pile") else f"{scene}-{variante}-{n}.webp")
                 if not os.path.exists(sortie.replace(".webp", "-argent.webp") if planches else sortie):
                     subprocess.run([sys.executable, __file__, scene, variante, str(n), sortie, *ARGS[2:]], check=True)
     sys.exit()
@@ -2364,7 +2367,104 @@ def texture_photo(chemin):
     return m
 
 
-{"compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
+# ---------- Entreposage de pneus : les jeux empilés, une étiquette par jeu ----------
+def pile_seule():
+    """Une pile de quatre pneus, sur fond transparent : une place du plan de l'entrepôt."""
+    atelier(150, .75)
+    sc.render.resolution_x, sc.render.resolution_y = 300, 340
+    camera((0, -8, 1.9), (0, 0, .42), math.radians(7.6), 8, 16)
+    a = random.Random(3)
+    objet("pneu", Matrix.Scale(.33, 4), "".join(f"roue(T(({a.uniform(-.05, .05)}, 0, {.31 + k * .62})) @ R(-90, 0, {a.uniform(0, 70)}));" for k in range(4)))
+    lampe((-2.4, -4.4, 3.2), (0, 0, .4), 1.6, 420, (1, .97, .93)); lampe((3, -2, 2), (0, 0, .4), 1.2, 130, (.82, .9, 1))
+    sc.render.film_transparent, sc.render.image_settings.color_mode = True, "RGBA"
+
+
+def entrepot_pneus():
+    """Quatre piles et leurs étiquettes ; derrière, les rayonnages ou, en VR, un motorisé."""
+    vr = SCENE.endswith("vr")
+    atelier(150, .42)
+    d, sol_y = 6.0, 214
+    px = .66 / (188 if ETROIT else 154)
+    angle = 2 * math.atan(L * px / 2 / d)
+    oeil = .06 if vr else .55
+    c = camera((0, -d, 0), (0, 0, 0), angle, d - .3, .55)
+    X = lambda x: (x - L / 2) * px
+    Z = lambda y: (H / 2 - y) * px
+    c.shift_y = oeil / d * L / 2 / math.tan(angle / 2) / L * -1
+    sc.camera.location.z = oeil
+    base = Z(sol_y)
+    acier, montant = matiere("lisse", hexa("#c2571d"), .42, .1, .3), matiere("montant", hexa("#1f3f73"), .45, .1, .3)
+    beton = matiere("beton", (.30, .30, .30), .5)
+    maille([(-60, -3, base - .16), (60, -3, base - .16), (60, 60, base - .16), (-60, 60, base - .16)], [(0, 1, 2, 3)], beton)
+    boite((9, 1.0, .03), matiere("tablette", (.42, .43, .45), .4, .7), .004, T((0, .42, base - .015)))
+    boite((9, .05, .13), acier, .01, T((0, -.09, base - .065)))
+    r = random.Random(8)
+    def pile(x, y, z, rayon, n, graine=0):
+        a = random.Random(graine)
+        texte = "".join(f"roue(T(({a.uniform(-.05, .05)}, {a.uniform(-.04, .04)}, {.31 + k * .62})) @ R(-90, 0, {a.uniform(0, 70)}));" for k in range(n))
+        objet("pneu", T((x, y, z)) @ Matrix.Scale(rayon, 4), texte)
+
+    # derrière : l'autre rangée de l'entrepôt, dans le flou
+    fond_y = 5.2
+    if not vr:
+        for z in (-1.35, -.2, .95, 2.1):
+            boite((16, .06, .13), acier, .01, T((0, fond_y - .45, z - .065)), 2)
+            boite((16, 1, .03), montant, .004, T((0, fond_y, z - .015)), 2)
+        for x in range(-8, 9, 2):
+            boite((.09, .09, 6), montant, .008, T((x + .3, fond_y - .5, 0)), 2)
+        gomme = matiere("gomme", (.025, .025, .027), .7)
+        flanc = matiere("jante", (.5, .51, .53), .35, .9)
+        for z in (-1.35, -.2, .95):
+            x = -7.6
+            while x < 7.6:
+                if abs((x - .3) % 2) > .3 and r.random() < .86:
+                    for k in range(4):
+                        q = T((x, fond_y - .02, z + .11 + k * .215)) @ R(90)
+                        tournee([(.2, -.10), (.31, -.10), (.335, -.06), (.335, .06), (.31, .10), (.2, .10)], gomme, q, 32)
+                    boite((.17, .004, .22), papier(), .001, T((x, fond_y - .37, z + .5)), 1)
+                x += .74
+        maille([(-16, 8, -4), (16, 8, -4), (16, 8, 6), (-16, 8, 6)], [(0, 1, 2, 3)], matiere("mur", (.36, .38, .41), .8))
+    else:
+        mur = matiere("tole", hexa("#5b6673"), .5, .3)
+        maille([(p, 52 - (.09 if k % 4 in (1, 2) else 0), z) for k in range(700) for p in (-52 + k * .15,) for z in (-3, 14)], [(2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1) for k in range(699)], mur)
+        focale = L / 2 / math.tan(angle / 2)
+        loin = option("--loin", 33.0 if ETROIT else 41.0)
+        motorise(T(((option("--place", 760 if ETROIT else 585) - L / 2) / focale * (loin + d), loin, base - .16)) @ R(0, 0, option("--angle", 28)) @ T((0, VR_DEMI, 0)), DOSSIER)
+        lampe((-9, 20, 10), (-2, 34, 1), 7, 9000, (1, .95, .88)); lampe((6, 40, 9), (0, 52, 3), 8, 5000, (1, .92, .82))
+    # devant : un jeu par pile, son étiquette pendue à un fil
+    if ETROIT:
+        el, eh, rayon = 138, 172, .33
+        centres = [(1062, 1), (1266, 2)]
+    else:
+        el, eh, rayon = 112, 142, .33
+        centres = [(812, 1), (974, 2), (1136, 3), (1298, 4)]
+    fil = matiere("fil", (.75, .74, .70), .6)
+    for i, (cx, g) in enumerate(centres):
+        if i >= N and i % 2:  # sans étiquette : une pile sur deux, il reste de la place
+            continue
+        pile(X(cx), .33, base, rayon, 4, graine=g)
+        if i < N:
+            a = random.Random(g)
+            zt = Z(44 if not ETROIT else 34)
+            q = T((X(cx), -.045, zt - eh * px / 2)) @ R(a.uniform(-1, 1), a.uniform(-1.4, 1.4), a.uniform(-3, 3))
+            boite((el * px, .003, eh * px), papier(), .012, q, 3)
+            tournee([(.010, -.0022), (.017, -.0022)], matiere("oeillet", (.7, .5, .2), .3, 1), q @ T((0, 0, eh * px / 2 - .024)), 24)
+            cylindre(q @ Vector((0, -.004, eh * px / 2 - .02)), (X(cx) + .01, .06, zt + .10), .0028, fil, 8)
+            PAPIERS.append(rectangle(q @ R(90, 0, 0), el * px, eh * px, .0022))
+    if ETROIT:
+        if not vr:  # une pile de plus, plus basse : la place ne manque pas
+            pile(X(858), .33, base, rayon, 3, graine=9)
+    elif not vr:  # deux roues debout, sur leurs jantes
+        objet("pneu", T((X(640), .30, base)) @ Matrix.Scale(.36, 4), "roue(T((0, 0, 1)) @ R(-6, 0, -24)); roue(T((-.62, 1.0, 1)) @ R(-4, 0, -18));")
+    lampe((-2.4, -5.4, 3.2), (.9, 0, 0), 2.2, option("--lampe", 620), (1, .965, .92))
+    lampe((4.6, -3.0, 2.4), (1.4, 0, 0), 1.6, 120, (.80, .89, 1))
+    lampe((0, 1.6, 3.4), (.6, .5, -.4), 1.8, 90, (1, .93, .84))
+    if not vr:
+        lampe((-2.2, 2.6, 3.0), (-1.4, fond_y, 0), 2, 260, (1, .93, .84))
+        lampe((2.6, 2.6, 3.0), (2.2, fond_y, 0), 2, 260, (1, .93, .84))
+
+
+{"pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -2391,7 +2491,7 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
             x = 0 if ETROIT else fond.width - planchettes.width
             image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
             image.alpha_composite(planchettes)
-        image = image.convert("RGB")
+        image = image.crop(image.getbbox()) if SCENE == "pneus-pile" else image.convert("RGB")
         if SCENE.startswith(("bons", "calendrier", "ensemble", "horodateur")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)

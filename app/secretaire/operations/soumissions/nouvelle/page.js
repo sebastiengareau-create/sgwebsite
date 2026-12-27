@@ -7,7 +7,10 @@ import { soumissionsOuvertes } from "@/lib/tableauSoumissions";
 import EnTete from "../../../../components/EnTete";
 import SoumissionForm from "./SoumissionForm";
 
-export default async function NouvelleSoumissionPage() {
+// ?client=<id>, ?vehicule=<id> et ?travail= : la soumission commencée pour lui
+// (des pneus à remplacer, Entreposage de pneus)
+export default async function NouvelleSoumissionPage(props) {
+  const { client, vehicule, travail } = (await props.searchParams) || {};
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "operations"))) redirect("/login");
   const [clients, parametres, inventaire, cartes] = await Promise.all([
@@ -25,7 +28,7 @@ export default async function NouvelleSoumissionPage() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <SoumissionForm cartes={cartes} rentabilite={CLIENT.rentabiliteBonEtSoumission && estGerantOuDev(session)} coutHoraireMecanicien={Number(dict.cout_horaire_mecanicien || 95)} clientsExistants={clients} inventaire={inventaire} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} tpsNumero={dict.tps_numero || ""} tvqNumero={dict.tvq_numero || ""} />
+      <SoumissionForm depart={{ client: clients.find((c) => c.id === client) || null, vehiculeId: vehicule, travail: typeof travail === "string" ? travail.slice(0, 200) : "" }} cartes={cartes} rentabilite={CLIENT.rentabiliteBonEtSoumission && estGerantOuDev(session)} coutHoraireMecanicien={Number(dict.cout_horaire_mecanicien || 95)} clientsExistants={clients} inventaire={inventaire} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} tpsNumero={dict.tps_numero || ""} tvqNumero={dict.tvq_numero || ""} />
     </div>
   );
 }

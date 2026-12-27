@@ -27,10 +27,11 @@ const SANS = ["province", "garantieProlongee"]; // la province vient du code pos
 // Un seul véhicule au dossier : celui-là ; plusieurs : à préciser
 const vehiculeParDefaut = (c) => (c?.vehicules.length === 1 ? c.vehicules[0].id : c?.vehicules.length ? "" : "nouveau");
 
-// clientInitial : le client déjà choisi, ou null ; place : celle choisie au
+// clientInitial : le client déjà choisi, ou null ; vehiculeInitial : l'id de son
+// véhicule ; motifInitial : le travail déjà écrit ; place : celle choisie au
 // calendrier, { date, heure, employeId }, chacun peut manquer ; rdvs :
 // chargerCalendrier, pour les autres panneaux
-export default function RendezVousForm({ clientsExistants, employes = [], rdvs = [], heureServeur, clientInitial: c0 = null, place = {} }) {
+export default function RendezVousForm({ clientsExistants, employes = [], rdvs = [], heureServeur, clientInitial: c0 = null, vehiculeInitial = null, motifInitial = "", place = {} }) {
   const router = useRouter();
   const [clientSelectionne, setClientSelectionne] = useState(c0);
   // Nouveau client : coordonnées gardées avec le rendez-vous, copiées dans son
@@ -38,13 +39,13 @@ export default function RendezVousForm({ clientsExistants, employes = [], rdvs =
   const [nouveau, setNouveau] = useState({ ...CLIENT_VIDE, telephone: c0?.telephone || "" });
   // Véhicule : un véhicule du dossier du client (son id), "nouveau"
   // (formulaire ci-dessous) ou "" (non précisé)
-  const [choixVehicule, setChoixVehicule] = useState(vehiculeParDefaut(c0));
+  const [choixVehicule, setChoixVehicule] = useState(c0?.vehicules.some((v) => v.id === vehiculeInitial) ? vehiculeInitial : vehiculeParDefaut(c0));
   const [vehicule, setVehicule] = useState(VEHICULE_VIDE);
   const [note, setNote] = useState("");
   const [date, setDate] = useState(place.date || dateAujourdhuiQuebec());
   const [heure, setHeure] = useState(place.heure || "09:00");
   const [dureeMinutes, setDureeMinutes] = useState("60");
-  const [motif, setMotif] = useState("");
+  const [motif, setMotif] = useState(motifInitial);
   const [employeId, setEmployeId] = useState(place.employeId || ""); // mécanicien assigné, facultatif
   const [erreur, setErreur] = useState("");
   const [horsDisponibilite, setHorsDisponibilite] = useState(false);
