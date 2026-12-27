@@ -2100,6 +2100,15 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   une par pièce, facultative, prise dans « Nouvelle pièce », dans l'aperçu
   ou sur la fiche ; elle remplace l'image générique. Les cartes et la liste
   reçoivent une petite version (`?mini=1`).
+  **Fiche d'une pièce** (`/secretaire/inventaire/[id]`) : les mêmes
+  tablettes, son étiquette d'abord, puis deux voisines (`voisinesPiece`) ; ses
+  quatre chiffres (`ChiffresPiece.js`) ; à côté, le même aperçu (`CotePiece`,
+  `ApercuPiece.js`) pour la commander ou ajuster son stock ; son dossier en
+  cartes : fournisseurs du moins cher au plus cher (`FournisseursPiece.js`),
+  description, bons, achats, entrées et sorties, changements, kits
+  (`CartesPiece.js`). Modifier ouvre un seul panneau (`ModifierPiece.js`) et
+  n'envoie que ce qui a changé. Fusionner un doublon, désactiver, supprimer :
+  au bas (`GestionPiece.js`).
 - **Pièces vendues en fraction** (`Piece.fraction`, `lib/quantites.js`,
   vérifié par `npm run test:garage`) : case « Se vend en fraction » sur la
   fiche d'une pièce — sa quantité se met au dixième (½ tube de graisse :

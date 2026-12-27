@@ -4,6 +4,8 @@ import { redirect, notFound } from "next/navigation";
 import EnTete from "../../../components/EnTete";
 import PieceDetailClient from "./PieceDetailClient";
 import KitDetailClient from "./KitDetailClient";
+import { voisinesPiece } from "@/lib/inventaireVisuel";
+import { apercuPiece } from "@/lib/tableauInventaire";
 import { voisinsFiche } from "@/lib/navigationFiches";
 import NavigationFiches from "../../../components/NavigationFiches";
 
@@ -12,33 +14,29 @@ export default async function DetailPiece(props) {
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "inventaire"))) redirect("/mecanicien");
 
-  const [piece, categories, fournisseurs] = await Promise.all([
+  const [piece, categories, fournisseurs, lienFournisseurs] = await Promise.all([
     prisma.piece.findUnique({
       where: { id: params.id },
       include: {
-        fournisseur: true,
-        utilisee: { include: { probleme: { include: { bon: { include: { client: true } } } } }, take: 50, orderBy: { id: "desc" } },
-        lignesDepense: { where: { qteRecue: { not: null } }, include: { depense: { include: { fournisseur: true } } }, take: 50, orderBy: { id: "desc" } },
+        fournisseur: { select: { id: true, nom: true } },
+        utilisee: { select: { id: true, qte: true, prix: true, probleme: { select: { bon: { select: { id: true, numero: true, creeLe: true, client: { select: { nom: true } } } } } } }, take: 50, orderBy: { probleme: { bon: { creeLe: "desc" } } } },
+        lignesDepense: { where: { qteRecue: { not: null } }, select: { id: true, qteRecue: true, montant: true, depense: { select: { id: true, statut: true, dateFacture: true, fournisseur: { select: { id: true, nom: true } } } } }, take: 50, orderBy: { depense: { dateFacture: "desc" } } },
         mouvements: { take: 100, orderBy: { creeLe: "desc" } },
         historique: { take: 50, orderBy: { modifieLe: "desc" } },
-        fournisseurs: { include: { fournisseur: true }, orderBy: { creeLe: "asc" } },
+        fournisseurs: { include: { fournisseur: { select: { id: true, nom: true } } }, orderBy: { creeLe: "asc" } },
         composantsKit: { include: { piece: true }, orderBy: { ordre: "asc" } },
         dansKits: { select: { qte: true, kit: { select: { id: true, nom: true } } } },
-        photo: { select: { ajouteeLe: true } }, // la date seulement : l'image est servie à part (lib/photoPiece.js)
-        lignesCommande: {
-          where: { commande: { statut: { in: ["BROUILLON", "ENVOYEE", "RECUE_PARTIELLE"] } } },
-          include: { commande: { include: { fournisseur: true } } },
-        },
       },
     }),
-    prisma.categorieInventaire.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
-    prisma.fournisseur.findMany({ where: { actif: true }, orderBy: { nom: "asc" } }),
+    prisma.categorieInventaire.findMany({ orderBy: [{ actif: "desc" }, { nom: "asc" }] }),
+    prisma.fournisseur.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } }),
+    aAccesSection(session, "fournisseurs"),
   ]);
   if (!piece) notFound();
   // Pour la fusion d'un doublon : les autres fiches, en version légère.
   const autresPieces = await prisma.piece.findMany({
     where: { id: { not: piece.id } },
-    select: { id: true, nom: true, numero: true, qte: true, coutant: true, actif: true, estKit: true, fraction: true, autresNumeros: true, codeBarre: true },
+    select: { id: true, nom: true, numero: true, qte: true, coutant: true, actif: true, estKit: true, fraction: true, autresNumeros: true, codeBarre: true, categorie: true, emplacement: true, qteMin: true },
     orderBy: { nom: "asc" },
   });
 
@@ -54,7 +52,7 @@ export default async function DetailPiece(props) {
     return (
       <div>
         <EnTete nom={session.nom} role={session.role} />
-        <KitDetailClient kit={piece} pieces={pieces} categories={categories} coutHoraireDefaut={Number(coutHoraire?.valeur || 95)} />
+        <KitDetailClient kit={piece} pieces={pieces} categories={categories.filter((c) => c.actif)} coutHoraireDefaut={Number(coutHoraire?.valeur || 95)} />
         <NavigationFiches cle="pieces" idCourant={piece.id} base="/secretaire/inventaire" voisinsParDefaut={voisinsFiche(ordre, piece.id)} />
       </div>
     );
@@ -63,7 +61,10 @@ export default async function DetailPiece(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <PieceDetailClient piece={piece} categories={categories} fournisseurs={fournisseurs} autresPieces={autresPieces.filter((p) => !p.estKit)} />
+      <PieceDetailClient
+        key={piece.id} piece={piece} detail={await apercuPiece(piece.id)} voisines={voisinesPiece(piece, autresPieces)} categories={categories} fournisseurs={fournisseurs}
+        autresPieces={autresPieces.filter((p) => !p.estKit)} lienFournisseurs={lienFournisseurs} heure={new Date().toISOString()}
+      />
       <NavigationFiches cle="pieces" idCourant={piece.id} base="/secretaire/inventaire" voisinsParDefaut={voisinsFiche(ordre, piece.id)} />
     </div>
   );

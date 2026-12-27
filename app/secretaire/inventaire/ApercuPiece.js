@@ -31,7 +31,7 @@ const TYPES = { RECEPTION: "Réception", VENTE: "Vente", AJUSTEMENT: "Ajustement
 const MAX_AUSSI = 5; // autres pièces à commander montrées d'emblée
 const enNombre = (texte) => { const n = Number(String(texte).trim().replace(",", ".")); return String(texte).trim() && Number.isFinite(n) ? n : null; };
 
-async function envoyer(adresse, methode, corps) {
+export async function envoyer(adresse, methode, corps) {
   const res = await fetch(adresse, { method: methode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch(() => null);
   const data = await res?.json().catch(() => null);
   if (!res?.ok) throw new Error(data?.erreur || "Pas de réponse du serveur. Réessaie.");
@@ -75,7 +75,25 @@ export default function ApercuPiece({ piece, aCommander, initial, ouvert, versio
   );
 }
 
-function Contenu({ d, aussi, maintenant, categories, fournisseurs, lienFournisseurs, message, onChange }) {
+// À côté de sa fiche complète : le même, sans ce que la fiche montre déjà.
+// onModifier(partie) : ouvrir le formulaire de la fiche
+export function CotePiece({ piece, version, onModifier, ...reste }) {
+  const { detail, erreur, reessayer } = useDetailApercu(piece.id, `/api/inventaire/${piece.id}`, piece, version);
+  const d = detail || piece, etat = etatApercu(d);
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu piece-apercu nbon-apercu" aria-label="Sur la tablette" style={{ "--c": etat.couleur }}>
+      <header>
+        <div><h2>Sur la tablette</h2><span>{d.numero}</span></div>
+        <span className={`facture-statut ${etat.classe}`}><Icone nom={etat.icone} taille={13} />{etat.texte}</span>
+      </header>
+      {erreur && <p className="attente" role="status">La pièce n&apos;a pas pu être relue. <button type="button" onClick={reessayer}>Réessayer</button></p>}
+      <Contenu key={`${d.etat} ${d.suggestion?.qte}`} d={d} aussi={[]} {...reste} surFiche={{ onModifier }} />
+    </aside>
+  );
+}
+
+// surFiche : à côté de la fiche complète, qui a déjà ses mouvements et ses kits
+function Contenu({ d, aussi, maintenant, categories, fournisseurs, lienFournisseurs, message, onChange, surFiche }) {
   const [panneau, setPanneau] = useState(null); // "stock", "prix", "etiquettes" ou "corriger"
   const [agrandie, setAgrandie] = useState(false);
   const [envoi, setEnvoi] = useState(false); // photo en route
@@ -164,14 +182,14 @@ function Contenu({ d, aussi, maintenant, categories, fournisseurs, lienFournisse
         <div className="prix">
           <div>Prix de vente<b>{argent(d.prix)}</b></div><div>Coûtant<b>{argent(d.coutant)}</b></div><div>Marge<b className={marge !== null && marge < 0 ? "danger" : undefined}>{marge === null ? "—" : `${marge} %`}</b></div>
         </div>
-        {d.mouvements.length > 0 && (
+        {!surFiche && d.mouvements.length > 0 && (
           <div className="lignes">
             <div className="tete"><span>Date</span><span>Derniers mouvements</span><span>Qté</span></div>
             {d.mouvements.map((m) => <div key={m.id}><span>{dateFacture(m.creeLe, maintenant)}</span><span>{m.note || TYPES[m.type] || m.type}</span><span className={m.qte > 0 ? "plus" : "moins"}>{m.qte > 0 ? "+ " : "− "}{formaterQte(Math.abs(m.qte))}</span></div>)}
           </div>
         )}
         {d.attendue?.commandes.map((c) => <p key={c.id} className="derniere"><Icone nom="panier" taille={14} /><span>{formaterQte(c.reste)} dans la <Link href={`/secretaire/inventaire/commandes/${c.id}`}>commande {c.numero}</Link>{c.brouillon ? ", pas encore envoyée" : ", à recevoir"}</span></p>)}
-        {d.dansKits.map(({ kit }) => <p key={kit.id} className="derniere"><Icone nom="outils" taille={14} /><span>Dans le kit <Link href={`/secretaire/inventaire/${kit.id}`}>{kit.nom}</Link></span></p>)}
+        {!surFiche && d.dansKits.map(({ kit }) => <p key={kit.id} className="derniere"><Icone nom="outils" taille={14} /><span>Dans le kit <Link href={`/secretaire/inventaire/${kit.id}`}>{kit.nom}</Link></span></p>)}
         {aussi.length > 0 && <AussiACommander pieces={aussi} nomFournisseur={nomFournisseur} avec={avec} onChange={setAvec} />}
       </div>
       <div className="pied">
@@ -189,9 +207,9 @@ function Contenu({ d, aussi, maintenant, categories, fournisseurs, lienFournisse
             <div className="autres">
               <button type="button" onClick={() => ouvrir("stock")}><Icone nom="balance" taille={16} />Ajuster le stock</button>
               <button type="button" onClick={() => ouvrir("etiquettes")}><Icone nom="etiquette" taille={16} />Étiquette</button>
-              <button type="button" onClick={() => ouvrir("corriger")}><Icone nom="crayon" taille={16} />Corriger</button>
+              <button type="button" onClick={() => (surFiche ? surFiche.onModifier("description") : ouvrir("corriger"))}><Icone nom="crayon" taille={16} />Corriger</button>
             </div>
-            <Link className="revenir" href={`/secretaire/inventaire/${d.id}`}>Voir la fiche complète</Link>
+            {!surFiche && <Link className="revenir" href={`/secretaire/inventaire/${d.id}`}>Voir la fiche complète</Link>}
           </>
         )}
       </div>
