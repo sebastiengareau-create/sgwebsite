@@ -9,31 +9,19 @@ import { useRouter } from "next/navigation";
 import { valeurDateHeureLocale } from "@/lib/regroupementDates";
 import { VEHICULE_VIDE } from "../../components/ChampsVehicule";
 import ChoixVehiculeClient from "../../components/ChoixVehiculeClient";
-import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { PrisePhotosArrivee } from "../../components/PhotosArrivee";
 import { compresserImage } from "@/lib/images";
 import { CLIENT } from "@/lib/client";
 import { libelleVehicule } from "@/lib/vehicules";
 import { jourPrevu } from "@/lib/bonsVisuel";
 import { messageBonsNonFactures, QUESTION_BON_NON_FACTURE } from "@/lib/bonsNonFactures";
-import { Icone } from "../../components/StyleSection";
 import ApercuNouveauBon from "./ApercuNouveauBon";
 import BandeauNouveauBon from "./BandeauNouveauBon";
-import ClientDuBon from "./ClientDuBon";
+import ClientDuBon, { CLIENT_VIDE } from "./ClientDuBon";
+import Etape from "./Etape";
 import TravauxDuBon from "./TravauxDuBon";
 
-const CLIENT_VIDE = { nom: "", telephone: "", courriel: "", adresse: "", ville: "", province: PROVINCE_DEFAUT, codePostal: "", garantieProlongee: "" };
 const FORMULAIRE = "nouveau-bon-formulaire";
-
-// Une étape du formulaire
-function Etape({ icone, titre, aide, className = "", children }) {
-  return (
-    <section className={`bon-carte etape ${className}`}>
-      <header className="bon-tete"><i><Icone nom={icone} taille={18} /></i><h2>{titre}</h2>{aide && <span>{aide}</span>}</header>
-      <div className="corps">{children}</div>
-    </section>
-  );
-}
 
 // comptoir : facture comptoir (lib/comptoir.js) — même formulaire, sans
 // véhicule, photos ni date prévue ; client de passage possible. cartes : les

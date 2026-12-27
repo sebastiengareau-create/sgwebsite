@@ -1657,6 +1657,14 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   d'abord et le bouton à la fin. La **facture comptoir**
   (`/secretaire/comptoir`) a la même page, sans véhicule ni date, avec le
   bandeau des Factures.
+- **Nouvelle soumission** (`…/soumissions/nouvelle`, et sa modification) et
+  **nouveau rendez-vous** (`/secretaire/calendrier/nouveau`) : le modèle du
+  nouveau bon, avec le bandeau de leur liste (`papierSoumission.js`,
+  `panneauReserve.js`) et ses pièces (`ClientDuBon.js`, `Etape.js`). La
+  soumission a ses travaux avec temps, barème et pièces (`TravauxEstimes.js`)
+  et son total qui se calcule à côté (`ApercuEstime.js`) ; le rendez-vous, les
+  cases libres du jour. **Nouvel employé** : un seul panneau en trois colonnes
+  (`FormulaireEmploye.js`), vu d'un coup d'œil à l'ordinateur.
 - **Bons de commande / Factures** (`/secretaire`) : tout sur une
   page, comme l'onglet Factures. En tête, le **bandeau photo**
   (`BandeauBons.js`) : les bons ouverts sur les planchettes devant l'atelier —

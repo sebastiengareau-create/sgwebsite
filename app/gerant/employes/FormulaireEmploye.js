@@ -1,13 +1,18 @@
 "use client";
 
-// Nouveau compte d'employé : sa connexion, ses coordonnées et sa paie
+// Nouveau compte d'employé : sa connexion, ses coordonnées et sa paie, côte à
+// côte pour tout voir sans défiler. Styles : .emp-nouveau, globals.css
 
 import { useState } from "react";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { ChampAdresse, ChampCodePostal, ChampVille, remplisseurAdresse } from "../../components/ChampsAdresse";
 import SelectProvince from "../../components/SelectProvince";
-import { BoutonAction, Icone, TEINTES, TitrePanneau, stylePanneau } from "../../components/StyleSection";
+import { Icone } from "../../components/StyleSection";
+
+const FREQUENCES = [["HEBDOMADAIRE", "Chaque semaine"], ["BIHEBDOMADAIRE", "Aux 2 semaines"], ["BIMENSUEL", "2 fois par mois"], ["MENSUEL", "Chaque mois"]];
+const Champ = ({ id, nom, large, children }) => <div className={large ? "large" : undefined}><label className="etiquette" htmlFor={`emp-${id}`}>{nom}</label>{children}</div>;
+const Colonne = ({ icone, titre, children }) => <fieldset><legend><Icone nom={icone} taille={16} />{titre}</legend><div>{children}</div></fieldset>;
 
 export function FormulaireCreation({ onCree, onAnnuler, nomsRoles, rolesAssignables }) {
   const [nom, setNom] = useState("");
@@ -53,123 +58,48 @@ export function FormulaireCreation({ onCree, onAnnuler, nomsRoles, rolesAssignab
     onCree({ id: (await res.json()).id, nom });
   }
 
+  const champ = (id, valeur, changer) => ({ id: `emp-${id}`, className: "champ", value: valeur, onChange: (e) => changer(e.target.value) });
+  const horaire = typeRemuneration === "HORAIRE";
   return (
-    <form onSubmit={creer}>
-      <div style={{ ...stylePanneau, border: "1.5px solid var(--accent)" }}>
-        <TitrePanneau icone="cadenas" teinte={TEINTES.ambre} titre="Nouveau compte" sousTitre="Ce qu'il faut pour se connecter à l'appli." />
-        <label style={labelStyle}>Nom complet *</label>
-        <input required value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : Marc Lévesque" style={champStyle} />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Courriel *</label>
-            <input required type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Mot de passe * (4 à 12 caractères)</label>
-            <input required type="password" minLength={4} maxLength={12} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Rôle</label>
-            <select value={role} onChange={(e) => setRole(e.target.value)} style={champStyle}>
-              {rolesAssignables.map((r) => (
-                <option key={r} value={r}>{nomsRoles[r]}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label style={labelStyle}>NIP (4 chiffres, optionnel)</label>
-            <input inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" style={{ ...champStyle, letterSpacing: "0.2em" }} />
-          </div>
-        </div>
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="personne" teinte={TEINTES.bleu} titre="Coordonnées" sousTitre="Optionnelles — utiles pour la paie et les relevés." />
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          <div>
-            <label style={labelStyle}>Téléphone</label>
-            <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} style={champStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Assignation</label>
-            <input value={assignation} onChange={(e) => setAssignation(e.target.value)} placeholder="Poste, spécialité, secteur…" style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Adresse</label>
-        <ChampAdresse valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} style={champStyle} />
-        <label style={labelStyle}>Ville</label>
-        <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} style={champStyle} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <label style={labelStyle}>Province</label>
-            <SelectProvince valeur={province} onChange={setProvince} style={champStyle} />
-          </div>
-          <div style={{ width: 120 }}>
-            <label style={labelStyle}>Code postal</label>
-            <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} style={champStyle} />
-          </div>
-        </div>
-        <label style={labelStyle}>Date d'embauche</label>
-        <input type="date" max="9999-12-31" value={dateEmbauche} onChange={(e) => setDateEmbauche(e.target.value)} style={{ ...champStyle, marginBottom: 0 }} />
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="banque" teinte={TEINTES.vert} titre="Paie" sousTitre="Modifiable ensuite dans la fiche de l'employé." />
-        <label style={labelStyle}>Type de rémunération</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, padding: 4, borderRadius: 12, background: "var(--bg)", marginBottom: 8 }}>
-          {[["HORAIRE", "Payé à l'heure"], ["SALAIRE", "Salarié"]].map(([code, libelle]) => {
-            const actif = typeRemuneration === code;
-            return (
-              <button key={code} type="button" onClick={() => setTypeRemuneration(code)} style={{ padding: "9px 6px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, background: actif ? "var(--fond-marque)" : "transparent", color: actif ? "#fff" : "var(--text-muted)" }}>
-                {libelle}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grille-deux" style={{ gap: "0 12px" }}>
-          {typeRemuneration === "HORAIRE" ? (
-            <div>
-              <label style={labelStyle}>Taux horaire ($/h) — vide = taux global</label>
-              <input type="number" min={0} step="0.01" value={tauxHoraireEmploye} onChange={(e) => setTauxHoraireEmploye(e.target.value)} className="champ-sans-fleches" style={champStyle} />
+    <form onSubmit={creer} className="bon-carte emp-nouveau">
+      <header className="bon-tete"><i><Icone nom="utilisateurPlus" taille={18} /></i><h2>Nouvel employé</h2><span>* obligatoire, le reste peut attendre</span></header>
+      <div className="colonnes">
+        <Colonne icone="cadenas" titre="Connexion">
+          <Champ id="nom" nom="Nom complet *" large><input required autoFocus {...champ("nom", nom, setNom)} placeholder="Ex. : Marc Lévesque" /></Champ>
+          <Champ id="courriel" nom="Courriel *" large><input required type="email" autoComplete="off" {...champ("courriel", courriel, setCourriel)} /></Champ>
+          <Champ id="mdp" nom="Mot de passe *"><input required type="password" autoComplete="new-password" minLength={4} maxLength={12} {...champ("mdp", motDePasse, setMotDePasse)} placeholder="4 à 12 caractères" /></Champ>
+          <Champ id="pin" nom="NIP"><input inputMode="numeric" maxLength={4} {...champ("pin", pin, (v) => setPin(v.replace(/\D/g, "")))} placeholder="4 chiffres" /></Champ>
+          <Champ id="role" nom="Rôle"><select {...champ("role", role, setRole)}>{rolesAssignables.map((r) => <option key={r} value={r}>{nomsRoles[r]}</option>)}</select></Champ>
+          <Champ id="assignation" nom="Assignation"><input {...champ("assignation", assignation, setAssignation)} placeholder="Poste, spécialité" /></Champ>
+        </Colonne>
+        <Colonne icone="personne" titre="Coordonnées">
+          <Champ id="tel" nom="Téléphone"><input type="tel" {...champ("tel", telephone, setTelephone)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} /></Champ>
+          <Champ id="embauche" nom="Date d'embauche"><input type="date" max="9999-12-31" {...champ("embauche", dateEmbauche, setDateEmbauche)} /></Champ>
+          <Champ id="adresse" nom="Adresse" large><ChampAdresse id="emp-adresse" className="champ" valeur={adresse} onChange={setAdresse} onChoisir={remplir.onChoisir} /></Champ>
+          <Champ id="ville" nom="Ville" large><ChampVille id="emp-ville" className="champ" valeur={ville} onChange={setVille} codePostal={codePostal} /></Champ>
+          <Champ id="province" nom="Province"><SelectProvince id="emp-province" className="champ" valeur={province} onChange={setProvince} /></Champ>
+          <Champ id="cp" nom="Code postal"><ChampCodePostal id="emp-cp" className="champ" valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} /></Champ>
+        </Colonne>
+        <Colonne icone="banque" titre="Paie">
+          <div className="large">
+            <span className="etiquette">Rémunération</span>
+            <div className="bascule" role="group" aria-label="Rémunération">
+              {[["HORAIRE", "À l'heure"], ["SALAIRE", "Salarié"]].map(([code, libelle]) => <button key={code} type="button" aria-pressed={typeRemuneration === code} onClick={() => setTypeRemuneration(code)}>{libelle}</button>)}
             </div>
-          ) : (
-            <div>
-              <label style={labelStyle}>Salaire annuel ($)</label>
-              <input type="number" min={0} step="0.01" value={salaireAnnuel} onChange={(e) => setSalaireAnnuel(e.target.value)} className="champ-sans-fleches" style={champStyle} />
-            </div>
-          )}
-          <div>
-            <label style={labelStyle}>Fréquence de paie</label>
-            <select value={frequencePaie} onChange={(e) => setFrequencePaie(e.target.value)} style={champStyle}>
-              <option value="HEBDOMADAIRE">Chaque semaine</option>
-              <option value="BIHEBDOMADAIRE">Aux 2 semaines</option>
-              <option value="BIMENSUEL">2 fois par mois</option>
-              <option value="MENSUEL">Chaque mois</option>
-            </select>
           </div>
-        </div>
-        <label style={labelStyle}>Taux de vacances (%)</label>
-        <input type="number" min={0} step="0.1" value={tauxVacances} onChange={(e) => setTauxVacances(e.target.value)} className="champ-sans-fleches" style={{ ...champStyle, marginBottom: 6 }} />
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>Minimum légal au Québec : 4 %, ou 6 % après 3 ans de service.</p>
+          {horaire
+            ? <Champ id="taux" nom="Taux horaire"><input type="number" min={0} step="0.01" {...champ("taux", tauxHoraireEmploye, setTauxHoraireEmploye)} placeholder="Vide : taux global" /></Champ>
+            : <Champ id="salaire" nom="Salaire annuel"><input type="number" min={0} step="0.01" {...champ("salaire", salaireAnnuel, setSalaireAnnuel)} placeholder="$ par année" /></Champ>}
+          <Champ id="vacances" nom="Vacances (%)"><input type="number" min={0} step="0.1" {...champ("vacances", tauxVacances, setTauxVacances)} /></Champ>
+          <Champ id="frequence" nom="Fréquence de paie" large><select {...champ("frequence", frequencePaie, setFrequencePaie)}>{FREQUENCES.map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}</select></Champ>
+          <p className="large">Vacances, minimum au Québec : 4 %, ou 6 % après 3 ans. Tout se modifie ensuite dans sa fiche.</p>
+        </Colonne>
       </div>
-
-      {erreur && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--danger-fond)", border: "1px solid var(--danger)", borderRadius: 12, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
-          <Icone nom="alerte" taille={16} couleur="var(--danger)" /> {erreur}
-        </div>
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: onAnnuler ? "1fr 1fr" : "1fr", gap: 8 }}>
-        <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-          {enCours ? "Création…" : "Créer le compte"}
-        </button>
-        {onAnnuler && <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onAnnuler}>Annuler</BoutonAction>}
-      </div>
+      <footer>
+        {erreur && <p role="alert"><Icone nom="alerte" taille={16} />{erreur}</p>}
+        {onAnnuler && <button type="button" className="bon-bouton" onClick={onAnnuler}>Annuler</button>}
+        <button type="submit" className="bon-bouton plein" disabled={enCours}><Icone nom="crochet" taille={17} />{enCours ? "Création…" : "Créer le compte"}</button>
+      </footer>
     </form>
   );
 }
-
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const labelStyle = { fontSize: 12, color: "var(--text-muted)", display: "block", marginBottom: 4, marginTop: 10 };

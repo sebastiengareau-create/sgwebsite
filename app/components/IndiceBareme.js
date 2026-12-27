@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Icone } from "./StyleSection";
 import { heuresLisibles, fourchetteLisible, ecartEstime } from "@/lib/baremeTemps";
 
 const DELAI_MS = 500;
@@ -37,7 +38,7 @@ export default function IndiceBareme({ description, marque = "", valeur, onUtili
   if (!estimation.suffisant) {
     return (
       <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>
-        ⏱ Barème de l&apos;atelier : {estimation.n} travail semblable seulement — pas encore assez pour proposer un temps.
+        Barème de l&apos;atelier : {estimation.n} travail semblable seulement — pas encore assez pour proposer un temps.
       </p>
     );
   }
@@ -53,7 +54,7 @@ export default function IndiceBareme({ description, marque = "", valeur, onUtili
       background: "color-mix(in srgb, var(--marque, var(--accent)) 8%, var(--surface))", border: "1px solid color-mix(in srgb, var(--marque, var(--accent)) 25%, var(--border))",
     }}>
       <span style={{ fontSize: 12.5, lineHeight: 1.4, flex: "1 1 220px", minWidth: 0 }}>
-        ⏱ <strong>Barème de l&apos;atelier : {heuresLisibles(e.mediane)}</strong>
+        <span style={{ display: "inline-block", verticalAlign: -3, marginRight: 6, color: "var(--marque, var(--accent))" }}><Icone nom="horloge" taille={15} /></span><strong>Barème de l&apos;atelier : {heuresLisibles(e.mediane)}</strong>
         <span style={{ color: "var(--text-muted)" }}> · {e.n} travaux semblables, {fourchetteLisible(e.bas, e.haut)}</span>
         {e.marque && <span style={{ color: "var(--text-muted)" }}> · sur {e.marque.nom} : <strong style={{ color: "var(--text)" }}>{heuresLisibles(e.marque.mediane)}</strong> ({e.marque.n})</span>}
         {ecart && ecart !== "proche" && (

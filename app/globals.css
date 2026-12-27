@@ -832,6 +832,10 @@ a { color: inherit; }
 .nbon .etiquette { margin: 10px 0 4px; font-size: 12.5px; font-weight: 600; }
 .nbon .etape .champ { min-height: 42px; box-sizing: border-box; font-size: 14.5px; border-radius: 10px; }
 .nbon .champs .etiquette { margin-top: 0; }
+.nbon .champs > p { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.nbon .champs.quatre { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.nbon .nom-ecrit { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; } .nbon .nom-ecrit .champ { flex: 1 1 150px; min-width: 0; }
+.nbon .corriger-nom { width: 36px; padding: 0; }
 .nbon .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 11px 12px; margin-top: 12px; }
 .nbon .chercher { position: relative; }
 .nbon .chercher > svg { position: absolute; left: 13px; top: 14px; color: var(--text-muted); pointer-events: none; }
@@ -889,6 +893,65 @@ a { color: inherit; }
   .nbon-grille { grid-template-columns: minmax(0, 1fr) 390px; gap: 12px; }
   .nbon-grille > .nbon-apercu { position: sticky; top: 76px; max-height: calc(100vh - 88px); }
 }
+
+/* Le moment d'un rendez-vous : motif, date, cases libres */
+.nbon .motif { display: flex; align-items: flex-end; gap: 9px; } .nbon .motif > div { flex: 1; min-width: 0; } .nbon .motif .etiquette { margin-top: 0; }
+.nbon .cases { margin-top: 12px; padding: 10px 12px 12px; border-radius: 11px; background: var(--success-fond); }
+.nbon .cases p { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 700; } .nbon .cases svg { color: var(--success); }
+.nbon .cases > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.nbon .cases button { min-height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.nbon .cases button:hover { border-color: var(--success); } .nbon .cases button[aria-pressed="true"] { border-color: #2f8f4f; background: #2f8f4f; color: #fff; }
+.nbon-apercu .quand p { margin: 0; font-size: 13.5px; color: var(--text-muted); } .nbon-apercu .quand .moment { font-size: 20px; font-weight: 800; color: var(--text); }
+.nbon-apercu .prevus .note { margin-top: 8px; overflow-wrap: anywhere; }
+/* Les travaux d'une soumission : chacun avec son temps et ses pièces */
+.nbon .etape.avec-choix { position: relative; z-index: 4; }
+.nbon .estimees, .nbon .pieces { display: grid; gap: 9px; }
+.nbon .estimee { display: grid; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.nbon .estimee .ligne { display: flex; align-items: center; gap: 9px; } .nbon .estimee .quoi { flex: 1; min-width: 0; font-weight: 600; }
+.nbon .duree { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-muted); } .nbon .duree .champ { width: 74px; text-align: right; }
+.nbon :is(.estimee .ligne, .piece) > b { flex: 0 0 84px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.nbon .estimee > :not(.ligne) { margin-left: 51px !important; margin-top: 0 !important; }
+.nbon .piece { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; }
+.nbon .piece .nom { flex: 1 1 160px; min-width: 0; } .nbon .piece span.nom { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; } .nbon .piece .nom svg { flex-shrink: 0; color: var(--marque); }
+.nbon .piece .qte { flex: 0 0 64px; width: 64px; text-align: center; } .nbon .piece .prix { flex: 0 0 92px; width: 92px; text-align: right; }
+.nbon .piece small { flex: 1 0 100%; margin-top: -3px; font-size: 12.5px; color: var(--text-muted); } .nbon .manque { font-style: normal; font-weight: 700; color: var(--avertissement); }
+.nbon .ajout-pieces { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.nbon .ajout-pieces .trouves { right: auto; width: min(430px, 100%); }
+.nbon .ajout-pieces .trouves i { font-style: normal; } .nbon .ajout-pieces .trouves strong { margin-left: auto; white-space: nowrap; font-size: 13.5px; }
+.nbon .cherche { position: sticky; top: 0; z-index: 1; padding: 9px 9px 7px; background: var(--surface); } .nbon .cherche p { margin: 7px 4px 0; font-size: 12px; color: var(--text-muted); }
+.nbon-apercu .prevus em { margin-left: auto; font-style: normal; font-weight: 400; white-space: nowrap; color: var(--text-muted); }
+.nbon-apercu .totaux { padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+.nbon-apercu .fait { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13.5px; font-weight: 700; color: var(--success); }
+.nbon-apercu .envoi { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1099.9px) { .nbon-apercu .totaux { border-top: 0; } }
+@media (max-width: 599.9px) {
+  .nbon .estimee .ligne { flex-wrap: wrap; } .nbon .estimee .quoi { flex-basis: calc(100% - 51px); } .nbon .estimee .duree { margin-left: 51px; } .nbon .estimee .ligne > b { flex: 1; }
+  .nbon .estimee > :not(.ligne) { margin-left: 0 !important; }
+  .nbon .choisi { flex-wrap: wrap; } .nbon .choisi > div { flex: 1 1 200px; } .nbon .choisi > .bon-bouton:last-child { flex: 1; min-height: 42px; } .nbon .choisi > .corriger-nom { width: 46px; min-height: 42px; }
+  .nbon .ajout-pieces > .bon-bouton { padding: 0 8px; white-space: nowrap; }
+  .nbon .piece .nom { flex-basis: 100%; } .nbon .piece > b { flex: 1; } .nbon .ajout-pieces > .bon-bouton { flex: 1 1 140px; min-height: 42px; }
+}
+
+/* ---------- Nouvel employé (app/gerant/employes/FormulaireEmploye.js) ---------- */
+.emp-nouveau { --accent: var(--marque); border-color: color-mix(in srgb, var(--marque) 45%, var(--border)); }
+.emp-nouveau > .bon-tete > i { flex: 0 0 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--fond-marque); color: #fff; }
+.emp-nouveau > .bon-tete > span { margin-left: auto; font-size: 12.5px; color: var(--text-muted); }
+.emp-nouveau .colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px 0; padding: 4px 0 12px; }
+.emp-nouveau fieldset { min-width: 0; margin: 0; padding: 0 16px; border: 0; }
+.emp-nouveau legend { display: flex; align-items: center; gap: 7px; padding: 0; font-size: 14px; font-weight: 700; } .emp-nouveau legend svg { color: var(--marque); }
+.emp-nouveau fieldset > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 8px; }
+.emp-nouveau .large { grid-column: 1 / -1; }
+.emp-nouveau .etiquette { display: block; margin: 0 0 3px; font-size: 12.5px; }
+.emp-nouveau .champ { width: 100%; min-height: 38px; box-sizing: border-box; border-radius: 9px; font-size: 14px; }
+.emp-nouveau .bascule { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-alt); }
+.emp-nouveau .bascule button { min-height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text-muted); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.emp-nouveau .bascule button[aria-pressed="true"] { background: var(--fond-marque); color: #fff; }
+.emp-nouveau fieldset p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+.emp-nouveau footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 11px 16px; border-top: 1px solid var(--border); }
+.emp-nouveau footer p { flex: 1 1 240px; display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--danger); }
+.emp-nouveau footer .bon-bouton { min-height: 42px; padding: 0 18px; font-size: 14px; }
+@media (min-width: 1100px) { .emp-nouveau fieldset + fieldset { border-left: 1px solid var(--border); } }
+@media (max-width: 599.9px) { .emp-nouveau .champ { min-height: 42px; } .emp-nouveau footer .bon-bouton { flex: 1; padding: 0 10px; white-space: nowrap; } .emp-nouveau > .bon-tete > span { display: none; } }
 
 /* ---------- Accueil des Soumissions (app/secretaire/operations/soumissions) ---------- */
 /* Même tableau et même aperçu que les Bons de commande */
