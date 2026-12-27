@@ -943,7 +943,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   test("Horodateur : le râtelier — les retards d'abord pour le gérant, la sienne pour un mécanicien", () => {
     const vu = (l) => l.map((c) => [c.prenom, t(c.bande), t(dureeChrono(c.ecoule)), c.ton, t(c.pied), c.part === null]);
     assert.deepEqual(vu(cartesRatelier(chronos, { moiId: null, gerant: true, maintenant: MAINTENANT })), [["Kevin", "30 min de trop", "2 h", "trop", "sur 1 h 30 prévue", false], ["Marc", "Reste 1 h 25", "35 min", "", "sur 2 h prévues", false]]);
-    assert.deepEqual(vu(cartesRatelier(chronos, { moiId: "m", gerant: false, maintenant: MAINTENANT })), [["Marc", "Ton chrono", "35 min", "moi", "sur 2 h prévues", false], ["Kevin", "Depuis 8 h 20", "2 h", "", "Bon 1193", true]]);
+    assert.deepEqual(vu(cartesRatelier(chronos, { moiId: "m", gerant: false, maintenant: MAINTENANT })), [["Marc", "Ton chrono", "35 min", "moi", "sur 2 h prévues", false], ["Kevin", "Depuis 8 h 20", "2 h", "", "Grand Caravan", true]]);
     // Une tâche interne passe après les bons ; un temps déjà fait compte sur le temps prévu
     const avec = chronosEnMarche({ bons: [bon(1, "Kona", [tache("t", "Freins", { prevu: 4, fait: 2, actifs: [chrono("l", "Luc Roy", a("09:20"))] })])], internes: [{ id: "i1", nom: "Ménage", actifs: [chrono("s", "Sara Nguyen", a("08:20"))] }] }, MAINTENANT);
     assert.deepEqual(vu(cartesRatelier(avec, { moiId: null, gerant: true, maintenant: MAINTENANT })), [["Luc", "Reste 1 h", "1 h", "", "3 h sur 4 h", false], ["Sara", "Depuis 8 h 20", "2 h", "", "Sans bon", true]]);
@@ -989,6 +989,14 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     const places = ['nom="Tâches internes"', 'nom="En ce moment"', 'nom="Prévu pour toi"', 'nom="À commencer"'].map((x) => corps.indexOf(x));
     assert.ok(places.every((p, i) => p > 0 && (!i || p > places[i - 1])));
     assert.match(lire("globals.css"), /@media \(max-width: 699\.9px\)[^{]*\{\s*\.bandeau-photo\.hor-mur \.decor[^{]*\{ display: none; \}/);
+  });
+
+  test("Horodateur : le numéro du bon et son client d'abord, puis le travail ; étroit, sans la photo", () => {
+    assert.deepEqual(chronosEnMarche({ bons: [{ ...bons[0], client: "Annie Roy" }], internes }, MAINTENANT).map((c) => [c.numero, c.client, c.travail]), [["1194", "Annie Roy", "Freins avant"]]);
+    const lire = (f) => readFileSync(new URL(`../app/${f}`, import.meta.url), "utf8"), vue = lire("mecanicien/VuesHorodateur.js");
+    assert.match(vue, /<NoBon \{\.\.\.bon\} \/>\{tache && <b>\{tache\.nom\}/);
+    assert.match(vue, /<NoBon \{\.\.\.chrono\} \/>\}<b>\{fait\.titre\}/);
+    assert.match(lire("globals.css"), /@container \(max-width: 619\.9px\) \{[^\n]*\n\s*\.hor-rang > \.im[^{]*\{ display: none; \}/);
   });
 
   test("Horodateur : sa journée, dans l'ordre", () => {

@@ -21,7 +21,7 @@ import CarteBarres from "../components/CarteBarres";
 import { Icone } from "../components/StyleSection";
 import ApercuHorodateur from "./ApercuHorodateur";
 import BandeauHorodateur from "./BandeauHorodateur";
-import { BLEU, BoutonChrono, Montre, ROUGE, VERT } from "./MorceauxHorodateur";
+import { BLEU, BoutonChrono, Montre, NoBon, ROUGE, VERT } from "./MorceauxHorodateur";
 import { VueEquipe, VueMaJournee, VueTravaux } from "./VuesHorodateur";
 import { usePoincons } from "./usePoincons";
 
@@ -111,7 +111,7 @@ export default function HorodateurClient({ d, telephone }) {
             <div ref={barre} className={`barre-liste${vues.length > 1 && !cherche && !q ? " repliee" : ""}`}>
               {vues.length > 1 && <div className="vues-bons" role="group" aria-label="Affichage">{vues.map(([v, icone, nom]) => <button key={v} type="button" aria-pressed={vue === v} onClick={() => voir(v)}><Icone nom={icone} taille={15} />{nom}</button>)}</div>}
               {vues.length > 1 && vue !== "jour" && <button type="button" className="loupe" onClick={chercher} aria-expanded={cherche || !!q} aria-label="Chercher un travail"><Icone nom="loupe" taille={18} /></button>}
-              {vue !== "jour" && <ChampRecherche valeur={q} onChange={setQ} placeholder={vue === "equipe" ? "Employé, véhicule, travail…" : "Véhicule, client, travail…"} label="Chercher un travail" />}
+              {vue !== "jour" && <ChampRecherche valeur={q} onChange={setQ} placeholder={vue === "equipe" ? "Employé, bon, client, travail…" : "Bon, client, véhicule, travail…"} label="Chercher un travail" />}
             </div>
             {vue === "equipe" && <VueEquipe {...commun} {...{ groupes, absents, q, acces }} commencer={travaux.commencer} continuer={travaux.continuer} />}
             {vue === "faire" && <VueTravaux {...commun} {...{ travaux, internes, q, gerant }} />}
@@ -136,7 +136,7 @@ function MonChrono({ c, bons, internes, moiId, maintenant, poincons, choisir }) 
   return (
     <section className="hor-moi" aria-label="Ton chrono">
       <Montre tache={tache} moiId={moiId} depart={maintenant} petite />
-      <div><h2>{c.travail}</h2><p>{bon ? bon.vehicule || bon.client : "Tâche interne"}</p><p>{reste ? <><strong className={c.temps.trop ? "danger" : undefined}>{reste}</strong> sur {dureeChrono(c.temps.prevu)}</> : `Depuis ${heureDe(c.debut)}`}</p></div>
+      <div>{bon && <NoBon {...bon} />}<h2>{c.travail}</h2><p>{bon ? bon.vehicule : "Tâche interne"}</p><p>{reste ? <><strong className={c.temps.trop ? "danger" : undefined}>{reste}</strong> sur {dureeChrono(c.temps.prevu)}</> : `Depuis ${heureDe(c.debut)}`}</p></div>
       <div className={`gestes${bon ? "" : " seul"}`}>
         <BoutonChrono tache={tache} poincons={poincons} arreter interne={!bon} />
         {bon && <button type="button" className="hor-go neutre" disabled={poincons.bloque} onClick={() => poincons.photo(bon.id, tache.id)}><Icone nom="camera" taille={17} />{poincons.occupe === `photo:${tache.id}` ? "Envoi…" : "Photo"}</button>}
@@ -150,7 +150,7 @@ function AReprendre({ l: { bon, tache }, maintenant, poincons, moiId, choisir })
   return (
     <section className="hor-moi arrete" aria-label="Ton dernier travail">
       <Montre tache={tache} moiId={moiId} depart={maintenant} petite />
-      <div><h2>{tache.nom}</h2><p>{bon.vehicule || bon.client}</p><p>Ton dernier travail{reste && `. ${reste}`}</p></div>
+      <div><NoBon {...bon} /><h2>{tache.nom}</h2><p>{bon.vehicule}</p><p>Ton dernier travail{reste && `. ${reste}`}</p></div>
       <div className="gestes deux">
         <BoutonChrono tache={tache} poincons={poincons} texte="Reprendre" />
         <button type="button" className="hor-go neutre" onClick={() => choisir(tache.id)}><Icone nom="document" taille={17} />Le bon</button>

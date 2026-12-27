@@ -3467,7 +3467,7 @@ html:not([data-theme="light"]) .ens { --ens-bon: #5fc584; --ens-moyen: #e3ad48; 
 .hor-mur .poincon .jauge { display: block; flex-shrink: 0; height: 6px; margin: auto 9px 0; border-radius: 9px; background: #d5dae1; overflow: hidden; }
 .hor-mur .poincon .jauge + .sur-dit { margin-top: 3px; }
 .hor-mur .poincon .jauge u { display: block; height: 100%; border-radius: 9px; background: var(--c); }
-.hor-mur .poincon .sur-dit { margin: auto 0 7px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #4a5462; }
+.hor-mur .poincon .sur-dit { box-sizing: border-box; max-width: 100%; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; margin: auto 0 7px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #4a5462; }
 .bandeau-photo.hor-mur .bouton-bandeau { min-height: 46px; }
 .bandeau-photo.hor-mur .bouton-bandeau:disabled { opacity: 0.6; cursor: default; }
 .bandeau-photo.hor-mur .bouton-bandeau.depart { border-color: rgba(255, 130, 116, 0.6); }
@@ -3549,12 +3549,21 @@ html:not([data-theme="light"]) .ens { --ens-bon: #5fc584; --ens-moyen: #e3ad48; 
 .hor-rang .temps .qui { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .hor-rang .temps .qui > span { overflow: hidden; text-overflow: ellipsis; }
 .hor-rang .action { position: relative; z-index: 1; }
+/* Le bon en premier : son numéro et son client ; puis le travail, puis le véhicule */
+.hor-no { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 3px; }
+.hor-no em { flex-shrink: 0; padding: 1px 7px; border-radius: 6px; background: #1f3a68; color: #fff; font-style: normal; font-size: 12.5px; font-weight: 700; line-height: 1.45; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hor-no strong { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
 .hor-rang .fait { display: flex; align-items: center; gap: 10px; grid-column: 2 / -1; }
 .hor-rang .fait > span { min-width: 0; }
 .hor-rang .fait :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hor-rang .fait small { margin-top: 1px; font-size: 12.5px; color: var(--text-muted); }
-@container (max-width: 619.9px) {
-  .hor-rang.simple { grid-template-columns: 46px minmax(0, 1fr); }
+@container (max-width: 619.9px) { /* étroit : la place va au bon, pas à la photo */
+  .hor-rang > .im, .hor-rang .fait .im, .hor-fil .im { display: none; }
+  .hor-rang { grid-template-columns: minmax(0, 1fr) auto; }
+  .hor-rang.simple { grid-template-columns: minmax(0, 1fr); }
+  .hor-rang:not(.equipe) .temps { grid-column: 1 / -1; }
+  .hor .hor-fil li { grid-template-columns: 58px minmax(0, 1fr) auto; }
+  .hor-no { flex-wrap: wrap; row-gap: 2px; }
   .hor-rang.equipe { grid-template-columns: 42px minmax(0, 1fr); }
 }
 @container (min-width: 620px) {
@@ -3564,7 +3573,7 @@ html:not([data-theme="light"]) .ens { --ens-bon: #5fc584; --ens-moyen: #e3ad48; 
   .hor-rang.equipe .temps { grid-column: 4; }
 }
 @container (max-width: 699.9px) {
-  .hor-rang .action { grid-column: 3; grid-row: 1; }
+  .hor-rang .action { grid-column: -2; grid-row: 1; }
   .hor-rang.equipe .fait b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
 }
 @container (min-width: 700px) {

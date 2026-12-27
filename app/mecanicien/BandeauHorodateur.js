@@ -49,11 +49,11 @@ function Mur({ variante, cartes, horloge, depart, onCarte }) {
       {poches.map((x, i) => {
         const contenu = (
           <>
-            <span className="bande">{x.bande}</span><b>{dureeChrono(x.ecoule)}</b><span className="t">{x.travail}</span><span className="v">{x.vehicule}</span>
+            <span className="bande">{x.bande}</span><b>{dureeChrono(x.ecoule)}</b>{x.numero && <span className="v">Bon {x.numero}</span>}<span className="t">{x.travail}</span>
             {x.part !== null && <span className="jauge"><u style={{ width: `${x.part}%` }} /></span>}<span className="sur-dit">{x.pied}</span>
           </>
         );
-        const commun = { className: `sur poincon ${x.ton}`.trim(), style: surImage(c.papiers[i]), title: [x.nom, x.travail, x.vehicule].filter(Boolean).join(", ") };
+        const commun = { className: `sur poincon ${x.ton}`.trim(), style: surImage(c.papiers[i]), title: [x.nom, x.numero && `Bon ${x.numero}`, x.client, x.travail, x.vehicule].filter(Boolean).join(", ") };
         return x.bonId ? <button key={x.id} type="button" {...commun} onClick={() => onCarte(x)}>{contenu}</button> : <div key={x.id} {...commun}>{contenu}</div>;
       })}
       {poches.map((x, i) => <div key={x.id} className="sur nom-poche" style={surImage(c.noms[i])} aria-hidden="true"><span>{x.prenom}</span></div>)}

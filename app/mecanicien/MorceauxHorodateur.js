@@ -37,6 +37,9 @@ export function Av({ e, couleur, petit }) {
 // eslint-disable-next-line @next/next/no-img-element
 export const Vignette = ({ nom, children }) => <span className="im">{nom ? <img src={imageTravail(nom)} alt="" loading="lazy" decoding="async" /> : children}</span>;
 
+// Le bon d'une ligne, en premier : son numéro, puis son client
+export const NoBon = ({ numero, client }) => <span className="hor-no"><em>Bon {numero}</em>{client && <strong>{client}</strong>}</span>;
+
 // Le bouton d'un chrono. arreter : le mien tourne ; aider : quelqu'un y est déjà
 export function BoutonChrono({ tache, poincons, arreter, aider, texte, interne }) {
   const attend = poincons.occupe === `${interne ? "interne" : "tache"}:${tache.id}`, dit = texte || (arreter ? "Arrêter" : aider ? "Aider" : "Démarrer");
