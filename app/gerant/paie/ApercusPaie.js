@@ -56,7 +56,7 @@ export function ApercuPreparer({ v, aujourdhui, onChange, choisis, lignes, charg
 export function ApercuLot({ l, personnes, compta, moi, ouvert, onFermer, avis, onOuvrir, onAjouter, onSupprimer }) {
   const ouverte = l.statut === "BROUILLON", gens = l.gens.filter((g) => g.statut !== "CORRIGEE"), annulees = l.gens.length - gens.length, par = l.creePar && (l.creePar === moi ? "toi" : l.creePar);
   const journal = { icone: "livre", texte: "Journal", page: `/gerant/paie/journal?debut=${l.debut}&fin=${l.fin}` };
-  const statut = ouverte ? { classe: "attente", icone: "oeil", nom: "À traiter" } : l.noter ? { classe: "attente", icone: "alerte", nom: "À payer" } : { classe: "payee", icone: "crochet", nom: "Payée" };
+  const statut = ouverte ? { classe: "attente", icone: "oeil", nom: "À traiter" } : l.aRevoir ? { classe: "attente", icone: "alerte", nom: "À revoir" } : l.noter ? { classe: "attente", icone: "alerte", nom: "À payer" } : { classe: "payee", icone: "crochet", nom: "Payée" };
   return (
     <Cadre titre={l.vacances ? "Paie de vacances" : periodeCourte(l)} sous={ouverte ? `Calculée le ${JOUR.format(new Date(l.creeLe))}${par ? ` par ${par}` : ""}` : `${numeroPaie(l)}, versée le ${dateCourte(l.versement)}`} {...{ statut, ouvert, onFermer, avis }}
       principal={ouverte || !gens.length ? { icone: "oeil", texte: ouverte ? "Vérifier cette paie" : "Ouvrir cette paie", onClick: onOuvrir } : { icone: "imprimante", texte: gens.length > 1 ? `Imprimer les ${gens.length} talons` : "Imprimer son talon", href: `/gerant/paie/lots/${l.id}/talons` }}

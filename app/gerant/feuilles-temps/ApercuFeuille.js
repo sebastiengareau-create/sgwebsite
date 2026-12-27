@@ -2,6 +2,7 @@
 
 // La feuille de quelqu'un, à côté de la liste : ce qui est à corriger (réglé
 // d'un clic quand c'est une sortie ou un dîner sans fin, ou accepté tel quel),
+// ce qui ne correspond plus à sa paie déjà faite (SaPaie),
 // ses heures à payer et sa prime, chaque jour avec ses pointages, et où va son
 // temps. Styles : .fdt-apercu, globals.css.
 
@@ -12,7 +13,7 @@ import { finChoisie, heureDe, numeroCourt, texteHeures, texteOubli } from "@/lib
 import { prenomDe } from "@/lib/equipeVisuel";
 import {
   COULEURS_QUART, ETATS_FEUILLE as ETATS, LIBELLES_QUART, caseDuJour, etatFeuille, fenetreChronologie, ferieDuJour, heuresAPayer, heuresDuJourAPayer, heuresNormalesFaites, jourDit,
-  oubliDeSortie, partDuTravail, problemesFeuille, quantieme, retoursProposes,
+  ecartEnClair, oubliDeSortie, partDuTravail, problemesFeuille, quantieme, retoursProposes,
 } from "@/lib/quartsVisuel";
 import { numeroTexto } from "@/lib/textos";
 import BoutonTexto from "../../components/BoutonTexto";
@@ -20,6 +21,7 @@ import { Icone } from "../../components/StyleSection";
 import { usePanneauApercu } from "../../components/usePanneauApercu";
 import SortieOubliee, { envoyer, useSortieOubliee } from "../employes/SortieOubliee";
 import { Piste, Plage } from "./MorceauxFeuilles";
+import { lienPaie, lienRefaire } from "./SignePaie";
 
 const VERT = "#2f8f4f", ORANGE = "#c2611f", BLEU = "#3b74c9", GRIS = "#b9bfc8";
 const JOUR_COURT = new Intl.DateTimeFormat("fr-CA", { timeZone: "UTC", weekday: "short" });
@@ -29,7 +31,7 @@ const minutes = (n) => texteHeures(n / 60);
 // f : la feuille ; onglet : { semaines, etat, options, acces, regles } ; jour :
 // celui déplié ; formulaire : { ajouter, corriger, ajuster } (FormulairePointage) ;
 // onFait(texte) : après un changement ; avis : ce qu'on vient de faire
-export default function ApercuFeuille({ f, chronos, semaines, etat, options, acces, regles, nomsRoles, periode, jour, onJour, formulaire, ouvert, onFermer, onFait, avis }) {
+export default function ApercuFeuille({ f, chronos, semaines, etat, options, acces, regles, nomsRoles, periode, signe, jour, onJour, formulaire, ouvert, onFermer, onFait, avis }) {
   const { cadre, fermer, superpose } = usePanneauApercu(ouvert, onFermer);
   const e = f.employe, fige = etat.code === "VERROUILLEE", statut = ETATS[etatFeuille(f, etat)], prenom = prenomDe(e.nom);
   const problemes = fige ? [] : problemesFeuille(f), souci = problemes[0] || null;
@@ -81,6 +83,8 @@ export default function ApercuFeuille({ f, chronos, semaines, etat, options, acc
           {avis && !refus && <p className="message" role="status"><Icone nom="crochet" taille={16} /><span>{avis}</span></p>}
           {refus && <p className="message alerte" role="alert"><Icone nom="alerte" taille={16} /><span>{refus}</span></p>}
           {bloc}
+          {signe && <SaPaie {...{ f, signe, acces, occupe: !!occupe }} onReglee={() => agir("reglee", () => envoyer(`/api/paie/${f.paie.paieId}/ecart`, "POST"), "Écart réglé, c'est noté au journal.")}
+            onAjouter={() => agir("ajouter", () => envoyer(`/api/paie/lots/${signe.lotId}/paies`, "POST", { employeId: e.id }), `${prenom} est dans la paie en préparation.`)} />}
           <APayer {...{ f, fige, occupe, periode, agir }} />
           <Jours {...{ f, semaines, options, periode, regles, jour, onJour, fige, formulaire, occupe: !!occupe, soucis: problemes.slice(1) }} />
           <OuVaSonTemps f={f} bons={acces.bons} />
@@ -104,6 +108,26 @@ export default function ApercuFeuille({ f, chronos, semaines, etat, options, acc
       </aside>
     </>
   );
+}
+
+// Ses heures ont changé après sa paie, ou elle n'est pas dans la paie : la
+// corriger, ou dire que c'est réglé (avec l'accès à la page Paie)
+function SaPaie({ f, signe, acces, occupe, onReglee, onAjouter }) {
+  const { code } = f.paie || {}, pour = heuresAPayer(f) > 0 && `${texteHeures(heuresAPayer(f))} à payer`;
+  if (code === "ECART") {
+    const { titre, texte } = ecartEnClair(f.paie);
+    return (
+      <div className="bloc voir doux">
+        <b>{titre}</b>{texte}
+        {f.paie.paieId && signe.etat !== "PREPARATION" && <div><Link href={`${lienPaie(f.paie, f.paie.paieId)}&corriger=1`}>Corriger sa paie</Link><button type="button" disabled={occupe} onClick={onReglee}>C&apos;est réglé</button></div>}
+        {f.paie.paieId && signe.etat === "PREPARATION" && <div><Link href={lienPaie(f.paie, f.paie.paieId)}>Mettre sa paie à jour</Link></div>}
+        {f.paie.paieId && signe.etat !== "PREPARATION" && <p>« C&apos;est réglé » : par exemple, la différence ira dans sa prochaine paie.</p>}
+      </div>
+    );
+  }
+  if (code === "OUBLIEE") return <div className="bloc voir doux"><b>Pas dans la paie de cette période</b>{pour}, et aucune paie à son nom pour ces dates.{acces.paie && <div>{signe.etat === "PREPARATION" && signe.lotId ? <button type="button" className="plein" disabled={occupe} onClick={onAjouter}>L&apos;ajouter à la paie</button> : <Link href={lienRefaire(signe, f.employe.id)}>Faire sa paie</Link>}</div>}</div>;
+  if (code === "REFAIRE") return <div className="bloc voir doux"><b>Sa paie est annulée</b>{pour ? `${pour} : i` : "I"}l reste à la refaire.{acces.paie && <div><Link href={lienRefaire(signe, f.employe.id)}>Refaire sa paie</Link></div>}</div>;
+  return null;
 }
 
 // Un dîner (ou une pause) sans fin : l'heure de retour d'un clic

@@ -15,7 +15,7 @@ import { pluriel } from "@/lib/bonsVisuel";
 import { texteHeures } from "@/lib/employesVisuel";
 import { argent } from "@/lib/format";
 import {
-  ETAMPE_PREPARER, ETATS_PAIE, cocheeDepart, comptees, dateCourte, etatLot, etatPaie, etatPreparation, heuresPayees, jourVersement, lignePaie, lignesEmployeur, moisDuVersement, ordonnerPaies, partEmployeur,
+  ETAMPE_PREPARER, ETATS_PAIE, cocheeDepart, comptees, dateCourte, ecartEnClair, ecartsEnClair, etatLot, etatPaie, etatPreparation, heuresPayees, jourVersement, lignePaie, lignesEmployeur, moisDuVersement, ordonnerPaies, partEmployeur,
   partsSalaire, periodeCourte, periodeValide, phrasePaie, retenues, rond, souciEnClair, totaliserPaies,
 } from "@/lib/paieVisuel";
 import { nomCourt } from "@/lib/quartsVisuel";
@@ -24,6 +24,7 @@ import { ChampRecherche } from "../../components/BarreListe";
 import CarteBarres from "../../components/CarteBarres";
 import { Icone } from "../../components/StyleSection";
 import { envoyer } from "../employes/SortieOubliee";
+import SignePaie, { boutonVoir } from "../feuilles-temps/SignePaie";
 import ApercuPaie from "./ApercuPaie";
 import { ApercuAnnee, ApercuLot, ApercuPreparer } from "./ApercusPaie";
 import BandeauPaie from "./BandeauPaie";
@@ -38,12 +39,14 @@ const VIDE = [{ cle: "vide", total: 0 }];
 const pale = (c) => `color-mix(in srgb, ${c} 45%, var(--surface))`;
 const somme = (l) => l.reduce((t, x) => t + x, 0);
 const adresse = (params) => { const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString(); return q ? `${PAGE}?${q}` : PAGE; };
+const SIGNES_MONTRES = 3;
 let avisSuivant = null; // ce qui vient d'être fait, quand on change de page
 
 // Ce que montre la page : lib/tableauPaie.js. vueDepart : PAIE, TOUTES ou
-// ANNEE ; paieDepart : une paie (ou la personne) à ouvrir ; cacheDepart : les
+// ANNEE ; paieDepart : une paie (ou la personne) à ouvrir, corrigerDepart : en
+// demandant s'il faut la corriger ; cacheDepart : les
 // montants cachés la dernière fois ; moi : le nom de la personne connectée
-export default function PaieClient({ aujourdhui, lots, plusAnciennes, prochaine, lot, checklist, preparation, annee, personnes, remises, nomsRoles, actifs, reglages, acces, vueDepart, paieDepart, cacheDepart, moi }) {
+export default function PaieClient({ aujourdhui, lots, aRevoir, plusAnciennes, prochaine, lot, checklist, preparation, annee, personnes, remises, nomsRoles, actifs, reglages, acces, vueDepart, paieDepart, corrigerDepart, cacheDepart, moi }) {
   const router = useRouter(), liste = useRef(null);
   const [vue, setVue] = useState(vueDepart), [recherche, setRecherche] = useState(""), [chercher, setChercher] = useState(false);
   const q = useDeferredValue(recherche).trim();
@@ -112,7 +115,7 @@ export default function PaieClient({ aujourdhui, lots, plusAnciennes, prochaine,
 
   // ---------- La recherche ----------
   const nomPersonne = (id) => personnes[id]?.nom || "";
-  const paiesTrouvees = useMemo(() => (!q ? paies : paies.filter((p) => correspondRecherche(q, p.employe.nom, nomsRoles[p.employe.role], p.employe.assignation, p.employe.numeroEmploye, ETATS_PAIE[etatPaie(p)].nom, p.soucis.map((s) => souciEnClair(s, p).court).join(" "), argent(p.salaireNet), argent(p.salaireBrut), p.modePaiement === "CHEQUE" ? `chèque ${p.referencePaiement || ""}` : p.modePaiement && "virement", p.boni > 0 && "prime"))), [paies, q, nomsRoles]);
+  const paiesTrouvees = useMemo(() => (!q ? paies : paies.filter((p) => correspondRecherche(q, p.employe.nom, nomsRoles[p.employe.role], p.employe.assignation, p.employe.numeroEmploye, ETATS_PAIE[etatPaie(p)].nom, p.soucis.map((s) => souciEnClair(s, p).court).join(" "), p.ecart && ecartEnClair(p.ecart).court, argent(p.salaireNet), argent(p.salaireBrut), p.modePaiement === "CHEQUE" ? `chèque ${p.referencePaiement || ""}` : p.modePaiement && "virement", p.boni > 0 && "prime"))), [paies, q, nomsRoles]);
   const lotsTrouves = useMemo(() => (!q ? lots : lots.filter((l) => correspondRecherche(q, numeroPaie(l), l.numero, periodeCourte(l), jourVersement(l.versement), moisDuVersement(l.versement), l.vacances && "vacances", l.statut === "BROUILLON" && "à traiter", l.noter > 0 && "à noter", argent(l.salaireNet), l.gens.map((g) => nomPersonne(g.employeId)).join(" ")))), [lots, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const chercherPersonne = (id, ...plus) => { const e = personnes[id]; return !q || correspondRecherche(q, e.nom, nomsRoles[e.role], e.assignation, e.numeroEmploye, ...plus); };
   const lignesTrouvees = prep ? lignes.filter((l) => chercherPersonne(l.employeId, etatPreparation(l, { vacances: prep.vacances, quarts: acces.quarts }).texte)) : [];
@@ -131,6 +134,12 @@ export default function PaieClient({ aujourdhui, lots, plusAnciennes, prochaine,
   }
   const leger = (l) => lots.find((x) => x.id === l?.id) || l; // la même paie, telle que dans la liste
   const demander = (genre, l = lot) => setBoite({ genre, lot: leger(l) });
+
+  // ---------- Les heures changées après la paie ----------
+  const signes = ecartsEnClair(aRevoir, lot?.id).slice(0, SIGNES_MONTRES).map((x) => ({
+    cle: x.lotId, ton: "voir", texte: x.texte,
+    action: x.lotId === lot?.id ? boutonVoir(paies.filter((p) => p.ecart), vue === "PAIE" ? choisie : null, ouvrir) : { texte: "Voir", href: adresse({ lot: x.lotId, paie: x.paieId }) },
+  }));
 
   // ---------- En tête ----------
   const resume = prep && { fin: prep.fin, versement: prep.versement, vacances: prep.vacances, personnes: choisis.length, heures: somme(choisis.map((l) => l.heures)), solde: somme(choisis.map((l) => l.solde)), quarts: acces.quarts, approuvee: choisis.some((l) => l.approuvee) };
@@ -221,6 +230,7 @@ export default function PaieClient({ aujourdhui, lots, plusAnciennes, prochaine,
               {...{ navigation, etat, vue, annee, lots, prochaine, aujourdhui, remises, reglages, acces, cache }} feuillets={anneeFeuillets} lot={vue === "TOUTES" ? lotListe : lot && leger(lot)}
               onCache={basculerCache} onLot={(id) => voirLot(id)} onNouvelle={nouvelle} onAnnee={changerAnnee} onOublie={() => demander("oublie", vue === "TOUTES" ? lotListe : lot)} onSupprimer={() => demander("supprimer", vue === "TOUTES" ? lotListe : lot)} onCotisations={() => setBoite({ genre: "cotisations" })}
             />
+            <SignePaie lignes={signes} />
             <div className={`barre-liste${chercher || recherche ? "" : " repliee"}`}>
               <div className="vues-bons" role="group" aria-label="Affichage">{[["PAIE", "utilisateurs", "Cette paie"], ["TOUTES", "calendrier", "Toutes les paies"], ["ANNEE", "graphique", "L'année"]].map(([cle, icone, nom]) => <button key={cle} type="button" aria-pressed={vue === cle} onClick={() => changerVue(cle)}><Icone nom={icone} taille={15} />{nom}</button>)}</div>
               <button type="button" className="loupe" aria-label="Chercher" aria-expanded={chercher || !!recherche} onClick={(e) => { const cadre = e.currentTarget.parentElement; if (chercher || recherche) { setChercher(false); setRecherche(""); } else { setChercher(true); requestAnimationFrame(() => cadre.querySelector("input")?.focus()); } }}><Icone nom="loupe" taille={18} /></button>
@@ -233,7 +243,7 @@ export default function PaieClient({ aujourdhui, lots, plusAnciennes, prochaine,
             {vue === "ANNEE" && (anneeTrouvee.length ? <VueAnnee {...{ annee, personnes, aujourdhui }} lignes={anneeTrouvee} choisi={sonAnnee?.employeId} onChoisir={(a) => { setChoixAnnee(a.employeId); setOuvert(true); }} /> : vide("graphique", `Aucune paie versée en ${annee.annee}.`))}
           </section>
           {vue === "PAIE" && prep && <ApercuPreparer v={prep} aujourdhui={aujourdhui} onChange={changerPrep} occupe={calcule} {...{ choisis, lignes, charge, refus, acces, ouvert }} onFermer={() => setOuvert(false)} onCalculer={calculer} />}
-          {vue === "PAIE" && choisie && <ApercuPaie key={choisie.id} p={choisie} {...{ lot, acces, nomsRoles }} ouvert={ouvert && dedans} onFermer={fermer} avis={!avisIci && avis?.id === choisie.id ? avis.texte : null} onFait={fait} onRefaire={refaire} onVoir={(id) => voirLot(id)} />}
+          {vue === "PAIE" && choisie && <ApercuPaie key={choisie.id} p={choisie} {...{ lot, acces, nomsRoles }} ouvert={ouvert && dedans} corrigerDepart={corrigerDepart && choisie.id === depart?.id} onFermer={fermer} avis={!avisIci && avis?.id === choisie.id ? avis.texte : null} onFait={fait} onRefaire={refaire} onVoir={(id) => voirLot(id)} />}
           {vue === "TOUTES" && lotListe && <ApercuLot key={lotListe.id} l={lotListe} {...{ personnes, moi, ouvert }} compta={acces.compta} onFermer={fermer} onOuvrir={() => { setOuvert(false); voirLot(lotListe.id); }} onAjouter={() => demander("oublie", lotListe)} onSupprimer={() => demander("supprimer", lotListe)} />}
           {vue === "ANNEE" && sonAnnee && <ApercuAnnee key={sonAnnee.employeId} a={sonAnnee} annee={annee.annee} e={personnes[sonAnnee.employeId]} {...{ acces, nomsRoles, ouvert }} onFermer={fermer} />}
         </div>

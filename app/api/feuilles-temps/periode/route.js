@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
+import { aviserPaieARevoir } from "@/lib/paieDesFeuilles";
 import { accesFeuillesTemps, journaliser, chargerFeuillesTemps } from "@/lib/quarts";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 
@@ -64,6 +65,7 @@ export async function POST(request) {
       await tx.periodeTemps.upsert({ where: cle, update: { primes }, create: { debut, fin, primes } });
       await journaliser(session, { employe, jour: debut, action: "PRIME", ancienne: montant(avant), nouvelle: montant(valeur) }, tx);
     });
+    after(() => aviserPaieARevoir(session, employe.id, debut));
     return NextResponse.json({ ok: true });
   }
 

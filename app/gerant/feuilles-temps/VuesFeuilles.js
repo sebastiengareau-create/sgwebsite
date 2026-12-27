@@ -7,7 +7,7 @@ import { useState } from "react";
 import { texteHeures } from "@/lib/employesVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import {
-  ETATS_FEUILLE as ETATS, ORDRE_FEUILLES, caseDuJour, correctionEnClair, etatFeuille, heureCorrection, heuresAPayer, heuresDuJourAPayer, jourComplet, partDuTravail,
+  ETATS_FEUILLE as ETATS, ORDRE_FEUILLES, caseDuJour, correctionEnClair, etatFeuille, heureCorrection, heuresAPayer, heuresDuJourAPayer, jourComplet, paieEnClair, partDuTravail,
   problemesFeuille, totauxFeuilles,
 } from "@/lib/quartsVisuel";
 import { Av, Ruban, colonnesRuban, jourTitre } from "./MorceauxFeuilles";
@@ -35,7 +35,7 @@ export function VuePersonnes({ feuilles, toutes, semaines, etat, options, choisi
         <div key={g}>
           <p className="mois" style={{ "--c": ETATS[g].couleur }}><i className="rond" />{ETATS[g].groupe} <span>{liste.length}</span></p>
           {liste.map((f) => {
-            const souci = etat.code === "VERROUILLEE" ? null : problemesFeuille(f)[0], e = f.employe, la = f.jours.some((j) => j.enCours);
+            const probleme = etat.code === "VERROUILLEE" ? null : problemesFeuille(f)[0], sa = !probleme && paieEnClair(f.paie), souci = probleme || (sa && { court: sa }), e = f.employe, la = f.jours.some((j) => j.enCours);
             return (
               <button key={e.id} id={`feuille-${e.id}`} type="button" className="fdt-rang" aria-current={choisi === e.id || undefined} onClick={() => onChoisir(f)}>
                 <Av e={e} couleur={ETATS[g].couleur} />

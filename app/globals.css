@@ -3547,6 +3547,21 @@ html[data-theme="light"] .hor-montre em { color: color-mix(in srgb, var(--c) 78%
 .fdt-avis { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; padding: 11px 14px; border-radius: 12px; background: var(--success-fond); color: var(--text); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .fdt-avis svg { flex-shrink: 0; }
 
+/* Le signe entre les feuilles et la paie, sous la période (SignePaie.js) */
+.fdt-signe { display: grid; gap: 6px; padding: 8px 10px 0; }
+.fdt-signe p { --c: var(--success); display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--success-fond); color: var(--text); font-size: 13.5px; line-height: 1.35; min-height: 26px; }
+.fdt-signe p.attente { --c: color-mix(in srgb, #2f6fbf 74%, var(--text)); background: color-mix(in srgb, #2f6fbf 12%, var(--surface)); }
+.fdt-signe p.voir { --c: var(--avertissement); background: var(--avertissement-fond); }
+.fdt-signe svg { flex-shrink: 0; color: var(--c); }
+.fdt-signe span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.fdt-signe b { margin-right: 4px; }
+.fdt-signe :is(a, button) { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--c) 42%, var(--surface)); border-radius: 9px; background: var(--surface); color: var(--c); font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.fdt-signe :is(a, button):hover { border-color: var(--c); }
+@media (max-width: 699px) { .fdt-signe :is(a, button) { min-height: 40px; } }
+/* Grand écran : sa feuille est déjà à côté, le bouton passe à la suivante */
+@media (min-width: 1280px) { .fdt-signe .montree { display: none; } }
+@media (max-width: 1279.9px) { .fdt-signe .suivante { display: none; } }
+
 @media (min-width: 700px) { .fdt .factures-cartes .titre { white-space: nowrap; } }
 
 /* La période et ses commandes (OutilsFeuilles.js) */
@@ -3726,6 +3741,7 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .fdt-apercu .voir.doux :is(b, button:not(.plein)) { color: var(--avertissement); }
 .fdt-apercu .voir.doux button:not(.plein) { border-color: color-mix(in srgb, var(--avertissement) 45%, var(--surface)); }
 .fdt-apercu .voir.doux .plein { border-color: #8a5f0a; background: #8a5f0a; }
+.fdt-apercu .voir a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 40px; padding: 0 12px; border: 1px solid #8a5f0a; border-radius: 9px; background: #8a5f0a; color: #fff; font-size: 13.5px; font-weight: 700; text-decoration: none; }
 .fdt-payer { padding: 11px 12px 12px; }
 .fdt-payer .gros { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .fdt-payer .gros > b { font-size: 27px; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -3802,6 +3818,8 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .fdt-boite :is(input, select, textarea) { font-size: 16px; }
 .fdt-boite textarea { resize: vertical; }
 .fdt-boite .aide { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.fdt-boite .prevenir { padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--avertissement) 38%, var(--surface)); border-radius: 12px; background: var(--avertissement-fond); font-size: 13.5px; line-height: 1.45; }
+.fdt-boite .prevenir b { display: block; margin-bottom: 2px; color: var(--avertissement); font-size: 14px; }
 .fdt-boite .aide.avis { padding: 9px 11px; border-radius: 10px; background: var(--avertissement-fond); color: var(--avertissement); font-weight: 600; }
 :is(.fdt-boite, .fdt-menu) .refus { margin: 0; padding: 9px 12px; border: 0; border-radius: 10px; background: var(--danger-fond); color: var(--danger); font-size: 13px; font-weight: 600; }
 .fdt-boite .raisons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -3px; }

@@ -36,9 +36,9 @@ function Bureau({ variante, feuilles, semaines, etat, options, onFeuille }) {
 }
 
 // feuilles : dans l'ordre (ordonnerFeuilles) ; semaines : semainesMontrees ;
-// etat : etatPeriode ; children : ses boutons
-export default function BandeauFeuilles({ titre, phrase, feuilles, semaines, etat, options, onFeuille, children }) {
-  const bureau = { feuilles, semaines, etat, options, onFeuille }, [combien, reste] = ligneFeuilles(feuilles, etat);
+// etat : etatPeriode ; signe : où en est la paie ; children : ses boutons
+export default function BandeauFeuilles({ titre, phrase, feuilles, semaines, etat, options, signe, onFeuille, children }) {
+  const bureau = { feuilles, semaines, etat, options, onFeuille }, [combien, reste] = ligneFeuilles(feuilles, etat, signe);
   return (
     <section className="bandeau-photo fdt-bandeau" aria-label={titre}>
       <Bureau variante="etroit" {...bureau} />

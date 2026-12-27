@@ -10,7 +10,7 @@ import { useState } from "react";
 import { numeroCourt, texteHeures } from "@/lib/employesVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { argent } from "@/lib/format";
-import { ETATS_PAIE, deQui, ecrireNombre, etatPaie, jourVersement, lignesEmployeur, lireNombre, partEmployeur, remarqueEnClair, retenues, rond, souciEnClair } from "@/lib/paieVisuel";
+import { ETATS_PAIE, deQui, ecartEnClair, ecrireNombre, etatPaie, jourVersement, lignesEmployeur, lireNombre, partEmployeur, remarqueEnClair, retenues, rond, souciEnClair } from "@/lib/paieVisuel";
 import { detailRetenues } from "@/lib/retenuesPaie";
 import { remunerationPaie } from "@/lib/talonPaie";
 import { envoyer } from "../employes/SortieOubliee";
@@ -22,14 +22,15 @@ const taux = (t) => `${ecrireNombre(t).replace(/,(\d)$/, ",$10")}${NB}$`;
 
 // p : la paie, avec p.employe ; lot : { id, debut, fin, versement, statut,
 // vacances, feries } ; acces ; nomsRoles ; onFait(texte, idPaie) : après un
-// changement ; onRefaire(p) : la refaire après l'avoir annulée ; onVoir(idLot)
-export default function ApercuPaie({ p, lot, acces, nomsRoles, ouvert, onFermer, avis, onFait, onRefaire, onVoir }) {
+// changement ; onRefaire(p) : la refaire après l'avoir annulée ; onVoir(idLot) ;
+// corrigerDepart : demander tout de suite s'il faut la corriger
+export default function ApercuPaie({ p, lot, acces, nomsRoles, ouvert, corrigerDepart, onFermer, avis, onFait, onRefaire, onVoir }) {
   const e = p.employe, prenom = prenomDe(e.nom), code = etatPaie(p), statut = ETATS_PAIE[code], ouverte = p.statut === "BROUILLON";
   const souci = ouverte ? p.soucis[0] : null, clair = souci && souciEnClair(souci, p);
   const remuneration = remunerationPaie(p, e), salaire = e.typeRemuneration === "SALAIRE", ligne = (debut) => remuneration.lignes.find((l) => l.libelle.startsWith(debut));
   const [occupe, setOccupe] = useState(""), [refus, setRefus] = useState("");
   const [modif, setModif] = useState(null); // ce qu'on est en train d'écrire
-  const [autreTaux, setAutreTaux] = useState(null), [boite, setBoite] = useState(null);
+  const [autreTaux, setAutreTaux] = useState(null), [boite, setBoite] = useState(corrigerDepart && p.statut === "VERSEE" ? "corriger" : null);
   const adresse = `/api/paie/lots/${lot.id}/paies/${p.id}`;
 
   async function agir(quoi, geste, texte) {
@@ -71,8 +72,8 @@ export default function ApercuPaie({ p, lot, acces, nomsRoles, ouvert, onFermer,
     principal = p.refaite ? { icone: "oeil", texte: "Voir la nouvelle", onClick: () => onVoir(p.refaite) } : { icone: "calculatrice", texte: "Refaire sa paie", onClick: () => onRefaire(p) };
     autres = [sesHeures, saFiche];
   } else if (!ouverte) {
-    principal = { icone: "imprimante", texte: "Imprimer son talon", href: talon };
-    autres = [sesHeures, { icone: "crayon", texte: "Corriger", onClick: corriger, desactive: !!occupe }, saFiche];
+    principal = p.ecart ? { icone: "crayon", texte: "Corriger sa paie", onClick: corriger, desactive: !!occupe } : { icone: "imprimante", texte: "Imprimer son talon", href: talon };
+    autres = [sesHeures, p.ecart ? { icone: "imprimante", texte: "Son talon", href: talon } : { icone: "crayon", texte: "Corriger", onClick: corriger, desactive: !!occupe }, saFiche];
   } else {
     principal = { icone: "crayon", texte: "Modifier sa paie", ...geste };
     if (souci?.code === "HEURES") principal = { icone: "horloge", texte: occupe === "heures" ? "Un instant…" : `Reprendre ses ${texteHeures(souci.maintenant)}`, onClick: reprendre, desactive: !!occupe };
@@ -106,13 +107,20 @@ export default function ApercuPaie({ p, lot, acces, nomsRoles, ouvert, onFermer,
     ? (ouverte ? [Math.max(0, solde - p.salaireBrut), [["Accumulées", "", solde], ["Versées par cette paie", "", -p.salaireBrut]]] : [solde, [["Versées par cette paie", "", p.salaireBrut], ["Il lui reste aujourd'hui", "", solde]]])
     : ouverte ? [solde + p.vacancesAccumulees, [["Déjà accumulées", "", solde], ["Avec cette paie", "", p.vacancesAccumulees]]] : [solde, [["Avec cette paie", "", p.vacancesAccumulees], ["Accumulées aujourd'hui", "", solde]]];
   // Changées à la main, ou payées selon l'horaire d'ouverture
-  const pointees = !lot.vacances && !salaire && p.heuresHorodateur != null && Math.abs(p.heuresHorodateur - travaillees) > 0.25 && !modif && souci?.code !== "HEURES";
+  const pointees = !lot.vacances && !salaire && p.heuresHorodateur != null && Math.abs(p.heuresHorodateur - travaillees) > 0.25 && !modif && !p.ecart && souci?.code !== "HEURES";
   const part = partEmployeur(p), paye = p.modePaiement === "CHEQUE" ? `chèque${p.referencePaiement ? ` ${p.referencePaiement}` : ""}` : p.modePaiement ? "par virement" : "net";
 
   return (
     <>
       <Cadre titre={e.nom} sous={[e.assignation || nomsRoles[e.role] || e.role, e.numeroEmploye && `no ${numeroCourt(e.numeroEmploye)}`].filter(Boolean).join(", ")} {...{ statut, ouvert, onFermer, avis, refus, principal, autres }}>
         {code === "CORRIGEE" && <div className="bloc voir doux"><b>Cette paie est annulée</b>{p.refaite ? "Elle a été refaite pour les mêmes dates." : `Son écriture comptable est renversée. Il reste à la refaire pour ${prenom}.`}</div>}
+        {p.ecart && (
+          <div className="bloc voir doux">
+            <b>{ecartEnClair(p.ecart).titre}</b>{p.ecart.prime ? <M>{ecartEnClair(p.ecart).texte}</M> : ecartEnClair(p.ecart).texte}
+            <div><button type="button" disabled={!!occupe} onClick={() => agir("reglee", () => envoyer(`/api/paie/${p.id}/ecart`, "POST"), "Écart réglé, c'est noté au journal des feuilles de temps.")}>{occupe === "reglee" ? "Un instant…" : "C'est réglé"}</button></div>
+            <p>Corrige sa paie, ou dis que c&apos;est réglé si la différence ira dans la prochaine.</p>
+          </div>
+        )}
         {clair && !modif && (
           <div className={`bloc voir${souci.bloquant ? "" : " doux"}`}>
             <b>{clair.titre}</b>{clair.texte}
