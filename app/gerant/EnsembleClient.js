@@ -10,7 +10,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { etatRdv, jourLong } from "@/lib/calendrierVisuel";
 import { CLIENT, estVr } from "@/lib/client";
 import { totalDepenses } from "@/lib/comptesAPayerVisuel";
@@ -119,10 +118,7 @@ export default function EnsembleClient({ d }) {
       titre={`${d.salutation} ${prenomDe(d.nom)}`} phrase={phraseEnsemble({ cartes: d.cartes, rythme, mois: ceMois, avis, vr: estVr })}
       {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, atelier: d.atelier, reserve: ceMois.reserve, avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })}
     >
-      <div className="rangee">
-        {bouton}
-        {acces.productivite && <Link className="bouton-bandeau second" href="/gerant/rapports" title="Productivité par employés"><Icone nom="graphique" taille={16} />Rapports</Link>}
-      </div>
+      {bouton && <div className="rangee">{bouton}</div>}
     </BandeauEnsemble>
   );
 
