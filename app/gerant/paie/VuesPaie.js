@@ -104,7 +104,7 @@ export function VueToutes({ lots, tous, choisi, onChoisir, plusAnciennes }) {
               return (
                 <button key={l.id} id={`lot-${l.id}`} type="button" className="fdt-rang" aria-current={choisi === l.id || undefined} onClick={() => onChoisir(l)}>
                   <span className="pai-date" style={{ "--c": ouverte ? "#e0a52c" : VERT }}><b>{Number(l.versement.slice(8))}</b>{moisCourt(l.versement)}</span>
-                  <span className="qui"><b>{periodeCourte(l)}</b><small className={ouverte || l.noter ? "verif" : undefined}>{ouverte ? "Calculée, à traiter" : l.noter ? `${pluriel(l.noter, "paiement")} à noter` : numeroPaie(l)}{l.vacances && <span className="pai-vac">Vacances</span>}</small></span>
+                  <span className="qui"><b>{periodeCourte(l).replace(/\u00a0/g, " ")}</b><small className={ouverte || l.noter ? "verif" : undefined}>{ouverte ? "Calculée, à traiter" : l.noter ? `${pluriel(l.noter, "paiement")} à noter` : numeroPaie(l)}{l.vacances && <span className="pai-vac">Vacances</span>}</small></span>
                   <Net n={l.salaireNet} />
                   <Barre p={l} max={max} />
                   <span className="chiffre c-h">{l.nb}</span><span className="chiffre c-b"><M>{nombre(l.salaireBrut)}</M></span>

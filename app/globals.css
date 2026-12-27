@@ -3852,9 +3852,15 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .fdt-menu.long { max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
 @container (max-width: 699.9px) { .pai .fdt-periode :is(.etat, .mot) { display: none; } }
 @media (max-width: 1410px) and (min-width: 1280px) { .pai .fdt-periode .mot { display: none; } }
-@media (max-width: 389.9px) { .pai .fdt-rang .qui :is(b, small) { white-space: normal; } }
+@media (max-width: 389.9px) {
+  .pai .fdt-rang .qui :is(b, small) { white-space: normal; }
+  .pai .fdt-outil.dates { padding: 0 5px; font-size: 13px; letter-spacing: -0.02em; }
+}
 @media (max-width: 359.9px) {
-  .pai .fdt-outil.dates { font-size: 13px; }
+  .pai .factures-cartes .titre { font-size: 10.5px; }
+  .pai .fdt-outil.dates { padding: 0 3px; font-size: 11.5px; }
+  .pai .vues-bons button { padding: 0 3px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .pai .fdt-outil:not(.dates) { width: 34px; min-width: 0; padding: 0; }
   .pai .fdt-outil.dates svg { display: none; }
   .pai .fdt-periode { gap: 4px; }
 }
