@@ -11,7 +11,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { estVr } from "@/lib/client";
-import { ETATS_EMPLOYE as ETATS, ORDRE_ETATS, ficheCasier, groupeEmploye, joursMontres, ordreCasiers, phraseEmployes, rolesEquipe } from "@/lib/employesVisuel";
+import { ETATS_EMPLOYE as ETATS, ORDRE_ETATS, avecPrenoms, ficheCasier, groupeEmploye, joursMontres, ordreCasiers, phraseEmployes, rolesEquipe } from "@/lib/employesVisuel";
 import { couleurRole } from "@/lib/equipeVisuel";
 import { correspondRecherche } from "@/lib/recherche";
 import BandeauPhoto from "../../components/BandeauPhoto";
@@ -28,13 +28,6 @@ const PAGE = "/gerant/employes";
 const VUES = [["EQUIPE", "utilisateurs", "Équipe"], ["JOUR", "horloge", "Aujourd'hui"], ["SEMAINE", "calendrier", "Semaine"]];
 const RELIRE_MS = 120000; // qui est au travail change tout seul
 const LARGE = 1410; // px : l'aperçu est à côté de la liste
-
-// Le prénom de chacun ; deux pareils gardent l'initiale du nom
-function avecPrenoms(employes) {
-  const mots = (e) => e.nom.trim().split(/\s+/), n = {};
-  for (const e of employes) if (e.actif) n[mots(e)[0]] = (n[mots(e)[0]] || 0) + 1;
-  return employes.map((e) => { const m = mots(e); return { ...e, prenom: n[m[0]] > 1 && m.length > 1 ? `${m[0]} ${m[m.length - 1][0]}.` : m[0] }; });
-}
 
 // employes, acces, regles, semaine, passee, aujourdhui, charge, paies :
 // chargerEmployes (acces.ouvrirBons en plus) ; moi : l'id de la personne

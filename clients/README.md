@@ -2013,11 +2013,12 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   calage sur l'ouverture ; le journal des Feuilles de temps note
   « Correction » ou « Sortie confirmée ». Un poinçon resté ouvert ou trop
   long (Productivité) se règle au même endroit.
-  **Fiche d'un employé** : l'employé devant le local (`EquipeIllustree.js`,
-  `lib/equipeVisuel.js` : teint et cheveux tirés de son identifiant,
-  vêtements de la couleur de son rôle — `COULEURS_ROLES`),
-  son nom, son rôle, ce qu'il fait en ce moment et ses heures de la
-  semaine, boutons Appeler, Écrire, Lettre, Modifier.
+  **Fiche d'un employé** (`/gerant/employes/[id]`) : le même vestiaire, son
+  casier d'abord ; ses quatre chiffres ; à côté, son badge et ce qu'il fait en
+  ce moment (`CoteFiche`, `ApercuEmploye.js`) ; son dossier en cartes
+  (`CartesFiche.js`), où ce qui manque s'ajoute d'un clic. Modifier ouvre un
+  seul panneau (`ModifierFiche.js`). Ses paies et ses retenues : avec l'accès
+  à la Paie seulement.
 - **Calendrier des rendez-vous** (`/secretaire/calendrier`,
   `lib/calendrierVisuel.js`, vérifié par `npm run test:garage`) : sur le
   modèle des Bons de commande. En tête, le **bandeau photo**

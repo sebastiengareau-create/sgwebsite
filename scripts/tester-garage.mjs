@@ -2302,4 +2302,18 @@ test("nouvelle soumission et nouveau rendez-vous : la phrase du bandeau", async 
   assert.equal(net(r(b, j)), "Prêt à créer pour Luc : vendredi 15 janvier à 9 h 30.");
 });
 
+test("fiche d'un employé : la phrase du bandeau et le prénom de chacun", async () => {
+  const { phraseFiche, avecPrenoms } = await import("../lib/employesVisuel.js");
+  const net = (t) => t.replace(/[\u00a0\u202f]/g, " "), quand = "2027-01-12T15:00:00Z";
+  const ctx = { aujourdhui: "2027-01-12", semaine: ["2027-01-11", "2027-01-12"], temps: { charge: quand, maintenant: new Date(quand) }, pointage: true, quarts: true, nomsRoles: { MECANICIEN: "Mécanicien" } };
+  const e = { actif: true, role: "MECANICIEN", assignation: "Pneus", dernier: "2027-01-11", journee: [], prevus: [], oublis: [], jours: { "2027-01-11": { h: 7.5, b: 5 } } };
+  assert.equal(net(phraseFiche(e, ctx)), "Pas au poste, dernier poinçon hier. 7 h 30 cette semaine.");
+  assert.equal(net(phraseFiche({ ...e, journee: [{ genre: "bon", debut: "2027-01-12T14:00:00Z", fin: null, travail: "Freins", vehicule: "Kia Forte", bon: { numero: "1195" } }] }, ctx)), "Freins, bon 1195, Kia Forte. 7 h 30 cette semaine.");
+  assert.equal(net(phraseFiche({ ...e, dernier: null, jours: {} }, ctx)), "Aucun poinçon, depuis plus d'une semaine. Aucune heure cette semaine.");
+  assert.match(phraseFiche({ ...e, oublis: [{ genre: "quart", jour: "2027-01-11", debut: "2027-01-11T13:00:00Z", fin: null, poincons: [] }] }, ctx), /Sortie d'hier oubliée\.$/);
+  assert.equal(phraseFiche(e, { ...ctx, pointage: false }), "Mécanicien, Pneus");
+  assert.match(phraseFiche({ ...e, actif: false }, ctx), /^Compte désactivé/);
+  assert.deepEqual(avecPrenoms([{ nom: "Marc Roy", actif: true }, { nom: "Marc Dufour", actif: true }, { nom: "Luc Roy", actif: true }]).map((x) => x.prenom), ["Marc R.", "Marc D.", "Luc"]);
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
