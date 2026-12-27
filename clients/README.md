@@ -144,7 +144,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   en plus, ses vacances ; ensuite son mode de paiement, son talon et sa
   correction (annulée, puis refaite pour les mêmes dates). **Traiter la
   paie** (`BoitesPaie.js`) montre ce qui est à savoir et note virement ou
-  chèque pour tout le monde d'un coup. **L'œil** cache tous les montants à
+  chèque pour tout le monde d'un coup. **À revoir** : une paie versée dont
+  la feuille de temps a changé depuis (voir « Le signe de la paie » aux
+  feuilles de temps). **L'œil** cache tous les montants à
   l'écran, et l'appareil s'en souvient. Adresses : `?lot=`, `?lot=&paie=`,
   `?nouveau=1&debut=&fin=`, `?vue=toutes`, `?vue=annee&annee=` (les anciennes,
   `/gerant/paie/nouveau` et `/gerant/paie/lots/ID`, y mènent) ;
@@ -291,7 +293,21 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   VR) — nom, heures à payer, ses jours en petits carrés, étampe « À corriger »,
   « À vérifier », « Prête » ou « Approuvée » —, un clic ouvre la sienne ; un
   grand bouton selon la situation : corriger, puis approuver, puis « Faire la
-  paie » (`/gerant/paie?nouveau=1&debut=&fin=`, avec l'accès « Paie »). Trois
+  paie » (`/gerant/paie?nouveau=1&debut=&fin=`, avec l'accès « Paie »).
+  **Le signe de la paie** (`lib/paieDesFeuilles.js`, `SignePaie.js`, module
+  Paie actif) : « Paie faite le 15 janvier, PAIE-0007 » en vert, « Paie en
+  préparation » en bleu ; « Faire la paie » devient « Voir la paie », les
+  feuilles approuvées sont étampées « Payée », et rouvrir la période prévient
+  que sa paie est déjà faite. En orange, sur les deux pages : quelqu'un qui
+  n'est pas dans la paie, une paie annulée à refaire, et des heures ou une
+  prime corrigées **après** la paie (« 1 h 30 de plus que sa paie ») — changer
+  les règles de calcul ne signale rien. « Corriger sa paie » (annulée puis
+  refaite) ou « C'est réglé » (POST `/api/paie/<id>/ecart`, au journal : ne
+  revient que si les heures changent encore). Avis dans la cloche (type
+  `PAIE_A_REVOIR`), un seul par paie, jamais à qui a fait la correction. Sans
+  l'accès « Paie », le signe se voit sans montant ni lien. Limite : une
+  journée sans pointage, payée par les tâches et modifiée depuis un bon,
+  n'est pas signalée. Trois
   vues : **par personne** (à corriger d'abord, la raison en rouge), **par
   jour** (un tableau, totaux par semaine et pour l'équipe), **corrections**
   (qui a changé quoi, et pourquoi). À côté, la feuille choisie

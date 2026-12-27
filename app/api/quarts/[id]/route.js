@@ -1,10 +1,15 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { accesFeuillesTemps, periodeVerrouillee, journaliser, decrireQuart, decrirePaye, quartsPayesDuJour } from "@/lib/quarts";
+import { aviserPaieARevoir } from "@/lib/paieDesFeuilles";
 import { dateHeureLocaleVersUTC, dateQuebecStr } from "@/lib/temps";
 
 const FORMAT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+// Si sa paie est déjà faite pour ce jour-là, la cloche avise que ses heures ont
+// changé (lib/paieDesFeuilles.js)
+const aviser = (session, quart, jour = dateQuebecStr(quart.debut)) => after(() => aviserPaieARevoir(session, quart.employeId, jour));
 
 async function preparer(props) {
   const session = await obtenirSession();
@@ -35,6 +40,7 @@ async function ajusterPaye(session, quart, paye, raison) {
       await tx.quart.update({ where: { id: quart.id }, data });
       await journaliser(session, { quartId: quart.id, employe: quart.employe, jour, action: "PAYE", ancienne, nouvelle, raison }, tx);
     });
+    aviser(session, quart);
     return NextResponse.json({ ok: true });
   };
 
@@ -71,6 +77,7 @@ async function verifierSortie(session, quart, sortie) {
       const corrige = await tx.quart.update({ where: { id: quart.id }, data: { ...data, fermeAuto: false } });
       await journaliser(session, { quartId: quart.id, employe: quart.employe, jour, nouvelle: decrireQuart(corrige), ...trace }, tx);
     });
+    aviser(session, quart);
     return NextResponse.json({ ok: true });
   };
   if (sortie === null) {
@@ -127,6 +134,7 @@ export async function PATCH(request, props) {
       ancienne: decrireQuart(quart), nouvelle: decrireQuart(corrige), raison: String(raison).trim(),
     }, tx);
   });
+  aviser(session, quart, dateQuebecStr(debutUTC));
   return NextResponse.json({ ok: true });
 }
 
@@ -143,5 +151,6 @@ export async function DELETE(request, props) {
       ancienne: decrireQuart(quart), raison: String(raison).trim(),
     }, tx);
   });
+  aviser(session, quart);
   return NextResponse.json({ ok: true });
 }

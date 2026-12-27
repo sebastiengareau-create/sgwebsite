@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { aAccesSection, nomAffichageRole, obtenirSession, ROLES_VALIDES } from "@/lib/auth";
-import { accesPaieActif } from "@/lib/accesPaie";
+import { accesPaieActif, paieActive } from "@/lib/accesPaie";
 import { sectionRetiree } from "@/lib/client";
 import { productiviteActif } from "@/lib/productivite";
 import { prisma } from "@/lib/prisma";
+import { paieDesFeuilles } from "@/lib/paieDesFeuilles";
 import { accesFeuillesTemps, chargerFeuillesTemps, periodeParDefaut } from "@/lib/quarts";
 import { cleJourQuebec } from "@/lib/regroupementDates";
 import { dateAujourdhuiQuebec, limitesJourQuebec } from "@/lib/temps";
@@ -49,6 +50,8 @@ export default async function FeuillesTemps(props) {
     Promise.all(ROLES_VALIDES.map(async (r) => [r, await nomAffichageRole(r)])),
     productivite ? chargerChronos(periode, aujourdhui) : [],
   ]);
+  // La paie de ces dates est-elle faite, et correspond-elle encore aux feuilles ?
+  const signe = (await paieActive()) ? await paieDesFeuilles(periode, feuilles, { montants: paie }) : null;
 
   // Dates en texte : les composants du navigateur ne reçoivent que du JSON —
   // et rien du salaire, que la page ne montre pas
@@ -62,7 +65,7 @@ export default async function FeuillesTemps(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <FeuillesTempsClient
-        key={`${periode.debut} ${periode.fin} ${recherche?.employe || ""}`} {...donnees} periode={periode} reglages={reglages}
+        key={`${periode.debut} ${periode.fin} ${recherche?.employe || ""}`} {...donnees} periode={periode} reglages={reglages} signe={signe}
         verrou={enregistree?.statut === "VERROUILLEE" ? { par: enregistree.approuvePar, le: enregistree.approuveLe?.toISOString() } : null}
         regles={{ heures, diner, minutes: reglages.dureeDinerMinutes, dinerPaye: reglages.dinerPaye }}
         acces={{ paie, productivite, bons: !sectionRetiree("operations") }} nomsRoles={Object.fromEntries(noms)}

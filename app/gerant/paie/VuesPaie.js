@@ -9,7 +9,7 @@ import { pluriel } from "@/lib/bonsVisuel";
 import { texteHeures } from "@/lib/employesVisuel";
 import { nombre } from "@/lib/format";
 import {
-  ETATS_PAIE, ORDRE_PAIES, comptees, deQui, etatPaie, etatPreparation, heuresPayees, jourVersement, moisCourt, moisDuVersement, partEmployeur, periodeCourte, rond, souciEnClair, totaliserPaies,
+  ETATS_PAIE, ORDRE_PAIES, comptees, deQui, ecartEnClair, etatPaie, etatPreparation, heuresPayees, jourVersement, moisCourt, moisDuVersement, partEmployeur, periodeCourte, rond, souciEnClair, totaliserPaies,
 } from "@/lib/paieVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { quantieme } from "@/lib/quartsVisuel";
@@ -52,6 +52,7 @@ export function VuePaie({ paies, toutes, lot, choisi, onChoisir }) {
   const max = Math.max(...toutes.map((p) => p.salaireBrut), 1), comptent = comptees(toutes), t = totaliserPaies(toutes), h = somme(comptent.map(heuresPayees));
   const sous = (p, etat) => {
     if (p.statut === "BROUILLON" && p.soucis.length) return [souciEnClair(p.soucis[0], p).court, etat === "CORRIGER" ? "voir" : "verif"];
+    if (p.ecart) return [ecartEnClair(p.ecart).court, "verif"];
     if (etat === "NOTER") return ["Virement ou chèque ?", "verif"];
     if (etat === "CORRIGEE") return [p.refaite ? "Refaite dans une autre paie" : "À refaire", p.refaite ? undefined : "verif"];
     if (etat === "PAYEE") return [p.modePaiement === "CHEQUE" ? `Chèque${p.referencePaiement ? ` ${p.referencePaiement}` : ""}` : "Virement"];
@@ -104,7 +105,7 @@ export function VueToutes({ lots, tous, choisi, onChoisir, plusAnciennes }) {
               return (
                 <button key={l.id} id={`lot-${l.id}`} type="button" className="fdt-rang" aria-current={choisi === l.id || undefined} onClick={() => onChoisir(l)}>
                   <span className="pai-date" style={{ "--c": ouverte ? "#e0a52c" : VERT }}><b>{Number(l.versement.slice(8))}</b>{moisCourt(l.versement)}</span>
-                  <span className="qui"><b>{periodeCourte(l).replace(/\u00a0/g, " ")}</b><small className={ouverte || l.noter ? "verif" : undefined}>{ouverte ? "Calculée, à traiter" : l.noter ? `${pluriel(l.noter, "paiement")} à noter` : numeroPaie(l)}{l.vacances && <span className="pai-vac">Vacances</span>}</small></span>
+                  <span className="qui"><b>{periodeCourte(l).replace(/\u00a0/g, " ")}</b><small className={ouverte || l.noter || l.aRevoir ? "verif" : undefined}>{ouverte ? "Calculée, à traiter" : l.aRevoir ? `${pluriel(l.aRevoir, "paie")} à revoir` : l.noter ? `${pluriel(l.noter, "paiement")} à noter` : numeroPaie(l)}{l.vacances && <span className="pai-vac">Vacances</span>}</small></span>
                   <Net n={l.salaireNet} />
                   <Barre p={l} max={max} />
                   <span className="chiffre c-h">{l.nb}</span><span className="chiffre c-b"><M>{nombre(l.salaireBrut)}</M></span>

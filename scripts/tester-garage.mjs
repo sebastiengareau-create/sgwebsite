@@ -2244,4 +2244,35 @@ test("page d'arrivée : celle du rôle si elle est permise, sinon la première s
   assert.equal(moduleActif(section("operations"), {}), true);
 });
 
+test("feuilles de temps et paie : le signe de chacun, et ce qui ne va plus entre les deux", () => {
+  const t = (x) => String(x).replace(/[\u00a0\u202f]/g, " ");
+  const f = (nom) => ({ employe: { id: nom, nom }, jours: [], total: { payees: 80, bons: 0, internes: 0, nonAttribue: 0 }, heuresSupplementaires: 0, heuresFeries: 0, feries: [], prime: 0, semaines: [], nbAnomalies: 0, nbBloquantes: 0 });
+  const equipe = [f("Marc Dufour"), f("Julie Caron"), f("Sara Nguyen"), f("Luc Bergeron")], vide = { etat: "FAITE", le: "2027-01-12", numero: "PAIE-012", versement: "2027-01-14", payes: [], traiter: [], refaire: [], oublies: [], ecarts: [] };
+  const approuvee = fdt.etatPeriode({ verrou: { par: "A" }, terminee: true }), prete = fdt.etatPeriode({ terminee: true }), periode = { debut: "2026-12-27", fin: "2027-01-09" };
+  const marc = { employeId: "Marc Dufour", paye: 87, maintenant: 88.5 }, luc = { employeId: "Luc Bergeron", paye: 80, maintenant: 80, prime: { avant: 0, maintenant: 75 } };
+  const signe = { ...vide, payes: ["Marc Dufour", "Julie Caron", "Luc Bergeron"], oublies: ["Sara Nguyen"], ecarts: [marc, luc] };
+  const signees = fdt.signerFeuilles(equipe, signe), etats = (l, e) => l.map((x) => fdt.etatFeuille(x, e));
+
+  assert.equal(fdt.signerFeuilles(equipe, null), equipe);
+  assert.deepEqual(etats(signees, approuvee), ["REVOIR", "PAYEE", "REVOIR", "REVOIR"]);
+  assert.deepEqual(etats(signees, prete), ["REVOIR", "PRETE", "REVOIR", "REVOIR"]); // rouverte : payée ne se dit qu'approuvée
+  assert.equal(fdt.etatFeuille({ ...signees[0], nbBloquantes: 1 }, prete), "CORRIGER"); // l'oubli passe d'abord
+  assert.deepEqual(signees.map((x) => fdt.paieEnClair(x.paie)).map((x) => x && t(x)), ["1 h 30 de plus que sa paie", null, "Pas dans la paie de cette période", "Sa prime a changé depuis sa paie"]);
+  assert.equal(t(fdt.phraseARevoir(signees)), "Les heures de Marc ont changé depuis : 1 h 30 de plus que sa paie. La prime de Luc a changé aussi. Sara n'est pas dans cette paie.");
+  assert.equal(fdt.phraseARevoir(fdt.signerFeuilles(equipe, vide)), "");
+  assert.match(t(fdt.phraseFeuilles(signees, periode, approuvee, { signe })), /^Paie faite le 12 janvier\. Il y a 3 feuilles à revoir/);
+  assert.match(t(fdt.phraseFeuilles(fdt.signerFeuilles(equipe, vide), periode, approuvee, { signe: vide })), /^Paie faite le 12 janvier : 320 h, à 4 personnes\./);
+  assert.deepEqual(fdt.ligneFeuilles(signees, approuvee, signe).slice(0, 2).map(t), ["320 h", "paie faite, 3 feuilles à revoir"]);
+  // annulée ou refaite : cela passe avant l'écart de l'ancienne paie
+  assert.equal(fdt.signerFeuilles(equipe, { ...signe, refaire: ["Marc Dufour"] })[0].paie.code, "REFAIRE");
+  assert.equal(fdt.signerFeuilles(equipe, { ...vide, traiter: ["Marc Dufour"] })[0].paie.code, "TRAITER");
+  // sans l'accès « Paie », la prime a changé, mais aucun montant ne se lit
+  const sans = fdt.ecartEnClair({ ...luc, prime: {} });
+  assert.equal(sans.court, "Sa prime a changé depuis sa paie"); assert.doesNotMatch(sans.texte, /\$/);
+  assert.match(t(fdt.ecartEnClair(luc).texte), /75 \$ ; dans sa paie : aucune/);
+  // « C'est réglé » se lit au journal
+  assert.equal(t(fdt.texteReglee(marc)), "88 h 30 à sa feuille, 87 h dans sa paie");
+  assert.equal(fdt.correctionEnClair({ action: "PAIE_REGLEE", jour: "2026-12-27", nouvelle: "x" }).apres, "écart réglé");
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

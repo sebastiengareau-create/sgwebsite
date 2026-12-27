@@ -187,7 +187,8 @@ export function BoiteApprobation({ periode, feuilles, etat, onFermer, onFait, on
   );
 }
 
-export function BoiteReouverture({ periode, onFermer, onFait }) {
+// signe : où en est la paie de ces dates ; déjà faite, on le dit d'abord
+export function BoiteReouverture({ periode, signe, onFermer, onFait }) {
   const [raison, setRaison] = useState(""), [occupe, setOccupe] = useState(false), [erreur, setErreur] = useState("");
   async function rouvrir(e) {
     e.preventDefault();
@@ -197,7 +198,9 @@ export function BoiteReouverture({ periode, onFermer, onFait }) {
   return (
     <Boite titre="Rouvrir la période ?" sous={`Du ${dateDite(periode.debut)} au ${dateDite(periode.fin)}`} onFermer={onFermer}>
       <form className="cal-form corps" onSubmit={rouvrir}>
-        <p className="large aide">Les heures pourront être corrigées de nouveau, puis il faudra approuver encore. Une paie déjà faite ne change pas toute seule.</p>
+        {signe?.etat === "FAITE" && <div className="large prevenir"><b>La paie de cette période est déjà faite</b>Elle a été traitée le {dateDite(signe.le)}{signe.numero && ` (${signe.numero})`}. Si tu changes des heures, elle ne changera pas toute seule : la différence s&apos;affichera en orange, ici et dans la Paie.</div>}
+        {signe?.etat === "PREPARATION" && <div className="large prevenir"><b>La paie de cette période est en préparation</b>Rien n&apos;est encore versé{signe.numero && ` (${signe.numero})`}. Si tu changes des heures, la Paie te proposera de les reprendre.</div>}
+        <p className="large aide">Les heures pourront être corrigées de nouveau, puis il faudra approuver encore.</p>
         <label className="large">Raison<input type="text" required maxLength={200} data-premier placeholder="Elle reste au journal" value={raison} onChange={(e) => setRaison(e.target.value)} /></label>
         {erreur && <p className="large refus" role="alert">{erreur}</p>}
         <div className="large boutons"><button type="button" disabled={occupe} onClick={onFermer}>Annuler</button><button type="submit" className="plein" disabled={occupe || !raison.trim()}>{occupe ? "Un instant…" : "Rouvrir"}</button></div>

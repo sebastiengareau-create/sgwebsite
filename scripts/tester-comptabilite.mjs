@@ -18,7 +18,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
-const { partsSalaire, retenues, partEmployeur, totaliserPaies, heuresPayees, etatPaie, ordonnerPaies, etatLot, pointsAvantTraiter, periodeSuivante, prochainePeriode, periodeValide, lireNombre, ecrireNombre, cocheeDepart, etatPreparation, anneeParEmploye, phrasePaie, lignePaie } = await import("../lib/paieVisuel.js");
+const { partsSalaire, retenues, partEmployeur, totaliserPaies, heuresPayees, etatPaie, ordonnerPaies, etatLot, pointsAvantTraiter, periodeSuivante, prochainePeriode, periodeValide, lireNombre, ecrireNombre, cocheeDepart, etatPreparation, anneeParEmploye, phrasePaie, lignePaie, ecartsEnClair } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, phraseFournisseurs, couleurFournisseur, etatsDe, valeurEtat, fournisseursEtat, premierFournisseur, premiersFournisseurs, delaiHabituel, suiviLivraison, livraisons, porteCamion, quandAttendue, texteLivraison, jaugeLivraison, carteFournisseur, comparaisonAnnee, partAchats, genresFournisseurs } = await import("../lib/fournisseurVisuel.js");
 const { joursOuvrablesEntre, ajouterJoursOuvrables } = await import("../lib/joursFeries.js");
 const { preparerLogo } = await import("../lib/logoFournisseur.js");
@@ -334,6 +334,22 @@ test("fournisseurs : textes des cartes et phrase du bandeau", () => {
   });
   const lot = (paies, plus = {}) => ({ statut: "BROUILLON", versement: "2027-01-14", vacances: false, paies, ...plus });
   const p = (l, plus = {}) => tt(phrasePaie(l, { aujourdhui: LE, employes: 3, ...plus }));
+
+  test("paie : des heures changées après la paie la remettent à revoir", () => {
+    const ecart = { paieId: "p-marc", lotId: "a", nom: "Marc Dufour", debut: "2026-12-27", fin: "2027-01-09", paye: 87, maintenant: 85.5 };
+    const marc = paie("marc", { statut: "VERSEE", modePaiement: "VIREMENT", ecart }), luc = paie("luc", { statut: "VERSEE", modePaiement: "VIREMENT" });
+    assert.deepEqual([etatPaie(marc), etatPaie(luc)], ["REVOIR", "PAYEE"]);
+    assert.equal(etatPaie({ ...marc, statut: "CORRIGEE" }), "CORRIGEE");
+    const l = lot([luc, marc], { statut: "COMPTABILISEE" });
+    assert.match(p(l), /une feuille de temps a changé depuis : Marc\./);
+    assert.match(tt(lignePaie(l, { aujourdhui: LE, employes: 3 })[1]), /1 paie à revoir/);
+    const autre = { ...ecart, lotId: "b", paieId: "p-luc", nom: "Luc Bergeron", debut: "2026-12-13", fin: "2026-12-26" };
+    const lignes = ecartsEnClair([autre, ecart], "a");
+    assert.deepEqual(lignes.map((x) => x.paieId), ["p-marc", "p-luc"]); // celle affichée d'abord
+    assert.equal(tt(lignes[0].texte), "Les heures de Marc ont changé depuis : 1 h 30 de moins que sa paie.");
+    assert.match(tt(lignes[1].texte), /^Paie du .* : les heures de Luc/);
+    assert.deepEqual(ecartsEnClair([], "a"), []);
+  });
 
   test("paie : où va le salaire — les parts font le brut, l'employeur paie en plus", () => {
     const x = paie("marc"), parts = partsSalaire(x);

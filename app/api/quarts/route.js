@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { accesFeuillesTemps, periodeVerrouillee, journaliser, decrireQuart } from "@/lib/quarts";
+import { aviserPaieARevoir } from "@/lib/paieDesFeuilles";
 import { TYPES_QUART } from "@/lib/quartsCalculs";
 import { dateHeureLocaleVersUTC, dateQuebecStr } from "@/lib/temps";
 
@@ -31,5 +32,6 @@ export async function POST(request) {
     await journaliser(session, { quartId: cree.id, employe, jour, action: "AJOUT", nouvelle: decrireQuart(cree), raison: String(raison).trim() }, tx);
     return cree;
   });
+  after(() => aviserPaieARevoir(session, employe.id, jour));
   return NextResponse.json({ ok: true, id: quart.id });
 }
