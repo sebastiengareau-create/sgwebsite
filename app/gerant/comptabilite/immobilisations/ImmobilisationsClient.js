@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { argent } from "@/lib/format";
+import { dateAujourdhuiQuebec } from "@/lib/temps";
 import BandeauSection from "../../../components/BandeauSection";
 import { Icone, TEINTES, CarteChiffre, BoutonPlein, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
 
 export default function ImmobilisationsClient({ immobilisations, amortissements }) {
   const router = useRouter();
   const [afficherFormulaire, setAfficherFormulaire] = useState(false);
-  const [moisAmortir, setMoisAmortir] = useState(new Date().toISOString().slice(0, 7));
+  const [moisAmortir, setMoisAmortir] = useState(() => dateAujourdhuiQuebec().slice(0, 7));
   const [amortissementEnCours, setAmortissementEnCours] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -125,7 +126,7 @@ export default function ImmobilisationsClient({ immobilisations, amortissements 
                   </div>
                   {im.description && <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>{im.description}</div>}
                   <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>
-                    Achetée le {new Date(im.dateAcquisition).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })} à {argent(im.coutAcquisition)} · {im.dureeVieAns} an{im.dureeVieAns > 1 ? "s" : ""} · {argent(im.amortissementMensuel)}/mois
+                    Achetée le {im.acheteeLe} à {argent(im.coutAcquisition)} · {im.dureeVieAns} an{im.dureeVieAns > 1 ? "s" : ""} · {argent(im.amortissementMensuel)}/mois
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
                     <div style={{ flex: 1, height: 8, borderRadius: 999, background: "var(--surface-alt)", overflow: "hidden" }}>
@@ -177,7 +178,7 @@ function nomMois(mois) {
 function FormulaireImmobilisation({ onCree }) {
   const [nom, setNom] = useState("");
   const [description, setDescription] = useState("");
-  const [dateAcquisition, setDateAcquisition] = useState(new Date().toISOString().slice(0, 10));
+  const [dateAcquisition, setDateAcquisition] = useState(dateAujourdhuiQuebec);
   const [coutAcquisition, setCoutAcquisition] = useState("");
   const [valeurResiduelle, setValeurResiduelle] = useState("0");
   const [dureeVieAns, setDureeVieAns] = useState("5");

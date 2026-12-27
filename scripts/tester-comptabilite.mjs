@@ -1021,4 +1021,49 @@ test("l'adresse suit ce qu'on regarde, et y ramène", () => {
   });
 }
 
+// ---------- Équipements : l'achat du 1er tombe dans son mois ----------
+// Les vraies écritures (lib/comptabilite.js) roulent sur une fausse base :
+// novembre et décembre 2026 sont fermés, et on garde ce qui s'écrirait.
+{
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { lireJour, jourEcrit, dateQuebecStr, limitesMoisQuebec } = require("../lib/temps.js");
+  const ecrites = [], fermes = ["2026-11", "2026-12"];
+  const modeles = {
+    periodeComptable: { findUnique: async ({ where: { annee_mois: m } }) => (fermes.includes(`${m.annee}-${String(m.mois).padStart(2, "0")}`) ? { statut: "FERMEE" } : null) },
+    compte: { findMany: async ({ where }) => where.numero.in.map((numero) => ({ numero })), findUnique: async ({ where }) => ({ id: where.numero, numero: where.numero }) },
+    ecritureComptable: { findMany: async () => [], findFirst: async () => null, create: async ({ data }) => (ecrites.push(data), data) },
+    immobilisation: { findMany: async () => [{ coutAcquisition: 4800, valeurResiduelle: 0, dureeVieAns: 5 }] },
+  };
+  const vide = { findMany: async () => [], findUnique: async () => null, findFirst: async () => null, count: async () => 0, create: async ({ data }) => data };
+  const lib = require.resolve("../lib/prisma.js").replace(/prisma\.js$/, "");
+  for (const f of Object.keys(require.cache)) if (f.startsWith(lib)) delete require.cache[f]; // relire avec cette base-ci
+  require.cache[`${lib}prisma.js`] = { id: "prisma", filename: `${lib}prisma.js`, loaded: true, exports: { prisma: new Proxy({}, { get: (_, nom) => modeles[nom] || vide }) } };
+  const { posterAcquisitionImmobilisation, posterAmortissementMensuel, verifierPeriodeModifiable } = require("../lib/comptabilite.js");
+  const refuse = async (jour) => { try { await verifierPeriodeModifiable(lireJour(jour), { nouvellePiece: true }); return false; } catch { return true; } };
+  await posterAcquisitionImmobilisation({ id: "pont", nom: "Pont élévateur", dateAcquisition: lireJour("2027-01-01"), coutAcquisition: 4800 }, "Test");
+  const amorti = await posterAmortissementMensuel("2027-02", "Test");
+  const refus = { decembre: await refuse("2026-12-31"), janvier: await refuse("2027-01-01") };
+
+  test("équipement : acheté le 1er janvier, il s'écrit en janvier, même si décembre est fermé", () => {
+    const [achat] = ecrites, { debut, fin } = limitesMoisQuebec(2027, 1);
+    assert.ok(achat.date >= debut && achat.date <= fin, achat.date.toISOString());
+    assert.equal(dateQuebecStr(achat.date), "2027-01-01");
+    assert.deepEqual(achat.lignes.create.map((l) => [l.compteId, l.debit, l.credit]), [["1400", 4800, 0], ["1000", 0, 4800]]);
+    assert.deepEqual(refus, { decembre: true, janvier: false });
+  });
+
+  test("équipement : l'amortissement s'écrit le dernier jour de son mois", () => {
+    assert.equal(amorti, 80);
+    assert.equal(dateQuebecStr(ecrites[1].date), "2027-02-28");
+  });
+
+  test("le jour écrit se relit tel quel, été comme hiver ; un jour qui n'existe pas est refusé", () => {
+    for (const jour of ["2026-07-01", "2026-12-31", "2027-01-01", "2028-02-29"]) assert.equal(jourEcrit(lireJour(jour)), jour);
+    assert.equal(jourEcrit(new Date("2027-01-01T00:00:00Z")), "2027-01-01"); // enregistré avant, à minuit UTC
+    assert.equal(jourEcrit(new Date("2027-01-01T02:30:00Z")), "2026-12-31"); // une vraie heure : 21 h 30 la veille
+    for (const x of ["2027-02-31", "2027-13-01", "01/01/2027", "2027-1-1", "", null, undefined]) assert.equal(lireJour(x), null);
+  });
+}
+
 console.log(`\n${reussis} tests réussis`);
