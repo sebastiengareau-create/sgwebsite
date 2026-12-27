@@ -33,7 +33,7 @@ const ETAPES = [
     numero: 4,
     titre: "Paie complétée",
     obligatoire: true,
-    description: "Assure-toi qu'aucun lot de paie du mois n'est encore en brouillon. Le logiciel bloque la fermeture du mois tant qu'il reste un brouillon.",
+    description: "Assure-toi qu'aucune paie du mois n'attend encore d'être traitée. Le logiciel bloque la fermeture du mois tant qu'il en reste une.",
     lien: { href: "/gerant/paie", label: "🧾 Paie" },
   },
   {

@@ -68,7 +68,7 @@ export default async function TalonsDuLot(props) {
         body { background: #f2f0ea; margin: 0; }
       `}</style>
       <div className="cacher-impression" style={{ padding: 16, textAlign: "center" }}>
-        <BoutonFermerPage retour={`/gerant/paie/lots/${params.id}`} />
+        <BoutonFermerPage retour={`/gerant/paie?lot=${params.id}`} />
         <BoutonImprimerRapport />
         <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
           {paiesVersees.length} talon{paiesVersees.length !== 1 ? "s" : ""} — 1 par page

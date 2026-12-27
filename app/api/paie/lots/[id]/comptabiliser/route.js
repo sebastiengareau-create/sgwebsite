@@ -11,22 +11,29 @@ export async function POST(request, props) {
     return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
   }
 
+  // Comment tout le monde est payé (facultatif) : noté sur chaque paie
+  // traitée ; une paie qui a déjà le sien le garde
+  const { modePaiement = null } = (await request.json().catch(() => null)) || {};
+  if (modePaiement && !["CHEQUE", "VIREMENT"].includes(modePaiement)) {
+    return NextResponse.json({ erreur: "Mode de paiement invalide." }, { status: 400 });
+  }
+
   const lot = await prisma.lotPaie.findUnique({
     where: { id: params.id },
     include: { paies: { include: { employe: true } } },
   });
-  if (!lot) return NextResponse.json({ erreur: "Lot introuvable." }, { status: 404 });
+  if (!lot) return NextResponse.json({ erreur: "Cette paie n'existe plus. Actualise la page." }, { status: 404 });
   if (lot.statut !== "BROUILLON") {
-    return NextResponse.json({ erreur: "Ce lot est déjà comptabilisé." }, { status: 409 });
+    return NextResponse.json({ erreur: "Cette paie est déjà traitée. Actualise la page." }, { status: 409 });
   }
   if (lot.paies.length === 0) {
-    return NextResponse.json({ erreur: "Ce lot ne contient plus aucun employé." }, { status: 400 });
+    return NextResponse.json({ erreur: "Cette paie est vide : ajoute quelqu'un, ou supprime-la." }, { status: 400 });
   }
 
   const checklist = await obtenirChecklistLot(lot.paies);
   if (!checklist.peutComptabiliser) {
     return NextResponse.json(
-      { erreur: "Des éléments bloquants doivent être corrigés avant de traiter ce lot.", blocages: checklist.blocages.filter((b) => !b.ok) },
+      { erreur: "Il reste une paie à corriger avant de traiter.", blocages: checklist.blocages.filter((b) => !b.ok) },
       { status: 409 }
     );
   }
@@ -46,7 +53,7 @@ export async function POST(request, props) {
     } catch (e) {
       if (!e.message.startsWith("PERIODE_LOCK:")) throw e;
       return NextResponse.json(
-        { erreur: `Paie non traitée — la date de versement tombe dans une période comptable fermée. Rouvre la période, ou refais le lot avec une autre date de versement.` },
+        { erreur: "Paie non traitée : la date de versement tombe dans un mois fermé en comptabilité. Rouvre ce mois, ou recalcule la paie avec une autre date de versement." },
         { status: 423 }
       );
     }
@@ -62,7 +69,7 @@ export async function POST(request, props) {
       // dateVersement reste celle choisie à la création du lot (voir
       // app/api/paie/lots/route.js) — ce n'est pas forcément la même date
       // que le moment du traitement
-      await prisma.paie.update({ where: { id: paie.id }, data: { statut: "VERSEE" } });
+      await prisma.paie.update({ where: { id: paie.id }, data: { statut: "VERSEE", ...(modePaiement && !paie.modePaiement && { modePaiement }) } });
     } catch (e) {
       console.error("Erreur comptabilisation paie (lot) :", e);
       echecs.push(paie.employe.nom);
@@ -70,7 +77,7 @@ export async function POST(request, props) {
   }
   if (echecs.length > 0) {
     return NextResponse.json(
-      { erreur: `La comptabilisation a échoué pour ${echecs.join(", ")} : ces paies restent en brouillon, les autres sont versées. Relance le traitement pour terminer.` },
+      { erreur: `L'écriture comptable a échoué pour ${echecs.join(", ")} : ces paies restent à traiter, les autres sont versées. Traite la paie de nouveau pour terminer.` },
       { status: 500 }
     );
   }

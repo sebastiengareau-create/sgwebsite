@@ -7,7 +7,7 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 | Élément | Poly Haven |
 |---|---|
 | Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés et de l'Horodateur) | autoshop_01 |
-| Bureau de noyer | black_walnut_veneer_01 |
+| Bureau de noyer, panneaux du mur de la Paie | black_walnut_veneer_01 |
 | Planchette à pince | clipboard |
 | Stylo | stationery_supplies |
 | Clé | combination_wrench |
@@ -43,7 +43,10 @@ l'appli dessine l'heure et imprime les cartes
 (`app/mecanicien/BandeauHorodateur.js`). Le sous-main de cuir des Feuilles de
 temps, l'étampe et le tampon encreur aussi (`feuilles-vr` : le motorisé en
 miniature à la place du tampon) ; l'appli imprime les feuilles
-(`app/gerant/feuilles-temps/BandeauFeuilles.js`).
+(`app/gerant/feuilles-temps/BandeauFeuilles.js`). Le coffre de la Paie, ses
+enveloppes et les registres à côté aussi (`paie-vr` : en plus, la photo du
+motorisé de `calendrier-vr-large-0.webp`, encadrée) ; l'appli imprime les
+enveloppes (`app/gerant/paie/BandeauPaie.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 
