@@ -10,9 +10,10 @@ import { ChampAdresse, ChampCodePostal, ChampVille, remplisseurAdresse } from ".
 import SelectProvince from "../../components/SelectProvince";
 import { Icone } from "../../components/StyleSection";
 
-const FREQUENCES = [["HEBDOMADAIRE", "Chaque semaine"], ["BIHEBDOMADAIRE", "Aux 2 semaines"], ["BIMENSUEL", "2 fois par mois"], ["MENSUEL", "Chaque mois"]];
-const Champ = ({ id, nom, large, children }) => <div className={large ? "large" : undefined}><label className="etiquette" htmlFor={`emp-${id}`}>{nom}</label>{children}</div>;
-const Colonne = ({ icone, titre, children }) => <fieldset><legend><Icone nom={icone} taille={16} />{titre}</legend><div>{children}</div></fieldset>;
+export const FREQUENCES = [["HEBDOMADAIRE", "Chaque semaine"], ["BIHEBDOMADAIRE", "Aux 2 semaines"], ["BIMENSUEL", "2 fois par mois"], ["MENSUEL", "Chaque mois"]];
+export const Champ = ({ id, nom, large, children }) => <div className={large ? "large" : undefined}><label className="etiquette" htmlFor={`emp-${id}`}>{nom}</label>{children}</div>;
+// cle : pour y arriver tout droit (ModifierFiche.js)
+export const Colonne = ({ icone, titre, cle, children }) => <fieldset data-partie={cle}><legend><Icone nom={icone} taille={16} />{titre}</legend><div>{children}</div></fieldset>;
 
 export function FormulaireCreation({ onCree, onAnnuler, nomsRoles, rolesAssignables }) {
   const [nom, setNom] = useState("");

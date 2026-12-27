@@ -49,7 +49,23 @@ export default function ApercuEmploye({ e, initial, version, acces, nomsRoles, r
   );
 }
 
-function Contenu({ e, nomRole, d, erreur, reessayer, acces, regles, aujourdhui, semaine, passee, jours, temps, message, onChange }) {
+// À côté de sa fiche complète : le même, sans ce que la fiche montre déjà.
+// onModifier : ouvrir le formulaire ; lettre : adresse pour lui en écrire une
+export function CoteFiche({ e, initial, version, acces, nomsRoles, message, onChange, onModifier, lettre, ...reste }) {
+  const { detail, erreur, reessayer } = useDetailApercu(e.id, `/api/employes/${e.id}`, initial, version);
+  const etat = acces.pointage || !e.actif ? ETATS[groupeEmploye(e, acces)] : null;
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu piece-apercu fourn-apercu cli-apercu emp-apercu nbon-apercu" aria-label="En ce moment" style={{ "--c": etat?.couleur, "--q": couleurRole(e.role) }}>
+      <header>
+        <div><h2>{acces.pointage ? "En ce moment" : "Son badge"}</h2><span>{[nomsRoles[e.role], e.assignation].filter(Boolean).join(", ")}</span></div>
+        {etat && <span className={`facture-statut ${etat.classe}`}><Icone nom={etat.icone} taille={13} />{etat.nom}</span>}
+      </header>
+      <Contenu key={e.oublis[0]?.id || ""} {...{ e, nomRole: nomsRoles[e.role], d: detail, erreur, reessayer, acces, message, onChange, ...reste }} surFiche={{ onModifier, lettre }} />
+    </aside>
+  );
+}
+
+function Contenu({ e, nomRole, d, erreur, reessayer, acces, regles, aujourdhui, semaine, passee, jours, temps, message, onChange, surFiche }) {
   const [occupe, setOccupe] = useState(""); // « photo » ou « sortie »
   const [refus, setRefus] = useState(null);
   const photo = useChoixPhoto(([fichier]) => {
@@ -77,6 +93,7 @@ function Contenu({ e, nomRole, d, erreur, reessayer, acces, regles, aujourdhui, 
   let principal = <Link className="principal" href={fiche}><Icone nom="personne" taille={18} />Voir sa fiche complète</Link>;
   if (oubli) principal = <button type="button" className="principal" onClick={sortie.choisirHeure} disabled={!!occupe}><Icone nom="horloge" taille={18} />{texteOubli(oubli, aujourdhui).action}</button>;
   else if (appelEnGrand) principal = <a className="principal" href={`tel:${tel}`}><Icone nom="telephone" taille={18} />Appeler {prenom}</a>;
+  else if (surFiche && versFiche) principal = tel ? <a className="principal" href={`tel:${tel}`}><Icone nom="telephone" taille={18} />Appeler {prenom}</a> : <a className="principal" href={`mailto:${e.courriel}`}><Icone nom="courriel" taille={18} />Lui écrire</a>;
   else if (!versFiche) principal = <Link className="principal" href={feuille}><Icone nom="horloge" taille={18} />Voir sa feuille de temps</Link>;
 
   return (
@@ -106,8 +123,8 @@ function Contenu({ e, nomRole, d, erreur, reessayer, acces, regles, aujourdhui, 
         {acces.pointage && e.dernier && <Semaine e={e} jours={jours} semaine={semaine} temps={temps} />}
         <ul className="faits">
           {acces.pointage && e.dernier && <li><Icone nom="horloge" taille={15} /><span>Semaine passée : <Passee heures={heuresJours(e, passee, temps)} /></span></li>}
-          {d?.paie && <li><Icone nom="cadeau" taille={15} /><span>Vacances accumulées : <b>{argent(d.paie.vacances)}</b></span></li>}
-          {d?.paie && <li><Icone nom="banque" taille={15} />{d.paie.derniere ? <span>Dernière paie : <b>{argent(d.paie.derniere.net)} net</b>, le {dateFacture(`${d.paie.derniere.le}T12:00:00Z`, maintenant)}</span> : <span>Aucune paie versée encore</span>}</li>}
+          {!surFiche && d?.paie && <li><Icone nom="cadeau" taille={15} /><span>Vacances accumulées : <b>{argent(d.paie.vacances)}</b></span></li>}
+          {!surFiche && d?.paie && <li><Icone nom="banque" taille={15} />{d.paie.derniere ? <span>Dernière paie : <b>{argent(d.paie.derniere.net)} net</b>, le {dateFacture(`${d.paie.derniere.le}T12:00:00Z`, maintenant)}</span> : <span>Aucune paie versée encore</span>}</li>}
         </ul>
         {!d && <p className="attente">{erreur ? <>Le reste de sa fiche n&apos;a pas pu être chargé. <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement de sa fiche…"}</p>}
       </div>
@@ -118,9 +135,10 @@ function Contenu({ e, nomRole, d, erreur, reessayer, acces, regles, aujourdhui, 
             : tel ? <a href={`tel:${tel}`}><Icone nom="telephone" taille={16} />Appeler</a> : <button type="button" disabled title="Aucun téléphone à sa fiche"><Icone nom="telephone" taille={16} />Appeler</button>}
           {numeroTexto(e.telephone) ? <BoutonTexto telephone={e.telephone} message={`Bonjour ${prenom}, `} type="MESSAGE" libelle={<><Icone nom="bulle" taille={16} />Écrire</>} />
             : <a href={`mailto:${e.courriel}`}><Icone nom="courriel" taille={16} />Écrire</a>}
-          {e.gerable ? <Link href={`${fiche}?modifier=1`}><Icone nom="crayon" taille={16} />Modifier</Link> : <Link href={fiche}><Icone nom="personne" taille={16} />Sa fiche</Link>}
+          {surFiche ? (e.gerable ? <button type="button" onClick={surFiche.onModifier}><Icone nom="crayon" taille={16} />Modifier</button> : <span />) : e.gerable ? <Link href={`${fiche}?modifier=1`}><Icone nom="crayon" taille={16} />Modifier</Link> : <Link href={fiche}><Icone nom="personne" taille={16} />Sa fiche</Link>}
         </div>
-        {((!versFiche && e.gerable) || acces.paie) && (
+        {surFiche?.lettre && <div className="liens"><Link href={surFiche.lettre}>Lui préparer une lettre</Link></div>}
+        {!surFiche && ((!versFiche && e.gerable) || acces.paie) && (
           <div className="liens">
             {!versFiche && e.gerable && <Link href={fiche}>Voir sa fiche complète</Link>}
             {acces.paie && <Link href={`${fiche}#paies`}>Ses paies</Link>}
