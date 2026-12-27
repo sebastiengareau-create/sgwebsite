@@ -133,7 +133,7 @@ export default function FeuillesTempsClient({ periode, verrou, reglages, feuille
           <div className="rangee">
             {verrou ? (
               <>
-                {acces.paie && <Bouton icone="calculatrice" href={`/gerant/paie/nouveau?debut=${periode.debut}&fin=${periode.fin}`}>Faire la paie</Bouton>}
+                {acces.paie && <Bouton icone="calculatrice" href={`/gerant/paie?nouveau=1&debut=${periode.debut}&fin=${periode.fin}`}>Faire la paie</Bouton>}
                 <Bouton icone="courriel" second={acces.paie} onClick={envoi}>Envoyer</Bouton>
                 <Bouton second onClick={() => setBoite({ genre: "rouvrir" })}>Rouvrir</Bouton>
               </>

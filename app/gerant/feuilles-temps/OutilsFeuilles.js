@@ -7,6 +7,7 @@
 // globals.css.
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { texteHeures } from "@/lib/employesVisuel";
 import { ETATS_FEUILLE as ETATS, dateDite, etatFeuille, joursDeLaPeriode, periodeCourte, problemesFeuille, totauxFeuilles } from "@/lib/quartsVisuel";
 import { pluriel } from "@/lib/bonsVisuel";
@@ -18,10 +19,11 @@ import { Boite } from "./MorceauxFeuilles";
 
 const DUREES_DINER = [[0, "Seulement s'il est poinçonné"], [15, "15 min"], [20, "20 min"], [30, "30 min"], [45, "45 min"], [60, "1 heure"]];
 const ARRONDIS = [[0, "À la minute"], [5, "5 min"], [6, "6 min (dixième)"], [10, "10 min"], [15, "15 min"]];
-const Points = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /></svg>;
+export const Points = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /></svg>;
 
-// Un menu sous son bouton : un clic ailleurs ou Échap le ferme
-function Menu({ nom, ouvert, onOuvrir, classe = "", bouton, children }) {
+// Un menu sous son bouton : un clic ailleurs ou Échap le ferme (la Paie aussi
+// s'en sert, app/gerant/paie/OutilsPaie.js)
+export function Menu({ nom, ouvert, onOuvrir, classe = "", bouton, children }) {
   const cadre = useRef(null), basculer = useRef(onOuvrir);
   basculer.current = onOuvrir; // eslint-disable-line react-hooks/refs
   useEffect(() => {
@@ -39,8 +41,10 @@ function Menu({ nom, ouvert, onOuvrir, classe = "", bouton, children }) {
     </span>
   );
 }
-function Choix({ icone, titre, sous, couleur, ...reste }) {
+// href : un document, dans un autre onglet ; page : une page de l'appli
+export function Choix({ icone, titre, sous, couleur, page, ...reste }) {
   const contenu = <><i style={{ "--c": couleur }}><Icone nom={icone} taille={18} /></i>{titre}<small>{sous}</small></>;
+  if (page) return <Link href={page} {...reste}>{contenu}</Link>;
   return reste.href ? <a target="_blank" rel="noreferrer" {...reste}>{contenu}</a> : <button type="button" {...reste}>{contenu}</button>;
 }
 

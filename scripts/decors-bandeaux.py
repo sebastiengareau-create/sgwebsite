@@ -3,7 +3,8 @@
 # Calendrier et Employés (app/components/BandeauPhoto.js) ; Vue d'ensemble
 # (app/gerant/BandeauEnsemble.js) ; Horodateur
 # (app/mecanicien/BandeauHorodateur.js) ; Feuilles de temps
-# (app/gerant/feuilles-temps/BandeauFeuilles.js).
+# (app/gerant/feuilles-temps/BandeauFeuilles.js) ; Paie
+# (app/gerant/paie/BandeauPaie.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -18,7 +19,8 @@
 # La Vue d'ensemble deux : le tableau de bord d'une auto, l'atelier par le
 # pare-brise (ensemble), ou celui d'un motorisé, au bord d'un lac (ensemble-vr).
 # Les Feuilles de temps deux : à côté de l'étampe, un tampon encreur (feuilles)
-# ou le motorisé en miniature (feuilles-vr).
+# ou le motorisé en miniature (feuilles-vr). La Paie aussi : à côté du coffre,
+# les registres (paie), ou les registres et la photo d'un motorisé (paie-vr).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -33,7 +35,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
+SCENES = {"paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1807,7 +1809,201 @@ def feuilles_temps():
 if SCENE == "fond-vr":
     fond_vr()
     sys.exit()
-{"feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
+
+
+# ---------- Paie : le coffre-fort ouvert, une enveloppe de paie par employé ----------
+PHOTO_MOTORISE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "bandeaux", "calendrier-vr-large-0.webp")
+
+
+def noyer(valeur=.3):
+    """Le noyer des bureaux, un peu plus foncé que nature."""
+    nom = "black_walnut_veneer_01"
+    with bpy.data.libraries.load(os.path.join(OBJETS, nom, f"{nom}.blend")) as (source, voulu):
+        voulu.materials = source.materials
+    bois = next(m for m in voulu.materials if m and m.name.startswith(nom[:8]))
+    arbre = bois.node_tree
+    base = next(n for n in arbre.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    teinte = arbre.nodes.new("ShaderNodeHueSaturation")
+    teinte.inputs["Hue"].default_value, teinte.inputs["Saturation"].default_value, teinte.inputs["Value"].default_value = .49, 1.25, valeur
+    arbre.links.new(base.links[0].from_socket, teinte.inputs["Color"])
+    arbre.links.new(teinte.outputs[0], base)
+    return bois
+
+
+def panneau(x1, x2, y, z1, z2, bois, decale=0):
+    """Une planche debout, son fil vertical."""
+    o = maille([(x1, y, z1), (x2, y, z1), (x2, y, z2), (x1, y, z2)], [(0, 1, 2, 3)], bois)
+    uv = o.data.uv_layers.new(name="UVMap")
+    for i, (x, z) in enumerate(((x1, z1), (x2, z1), (x2, z2), (x1, z2))):
+        uv.data[i].uv = (z * .9 + .31 + decale, x * .9 + .2 + decale * 1.7)
+    return o
+
+
+def coffre():
+    # en pixels de l'image : la porte et la niche ; à l'étroite, le coffre se
+    # referme sur deux enveloppes
+    vr = SCENE.endswith("vr")
+    g, g2, dr = (821, 945, 1212) if ETROIT else (552, 676, 1186)
+    pxm, d = .0015, 2.6
+    atelier(option("--tour", 150), option("--ciel", .42))
+    camera((0, -d, 0), (0, 0, 0), 2 * math.atan(L / 2 * pxm / d), d - .02, 5.6)
+
+    def P(x, y, avance=0):
+        k = pxm * (d - avance) / d
+        return ((x - L / 2) * k, -avance, (H / 2 - y) * k)
+    taille = lambda px, avance=0: px * pxm * (d - avance) / d
+
+    def bloc(x1, y1, x2, y2, avant, arriere, m, rayon=.002, seg=4):  # un bloc vu du pixel (x1, y1) au pixel (x2, y2)
+        a, b = P(x1, y1, avant), P(x2, y2, avant)
+        boite((b[0] - a[0], avant - arriere, a[2] - b[2]), m, rayon, T(((a[0] + b[0]) / 2, -(avant + arriere) / 2, (a[2] + b[2]) / 2)), seg)
+    acier_peint = martelee("coffre", hexa(option_texte("--coffre", "#262c34")))
+    dedans = matiere("dedans", hexa(option_texte("--dedans", "#3b434e")), .85, reflet=.2)
+    laiton, chrome = matiere("laiton", (.80, .58, .25), .20, 1), matiere("chrome", (.76, .77, .79), .13, 1)
+    noir, blanc = matiere("noir", (.012, .013, .015), .35, vernis=.5), matiere("blanc", (.85, .84, .80), .5)
+    acier = matiere("acier", (.50, .52, .55), .32, 1)
+    # le mur : des planches de noyer debout, une rainure entre chacune
+    bois = noyer(option("--noyer", .17))
+    for i in range(-8, 9):
+        a, b = i * .205 + .06, (i + 1) * .205 + .06
+        for x1, x2 in ((a + .0016, min(b - .0016, P(g + 8, 0)[0])), (max(a + .0016, P(dr + 4, 0)[0]), b - .0016)):  # le coffre est encastré
+            if x2 > x1:
+                panneau(x1, x2, 0, -.4, .4, bois, (i * .37) % 1)
+    for x1, x2 in ((-2, P(g + 8, 0)[0]), (P(dr + 4, 0)[0], 2)):
+        maille([(x1, .004, -.4), (x2, .004, -.4), (x2, .004, .4), (x1, .004, .4)], [(0, 1, 2, 3)], matiere("rainure", (.008, .006, .005), .9))
+    # le corps du coffre : son cadre, puis la niche
+    for x1, y1, x2, y2 in ((g - 14, -12, dr + 12, 11), (g - 14, 209, dr + 12, 232), (g - 14, 5, g - 2, 215), (g2 - 8, 5, g2 + 3, 215), (dr - 1, 5, dr + 12, 215)):
+        bloc(x1, y1, x2, y2, .020, -.03, acier_peint, .003)
+    fond = .24
+    a, b = P(g2 - 6, 0), P(dr + 8, 0)
+    maille([(a[0], fond, -.3), (b[0], fond, -.3), (b[0], fond, .3), (a[0], fond, .3)], [(0, 1, 2, 3)], dedans)
+    for x in (a[0], b[0]):
+        maille([(x, 0, -.3), (x, fond, -.3), (x, fond, .3), (x, 0, .3)], [(0, 1, 2, 3)], dedans)
+    for y in (4, 212):
+        z = P(0, y)[2]
+        maille([(a[0], -.01, z), (b[0], -.01, z), (b[0], fond, z), (a[0], fond, z)], [(0, 1, 2, 3)], dedans)
+    # la porte fermée, son filet d'or, le cadran et le volant
+    av = .030
+    bloc(g, 13, g2 - 10, 207, av, -.02, acier_peint, .006, 6)
+    f = (g + 9, 22, g2 - 19, 198)
+    for x1, y1, x2, y2 in ((f[0], f[1], f[2], f[1] + 1.4), (f[0], f[3] - 1.4, f[2], f[3]), (f[0], f[1], f[0] + 1.4, f[3]), (f[2] - 1.4, f[1], f[2], f[3])):
+        bloc(x1, y1, x2, y2, av + .0009, av - .002, laiton, .0002, 1)
+    xc = (g + g2 - 10) / 2
+    q = T(P(xc, 60, av))
+    r = taille(26, av)
+    tournee([(r + .004, .002), (r + .004, -.004), (r + .0015, -.0075), (r - .001, -.0080), (r - .002, -.0070)], laiton, q, 96)
+    tournee([(r - .002, -.0070), (r * .52, -.0090), (0, -.0090)], noir, q, 96)
+    for i in range(50):
+        long_ = .0068 if i % 5 == 0 else .0038
+        boite((.0008 if i % 5 else .0012, .0006, long_), blanc, .0001, q @ R(0, i * 7.2, 0) @ T((0, -.0082, r - .0035 - long_ / 2)), 1)
+    tournee([(r * .50, -.008), (r * .50, -.0200), (r * .44, -.0240), (0, -.0246)], chrome, q, 40)
+    for i in range(20):
+        boite((.0016, .0130, .0016), chrome, .0006, q @ R(0, i * 18, 0) @ T((0, -.0140, r * .50)), 2)
+    boite((.0016, .0006, r * .3), noir, .0002, q @ R(0, -38, 0) @ T((0, -.0246, r * .22)), 1)
+    q = T(P(xc, 147, av)) @ R(0, 11, 0)
+    r = taille(31, av)
+    tournee([(.012, .002), (.012, -.012), (.0085, -.016), (.0085, -.034), (.0125, -.036), (.0135, -.042), (.0095, -.050), (0, -.052)], laiton, q, 48)
+    tore = .0042
+    tournee([(r + tore * math.cos(t * math.pi / 8), -.042 + tore * math.sin(t * math.pi / 8)) for t in range(17)], laiton, q, 96)
+    for i in range(5):
+        k = q @ R(0, i * 72, 0)
+        cylindre(k @ Vector((0, -.042, .006)), k @ Vector((0, -.042, r + .013)), .0030, laiton, 20)
+        pommeau = k @ T((0, -.042, r + .015)) @ R(90)
+        tournee([(0, -.0088), (.0040, -.0076), (.0064, -.0030), (.0062, .0020), (.0036, .0066), (0, .0070)], laiton, pommeau, 24)
+    # les enveloppes, debout sur la tablette, le rabat en haut
+    manille = matiere("manille", hexa(option_texte("--manille", "#dcb878")), .72, reflet=.25)
+    a_ = manille.node_tree
+    grain, melange = a_.nodes.new("ShaderNodeTexNoise"), a_.nodes.new("ShaderNodeValToRGB")
+    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 420, 8
+    c1, c2 = hexa(option_texte("--manille", "#dcb878")), hexa("#cda565")
+    melange.color_ramp.elements[0].color, melange.color_ramp.elements[1].color = (*c2, 1), (*c1, 1)
+    melange.color_ramp.elements[0].position, melange.color_ramp.elements[1].position = .34, .56
+    a_.links.new(a_.nodes.new("ShaderNodeNewGeometry").outputs["Position"], grain.inputs["Vector"])
+    a_.links.new(grain.outputs[0], melange.inputs[0])
+    a_.links.new(melange.outputs[0], a_.nodes["Principled BSDF"].inputs["Base Color"])
+    x1, pas, lpx, hpx, prof = g2 + 68, 125, 117, 181, -.030
+    zb = P(0, 212)[2]
+    for i in range(N):
+        al = random.Random(20 + i * 5)
+        lm, hm = taille(lpx, prof), taille(hpx, prof)
+        xm = P(x1 + i * pas, 0, prof)[0]
+        for derriere in (1, 0):
+            pose = T((xm + derriere * al.uniform(-.006, .006), -prof + derriere * .013, zb + .0005)) @ R(0, al.uniform(-1.0, 1.0) * (1.6 if derriere else 1), 0) @ R(-3.2, 0, 0) @ T((0, 0, hm / 2 + derriere * .004))
+            boite((lm, .0042, hm), manille, .0014, pose, 3)
+        # le rabat : une languette aux coins coupés, sa bordure en relief
+        hr = hm * .135
+        rabat = maille([(-lm / 2 + .0015, 0, 0), (lm / 2 - .0015, 0, 0), (lm / 2 - .010, 0, -hr), (-lm / 2 + .010, 0, -hr)], [(0, 3, 2, 1)], manille)
+        rabat.matrix_world = pose @ T((0, -.0026, hm / 2 - .0008))
+        e = rabat.modifiers.new("epaisseur", "SOLIDIFY")
+        e.thickness, e.offset = .0009, 1
+        bas = hm * .84
+        PAPIERS.append(rectangle(pose @ T((0, -.0023, -(hm - bas) / 2)) @ R(90), lm, bas, 0))
+    # la baguette qui les tient
+    for y in (203,):
+        z = P(0, y, .004)[2]
+        cylindre((P(g2 + 2, 0, .004)[0], -.004, z), (P(dr, 0, .004)[0], -.004, z), .0030, laiton, 20)
+    # la porte ouverte, vue par la tranche : ses pênes de chrome
+    xd, ep, lp = P(dr + 6, 0)[0], .050, .172
+    boite((ep, lp, .60), acier_peint, .004, T((xd + ep / 2, -lp / 2 - .012, 0)), 5)
+    boite((.004, lp * .78, .50), acier, .0012, T((xd - .001, -lp / 2 - .012, 0)), 3)
+    for y in (46, 110, 174):
+        k = T((xd + ep / 2, -lp - .012, P(0, y, lp)[2]))
+        tournee([(.0155, .001), (.0155, -.0014), (.0125, -.0022), (.0118, -.0022)], acier, k, 40)
+        tournee([(.0112, 0), (.0112, -.0190), (.0092, -.0225), (0, -.0230)], chrome, k, 48)
+    # à droite, sur la tablette : les registres, ou le motorisé en photo
+    zt = P(0, 204, .05)[2]
+    tab = maille([(P(dr + 40, 0)[0], -.16, zt), (2, -.16, zt), (2, 0, zt), (P(dr + 40, 0)[0], 0, zt)], [(0, 1, 2, 3)], bois)
+    uv = tab.data.uv_layers.new(name="UVMap")
+    for i, c in enumerate(((0, 0), (0, .8), (.1, .8), (.1, 0))):
+        uv.data[i].uv = (c[1], c[0])
+    x = P(dr + (98 if vr else 86), 0, .05)[0]
+    for i, (larg, haut, teinte) in enumerate(((.040, 168, "#5a1f22"), (.036, 160, "#1f3350"), (.040, 168, "#23402f"))):
+        h_ = taille(haut, .05)
+        cuir_ = cuir(f"registre{i}", hexa(teinte), 900, .5, .4)
+        incline = 0 if i < 2 else -4
+        pose = T((x + larg / 2, -.045, zt)) @ R(0, incline, 0) @ T((0, .05, h_ / 2))
+        boite((larg, .11, h_), cuir_, .0065, pose, 6)
+        for z in (.36, .24, -.30, -.42):
+            boite((larg * .99, .002, .0020), laiton, .0004, pose @ T((0, -.0548, h_ * z)), 1)
+        boite((larg * .74, .0016, h_ * .17), papier(), .0006, pose @ T((0, -.0550, h_ * .05)), 2)
+        x += larg + (.002 if i < 1 else .008)
+    if vr:  # la photo du motorisé, encadrée, devant les registres
+        from PIL import Image, ImageEnhance
+        dossier = tempfile.mkdtemp()
+        photo = Image.open(option_texte("--photo", PHOTO_MOTORISE)).convert("RGB")
+        k = photo.width / L
+        photo = photo.crop(tuple(int(v * k) for v in map(float, option_texte("--cadrage", "478,8,802,208").split(","))))
+        for reglage, force in ((ImageEnhance.Brightness, option("--photo-clarte", 1.35)), (ImageEnhance.Color, 1.5), (ImageEnhance.Contrast, 1.12)):
+            photo = reglage(photo).enhance(force)
+        photo.save(os.path.join(dossier, "photo.png"))
+        av = .135
+        lc, hc = taille(96 if ETROIT else 108, av), taille(68 if ETROIT else 76, av)
+        base = T((P(dr + (116 if ETROIT else 134), 0, av)[0], -av, zt)) @ R(0, 0, option("--tourne", 5)) @ R(-8, 0, 0) @ T((0, 0, hc / 2))
+        fil_ = .0075
+        for dx, dz, l_, h_ in ((0, hc / 2 - fil_ / 2, lc, fil_), (0, -hc / 2 + fil_ / 2, lc, fil_), (-lc / 2 + fil_ / 2, 0, fil_, hc), (lc / 2 - fil_ / 2, 0, fil_, hc)):
+            boite((l_, .012, h_), laiton, .0022, base @ T((dx, 0, dz)), 4)
+        lp_, hp_ = lc - 2 * fil_ + .001, hc - 2 * fil_ + .001
+        im = maille([(-lp_ / 2, 0, -hp_ / 2), (lp_ / 2, 0, -hp_ / 2), (lp_ / 2, 0, hp_ / 2), (-lp_ / 2, 0, hp_ / 2)], [(0, 1, 2, 3)], texture_photo(os.path.join(dossier, "photo.png")))
+        u_ = im.data.uv_layers.new(name="UVMap")
+        for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+            u_.data[i].uv = c
+        im.matrix_world = base @ T((0, -.0004, 0))
+    # lumières : le plafonnier de la niche, une lampe de bureau, un reflet froid
+    lampe((P((g2 + dr) / 2, 0)[0], -.02, P(0, 8)[2]), (P((g2 + dr) / 2, 0)[0], -.005, -.2), .42, option("--niche", 2.6), (1, .90, .74))
+    lampe((-.9, -1.9, 1.3), (.35, 0, 0), .6, option("--lampe", 44), (1, .94, .85))
+    lampe((1.7, -1.5, .5), (.5, 0, 0), .7, 8, (.80, .88, 1))
+
+
+def texture_photo(chemin):
+    m = matiere("photo", (1, 1, 1), .6, lueur=(0, 0, 0), force=.35, reflet=.15)
+    a = m.node_tree
+    n = a.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(chemin)
+    a.links.new(n.outputs[0], a.nodes["Principled BSDF"].inputs["Emission Color"])
+    a.links.new(n.outputs[0], a.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+{"paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

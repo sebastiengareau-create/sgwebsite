@@ -59,7 +59,7 @@ export default function PrevisionsClient({ prevision }) {
         </div>
         {paiePrevueEstimee && paiePrevue > 0 && (
           <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" }}>
-            Aucun lot de paie en préparation — la paie prévue est estimée à partir de la moyenne des 3 derniers lots réguliers versés.
+            Aucune paie en préparation — la paie prévue est estimée à partir de la moyenne des 3 dernières paies régulières versées.
           </p>
         )}
       </div>
