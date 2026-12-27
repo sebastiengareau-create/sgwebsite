@@ -805,9 +805,10 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   };
   for (const [decor, variantes] of Object.entries(DECORS)) {
     for (const [variante, d] of Object.entries(variantes)) {
-      for (let n = 0; n <= d.papiers.length; n += 1) {
+      for (let n = 0; n <= (d.uneImage ? 0 : d.papiers.length); n += 1) {
         for (const vr of [false, true]) assert.ok(existsSync(new URL(`../public${imageDecor(decor, variante, n, vr)}`, import.meta.url)), imageDecor(decor, variante, n, vr));
       }
+      if (d.pile) for (const metal of ["or", "argent"]) assert.ok(existsSync(new URL(`../public/bandeaux/compta-pieces-${metal}.webp`, import.meta.url)), metal);
       assert.ok(!d.noms || d.noms.length === d.papiers.length, `${decor} ${variante} : une étiquette par poche`);
       // L'horloge, sa carte et les étiquettes de l'Horodateur : à leur grandeur
       const poses = [d.cadran, d.carte, ...(d.noms || [])].filter(Array.isArray).map((coins) => { const { width: l, height: h } = surImage(coins); return { l, h, coins }; });

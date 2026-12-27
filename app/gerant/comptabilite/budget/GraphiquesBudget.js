@@ -8,7 +8,10 @@ import { useEffect, useState } from "react";
 import { argent } from "@/lib/format";
 import { ETATS_ECART } from "@/lib/budgetCalculs";
 import { CielIllustre, VOILES } from "../../../components/RueIllustree";
-import { OR, GRENAT } from "../PilesDuMois";
+
+// Les deux couleurs des colonnes : revenus et dépenses
+const OR = { face: "#f6cf62", tranche: "#e0a526", bord: "#94650c" };
+const GRENAT = { face: "#c95a68", tranche: "#a83a4a", bord: "#5e1825" };
 
 export const court = (v) => {
   const a = Math.abs(v);

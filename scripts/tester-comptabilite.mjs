@@ -1,8 +1,9 @@
-// Vérifie le visuel de l'accueil de la Comptabilité (lib/comptaVisuel.js) :
-// les 12 derniers mois, les piles de pièces proportionnelles au plus grand
-// montant, la phrase du mois et la liste « À faire », le plus pressant
-// d'abord. Vérifie aussi les cumulatifs des talons de paie
-// (lib/cumulatifPaie.js).
+// Vérifie les calculs de la Comptabilité (lib/comptaVisuel.js) : les mois des
+// livres, le solde des comptes à la fin de chacun, les piles de pièces, ce qui
+// est dû aux gouvernements et pour quand, les étapes d'une fermeture, la liste
+// « À faire » (le plus pressant d'abord) et les phrases de l'en-tête ; et ceux
+// de ses autres pages (fournisseurs, comptes à payer, budget, paie et cumulatifs
+// des talons…).
 //
 //   node scripts/tester-comptabilite.mjs
 //
@@ -23,7 +24,7 @@ const { joursOuvrablesEntre, ajouterJoursOuvrables } = await import("../lib/jour
 const { preparerLogo } = await import("../lib/logoFournisseur.js");
 const { joursAvant, trancheJours, trancheDepense, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance, quandDue, resteCourt, etatDepense, delaiPaiement, texteDelai } = await import("../lib/comptesAPayerVisuel.js");
 const { preparerFichierDepense } = await import("../lib/fichiersDepense.js");
-const { douzeDerniersMois, pilesDesMois, phraseMois, aFaireCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
+const { decalerCleMois, finDeMois, titreMois, soldesAu, equilibre, moisDesLivres, partsDuMois, totalMois, pilesDesMois, lireFrequence, periodeRemise, jourAccepte, remisesDues, quandDu, etapesFermeture, listeAFaire, groupesAFaire, phraseCompta, ligneCompta, sourceEcriture, propositionBanque, texteEcriture, departCompta, adresseCompta, CONSEILS_MOIS_COMPTA } = await import("../lib/comptaVisuel.js");
 const { versNombre, cleNumero, lireArticles, comparerCatalogue, piecesTouchees, prixVenteArticle, filtreRecherche } = await import("../lib/catalogueFournisseur.js");
 const { normaliserPanier, associationsProposees, prixVenteProposes, totalPanier } = await import("../lib/panierFournisseur.js");
 const { encoderOctets, decoderOctets, encoderLignes } = await import("../lib/sauvegardeOctets.js");
@@ -44,70 +45,185 @@ function test(nom, fn) {
   }
 }
 
-test("les 12 derniers mois traversent l'année", () => {
-  const m = douzeDerniersMois(2026, 3);
-  assert.equal(m.length, 12);
-  assert.deepEqual(m[0], { annee: 2025, mois: 4 });
-  assert.deepEqual(m[9], { annee: 2026, mois: 1 });
-  assert.deepEqual(m[11], { annee: 2026, mois: 3 });
+// Un petit garage, le 12 janvier 2027 : 10 000 $ de départ, deux mois finis
+const COMPTES = [
+  { numero: "1000", type: "ACTIF", flux: { "2026-01": 10000, "2026-11": 3000, "2026-12": 1500, "2027-01": -200 } },
+  { numero: "2000", type: "PASSIF", flux: { "2026-08": 100, "2026-11": 250, "2026-12": 150, "2027-01": 40 } },
+  { numero: "2010", type: "PASSIF", flux: { "2026-11": 500, "2026-12": 300 } },
+  { numero: "2050", type: "PASSIF", flux: { "2026-11": 0, "2026-12": 700, "2027-01": 90 } },
+  { numero: "2060", type: "PASSIF", flux: { "2026-12": 800 } },
+  { numero: "3000", type: "CAPITAUX_PROPRES", flux: { "2026-01": 10000 } },
+  { numero: "4000", type: "REVENU", flux: { "2026-11": 4000, "2026-12": 2000, "2027-01": 100 } },
+  { numero: "5000", type: "DEPENSE", flux: { "2026-11": 750, "2026-12": 450 } },
+  { numero: "5200", type: "DEPENSE", flux: { "2026-08": 100, "2026-11": 1000, "2026-12": 2000, "2027-01": 430 } },
+];
+const JOUR = "2027-01-12", NB = { "2026-01": 1, "2026-08": 1, "2026-11": 9, "2026-12": 7, "2027-01": 2 };
+
+test("comptabilité : les mois se suivent d'une année à l'autre", () => {
+  assert.equal(decalerCleMois("2027-01", -1), "2026-12");
+  assert.equal(decalerCleMois("2026-11", 14), "2028-01");
+  assert.equal(finDeMois("2028-02"), "2028-02-29");
+  assert.equal(titreMois("2026-08"), "Août 2026");
 });
 
-test("piles proportionnelles au plus grand montant, au moins une pièce", () => {
-  const piles = pilesDesMois([
-    { annee: 2026, mois: 1, revenus: 10000, depenses: 5000 },
-    { annee: 2026, mois: 2, revenus: 40, depenses: 0 },
-    { annee: 2026, mois: 3, revenus: -200, depenses: 12000 },
-  ], { pieces: 16 });
-  assert.equal(piles[2].piecesDepenses, 16); // le plus grand montant
-  assert.equal(piles[0].piecesRevenus, 13);
-  assert.equal(piles[0].piecesDepenses, 7);
-  assert.equal(piles[1].piecesRevenus, 1); // petit, mais visible
-  assert.equal(piles[1].piecesDepenses, 0);
+test("comptabilité : les soldes à la fin d'un mois, revenus et dépenses depuis janvier", () => {
+  assert.equal(soldesAu(COMPTES, "2026-12")["1000"], 14500);
+  assert.equal(soldesAu(COMPTES, "2026-12")["4000"], 6000);
+  assert.equal(soldesAu(COMPTES, "2027-01")["4000"], 100); // une nouvelle année repart à zéro
+  assert.equal(soldesAu(COMPTES, "2027-01")["2000"], 540); // pas ce qu'on doit
+  assert.equal(soldesAu(COMPTES, "2025-06")["1000"], 0);
+});
+
+test("comptabilité : les livres balancent, bénéfices passés compris", () => {
+  const e = equilibre([{ type: "ACTIF", flux: { "2026-11": 900, "2027-01": 100 } }, { type: "PASSIF", flux: { "2026-11": 300 } }, { type: "REVENU", flux: { "2026-11": 700, "2027-01": 100 } }, { type: "DEPENSE", flux: { "2026-11": 100 } }], "2027-01");
+  assert.deepEqual(e, { actif: 1000, passif: 300, part: 700, ecart: 0, juste: true });
+  assert.equal(equilibre([{ type: "ACTIF", flux: { "2026-11": 12.5 } }], "2026-12").ecart, 12.5);
+  assert.equal(equilibre([{ type: "ACTIF", flux: { "2026-11": 12.5 } }], "2026-12").juste, false);
+  assert.equal(equilibre([{ type: "ACTIF", flux: { "2026-11": 0.07 } }], "2026-12").juste, true); // des cents arrondis
+});
+
+test("comptabilité : chaque mois, ouvert, fermé ou vide", () => {
+  const mois = moisDesLivres(COMPTES, { nbParMois: NB, periodes: { "2026-11": { statut: "FERMEE" }, "2026-08": { statut: "VERROUILLEE" } }, aujourdhui: JOUR });
+  assert.equal(mois.length, 13);
+  const etats = Object.fromEntries(mois.map((m) => [m.cle, m.etat]));
+  assert.deepEqual([etats["2026-01"], etats["2026-02"], etats["2026-08"], etats["2026-11"], etats["2026-12"], etats["2027-01"]], ["A_FERMER", "VIDE", "VERROUILLE", "FERME", "A_FERMER", "COURS"]);
+  const novembre = mois.find((m) => m.cle === "2026-11");
+  assert.deepEqual([novembre.revenus, novembre.depenses, novembre.benefice], [4000, 1750, 2250]);
+  assert.deepEqual(novembre.montants, { "4000": 4000, "5000": 750, "5200": 1000 });
+  assert.deepEqual(totalMois(mois.filter((m) => m.cle < "2027")), { revenus: 6000, depenses: 4300, benefice: 1700 });
+});
+
+test("comptabilité : des livres neufs montrent tout de même six mois", () => {
+  const mois = moisDesLivres([], { aujourdhui: JOUR });
+  assert.deepEqual(mois.map((m) => m.cle), ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"]);
+  assert.ok(mois.every((m) => m.benefice === 0 && ["VIDE", "COURS"].includes(m.etat)));
+});
+
+test("comptabilité : où va chaque dollar, sans bénéfice s'il y a une perte", () => {
+  const m = { revenus: 1000, depenses: 1200, benefice: -200, montants: { "4000": 1000, "5000": 300, "5010": 100, "5200": 600, "5230": 200 } };
+  assert.deepEqual(partsDuMois(m).map((p) => [p.nom, p.montant]), [["Salaires", 600], ["Pièces", 400], ["Autres frais", 200]]);
+  assert.equal(partsDuMois(m, true)[1].nom, "Pièces et véhicules");
+});
+
+test("comptabilité : piles proportionnelles au plus grand montant, au moins une pièce", () => {
+  const piles = pilesDesMois([{ cle: "a", revenus: 10000, depenses: 5000 }, { cle: "b", revenus: 40, depenses: 0 }, { cle: "c", revenus: -200, depenses: 12000 }]);
+  assert.equal(piles[2].piecesDepenses, 20); // le plus grand montant
+  assert.deepEqual([piles[0].piecesRevenus, piles[0].piecesDepenses], [17, 8]);
+  assert.deepEqual([piles[1].piecesRevenus, piles[1].piecesDepenses], [1, 0]); // petit, mais visible
   assert.equal(piles[2].piecesRevenus, 0); // négatif : aucune pièce
-  assert.equal(piles[2].benefice, -12200);
-  assert.equal(piles[0].libelle, "janv.");
+  assert.equal(pilesDesMois([{ cle: "a", revenus: 0, depenses: 0 }])[0].piecesRevenus, 0);
 });
 
-test("aucune écriture : aucune pile", () => {
-  const piles = pilesDesMois([{ annee: 2026, mois: 5, revenus: 0, depenses: 0 }]);
-  assert.equal(piles[0].piecesRevenus, 0);
-  assert.equal(piles[0].piecesDepenses, 0);
+test("remises : la dernière période finie et sa date limite", () => {
+  const p = (...x) => { const r = periodeRemise(...x); return [r.debut, r.fin, r.echeance, r.nom]; };
+  assert.deepEqual(p("retenues", "MENSUELLE", JOUR), ["2026-12", "2026-12", "2027-01-15", "décembre"]);
+  assert.deepEqual(p("retenues", "TRIMESTRIELLE", "2027-05-03"), ["2027-01", "2027-03", "2027-04-15", "janvier à mars"]);
+  assert.deepEqual(p("taxes", "TRIMESTRIELLE", JOUR), ["2026-10", "2026-12", "2027-01-31", "octobre à décembre"]);
+  assert.deepEqual(p("taxes", "MENSUELLE", "2027-03-01"), ["2027-02", "2027-02", "2027-03-31", "février"]);
+  assert.deepEqual(p("taxes", "ANNUELLE", JOUR), ["2026-01", "2026-12", "2027-03-31", "l'année 2026"]);
+  assert.deepEqual(p("taxes", "TRIMESTRIELLE", JOUR, true), ["2027-01", "2027-03", "2027-04-30", "janvier à mars"]);
+  assert.equal(periodeRemise("taxes", "TRIMESTRIELLE", JOUR).de, "d'octobre à décembre");
+  assert.equal(lireFrequence("taxes", "n'importe quoi"), "TRIMESTRIELLE");
+  assert.equal(lireFrequence("retenues", "ANNUELLE"), "MENSUELLE"); // pas offert pour les retenues
+  assert.equal(jourAccepte("2027-01-15"), null); // un vendredi
+  assert.equal(jourAccepte("2027-01-31"), "2027-02-01"); // un dimanche
 });
 
-test("phrase du mois : bénéfice, perte ou rien aux livres", () => {
-  assert.equal(t(phraseMois({ mois: 11, revenus: 1000, depenses: 400, enCours: true })), "Novembre jusqu'ici : 1 000,00 $ de revenus et 400,00 $ de dépenses, un bénéfice de 600,00 $.");
-  assert.match(t(phraseMois({ mois: 2, revenus: 100, depenses: 300, enCours: false })), /^Février : .*une perte de 200,00 \$\.$/);
-  assert.equal(phraseMois({ mois: 7, revenus: 0, depenses: 0, enCours: true }), "Juillet : aucun revenu ni aucune dépense aux livres pour l'instant.");
+test("remises : ce qui reste dû pour les périodes finies", () => {
+  const dues = (plus = {}) => Object.fromEntries(remisesDues({ comptes: COMPTES, aujourdhui: JOUR, ...plus }).map((r) => [r.cle, r]));
+  const r = dues();
+  assert.deepEqual(Object.keys(r), ["retenues", "taxes"]);
+  assert.equal(r.retenues.total, 1500); // pas les 90 $ de janvier
+  assert.deepEqual(r.retenues.groupes.map((g) => [g.nom, g.total]), [["ARC", 700], ["Revenu Québec", 800]]);
+  assert.equal(r.taxes.total, 1300);
+  assert.equal(r.taxes.echeance, "2027-01-31");
+  // Payées en janvier : le solde a baissé, et la période suivante commence
+  const payee = COMPTES.map((c) => (c.numero === "2050" ? { ...c, flux: { ...c.flux, "2027-01": 90 - 700 } } : c.numero === "2060" ? { ...c, flux: { ...c.flux, "2027-01": -800 } } : c));
+  const apres = Object.fromEntries(remisesDues({ comptes: payee, versements: { "2050": { "2027-01": 700 }, "2060": { "2027-01": 800 } }, aujourdhui: JOUR }).map((x) => [x.cle, x]));
+  assert.deepEqual([apres.retenues.total, apres.retenues.periode.enCours, apres.retenues.echeance], [90, true, "2027-02-15"]);
 });
 
-test("à faire : tout est à jour", () => {
-  const liste = aFaireCompta({ comptesBanque: 1, derniereConciliation: new Date("2026-11-01T12:00:00Z"), aujourdhui: new Date("2026-11-29T12:00:00Z"), periodePrecedente: { mois: 10, ouverte: false, ecritures: 40 } });
-  assert.deepEqual(liste, []);
+test("remises : une paie annulée en janvier ne se remet pas", () => {
+  const comptes = [{ numero: "2050", type: "PASSIF", flux: { "2026-12": 700, "2027-01": -700 } }];
+  assert.deepEqual(remisesDues({ comptes, aujourdhui: JOUR }), []);
 });
+
+test("remises : TPS et TVQ, perçues moins payées, et un remboursement", () => {
+  const [taxes] = remisesDues({ comptes: COMPTES, taxes: { "2000": { "2026-08": [0, 100], "2026-11": [50, 300], "2026-12": [90, 240] }, "2010": { "2026-11": [100, 600], "2026-12": [100, 400] } }, aujourdhui: JOUR }).filter((r) => r.cle === "taxes");
+  assert.deepEqual(taxes.detail.map((d) => [d.nom, d.percue, d.payee, d.avant, d.remis, d.reste]), [["TPS", 540, 140, 100, 0, 500], ["TVQ", 1000, 200, 0, 0, 800]]);
+  assert.equal(taxes.payable, true);
+  const credit = remisesDues({ comptes: [{ numero: "2000", type: "PASSIF", flux: { "2026-12": -30 } }, { numero: "2010", type: "PASSIF", flux: { "2026-12": 80 } }], aujourdhui: JOUR })[0];
+  assert.deepEqual([credit.total, credit.payable], [50, false]); // la TPS est à recevoir : à noter à la page Remises
+  assert.deepEqual(remisesDues({ comptes: [{ numero: "2000", type: "PASSIF", flux: { "2026-12": -30 } }], aujourdhui: JOUR }), []); // rien à remettre
+});
+
+test("remises : normes du travail de l'an passé, REER sans date", () => {
+  const r = remisesDues({ comptes: [{ numero: "2085", type: "PASSIF", flux: { "2026-12": 60, "2027-01": 5 } }, { numero: "2095", type: "PASSIF", flux: { "2027-01": 120 } }], aujourdhui: JOUR });
+  assert.deepEqual(r.map((x) => [x.cle, x.total, x.echeance]), [["normes", 60, "2027-02-28"], ["reer", 120, null]]);
+});
+
+test("remises : pour quand, en mots", () => {
+  const q = (e) => { const { gras, reste, presse } = quandDu(e, JOUR); return [gras, reste, presse]; };
+  assert.deepEqual(q("2027-01-15"), ["Vendredi 15", "dans 3 jours", true]);
+  assert.deepEqual(q("2027-01-31"), ["Dimanche 31", "dans 19 jours", false]);
+  assert.deepEqual(q("2027-01-12"), ["Aujourd'hui", "dernier jour", true]);
+  assert.deepEqual(q("2027-01-13"), ["Demain", "13 janvier", true]);
+  assert.deepEqual(q("2027-01-10"), ["En retard", "depuis 2 jours", true]);
+  assert.deepEqual(q("2027-04-30"), ["30 avril", "dans 108 jours", false]);
+});
+
+const BANQUE = { id: "b1", nom: "Compte chèques", categorie: "BANQUE", aClasser: 0, reconnues: 0, releve: null, derniere: "2026-12-31", nb: 40 };
+const CHECKLIST = { blocages: [{ cle: "ecritures_equilibrees", ok: true, detail: null }, { cle: "paie_completee", ok: false, detail: "1 paie(s) en brouillon" }] };
+
+test("fermeture : les étapes, la conciliation conseillée et le reste exigé", () => {
+  const e = etapesFermeture({ checklist: CHECKLIST, banques: [{ ...BANQUE, derniere: "2026-11-30" }], cle: "2026-12" });
+  assert.deepEqual(e.map((x) => [x.cle, x.ok, x.requis]), [["releve-b1", false, false], ["ecritures_equilibrees", true, true], ["paie_completee", false, true]]);
+  assert.equal(e[0].detail, "Dernière conciliation : 30 novembre");
+  assert.equal(etapesFermeture({ checklist: CHECKLIST, banques: [BANQUE], cle: "2026-12" })[0].ok, true);
+});
+
+const mois = moisDesLivres(COMPTES, { nbParMois: NB, periodes: { "2026-11": { statut: "FERMEE" }, "2026-08": { statut: "FERMEE" }, "2026-01": { statut: "FERMEE" } }, aujourdhui: JOUR });
 
 test("à faire : le plus pressant d'abord", () => {
-  const liste = aFaireCompta({
-    aExaminer: 3, comptesBanque: 1, derniereConciliation: new Date("2026-09-01T12:00:00Z"), aujourdhui: new Date("2026-11-29T12:00:00Z"),
-    depensesEchues: { nombre: 2, montant: 450 }, facturesEnRetard: { nombre: 1, montant: 120 },
-    taxes: 800, retenues: 1500, periodePrecedente: { mois: 10, ouverte: true, ecritures: 12 }, hrefFactures: "/secretaire/factures",
+  const liste = listeAFaire({
+    remises: remisesDues({ comptes: COMPTES, aujourdhui: JOUR }), mois, aujourdhui: JOUR,
+    echues: [{ nom: "Pièces Mauricie", montant: 300, jours: 8 }, { nom: "Outils TR", montant: 150, jours: 4 }], clients: [{ nom: "Lemay", montant: 120, jours: 41 }],
+    banques: [{ ...BANQUE, aClasser: 9, reconnues: 6, releve: "2027-01-11", derniere: "2026-11-20" }], etapes: etapesFermeture({ checklist: CHECKLIST, banques: [BANQUE], cle: "2026-12" }),
   });
-  assert.deepEqual(liste.map((a) => a.cle), ["echues", "transactions", "conciliation", "retard", "retenues", "taxes", "fermeture"]);
-  assert.equal(liste[0].niveau, "urgent");
-  assert.equal(t(liste[0].texte), "2 factures de fournisseurs échues : 450,00 $");
-  assert.equal(liste[1].texte, "3 transactions bancaires à examiner");
-  assert.equal(liste[2].texte, "Dernière conciliation bancaire il y a 89 jours");
-  assert.equal(liste[6].texte, "Octobre n'est pas encore fermé");
+  assert.deepEqual(liste.map((a) => a.cle), ["retenues", "echues", "banque-b1", "clients", "concilier-b1", "taxes", "fermeture"]);
+  assert.deepEqual(groupesAFaire(liste).map((g) => [g.nom, g.liste.length]), [["Ça presse", 2], ["Cette semaine", 3], ["D'ici la fin du mois", 2]]);
+  assert.equal(liste[1].titre, "2 factures de fournisseurs échues");
+  assert.equal(liste[2].sous, "6 sont déjà reconnues");
+  assert.equal(liste[4].delai.gras, "53 jours");
+  assert.deepEqual([liste[6].titre, liste[6].delai.gras, liste[6].sous], ["Fermer décembre", "Reste 1 étape", "Il manque : paies du mois traitées"]);
+  assert.deepEqual(ligneCompta(liste), { n: 7, presse: 2, texte: "7 choses", suite: "à faire, dont", gras: "2 qui pressent" });
+  const phrase = phraseCompta({ mois, liste, aujourdhui: JOUR }).map((x) => t(x.montant ?? x)).join("");
+  assert.equal(phrase, "Décembre a fini avec 450 $ de perte. Les retenues sur la paie sont dues vendredi, et 2 factures de fournisseurs sont échues.");
 });
 
-test("à faire : sans compte de banque ni écriture, rien sur la conciliation ou la fermeture", () => {
-  const liste = aFaireCompta({ comptesBanque: 0, periodePrecedente: { mois: 10, ouverte: true, ecritures: 0 }, facturesEnRetard: { nombre: 1, montant: 50 } });
-  assert.deepEqual(liste.map((a) => a.cle), ["retard"]);
-  assert.equal(liste[0].href, null); // sans la section des factures : pas de lien
+test("à faire : tout est à jour, ou des livres neufs", () => {
+  const ferme = moisDesLivres(COMPTES, { nbParMois: { "2026-12": 3 }, periodes: { "2026-12": { statut: "FERMEE" } }, aujourdhui: JOUR });
+  const rien = listeAFaire({ mois: ferme, banques: [BANQUE], aujourdhui: JOUR });
+  assert.deepEqual(rien, []);
+  assert.equal(phraseCompta({ mois: ferme, liste: rien, aujourdhui: JOUR }).at(-1), "Rien ne presse : tes livres sont à jour.");
+  assert.equal(ligneCompta(rien).texte, "Tout est à jour");
+  const neufs = moisDesLivres([], { aujourdhui: JOUR });
+  assert.deepEqual(listeAFaire({ mois: neufs, banques: [{ ...BANQUE, derniere: null, nb: 0 }], aujourdhui: JOUR }), []); // aucune écriture : rien à concilier
+  assert.equal(phraseCompta({ mois: neufs, liste: [], aujourdhui: JOUR })[0], "Aucune écriture encore ce mois-ci. ");
 });
 
-test("à faire : jamais concilié", () => {
-  const liste = aFaireCompta({ comptesBanque: 2 });
-  assert.equal(liste[0].texte, "Aucune conciliation bancaire encore");
+test("à faire : jamais concilié, et un vieux mois resté ouvert", () => {
+  const vieux = moisDesLivres(COMPTES, { nbParMois: NB, periodes: { "2026-12": { statut: "FERMEE" }, "2026-01": { statut: "FERMEE" }, "2026-08": { statut: "FERMEE" } }, aujourdhui: JOUR });
+  const liste = listeAFaire({ mois: vieux, banques: [{ ...BANQUE, derniere: null }], aujourdhui: JOUR });
+  assert.deepEqual(liste.map((a) => a.titre), ["Concilier le compte de banque", "Fermer novembre 2026"]);
+  assert.equal(liste[0].delai.gras, "Jamais fait");
+});
+
+test("écritures : d'où elles viennent", () => {
+  assert.equal(sourceEcriture("FACTURE_EMISE").nom, "Facture");
+  assert.deepEqual([sourceEcriture("PAIE_CORRECTION").nom, sourceEcriture("PAIE_CORRECTION").corrigee], ["Correction, paie", true]);
+  assert.equal(sourceEcriture("MANUEL").main, true);
+  assert.equal(sourceEcriture("COPRO_PAIEMENT").nom, "Paiement");
 });
 
 test("un conseil par mois, chacun avec son lien", () => {
@@ -752,6 +868,41 @@ test("budget : un mois pas encore commencé est « à venir », jamais défavora
   assert.equal(b.comptes[0].cumul.etat, "A_VENIR");
   assert.equal(b.resultat.parMois[2].etat, "ATTENTION"); // −10 % : à surveiller
   assert.equal(b.resultat.parMois[3].etat, "A_VENIR");
+});
+
+// ---------- La banque et les écritures, dites simplement ----------
+test("une écriture se lit sans ses petites images ni ce que sa source dit déjà", () => {
+  assert.equal(texteEcriture("Paiement — Hydro-Québec — 🏦 Virement"), "Hydro-Québec, virement");
+  assert.equal(texteEcriture("Dépense — Essence"), "Essence");
+  assert.equal(texteEcriture("Paiement"), "Paiement");
+  assert.equal(texteEcriture("Remise Revenu Québec — TPS/TVQ"), "Remise Revenu Québec, TPS/TVQ");
+  assert.equal(texteEcriture(""), "");
+});
+test("ce que la banque propose, et ce qui reste à vérifier", () => {
+  assert.equal(propositionBanque(null), null);
+  assert.deepEqual(propositionBanque({ type: "REGLE", description: "5290 · Frais bancaires et professionnels" }), { titre: "Frais bancaires et professionnels", sous: "Comme la dernière fois", sure: true });
+  assert.deepEqual(propositionBanque({ type: "FACTURE", numero: "F901", description: "Robert Lemieux", certitude: "POSSIBLE", date: "2026-11-26" }), { titre: "Facture F901, Robert Lemieux", sous: "Même montant, émise le 26 novembre. À vérifier", sure: false });
+  assert.equal(propositionBanque({ type: "DEPENSE", description: "Pièces Auto Boréal · Freins et filtres", certitude: "POSSIBLE" }).titre, "Pièces Auto Boréal, Freins et filtres");
+  assert.deepEqual(propositionBanque({ type: "ECRITURE", description: "Ventes de la semaine", certitude: "SURE", date: "2027-01-08" }), { titre: "Ventes de la semaine", sous: "Déjà aux livres le 8 janvier, même montant", sure: true });
+});
+
+// ---------- L'adresse ----------
+const depuis = (texte) => departCompta(new URLSearchParams(texte));
+test("l'adresse dit quelle vue ouvrir, et si l'aperçu s'ouvre", () => {
+  assert.deepEqual(depuis(""), { vue: "AFAIRE", voir: null, mois: null, annee: null, compte: null, ecriture: null, precis: false });
+  assert.equal(depuis("voir=taxes").precis, true);
+  assert.equal(depuis("vue=nimporte").vue, "AFAIRE");
+  assert.equal(depuis("vue=mois&annee=2026").precis, false);
+  assert.equal(depuis("vue=ecritures&mois=2027-01").precis, false);
+  assert.equal(depuis("vue=ecritures&mois=2027-01&ecriture=x").precis, true);
+});
+test("l'adresse suit ce qu'on regarde, et y ramène", () => {
+  const base = { voir: "taxes", mois: "2026-12", annee: 2026, compte: "5230", ecriture: "x" };
+  assert.equal(adresseCompta({ ...base, vue: "AFAIRE", ouvert: false }), "");
+  assert.equal(adresseCompta({ ...base, vue: "MOIS", ouvert: false }), "vue=mois&annee=2026"); // l'aperçu fermé ne se rouvre pas
+  assert.equal(adresseCompta({ ...base, vue: "COMPTES", ouvert: true, mois: null }), "vue=comptes&compte=5230");
+  assert.equal(adresseCompta({ ...base, vue: "ECRITURES", ouvert: false }), "vue=ecritures&mois=2026-12");
+  for (const vue of ["AFAIRE", "MOIS", "COMPTES", "ECRITURES"]) { const d = depuis(adresseCompta({ ...base, vue, ouvert: true })); assert.equal(d.vue, vue); assert.equal(d.precis, true); }
 });
 
 // ---------- Comptes clients à recevoir : paiements partiels déduits ----------

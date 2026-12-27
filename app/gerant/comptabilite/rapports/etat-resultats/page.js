@@ -2,12 +2,20 @@ import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
+import { titreMois } from "@/lib/comptaVisuel";
 import { obtenirInfosEntreprise } from "@/lib/config";
+import { limitesMoisQuebec } from "@/lib/temps";
 import BoutonImprimerRapport from "../BoutonImprimerRapport";
 import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { argent } from "@/lib/format";
 
-export default async function EtatResultatsImprimable() {
+// ?mois=AAAA-MM : ce mois-là ; ?annee=AAAA : cette année-là ; sinon, depuis le
+// début
+export default async function EtatResultatsImprimable(props) {
+  const { mois, annee } = (await props.searchParams) || {};
+  const duMois = /^20\d{2}-(0[1-9]|1[0-2])$/.test(mois || "") ? mois : null, deLAnnee = !duMois && /^20\d{2}$/.test(annee || "") ? annee : null;
+  const bornes = duMois ? limitesMoisQuebec(...duMois.split("-").map(Number)) : deLAnnee ? { debut: limitesMoisQuebec(Number(deLAnnee), 1).debut, fin: limitesMoisQuebec(Number(deLAnnee), 12).fin } : null;
+  const periode = duMois ? titreMois(duMois) : deLAnnee ? `Année ${deLAnnee}` : "Depuis le début";
   const session = await obtenirSession();
   const { nomEntreprise, adresseLigne1, adresseLigne2 } = await obtenirInfosEntreprise();
   if (!(await aAccesSection(session, "comptabilite"))) redirect("/login");
@@ -15,7 +23,7 @@ export default async function EtatResultatsImprimable() {
 
   const comptes = await prisma.compte.findMany({
     where: { actif: true, type: { in: ["REVENU", "DEPENSE"] } },
-    include: { lignes: true },
+    include: { lignes: bornes ? { where: { ecriture: { date: { gte: bornes.debut, lte: bornes.fin } } } } : true },
     orderBy: { numero: "asc" },
   });
 
@@ -39,7 +47,7 @@ export default async function EtatResultatsImprimable() {
         body { background: #f2f0ea; margin: 0; }
       `}</style>
       <div className="cacher-impression" style={{ padding: 16, textAlign: "center" }}>
-        <BoutonFermerPage retour="/gerant/comptabilite/rapports" />
+        <BoutonFermerPage retour={bornes ? "/gerant/comptabilite?vue=mois" : "/gerant/comptabilite/rapports"} />
         <BoutonImprimerRapport />
       </div>
       <div style={{ maxWidth: 720, margin: "0 auto 40px", background: "white", color: "#17150f", padding: "36px 40px", fontFamily: "Arial, sans-serif" }}>
@@ -48,7 +56,7 @@ export default async function EtatResultatsImprimable() {
           <p style={{ fontSize: 11.5, color: "#666", margin: "3px 0 0" }}>{adresseLigne1}, {adresseLigne2}</p>
           <p style={{ fontSize: 16, fontWeight: 700, marginTop: 12, marginBottom: 0 }}>État des résultats</p>
           <p style={{ fontSize: 11.5, color: "#666", margin: "2px 0 0" }}>
-            Depuis le début — généré le {new Date().toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })}
+            {periode} — généré le {new Date().toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })}
           </p>
         </div>
 

@@ -2115,22 +2115,40 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   fournisseur, fiche créée au besoin au prix de détail de la source ou à la
   marge du profil. Sessions : table `SessionPanier` (table d'origine
   `SessionPartsTech`, colonne `source`).
-- **Accueil de la Comptabilité** (`/gerant/comptabilite`,
-  `lib/comptaVisuel.js`, vérifié par `npm run test:comptabilite`) : en tête,
-  sous le ciel du moment, les **piles de pièces** des 12 derniers mois sur
-  le comptoir (`PilesDuMois.js` : pièces d'or pour les revenus, jetons
-  grenat pour les dépenses, hauteur selon le plus grand montant, point rouge
-  sous un mois en perte ; montants du mois en cours, ou du mois survolé ; 6
-  mois au téléphone), salutation, résultat du mois, puces (en banque, à
-  recevoir — clients, loyers, cotisations —, à payer, points à voir) et
-  conseil du mois du calendrier comptable (`CONSEILS_MOIS_COMPTA`) ; puis les
-  chiffres du mois (revenus, dépenses, bénéfice, avec le cumul depuis le
-  1er janvier ; en banque), la liste **À faire** (`aFaireCompta` : factures
-  de fournisseurs échues, transactions bancaires à examiner, conciliation
-  de plus de 45 jours, factures de clients impayées depuis 30 jours,
-  retenues sur la paie, TPS et TVQ à remettre, mois passé pas encore fermé —
-  les factures échues ouvrent les Comptes à payer sur « En retard »,
-  `?tranche=retard`), et les 12 mois en tableau.
+- **Accueil de la Comptabilité** (`/gerant/comptabilite`, données :
+  `lib/tableauCompta.js`, règles : `lib/comptaVisuel.js`, vérifiées par
+  `npm run test:comptabilite`) : en tête, le présentoir des six derniers mois
+  (`BandeauCompta.js`) : ses piles de pièces d'or (revenus) et d'argent
+  (dépenses) suivent les vrais montants, son carton dit le bénéfice ou la
+  perte, un clic ouvre le mois ; à côté, des bougies d'allumage (garage), un
+  motorisé miniature (VR) ou rien (sans Inventaire) ; ses deux boutons
+  suivent ce qui presse. Quatre vues :
+  - **À faire** (`listeAFaire`), de ce qui presse à plus tard : retenues sur
+    la paie et TPS/TVQ avec leur **date limite** et leur montant
+    (`remisesDues`, selon la fréquence choisie : paramètres
+    `remise_retenues_frequence` et `remise_taxes_frequence` ; un samedi, un
+    dimanche ou un férié reporte au jour ouvrable suivant), REER, assurance,
+    normes du travail ; « Noter le paiement » l'écrit aux livres et n'envoie
+    pas d'argent ; factures de fournisseurs échues, clients en retard de plus
+    de 30 jours, conciliation, mois à fermer. Les **transactions bancaires**
+    se classent sur place (`ApercuBanque.js`) : « C'est ça », « Autre
+    poste », « Ignorer », annulable, ou « Accepter les reconnues » (déjà aux
+    livres, ou classées comme la dernière fois) ; en bas, « Si tout ça se
+    réglait » (prévision de trésorerie) et le conseil du mois
+    (`CONSEILS_MOIS_COMPTA`).
+  - **Résultats** : les mois d'une année, où va chaque dollar, et leur état :
+    en cours, **à fermer** (étapes qui restent, avec le bouton de chacune),
+    fermé, verrouillé.
+  - **Comptes** : le plan comptable et ses soldes à la fin d'un mois, sa
+    courbe, ses dernières écritures, dépense fixe ou variable.
+  - **Écritures** d'un mois ; celles entrées à la main se corrigent et se
+    copient (`ecriture-manuelle?corriger=`, `?copier=`).
+
+  « Ajouter », « Fin de mois » et « Rapports » mènent à tout le reste ;
+  **l'œil** cache les montants. Adresses : `?voir=retenues|taxes|reer|autres|
+  normes|echues|clients|fermeture|banque-<id>|concilier-<id>`,
+  `?vue=mois&mois=2026-12`, `?vue=comptes&compte=1000`,
+  `?vue=ecritures&mois=&ecriture=` (`departCompta`, `adresseCompta`).
 - **Budget et réel** (Comptabilité → Rapports → Budget et réel,
   `/gerant/comptabilite/budget`, calculs `lib/budgetCalculs.js` vérifiés par
   `npm run test:comptabilite`, lecture `lib/budget.js`, table

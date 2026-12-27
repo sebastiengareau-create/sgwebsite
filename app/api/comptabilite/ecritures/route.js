@@ -1,6 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { chargerEcritures } from "@/lib/ecrituresCompta";
+
+const DERNIERES = 12; // d'un compte
+
+// ?mois=AAAA-MM : les écritures du mois ; ?compte=<id> : les dernières d'un
+// compte (voir lib/ecrituresCompta.js)
+export async function GET(request) {
+  const session = await obtenirSession();
+  if (!(await aAccesSection(session, "comptabilite"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  const params = new URL(request.url).searchParams, mois = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("mois") || ""), compteId = params.get("compte");
+  if (!mois && !compteId) return NextResponse.json({ erreur: "Mois ou compte requis." }, { status: 400 });
+  return NextResponse.json({ ecritures: await chargerEcritures(session, mois ? { mois: { annee: Number(mois[1]), mois: Number(mois[2]) } } : { compteId, limite: DERNIERES }) });
+}
+
 export async function DELETE() {
   const session = await obtenirSession();
   // Réservé au développeur — pensé pour vider une période de test, jamais
