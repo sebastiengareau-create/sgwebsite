@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité, Productivité)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -6,11 +6,11 @@ CC0 : libres de droits, usage commercial permis, sans mention obligatoire.
 
 | Élément | Poly Haven |
 |---|---|
-| Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés et de l'Horodateur) | autoshop_01 |
-| Bureau de noyer, panneaux du mur de la Paie, présentoir de la Comptabilité | black_walnut_veneer_01 |
+| Atelier (fond des Bons, lumière et reflets, aussi ceux des Employés, de l'Horodateur et de la Productivité) | autoshop_01 |
+| Bureau de noyer, panneaux du mur de la Paie, présentoir de la Comptabilité, coffret de la Productivité | black_walnut_veneer_01 |
 | Planchette à pince | clipboard |
 | Stylo | stationery_supplies |
-| Clé | combination_wrench |
+| Clé (aussi celles pendues de la Productivité) | combination_wrench |
 | Boîtes de carton (Fournisseurs) | cardboard_box_01 |
 | Asphalte (Fournisseurs) | asphalt_02 |
 | Cour d'entrepôts (lumière et reflets des Fournisseurs) | overcast_industrial_courtyard |
@@ -52,6 +52,12 @@ côté ; `compta-vr` : le motorisé en miniature ; `compta-livres` : rien, sans
 Inventaire) ; l'appli pose les piles de pièces, prises de deux planches
 (`compta-pieces-or.webp`, `compta-pieces-argent.webp` : vingt cases, de une à
 vingt pièces), et imprime les cartons (`app/gerant/comptabilite/BandeauCompta.js`).
+Le coffret de feutre de la Productivité, ses crochets, ses plaques de laiton et
+le chronomètre aussi (`productivite` : trois clés à côté ; `productivite-vr` :
+deux motorisés en miniature) ; l'appli pend les chronomètres, pris d'une seule
+image au cadran vide et au fond transparent (`productivite-chrono.webp`,
+156 × 171), dessine le cadran et l'aiguille, et grave les plaques
+(`app/gerant/rapports/BandeauProductivite.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

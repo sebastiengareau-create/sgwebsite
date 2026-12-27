@@ -219,8 +219,6 @@ export default function InventaireClient({
 
   // Profils rechercheFournisseursInventaire et vehiculesAVendre : ces accès sont
   // au-dessus des pièces, pas au bout de la liste
-  const enHaut = !!sitesPieces || CLIENT.vehiculesAVendre;
-  const commandes = <Link href={`${PAGE}/commandes`}><Icone nom="panier" taille={16} />Commandes de pièces</Link>;
   return (
     <>
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
@@ -250,13 +248,20 @@ export default function InventaireClient({
           </div>
         )}
         <ChiffresInventaire pieces={actives} valeur={valeurStock} mois={mois} categories={categories} choix={choixCarte} onChoix={choisirCarte} />
-        {enHaut && (
-          <nav className="gestion haut" aria-label="Fournisseurs, véhicules à vendre et commandes">
-            {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Rechercher chez nos fournisseurs</button>}
-            {CLIENT.vehiculesAVendre && <Link href={`${PAGE}/vehicules`}><Icone nom="vehicule" taille={16} />Véhicules à vendre</Link>}
-            {commandes}
-          </nav>
-        )}
+        <nav className="gestion haut" aria-label="Commandes, étiquettes et rapports">
+          {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Rechercher chez nos fournisseurs</button>}
+          {CLIENT.vehiculesAVendre && <Link href={`${PAGE}/vehicules`}><Icone nom="vehicule" taille={16} />Véhicules à vendre</Link>}
+          <Link href={`${PAGE}/commandes`}><Icone nom="panier" taille={16} />Commandes de pièces</Link>
+          <button type="button" onClick={commencerEtiquettes}><Icone nom="etiquette" taille={16} />Imprimer des étiquettes</button>
+          <button type="button" onClick={() => ouvrirFormulaire("kit")}><Icone nom="outils" taille={16} />Nouveau kit</button>
+          <Link href={`/gerant/comptabilite/rapports/inventaire?tri=${tri === DESACTIVEES ? "numero" : tri}`} target="_blank"><Icone nom="imprimante" taille={16} />Rapport d&apos;inventaire</Link>
+          <Link href="/gerant/comptabilite/rapports/inventaire-fournisseurs" target="_blank"><Icone nom="immeuble" taille={16} />Inventaire par fournisseur</Link>
+          {peutGererCategories && <button type="button" aria-expanded={panneau === "categories"} onClick={() => setPanneau(panneau === "categories" ? null : "categories")}><Icone nom="reglages" taille={16} />Catégories</button>}
+          {alignement && estAligne(alignement) && <button type="button" aria-expanded={panneau === "alignement"} onClick={() => setPanneau(panneau === "alignement" ? null : "alignement")}><Icone nom="balance" taille={16} />Stock et grand livre</button>}
+          {peutImporter && <BoutonImporterFichier apiUrl="/api/inventaire/importer" libelle="depuis Excel" libellePluriel="pièce" tuile />}
+        </nav>
+        {panneau === "categories" && <div style={{ maxWidth: 640, margin: "0 0 12px" }}><GestionCategories categories={categories} comptesRevenu={comptesRevenu} onModifie={() => router.refresh()} /></div>}
+        {alignement && estAligne(alignement) && panneau === "alignement" && <div style={{ maxWidth: 640, margin: "0 0 12px" }}><AlignementInventaire alignement={alignement} /></div>}
         {alignement && !estAligne(alignement) && panneau !== "alignement" && (
           <p className="avis-scan"><Icone nom="balance" taille={16} /><span>Le stock et le grand livre ont {argent(Math.abs(alignement.ecart))} d&apos;écart. <button type="button" onClick={() => setPanneau("alignement")}>Voir et aligner</button></span></p>
         )}
@@ -362,18 +367,6 @@ export default function InventaireClient({
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Commandes, étiquettes et rapports">
-          {!enHaut && commandes}
-          <button type="button" onClick={commencerEtiquettes}><Icone nom="etiquette" taille={16} />Imprimer des étiquettes</button>
-          <button type="button" onClick={() => ouvrirFormulaire("kit")}><Icone nom="outils" taille={16} />Nouveau kit</button>
-          <Link href={`/gerant/comptabilite/rapports/inventaire?tri=${tri === DESACTIVEES ? "numero" : tri}`} target="_blank"><Icone nom="imprimante" taille={16} />Rapport d&apos;inventaire</Link>
-          <Link href="/gerant/comptabilite/rapports/inventaire-fournisseurs" target="_blank"><Icone nom="immeuble" taille={16} />Inventaire par fournisseur</Link>
-          {peutGererCategories && <button type="button" aria-expanded={panneau === "categories"} onClick={() => setPanneau(panneau === "categories" ? null : "categories")}><Icone nom="reglages" taille={16} />Catégories</button>}
-          {alignement && estAligne(alignement) && <button type="button" aria-expanded={panneau === "alignement"} onClick={() => setPanneau(panneau === "alignement" ? null : "alignement")}><Icone nom="balance" taille={16} />Stock et grand livre</button>}
-        </nav>
-        {peutImporter && <div style={{ marginTop: 12 }}><BoutonImporterFichier apiUrl="/api/inventaire/importer" libelle="depuis Excel" libellePluriel="pièce" /></div>}
-        {panneau === "categories" && <div style={{ maxWidth: 640, marginTop: 12 }}><GestionCategories categories={categories} comptesRevenu={comptesRevenu} onModifie={() => router.refresh()} /></div>}
-        {alignement && estAligne(alignement) && panneau === "alignement" && <div style={{ maxWidth: 640, marginTop: 12 }}><AlignementInventaire alignement={alignement} /></div>}
       </div>
     </>
   );

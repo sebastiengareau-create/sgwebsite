@@ -167,6 +167,13 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
       <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
         {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} /></div>}
         <ChiffresFournisseurs fournisseurs={fournisseurs} mois={mois} stock={stock} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
+        <nav className="gestion haut" aria-label="Commandes, recherche et rapports">
+          {stock && <Link href={COMMANDES}><Icone nom="panier" taille={16} />Commandes de pièces</Link>}
+          {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
+          <Link href="/gerant/comptabilite/rapports/fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Liste des fournisseurs</Link>
+          {inactifs > 0 && <button type="button" onClick={() => { setRecherche(""); setGenre(null); voir("LISTE", "INACTIFS"); montrer(grille); }}><Icone nom="bloque" taille={16} />{pluriel(inactifs, "désactivé")}</button>}
+          {peutImporter && <BoutonImporterFichier apiUrl="/api/fournisseurs/importer" libelle="depuis Excel" libellePluriel="fournisseur" tuile />}
+        </nav>
 
         <div ref={grille} className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`} style={{ scrollMarginTop: 64 }}>
           <section className="factures-liste bons-liste" aria-label="Fournisseurs">
@@ -235,13 +242,6 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Commandes, recherche et rapports">
-          {stock && <Link href={COMMANDES}><Icone nom="panier" taille={16} />Commandes de pièces</Link>}
-          {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
-          <Link href="/gerant/comptabilite/rapports/fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Liste des fournisseurs</Link>
-          {inactifs > 0 && <button type="button" onClick={() => { setRecherche(""); setGenre(null); voir("LISTE", "INACTIFS"); montrer(grille); }}><Icone nom="bloque" taille={16} />{pluriel(inactifs, "désactivé")}</button>}
-        </nav>
-        {peutImporter && <div style={{ marginTop: 12 }}><BoutonImporterFichier apiUrl="/api/fournisseurs/importer" libelle="depuis Excel" libellePluriel="fournisseur" /></div>}
       </div>
     </>
   );
