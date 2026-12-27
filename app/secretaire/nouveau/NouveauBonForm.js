@@ -1,57 +1,52 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+// Nouveau bon de travail : à gauche, le client, son véhicule et les travaux ;
+// à côté, le bon qui s'écrit à mesure, sa date et le bouton
+// (ApercuNouveauBon.js). En tête, le bandeau des Bons de commande.
+
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import SelecteurDatePrevue from "../../components/SelecteurDatePrevue";
 import { valeurDateHeureLocale } from "@/lib/regroupementDates";
 import { VEHICULE_VIDE } from "../../components/ChampsVehicule";
 import ChoixVehiculeClient from "../../components/ChoixVehiculeClient";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../components/ChampsAdresse";
-import SelectProvince from "../../components/SelectProvince";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { PrisePhotosArrivee } from "../../components/PhotosArrivee";
 import { compresserImage } from "@/lib/images";
-import { useChoixPhoto } from "../../components/ChoixPhoto";
 import { CLIENT } from "@/lib/client";
+import { libelleVehicule } from "@/lib/vehicules";
+import { jourPrevu } from "@/lib/bonsVisuel";
 import { messageBonsNonFactures, QUESTION_BON_NON_FACTURE } from "@/lib/bonsNonFactures";
-import { formaterTelephone } from "@/lib/telephone";
-import { correspondRecherche } from "@/lib/recherche";
-import BandeauSection from "@/app/components/BandeauSection";
-import { Icone, TEINTES, Pastille, TitrePanneau, BoutonAction, stylePanneau } from "@/app/components/StyleSection";
+import { Icone } from "../../components/StyleSection";
+import ApercuNouveauBon from "./ApercuNouveauBon";
+import BandeauNouveauBon from "./BandeauNouveauBon";
+import ClientDuBon from "./ClientDuBon";
+import TravauxDuBon from "./TravauxDuBon";
+
+const CLIENT_VIDE = { nom: "", telephone: "", courriel: "", adresse: "", ville: "", province: PROVINCE_DEFAUT, codePostal: "", garantieProlongee: "" };
+const FORMULAIRE = "nouveau-bon-formulaire";
+
+// Une étape du formulaire
+function Etape({ icone, titre, aide, className = "", children }) {
+  return (
+    <section className={`bon-carte etape ${className}`}>
+      <header className="bon-tete"><i><Icone nom={icone} taille={18} /></i><h2>{titre}</h2>{aide && <span>{aide}</span>}</header>
+      <div className="corps">{children}</div>
+    </section>
+  );
+}
 
 // comptoir : facture comptoir (lib/comptoir.js) — même formulaire, sans
-// véhicule, photos ni date prévue ; client de passage possible
-export default function NouveauBon({ clientsExistants, calendrierActif = true, comptoir = false, clientInitial = null }) {
+// véhicule, photos ni date prévue ; client de passage possible. cartes : les
+// bons ouverts (lib/tableauBons.js), sur les autres planchettes
+export default function NouveauBon({ clientsExistants, cartes = [], calendrierActif = true, comptoir = false, clientInitial = null }) {
   const router = useRouter();
   const [clientSelectionne, setClientSelectionne] = useState(null);
   // Facture comptoir sans dossier client : « Client de passage »
   const [clientPassage, setClientPassage] = useState(false);
-  const [rechercheClient, setRechercheClient] = useState("");
-  const [afficherSuggestions, setAfficherSuggestions] = useState(false);
-  const boiteRechercheRef = useRef(null);
-
-  useEffect(() => {
-    function surClicExterieur(e) {
-      if (boiteRechercheRef.current && !boiteRechercheRef.current.contains(e.target)) {
-        setAfficherSuggestions(false);
-      }
-    }
-    document.addEventListener("mousedown", surClicExterieur);
-    return () => document.removeEventListener("mousedown", surClicExterieur);
-  }, []);
-
-  const [clientNom, setClientNom] = useState("");
-  const [clientTelephone, setClientTelephone] = useState("");
-  // Nouveau client, ou client au dossier sans courriel : enregistré au dossier
-  const [clientCourriel, setClientCourriel] = useState("");
-  const [clientAdresse, setClientAdresse] = useState("");
-  const [clientVille, setClientVille] = useState("");
-  const [clientProvince, setClientProvince] = useState(PROVINCE_DEFAUT);
-  const [clientCodePostal, setClientCodePostal] = useState("");
-  // Numéro de contrat de garantie prolongée : saisi ici quand le dossier du
-  // client n'en a pas encore, et enregistré à son dossier avec le bon
-  const [clientGarantieProlongee, setClientGarantieProlongee] = useState("");
-  const remplirAdresse = remplisseurAdresse({ ville: clientVille, setAdresse: setClientAdresse, setVille: setClientVille, setProvince: setClientProvince, setCodePostal: setClientCodePostal });
+  // Nouveau client, ou ce qui manque au dossier du client choisi (courriel,
+  // garantie prolongée) : enregistré à son dossier avec le bon
+  const [nouveau, setNouveau] = useState(CLIENT_VIDE);
+  const changerNouveau = (morceau) => setNouveau((n) => ({ ...n, ...morceau }));
 
   // Véhicule du bon : un véhicule du dossier du client (son id), "nouveau"
   // (formulaire ci-dessous, ajouté au dossier) ou "" (non précisé)
@@ -60,10 +55,11 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
 
   // Photos du véhicule à l'arrivée : { position: dataUrl }, envoyées une fois le bon créé
   const [photosArrivee, setPhotosArrivee] = useState({});
-  const [problemes, setProblemes] = useState([""]);
-  // Photos de chaque ligne de problème (profil photosTachesCreation) : une
-  // liste de dataUrl par ligne, jointes à sa tâche une fois le bon créé
-  const [photosProblemes, setPhotosProblemes] = useState([[]]);
+  // Une ligne, une tâche. photos (profil photosTachesCreation) : des dataUrl,
+  // jointes à sa tâche une fois le bon créé
+  const [lignes, setLignes] = useState([{ cle: 0, texte: "", photos: [] }]);
+  const prochaine = useRef(1);
+  const changerLigne = (i, morceau) => setLignes((l) => l.map((x, k) => (k === i ? { ...x, ...morceau(x) } : x)));
   const [erreurPhotoProbleme, setErreurPhotoProbleme] = useState("");
   const [datePrevue, setDatePrevue] = useState(() => valeurDateHeureLocale(new Date()));
   // Module Calendrier désactivé : le bon ne s'y inscrit pas (case cachée)
@@ -73,20 +69,7 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
 
-  // Tous les clients qui correspondent (tous, champ vide), dans une liste
-  // déroulante
-  const suggestions = useMemo(() => {
-    const q = rechercheClient.trim().toLowerCase();
-    if (!q) return clientsExistants;
-    // Retrouve aussi un client par la plaque ou le NIV d'un de ses véhicules
-    const qCompact = q.replace(/[\s-]/g, "");
-    const parVehicule = (c) => qCompact.length >= 3 && c.vehicules.some((v) =>
-      [v.plaque, v.niv].some((x) => x && x.toLowerCase().replace(/[\s-]/g, "").includes(qCompact)));
-    return clientsExistants.filter((c) => correspondRecherche(q, c.nom) || parVehicule(c));
-  }, [rechercheClient, clientsExistants]);
-
   async function choisirClient(c) {
-    setAfficherSuggestions(false);
     // Profil avertirBonNonFacture : le client (ou un dossier semblable) a
     // déjà un bon pas encore facturé — continuer seulement si on le confirme
     let bons = [];
@@ -97,10 +80,7 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
     }
     c = { ...c, bons };
     setClientSelectionne(c);
-    setRechercheClient(c.nom);
-    setAfficherSuggestions(false);
-    setClientGarantieProlongee("");
-    setClientCourriel("");
+    setNouveau(CLIENT_VIDE);
     // Véhicule obligatoire : le premier du dossier est présélectionné
     const parDefaut = c.vehicules.length === 1 || (CLIENT.vehiculeObligatoire && c.vehicules.length) ? c.vehicules[0].id : c.vehicules.length ? "" : "nouveau";
     setChoixVehicule(parDefaut);
@@ -118,49 +98,29 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
   function changerClientPourNouveau() {
     setClientSelectionne(null);
     setClientPassage(false);
-    setRechercheClient("");
-    setClientNom("");
-    setClientTelephone("");
-    setClientCourriel("");
-    setClientAdresse("");
-    setClientVille("");
-    setClientProvince(PROVINCE_DEFAUT);
-    setClientCodePostal("");
-    setClientGarantieProlongee("");
+    setNouveau(CLIENT_VIDE);
     setChoixVehicule("nouveau");
     setVehicule(VEHICULE_VIDE);
   }
 
-  function changerProbleme(index, valeur) {
-    setProblemes((prev) => prev.map((p, i) => (i === index ? valeur : p)));
-  }
-  function ajouterLigneProbleme() {
-    setProblemes((prev) => [...prev, ""]);
-    setPhotosProblemes((prev) => [...prev, []]);
-  }
-  function supprimerLigneProbleme(index) {
-    setProblemes((prev) => prev.filter((_, i) => i !== index));
-    setPhotosProblemes((prev) => prev.filter((_, i) => i !== index));
-  }
-  async function ajouterPhotosProbleme(index, fichiers) {
+  async function ajouterPhotos(index, fichiers) {
     setErreurPhotoProbleme("");
     try {
       const images = await Promise.all([...fichiers].map((f) => compresserImage(f, 800, 0.5)));
-      setPhotosProblemes((prev) => prev.map((l, i) => (i === index ? [...l, ...images] : l)));
+      changerLigne(index, (l) => ({ photos: [...l.photos, ...images] }));
     } catch (e) {
       setErreurPhotoProbleme("Impossible de traiter cette photo : " + e.message);
     }
   }
-  function retirerPhotoProbleme(index, k) {
-    setPhotosProblemes((prev) => prev.map((l, i) => (i === index ? l.filter((_, j) => j !== k) : l)));
-  }
+
+  const travaux = lignes.map((l) => l.texte.trim()).filter(Boolean);
 
   async function creer(e, forcer = false, confirmerDoublon = false, confirmerBonNonFacture = false) {
     e?.preventDefault();
     setErreur("");
     setHorsDisponibilite(false);
 
-    const lignesValides = problemes.map((p) => p.trim()).filter(Boolean);
+    const lignesValides = travaux;
     if (lignesValides.length === 0 && !comptoir) {
       setErreur("Ajoute au moins une ligne de problème.");
       return;
@@ -169,7 +129,7 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
       setErreur("Indique au moins une information sur le véhicule (marque, année, NIV, plaque…), ou choisis-en un du dossier du client.");
       return;
     }
-    if (!clientSelectionne && !clientPassage && !clientNom.trim()) {
+    if (!clientSelectionne && !clientPassage && !nouveau.nom.trim()) {
       setErreur("Indique le nom du client, ou choisis-en un existant.");
       return;
     }
@@ -180,9 +140,9 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         clientId: clientSelectionne?.id,
-        clientNom, clientTelephone, clientAdresse, clientVille, clientProvince, clientCodePostal,
-        clientGarantieProlongee: clientGarantieProlongee.trim(),
-        clientCourriel: clientPassage && !clientSelectionne ? "" : clientCourriel.trim(),
+        clientNom: nouveau.nom, clientTelephone: nouveau.telephone, clientAdresse: nouveau.adresse, clientVille: nouveau.ville, clientProvince: nouveau.province, clientCodePostal: nouveau.codePostal,
+        clientGarantieProlongee: nouveau.garantieProlongee.trim(),
+        clientCourriel: clientPassage && !clientSelectionne ? "" : nouveau.courriel.trim(),
         problemes: comptoir ? [] : lignesValides,
         comptoir, clientPassage: comptoir && !clientSelectionne && clientPassage,
         datePrevue, ajouterAuCalendrier, dureeMinutes, forcer, confirmerDoublon,
@@ -213,9 +173,8 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
     }
     const { id, problemeIds = [] } = await res.json();
     // Les lignes vides ne deviennent pas des tâches : les photos suivent les lignes remplies
-    const photosParTache = problemes
-      .map((p, i) => ({ rempli: !!p.trim(), photos: photosProblemes[i] || [] }))
-      .filter((l) => l.rempli)
+    const photosParTache = lignes
+      .filter((l) => l.texte.trim())
       .map((l, k) => ({ problemeId: problemeIds[k], photos: l.photos }));
     // Une photo refusée n'empêche pas d'ouvrir le bon : elle s'y reprend
     setEnCours(true);
@@ -239,292 +198,56 @@ export default function NouveauBon({ clientsExistants, calendrierActif = true, c
     router.push(`/bons/${id}`);
   }
 
+  const duDossier = clientSelectionne?.vehicules.find((v) => v.id === choixVehicule) || null;
+  const vehiculeBon = duDossier || (choixVehicule === "nouveau" ? vehicule : null);
+  const libelle = vehiculeBon && libelleVehicule(vehiculeBon);
+  const jour = jourPrevu(new Date(`${datePrevue.slice(0, 10)}T17:00:00Z`));
+  const bon = {
+    client: clientSelectionne?.nom || (clientPassage ? "Client de passage" : nouveau.nom.trim()), telephone: clientSelectionne ? clientSelectionne.telephone : nouveau.telephone,
+    vehicule: vehiculeBon, libelle: libelle || (choixVehicule === "" ? "Véhicule non précisé" : ""), travaux,
+  };
+
   return (
-    <form onSubmit={creer} className="conteneur-page conteneur-formulaire">
-      <button
-        type="button"
-        onClick={() => (window.history.length > 1 ? router.back() : router.push("/secretaire"))}
-        style={{ background: "none", border: "none", padding: 0, color: "var(--text-muted)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
-      >
-        ← Retour
-      </button>
-      <div style={{ marginTop: 8 }}>
-        {comptoir ? (
-          <BandeauSection icone="🧾" titre="Facture comptoir" sousTitre="Vente de pièces, de services ou de main-d'œuvre sans véhicule — la fiche s'ouvre ensuite pour ajouter les pièces et les services, puis facturer." />
-        ) : (
-          <BandeauSection icone="🔧" titre="Nouveau bon de travail" sousTitre="Le client, son véhicule et les problèmes à régler — le bon s'ouvre ensuite pour l'équipe." />
-        )}
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="personne" teinte={TEINTES.bleu} titre="Client" sousTitre={clientSelectionne ? undefined : "Cherche un client existant (nom ou plaque) ou entre un nouveau client."} />
-        {clientSelectionne ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, background: TEINTES.bleu.fond, border: `1px solid ${TEINTES.bleu.couleur}` }}>
-            <span style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0, background: "var(--surface)", color: TEINTES.bleu.couleur, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, fontWeight: 800 }}>
-              {clientSelectionne.nom.charAt(0).toUpperCase()}
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>{clientSelectionne.nom}</div>
-              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
-                {[clientSelectionne.telephone, clientSelectionne.ville].filter(Boolean).join(" · ") || "Client existant"}
-              </div>
-              {(clientSelectionne.garantieProlongee || (CLIENT.avertirBonNonFacture && clientSelectionne.bons?.length > 0)) && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                  {clientSelectionne.garantieProlongee && <Pastille couleur={TEINTES.bleu.couleur} fond="var(--surface)">Garantie prolongée #{clientSelectionne.garantieProlongee}</Pastille>}
-                  {CLIENT.avertirBonNonFacture && clientSelectionne.bons?.length > 0 && (
-                    <Pastille couleur="var(--accent-ombre)" fond={TEINTES.ambre.fond}>
-                      Non facturé{clientSelectionne.bons.length > 1 ? "s" : ""} :{" "}
-                      {clientSelectionne.bons.map((b, i) => (
-                        <span key={b.id}>{i > 0 && ", "}<a href={`/bons/${b.id}`} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>#{b.numero}</a></span>
-                      ))}
-                    </Pastille>
-                  )}
-                </div>
-              )}
-            </div>
-            <button type="button" onClick={changerClientPourNouveau} style={{ ...boutonLien, whiteSpace: "nowrap", alignSelf: "flex-start" }}>
-              Changer
-            </button>
-          </div>
-        ) : null}
-        {clientSelectionne && !clientSelectionne.courriel && (
-          <div style={{ marginTop: 12 }}>
-            <label style={labelStyle}>Courriel</label>
-            <input
-              type="email" value={clientCourriel}
-              onChange={(e) => setClientCourriel(e.target.value)}
-              placeholder="Facultatif — enregistré au dossier du client"
-              style={{ ...champInput, marginBottom: 0 }}
-            />
-          </div>
-        )}
-        {clientSelectionne && !clientSelectionne.garantieProlongee && !comptoir && (
-          <div style={{ marginTop: 12 }}>
-            <label style={labelStyle}>Garantie prolongée — numéro de contrat</label>
-            <input
-              value={clientGarantieProlongee}
-              onChange={(e) => setClientGarantieProlongee(e.target.value)}
-              placeholder="Facultatif — enregistré au dossier du client"
-              style={{ ...champInput, marginBottom: 0 }}
-            />
-          </div>
-        )}
-        {!clientSelectionne && clientPassage && (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, background: TEINTES.bleu.fond, border: `1px solid ${TEINTES.bleu.couleur}` }}>
-            <span style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0, background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icone nom="personne" taille={20} couleur={TEINTES.bleu.couleur} />
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>Client de passage</div>
-              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>Sans dossier client — le nom peut se corriger sur la facture.</div>
-            </div>
-            <button type="button" onClick={changerClientPourNouveau} style={{ ...boutonLien, whiteSpace: "nowrap", alignSelf: "flex-start" }}>
-              Changer
-            </button>
-          </div>
-        )}
-        {clientSelectionne || clientPassage ? null : (
-          <>
-            {comptoir && (
-              <button type="button" onClick={() => { setClientPassage(true); setAfficherSuggestions(false); }} style={{ ...boutonPointille, marginBottom: 4 }}>
-                Client de passage (sans dossier)
-              </button>
-            )}
-            <div ref={boiteRechercheRef} style={{ position: "relative" }}>
-              <label style={labelStyle}>Nom du client</label>
-              <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: 12, top: 19, transform: "translateY(-50%)", display: "flex", pointerEvents: "none" }}>
-                  <Icone nom="loupe" taille={18} couleur="var(--text-muted)" />
-                </span>
-                <input
-                  required
-                  value={rechercheClient}
-                  onChange={(e) => { setRechercheClient(e.target.value); setClientNom(e.target.value); setAfficherSuggestions(true); }}
-                  onFocus={() => setAfficherSuggestions(true)}
-                  placeholder="Nom ou plaque — recherche ou nouveau client"
-                  style={{ ...champInput, paddingLeft: 40 }}
-                />
-              </div>
-              {afficherSuggestions && suggestions.length > 0 && (
-                <div style={{ position: "absolute", top: "100%", left: 0, right: 0, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, zIndex: 10, marginTop: -4, maxHeight: 320, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,0.15)" }}>
-                  <div style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)", borderBottom: "1px solid var(--border)" }}>
-                    {suggestions.length} client{suggestions.length > 1 ? "s" : ""}{rechercheClient.trim() ? "" : " — tape un nom pour filtrer"}
-                  </div>
-                  {suggestions.map((c) => (
-                    <button
-                      key={c.id} type="button" onClick={() => choisirClient(c)}
-                      style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: "none", borderBottom: "1px solid var(--border)", color: "var(--text)", fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" }}
-                    >
-                      <div style={{ fontWeight: 700 }}>{c.nom}</div>
-                      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{[c.telephone, c.ville].filter(Boolean).join(" · ")}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <label style={labelStyle}>Téléphone</label>
-            <input value={clientTelephone} type="tel" onChange={(e) => setClientTelephone(e.target.value)} onBlur={(e) => setClientTelephone(formaterTelephone(e.target.value))} style={champInput} />
-            <label style={labelStyle}>Courriel</label>
-            <input value={clientCourriel} type="email" onChange={(e) => setClientCourriel(e.target.value)} placeholder="Facultatif — pour envoyer le bon et la facture" style={champInput} />
-            <label style={labelStyle}>Adresse</label>
-            <ChampAdresse valeur={clientAdresse} onChange={setClientAdresse} onChoisir={remplirAdresse.onChoisir} style={champInput} />
-            <label style={labelStyle}>Ville</label>
-            <ChampVille valeur={clientVille} onChange={setClientVille} codePostal={clientCodePostal} style={champInput} />
-            <div style={{ display: "flex", gap: 8 }}>
-              <div style={{ flex: 1 }}>
-                <label style={labelStyle}>Province</label>
-                <SelectProvince valeur={clientProvince} onChange={setClientProvince} style={{ ...champInput, marginBottom: 0 }} />
-              </div>
-              <div style={{ width: 120 }}>
-                <label style={labelStyle}>Code postal</label>
-                <ChampCodePostal valeur={clientCodePostal} onChange={setClientCodePostal} onSecteur={remplirAdresse.onSecteur} style={{ ...champInput, marginBottom: 0 }} />
-              </div>
-            </div>
-            {!comptoir && (
-              <>
-                <label style={labelStyle}>Garantie prolongée — numéro de contrat</label>
-                <input
-                  value={clientGarantieProlongee}
-                  onChange={(e) => setClientGarantieProlongee(e.target.value)}
-                  placeholder="Facultatif"
-                  style={{ ...champInput, marginBottom: 0 }}
-                />
-              </>
-            )}
-          </>
-        )}
-      </div>
-
-      {!comptoir && <div style={stylePanneau}>
-        <TitrePanneau icone="vehicule" teinte={TEINTES.bleu} titre="Véhicule" />
-        <ChoixVehiculeClient
-          key={clientSelectionne?.id || "nouveau-client"}
-          vehicules={clientSelectionne?.vehicules || []}
-          choix={choixVehicule} onChoix={setChoixVehicule}
-          vehicule={vehicule} onVehicule={setVehicule}
-          onVehiculeModifie={(data) => setClientSelectionne((c) => ({ ...c, vehicules: c.vehicules.map((v) => (v.id === data.id ? data : v)) }))}
-          permettreNonPrecise={!CLIENT.vehiculeObligatoire}
-        />
-      </div>}
-
-      {CLIENT.photosArrivee && !comptoir && (
-        <div style={stylePanneau}>
-          <TitrePanneau icone="camera" teinte={TEINTES.neutre} titre="Photos à l'arrivée" sousTitre="Gardées en référence en haut du bon, jamais imprimées." />
-          <PrisePhotosArrivee valeurs={photosArrivee} onChange={setPhotosArrivee} />
+    <div className="conteneur-page-large nbon">
+      <BandeauNouveauBon bon={{ client: bon.client, vehicule: bon.libelle, travaux, prevu: jour }} cartes={cartes} comptoir={comptoir} formulaire={FORMULAIRE} enCours={enCours}
+        onRetour={() => (window.history.length > 1 ? router.back() : router.push("/secretaire"))} />
+      <form id={FORMULAIRE} onSubmit={creer} className="nbon-grille">
+        <div>
+          <Etape icone="personne" titre="Client" className="au-dessus">
+            <ClientDuBon clients={clientsExistants} choisi={clientSelectionne} passage={clientPassage} comptoir={comptoir} nouveau={nouveau} changer={changerNouveau}
+              onChoisir={choisirClient} onPassage={() => setClientPassage(true)} onChanger={changerClientPourNouveau} />
+          </Etape>
+          {!comptoir && (
+            <Etape icone="vehicule" titre="Véhicule" aide={clientSelectionne?.vehicules.length > 1 ? `${clientSelectionne.vehicules.length} à son dossier` : ""}>
+              <ChoixVehiculeClient
+                key={clientSelectionne?.id || "nouveau-client"}
+                vehicules={clientSelectionne?.vehicules || []}
+                choix={choixVehicule} onChoix={setChoixVehicule}
+                vehicule={vehicule} onVehicule={setVehicule}
+                onVehiculeModifie={(data) => setClientSelectionne((c) => ({ ...c, vehicules: c.vehicules.map((v) => (v.id === data.id ? data : v)) }))}
+                permettreNonPrecise={!CLIENT.vehiculeObligatoire}
+              />
+            </Etape>
+          )}
+          {/* Facture comptoir : pas de lignes à entrer ici — la fiche s'ouvre
+              directement sur les pièces (ligne « Vente au comptoir » créée d'office) */}
+          {!comptoir && (
+            <Etape icone="outils" titre="Travaux" aide="Chaque ligne devient une tâche">
+              <TravauxDuBon lignes={lignes} avecPhotos={CLIENT.photosTachesCreation} onTexte={(i, texte) => changerLigne(i, () => ({ texte }))}
+                onAjouter={(i) => setLignes((l) => [...l.slice(0, i + 1), { cle: prochaine.current++, texte: "", photos: [] }, ...l.slice(i + 1)])}
+                onRetirer={(i) => setLignes((l) => l.filter((_, k) => k !== i))} onPhotos={ajouterPhotos} onRetirerPhoto={(i, k) => changerLigne(i, (l) => ({ photos: l.photos.filter((_, j) => j !== k) }))} />
+              {erreurPhotoProbleme && <p className="bon-erreur">{erreurPhotoProbleme}</p>}
+            </Etape>
+          )}
+          {CLIENT.photosArrivee && !comptoir && (
+            <Etape icone="camera" titre="Photos à l'arrivée" aide="Gardées au bon, jamais imprimées">
+              <PrisePhotosArrivee valeurs={photosArrivee} onChange={setPhotosArrivee} />
+            </Etape>
+          )}
         </div>
-      )}
-
-      {/* Facture comptoir : pas de lignes à entrer ici — la fiche s'ouvre
-          directement sur les pièces (ligne « Vente au comptoir » créée d'office) */}
-      {!comptoir && <div style={stylePanneau}>
-        <TitrePanneau icone="outils" teinte={TEINTES.ambre} titre="Problèmes signalés" sousTitre="Chaque ligne devient une tâche du bon." />
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
-          {problemes.map((valeur, i) => (
-            <div key={i}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, background: TEINTES.ambre.fond, color: "var(--accent-ombre)", fontSize: 12.5, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
-                <input
-                  required={i === 0}
-                  value={valeur}
-                  onChange={(e) => changerProbleme(i, e.target.value)}
-                  placeholder={i === 0 ? "Ex : Bruit de freinage à l'avant" : "Ajouter un autre problème…"}
-                  style={{ ...champInput, marginBottom: 0, flex: 1, minWidth: 0 }}
-                />
-                {CLIENT.photosTachesCreation && (
-                  <BoutonPhotoProbleme onFichiers={(f) => ajouterPhotosProbleme(i, f)} />
-                )}
-                {problemes.length > 1 && (
-                  <button type="button" onClick={() => supprimerLigneProbleme(i)} aria-label="Retirer la ligne" style={boutonIcone}>
-                    <Icone nom="poubelle" taille={16} couleur="var(--danger)" />
-                  </button>
-                )}
-              </div>
-              {(photosProblemes[i] || []).length > 0 && (
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "6px 0 0 34px" }}>
-                  {photosProblemes[i].map((src, k) => (
-                    <div key={k} style={{ position: "relative" }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt={`Photo ${k + 1}`} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 10, border: "1px solid var(--border)", display: "block" }} />
-                      <button type="button" onClick={() => retirerPhotoProbleme(i, k)} aria-label="Retirer la photo"
-                        style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: 999, border: "none", background: "var(--danger)", color: "#fff", fontSize: 10, lineHeight: "18px", padding: 0, cursor: "pointer" }}>✕</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {erreurPhotoProbleme && <p style={{ color: "var(--danger)", fontSize: 12.5, fontWeight: 700, margin: 0 }}>{erreurPhotoProbleme}</p>}
-        </div>
-        <button type="button" onClick={ajouterLigneProbleme} style={boutonPointille}>
-          + Ajouter une autre ligne de problème
-        </button>
-      </div>}
-
-      {!comptoir && <div style={stylePanneau}>
-        <TitrePanneau icone="calendrier" teinte={TEINTES.vert} titre="Date prévue" />
-        <SelecteurDatePrevue valeur={datePrevue} onChange={setDatePrevue} />
-        {calendrierActif && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 12, background: ajouterAuCalendrier ? TEINTES.vert.fond : "var(--bg)" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-              <input type="checkbox" checked={ajouterAuCalendrier} onChange={(e) => setAjouterAuCalendrier(e.target.checked)} style={{ width: 17, height: 17, accentColor: "var(--success)" }} />
-              Inscrire au calendrier
-            </label>
-            {ajouterAuCalendrier && (
-              <select value={dureeMinutes} onChange={(e) => setDureeMinutes(e.target.value)} style={{ ...champInput, width: 118, marginBottom: 0, background: "var(--surface)" }}>
-                <option value="30">30 min</option>
-                <option value="60">1 heure</option>
-                <option value="90">1h30</option>
-                <option value="120">2 heures</option>
-                <option value="180">3 heures</option>
-                <option value="240">4 heures</option>
-                <option value="480">Journée (8 h)</option>
-              </select>
-            )}
-          </div>
-        )}
-      </div>}
-
-      {erreur && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--danger-fond)", border: "1px solid var(--danger)", borderRadius: 12, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, marginBottom: 10 }}>
-          <Icone nom="alerte" taille={16} couleur="var(--danger)" /> {erreur}
-        </div>
-      )}
-      {horsDisponibilite && (
-        <BoutonAction icone="calendrier" couleur="var(--danger)" bordure="var(--danger)" onClick={() => creer(null, true)} disabled={enCours} style={{ width: "100%", marginBottom: 8 }}>
-          Créer et inscrire au calendrier quand même
-        </BoutonAction>
-      )}
-
-      <button type="submit" disabled={enCours} className="bouton-3d" style={{ width: "100%", padding: 13, borderRadius: 12, fontWeight: 700, fontSize: 15, marginBottom: 16 }}>
-        {enCours ? "Création…" : comptoir ? "Créer la facture comptoir" : "Créer le bon de travail"}
-      </button>
-    </form>
+        <ApercuNouveauBon bon={bon} comptoir={comptoir} date={datePrevue} onDate={setDatePrevue} erreur={erreur} enCours={enCours} forcer={horsDisponibilite ? () => creer(null, true) : null}
+          calendrier={calendrierActif && { inscrire: ajouterAuCalendrier, onInscrire: setAjouterAuCalendrier, duree: dureeMinutes, onDuree: setDureeMinutes }} />
+      </form>
+    </div>
   );
 }
-
-function BoutonPhotoProbleme({ onFichiers }) {
-  const photo = useChoixPhoto(onFichiers, { multiple: true });
-  return (
-    <>
-      <button type="button" title="Photo du problème" aria-label="Photo du problème" onClick={photo.ouvrir} style={boutonIcone}>
-        <Icone nom="camera" taille={17} couleur="var(--accent-ombre)" />
-      </button>
-      {photo.element}
-    </>
-  );
-}
-
-const labelStyle = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 4, marginTop: 10 };
-const champInput = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const boutonLien = { fontSize: 12.5, fontWeight: 700, color: "var(--accent-ombre)", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", fontFamily: "inherit" };
-const boutonIcone = {
-  width: 38, height: 38, flexShrink: 0, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)",
-  display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0,
-};
-const boutonPointille = {
-  width: "100%", padding: "10px 8px", borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-  color: "var(--accent-ombre)", background: "none", border: "1.5px dashed var(--accent)",
-};

@@ -14,16 +14,19 @@ const CHOIX = [
   { href: "/secretaire/comptoir", icone: "panier", titre: "Facture comptoir", detail: "Une pièce ou un service, sans bon" },
 ];
 
+// Un bon ouvert sur sa planchette (aussi à côté du nouveau : BandeauNouveauBon.js)
+export function planchetteBon(c) {
+  const { libelle, couleur } = ETATS_BON[c.etat];
+  const detail = c.vehicule || (c.comptoir ? "Au comptoir" : "Sans véhicule");
+  return {
+    id: c.id, href: `/bons/${c.id}`, genre: "planchette", entete: "Bon", numero: numeroCourt(c.numero), nom: c.client, detail, note: c.travail, couleur,
+    tampon: c.etat === "PLANIFIE" ? `Prévu ${jourBon(c.datePrevue)}` : libelle, texte: `Bon ${c.numero} · ${c.client} · ${libelle.toLowerCase()}`,
+  };
+}
+
 // cartes : bonsOuverts (lib/tableauBons.js), dans l'ordre de travail
 export default function BandeauBons({ cartes, maintenant }) {
-  const planchettes = (max) => choisirPlanchettes(cartes, max).map((c) => {
-    const { libelle, couleur } = ETATS_BON[c.etat];
-    const detail = c.vehicule || (c.comptoir ? "Au comptoir" : "Sans véhicule");
-    return {
-      id: c.id, href: `/bons/${c.id}`, genre: "planchette", entete: "Bon", numero: numeroCourt(c.numero), nom: c.client, detail, note: c.travail, couleur,
-      tampon: c.etat === "PLANIFIE" ? `Prévu ${jourBon(c.datePrevue)}` : libelle, texte: `Bon ${c.numero} · ${c.client} · ${libelle.toLowerCase()}`,
-    };
-  });
+  const planchettes = (max) => choisirPlanchettes(cartes, max).map(planchetteBon);
   return (
     <MenuBandeau id="nouveau-bon" libelle="Nouveau bon" choix={CHOIX}>
       {(bouton) => (

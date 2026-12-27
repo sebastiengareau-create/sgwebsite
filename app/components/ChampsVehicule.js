@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LONGUEUR_NIV, LONGUEUR_MAX_PLAQUE, nettoyerNiv, nettoyerPlaque, validerNiv, nivDepuisCode } from "@/lib/vehicules";
 import ScannerCodeBarres from "./ScannerCodeBarres";
 import PhotoNiv from "./PhotoNiv";
+import { Icone } from "./StyleSection";
 import { estVr, LIBELLE_VERSION } from "@/lib/client";
 
 // Formulaire du dossier véhicule, réutilisé partout (création client, fiche
@@ -187,22 +188,21 @@ export default function ChampsVehicule({ valeur, onChange, sansKilometrage = fal
         <button
           type="button"
           onClick={() => setPhotoOuverte(true)}
-          className="bouton-3d-sombre"
-          style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap" }}
+          className="bon-bouton"
           title="Lire le NIV avec la caméra : plaquette du pare-brise ou code-barres de la porte"
           aria-label="Scanner le NIV"
         >
-          📷 Scanner
+          <Icone nom="camera" taille={16} />Scanner
         </button>
         <button
           type="button"
           onClick={() => decoderNiv()}
           disabled={!nivComplet || decodage.enCours}
-          className="bouton-3d-sombre"
-          style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap", opacity: nivComplet ? 1 : 0.5 }}
+          className="bon-bouton"
+          style={{ opacity: nivComplet ? 1 : 0.5 }}
           title="Remplir l'année, la marque, le modèle et la version à partir du NIV"
         >
-          {decodage.enCours ? "…" : "🔍 Décoder"}
+          {decodage.enCours ? "…" : <><Icone nom="loupe" taille={16} />Décoder</>}
         </button>
       </div>
       {v.niv && verifNiv.erreur && <p style={messageErreur}>{verifNiv.erreur}</p>}

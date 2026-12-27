@@ -1646,6 +1646,17 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   (`action`) : appuyer deux fois ne repart pas le chrono. Sans atelier (la
   Ferme), la page des quarts et des tâches internes (`SansAtelier.js`), sans son
   dessin au téléphone.
+- **Nouveau bon de travail** (`/secretaire/nouveau`) : le bandeau des Bons, où
+  le bon qu'on remplit s'écrit à mesure sur la première planchette
+  (`BandeauNouveauBon.js`), devant les bons ouverts. À gauche, le client cherché
+  par nom, téléphone ou plaque (`ClientDuBon.js`), son véhicule — au-delà de
+  six, les autres se déplient — et les travaux, une image par ligne, Entrée
+  passant à la suivante (`TravauxDuBon.js`) ; à côté, le bon à créer avec la
+  photo ou le dessin du véhicule, sa dernière visite et sa date
+  (`ApercuNouveauBon.js`, `/api/vehicules/fiche`). Au téléphone, le formulaire
+  d'abord et le bouton à la fin. La **facture comptoir**
+  (`/secretaire/comptoir`) a la même page, sans véhicule ni date, avec le
+  bandeau des Factures.
 - **Bons de commande / Factures** (`/secretaire`) : tout sur une
   page, comme l'onglet Factures. En tête, le **bandeau photo**
   (`BandeauBons.js`) : les bons ouverts sur les planchettes devant l'atelier —

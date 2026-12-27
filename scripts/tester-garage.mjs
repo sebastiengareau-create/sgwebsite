@@ -2275,4 +2275,15 @@ test("feuilles de temps et paie : le signe de chacun, et ce qui ne va plus entre
   assert.equal(fdt.correctionEnClair({ action: "PAIE_REGLEE", jour: "2026-12-27", nouvelle: "x" }).apres, "écart réglé");
 });
 
+test("nouveau bon : la phrase du bandeau dit ce qu'il reste à faire", async () => {
+  const { phraseNouveauBon: dire } = await import("../lib/bonsVisuel.js");
+  const b = { client: "", vehicule: "", travaux: [], prevu: "aujourd'hui" };
+  assert.match(dire(b), /^Le client, son véhicule, les travaux/);
+  assert.equal(dire({ ...b, travaux: ["Freins"] }), "1 ligne de travaux. Il reste à choisir le client.");
+  assert.equal(dire({ ...b, client: "Luc", vehicule: "2019 Honda Civic" }), "Pour Luc, 2019 Honda Civic. Il reste à écrire les travaux.");
+  assert.equal(dire({ ...b, client: "Luc", travaux: ["Freins"] }), "Prêt à créer pour Luc : un travail, prévu aujourd'hui.");
+  assert.match(dire({ ...b, client: "Luc", travaux: ["a", "b"], prevu: "demain" }), /2 travaux, prévu demain\.$/);
+  assert.match(dire(b, true), /choisis d'abord le client/);
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
