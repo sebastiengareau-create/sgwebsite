@@ -1676,32 +1676,44 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   et vue choisis dans la couleur de la déclinaison (`FOND_MARQUE`,
   `StyleSection.js`) ; les onglets sont sans leur bandeau
   (`OperationsTabs bandeau={false}`).
-  **Fiche d'un bon** (`/bons/<id>`, `app/bons/ScenesBon.js`) : en tête, le
-  véhicule du bon dessiné comme dans l'atelier (même dessin, même couleur)
-  sous le ciel du moment — à sa porte, monté sur le pont avec le mécanicien
-  quand un chrono est en marche (« Sur le pont : … au travail »), sinon dans
-  la cour avec sa pastille ; les étapes du bon (En attente, En cours, Prêt,
-  Facturé ; pastille qui bat quand un chrono tourne) — **Prêt** avant la
-  facturation (`BonTravail.pretLe`, `MarquerPret`, `/api/bons/<id>/pret`) :
-  « ✅ Marquer prêt » sous les étapes d'un bon pas encore facturé, en
-  avisant le client par courriel ou par texto (« véhicule prêt », qui marque
-  aussi le bon prêt), ou sans l'aviser ; une fois prêt, la **carte
-  « Véhicule prêt — aviser le client »** (bordure verte, `CarteVehiculePret`,
-  `app/bons/BonDetailClient.js`, et `BoutonsAvisPret`, `AvisPret.js`) :
-  « Par courriel » et « Par texto » côte à côte, l'état de l'avis dessous (« Client pas encore
-  avisé », ou par quel moyen, le … à …, `etatAvisPret`), depuis quand il est
-  prêt et « Remettre en cours » — la même carte sous la facture d'un bon
-  facturé ; un chrono qui
-  repart sur le bon le remet en cours ; prêt aussi au tableau des bons,
-  à l'horodateur et chez le client ; l'avis après la
-  facturation reste dans la section Facture — et ses
-  chiffres en tuiles (tâches, temps, pièces, total estimé ou facturé avec le
-  solde). Le comptoir garde sa fiche sobre. **Ordre des tâches** : flèches
-  ▲ ▼ sur chaque tâche tant que le bon n'est pas facturé — le numéro est la
-  place de la tâche, il se suit donc tout seul (1, 2, 3…), et l'ordre est le
-  même à l'horodateur, à l'impression, sur la facture et au portail
-  (`Probleme.ordre`, `ORDRE_TACHES`, `lib/ordreTaches.js`, vérifié par
-  `npm run test:garage` ; une tâche ajoutée arrive à la fin).
+  **Fiche d'un bon** (`/bons/<id>`, `app/bons/BonDetailClient.js`, un fichier
+  par morceau dans `app/bons/`) : tout tient en une page courte, une tâche
+  ouverte à la fois. En tête, le **bandeau** (`BandeauBon.js`) : la photo du
+  véhicule comme dans l'aperçu (prise à l'arrivée, à une autre visite, sinon
+  du même modèle, sinon l'atelier), où en sont les travaux en une phrase
+  (`phraseFicheBon`), Imprimer, Envoyer au client et « ••• » (travail en
+  déplacement, supprimer) ; un clic sur la photo ouvre celles de l'arrivée.
+  Puis, dans l'ordre : l'**inspection** sur une ligne, un bouton par grille
+  (`CarteInspection.js`, `nomCourtGrille`) ; les **pièces**
+  (`PiecesBon.js`) et le **hors inventaire** (`PiecesHorsInventaire.js`) côte
+  à côte, chacun son total — chaque pièce dit à quelle tâche elle va, et on
+  choisit la tâche en l'ajoutant (`AjoutPiece.js`, `RetourPiece.js`) ; les
+  **travaux** (`TacheBon.js`) : une ligne par tâche (où elle en est, temps
+  fait sur temps prévu), qui s'ouvre sur poinçon, photo, pièce, notes et
+  temps, le reste dans « ••• » ; enfin, une rangée chacun (`RangeeBon.js`),
+  les pièces à commander, les pneus entreposés et la note interne. Au
+  téléphone, les travaux passent avant les pièces, sauf où elles vont
+  toutes en haut du bon (`piecesEnHautDuBon`). À droite, **Client et
+  facturation** (`PanneauBon.js`, `SuiteFacture.js`) : les étapes, le client,
+  le véhicule et la date (`FicheBon.js`, un crayon pour corriger), le compte
+  (`detailTotalBon`, le même que la facture), dépôts, escompte, taux
+  horaire, paiements, rentabilité (`coutsBon`), et la suite logique en un
+  bouton : Marquer prêt, Facturer, Encaisser (`actionPrincipale`). Sous
+  1280 px, ce panneau s'ouvre par-dessus la page, et une barre au bas garde
+  le total et ce bouton en vue. **Prêt** avant la facturation
+  (`BonTravail.pretLe`, `/api/bons/<id>/pret`) : « Marquer prêt », ou
+  « Aviser » le client par courriel ou par texto, qui marque aussi le bon
+  prêt (`BoutonsAvisPret`, `AvisPret.js`) ; l'état de l'avis reste sous les
+  étapes (`etatAvisPret`), et « Remettre en cours » sous les boutons ; un
+  chrono qui repart sur le bon le remet en cours ; prêt aussi au tableau des
+  bons, à l'horodateur et chez le client. Le comptoir garde sa fiche sobre :
+  pièces, puis services et main-d'œuvre (`LignesService.js`). **Ordre des
+  tâches** : « Monter » et « Descendre d'un rang » dans « ••• » tant que le
+  bon n'est pas facturé — le numéro est la place de la tâche, il se suit
+  donc tout seul (1, 2, 3…), et l'ordre est le même à l'horodateur, à
+  l'impression, sur la facture et au portail (`Probleme.ordre`,
+  `ORDRE_TACHES`, `lib/ordreTaches.js`, vérifié par `npm run test:garage` ;
+  une tâche ajoutée arrive à la fin).
   **Barème de temps appris de l'atelier** (`lib/baremeTemps.js`, données
   `lib/baremeTempsDonnees.js`, vérifié par `npm run test:garage`) : le temps
   réel des tâches des bons facturés des deux dernières années (somme des
@@ -1716,7 +1728,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   marque du véhicule quand il y a assez d'exemples. **Soumission** : sous le
   temps estimé de chaque tâche (`IndiceBareme.js`, `GET /api/bareme-temps`),
   avec « Utiliser » et un mot si le temps saisi s'en écarte ; **fiche du
-  bon** : sous « Temps sur cette tâche » (le bon lui-même écarté), « Déjà
+  bon** : dans « Temps » de chaque tâche (le bon lui-même écarté), « Déjà
   au-delà du temps habituel » au besoin ; **page Barème de l'atelier**
   (`/secretaire/bareme-temps`, accès « Opérations », lien depuis les
   Soumissions) : le tableau noir de l'atelier sous le ciel du moment

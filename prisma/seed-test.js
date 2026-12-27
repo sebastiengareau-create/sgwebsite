@@ -264,7 +264,7 @@ async function main() {
         create: [
           // categorieRevenu = le NUMÉRO du compte de revenu choisi (ex: "4050"
           // pour Remorquage) — pas un mot-clé fixe, voir postesRevenu dans
-          // BonDetailClient.js.
+          // app/bons/TacheBon.js.
           { description: "Remorquage véhicule en panne", categorieRevenu: "4050", factureDescription: "Remorquage aller-retour", facturePrixUnitaire: 125, factureQte: 1 },
           { description: "Diagnostic et réparation sur place" },
         ],

@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { COMPTE_MAIN_OEUVRE_FIXE, estLigneMainOeuvreFixe, montantLigneFixe, coutLigneMainOeuvre } from "@/lib/piecesSoumission";
 import { argent } from "@/lib/format";
+import { formaterQte } from "@/lib/quantites";
+import { Icone } from "../components/StyleSection";
+import { appeler, nombreSaisi } from "./outilsBon";
 
-// Section « Services et main-d'œuvre » d'une facture comptoir
+// Carte « Services et main-d'œuvre » d'une facture comptoir
 // (lib/comptoir.js) : lignes à prix fixe — description, poste, quantité ×
 // prix unitaire. Main-d'œuvre (compte 4000) : heures × taux horaire, le taux
 // du bon proposé ; autres postes du plan comptable (remorquage, alignement,
@@ -12,7 +15,7 @@ import { argent } from "@/lib/format";
 // ou se retire, et « + Service ou main-d'œuvre » en ajoute une.
 // coutHoraire (gérants seulement) : coûtant horaire des Paramètres — la
 // main-d'œuvre montre son coût et sa marge (coutMainOeuvreFixe de la ligne,
-// figé à la saisie par l'API).
+// figé à la saisie par l'API). Styles : .bon-pieces, globals.css.
 export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire, coutHoraire = null, modifiable, peutRetirer = true, onRafraichir }) {
   const [formulaire, setFormulaire] = useState(null); // null | { id?: ligne modifiée, ...champs }
   const [enCours, setEnCours] = useState(false);
@@ -47,141 +50,82 @@ export default function LignesService({ bonId, lignes, postesRevenu, tauxHoraire
     });
   }
 
-  async function enregistrer(e) {
-    e.preventDefault();
+  async function agir(url, methode, corps) {
     setErreur("");
     setEnCours(true);
-    const { id, description, poste, qte, prix } = formulaire;
-    const res = await fetch(`/api/bons/${bonId}/lignes-service${id ? `/${id}` : ""}`, {
-      method: id ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ description, poste, qte, prix }),
-    });
+    const res = await appeler(url, methode, corps);
     setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur lors de l'enregistrement.");
-      return;
-    }
+    if (!res.ok) return setErreur(res.erreur);
     setFormulaire(null);
     onRafraichir();
   }
-
-  async function retirer(pr) {
+  function enregistrer(e) {
+    e.preventDefault();
+    const { id, description, poste, qte, prix } = formulaire;
+    agir(`/api/bons/${bonId}/lignes-service${id ? `/${id}` : ""}`, id ? "PATCH" : "POST", { description, poste, qte, prix });
+  }
+  function retirer(pr) {
     const avecPieces = (pr.pieces || []).length > 0;
-    if (!confirm(`Retirer « ${pr.description} » de la facture ?${avecPieces ? " Les pièces qui y sont rattachées retourneront en stock." : ""}`)) return;
-    setEnCours(true);
-    const res = await fetch(`/api/bons/${bonId}/problemes/${pr.id}`, { method: "DELETE" });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur lors du retrait.");
-      return;
-    }
-    onRafraichir();
+    if (confirm(`Retirer « ${pr.description} » de la facture ?${avecPieces ? " Les pièces qui y sont rattachées retourneront en stock." : ""}`)) agir(`/api/bons/${bonId}/problemes/${pr.id}`, "DELETE");
   }
 
-  const nombre = (v) => parseFloat(String(v).replace(",", "."));
-  const apercu = formulaire && Number.isFinite(nombre(formulaire.qte)) && Number.isFinite(nombre(formulaire.prix))
-    ? nombre(formulaire.qte) * nombre(formulaire.prix)
-    : null;
+  const apercu = formulaire ? nombreSaisi(formulaire.qte) * nombreSaisi(formulaire.prix) : NaN;
   const mainOeuvre = formulaire?.poste === COMPTE_MAIN_OEUVRE_FIXE;
   const total = lignes.reduce((s, pr) => s + montantLigneFixe(pr), 0);
+  // Main-d'œuvre : ce qu'elle coûte et ce qu'elle laisse, pour un gérant
+  function marge(pr) {
+    if (coutHoraire == null || !estLigneMainOeuvreFixe(pr)) return null;
+    const cout = pr.coutMainOeuvreFixe ?? coutLigneMainOeuvre(pr, coutHoraire);
+    return `coûtant ${argent(cout)}, marge ${argent(montantLigneFixe(pr) - cout)}`;
+  }
 
   return (
-    <div style={{ marginTop: 20, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.03em", color: "var(--text-muted)", marginBottom: 8 }}>
-        <span>Services et main-d&apos;œuvre{lignes.length > 0 ? ` (${lignes.length})` : ""}</span>
-        {lignes.length > 1 && <span style={{ fontVariantNumeric: "tabular-nums" }}>{argent(total)}</span>}
+    <section className="bon-carte" aria-label="Services et main-d'œuvre">
+      <div className="bon-tete"><h2>Services et main-d&apos;œuvre<small>{lignes.length}</small></h2>{total > 0.005 && <b>{argent(total)}</b>}</div>
+      <div className="bon-pieces">
+        {lignes.length > 0 && <div className="entete"><span>Description</span><span>Qté</span><span>Montant</span><span /></div>}
+        {lignes.map((pr) => {
+          const qte = pr.factureQte ?? 1;
+          const ouverte = formulaire?.id === pr.id;
+          return (
+            <div key={pr.id} className="ligne">
+              <span>{pr.description}<small>{[nomPoste(pr), qte !== 1 && `à ${argent(pr.facturePrixUnitaire || 0)}`, marge(pr)].filter(Boolean).join(" · ")}</small></span>
+              <span>{formaterQte(qte, { decimalesMax: 2 })}{estLigneMainOeuvreFixe(pr) && " h"}</span>
+              <span>{argent(montantLigneFixe(pr))}</span>
+              {modifiable ? <button type="button" className="bon-outil" onClick={() => (ouverte ? setFormulaire(null) : ouvrir(pr))} disabled={enCours} aria-expanded={ouverte} aria-label={`Modifier ${pr.description}`} title="Modifier ou retirer"><Icone nom="crayon" taille={15} /></button> : <span />}
+            </div>
+          );
+        })}
+
+        {modifiable && (
+          <div className="pied">
+            {!formulaire ? <button type="button" className="bon-plus" onClick={() => ouvrir(null)}>+ Service ou main-d&apos;œuvre</button> : (
+              <form onSubmit={enregistrer} className="bon-formulaire">
+                <label>Description<input className="champ" value={formulaire.description} onChange={(e) => setFormulaire({ ...formulaire, description: e.target.value })} placeholder={mainOeuvre ? "Ex. Installation d'une attache-remorque" : "Ex. Remorquage aller-retour"} autoFocus required /></label>
+                <label>Poste<select className="champ" value={formulaire.poste} onChange={(e) => changerPoste(e.target.value)}>
+                  {postes.map((p) => <option key={p.numero} value={p.numero} disabled={!p.actif && p.numero !== formulaire.poste}>{p.numero} — {p.nom}{!p.actif ? " (désactivé)" : ""}</option>)}
+                </select></label>
+                <div className="deux">
+                  <label>{mainOeuvre ? "Heures" : "Quantité"}<input className="champ" inputMode="decimal" value={formulaire.qte} onChange={(e) => setFormulaire({ ...formulaire, qte: e.target.value })} required /></label>
+                  <label>{mainOeuvre ? "Taux horaire ($/h)" : "Prix unitaire ($)"}<input className="champ" inputMode="decimal" value={formulaire.prix} onChange={(e) => setFormulaire({ ...formulaire, prix: e.target.value })} required placeholder="0,00" /></label>
+                </div>
+                {Number.isFinite(apercu) && (
+                  <small>
+                    Total facturé : <b>{argent(apercu)}</b>, avant taxes
+                    {mainOeuvre && coutHoraire != null && <> · coûtant {argent(nombreSaisi(formulaire.qte) * coutHoraire)} ({argent(coutHoraire)}/h, Paramètres), marge {argent(apercu - nombreSaisi(formulaire.qte) * coutHoraire)}</>}
+                  </small>
+                )}
+                <div className="bon-boutons">
+                  <button type="submit" className="bon-bouton plein" disabled={enCours}>{formulaire.id ? "Enregistrer" : "Ajouter à la facture"}</button>
+                  {formulaire.id && peutRetirer && <button type="button" className="bon-bouton danger" disabled={enCours} onClick={() => retirer(lignes.find((pr) => pr.id === formulaire.id))}><Icone nom="poubelle" taille={15} />Retirer</button>}
+                  <button type="button" className="bon-bouton" disabled={enCours} onClick={() => { setFormulaire(null); setErreur(""); }}>Annuler</button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+        {erreur && <p role="alert" className="bon-erreur">{erreur}</p>}
       </div>
-      {lignes.map((pr) => {
-        const qte = pr.factureQte ?? 1;
-        const quantite = estLigneMainOeuvreFixe(pr) ? `${qte.toLocaleString("fr-CA")} h` : qte.toLocaleString("fr-CA");
-        return (
-          <div key={pr.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12.5, padding: "4px 0", borderTop: "1px solid var(--border)" }}>
-            <span style={{ minWidth: 0 }}>
-              {pr.description}
-              <span style={{ display: "block", fontSize: 10.5, color: "var(--text-muted)" }}>
-                {nomPoste(pr)}
-                {coutHoraire != null && estLigneMainOeuvreFixe(pr) && (() => {
-                  const cout = pr.coutMainOeuvreFixe ?? coutLigneMainOeuvre(pr, coutHoraire);
-                  const marge = montantLigneFixe(pr) - cout;
-                  return <> · coûtant {argent(cout)} · marge <span style={{ color: marge < 0 ? "var(--danger)" : "var(--success)" }}>{argent(marge)}</span></>;
-                })()}
-              </span>
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-              <span>{quantite} × {argent(pr.facturePrixUnitaire || 0)} = <strong style={{ color: "var(--text)" }}>{argent(montantLigneFixe(pr))}</strong></span>
-              {modifiable && (
-                <>
-                  <button onClick={() => ouvrir(pr)} disabled={enCours} title="Modifier" style={boutonIcone}>✏️</button>
-                  {peutRetirer && <button onClick={() => retirer(pr)} disabled={enCours} title="Retirer" style={boutonIcone}>🗑</button>}
-                </>
-              )}
-            </span>
-          </div>
-        );
-      })}
-
-      {modifiable && !formulaire && (
-        <button onClick={() => ouvrir(null)} style={{ marginTop: lignes.length > 0 ? 8 : 0, background: "none", border: "1px dashed var(--border)", color: "var(--accent)", fontSize: 12, padding: "7px 10px", borderRadius: 8, cursor: "pointer", width: "100%" }}>
-          + Service ou main-d&apos;œuvre
-        </button>
-      )}
-
-      {modifiable && formulaire && (
-        <form onSubmit={enregistrer} style={{ marginTop: 10, padding: 10, border: "1px solid var(--border)", borderRadius: 8, display: "flex", flexDirection: "column", gap: 8 }}>
-          <label style={etiquette}>
-            Description
-            <input value={formulaire.description} onChange={(e) => setFormulaire({ ...formulaire, description: e.target.value })}
-              placeholder={mainOeuvre ? "Ex. Installation d'une attache-remorque" : "Ex. Remorquage aller-retour"} autoFocus required style={champ} />
-          </label>
-          <label style={etiquette}>
-            Poste
-            <select value={formulaire.poste} onChange={(e) => changerPoste(e.target.value)} style={champ}>
-              {postes.map((p) => (
-                <option key={p.numero} value={p.numero} disabled={!p.actif && p.numero !== formulaire.poste}>
-                  {p.numero} — {p.nom}{!p.actif ? " (désactivé)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-            <label style={etiquette}>
-              {mainOeuvre ? "Heures" : "Quantité"}
-              <input inputMode="decimal" value={formulaire.qte} onChange={(e) => setFormulaire({ ...formulaire, qte: e.target.value })} required style={champ} />
-            </label>
-            <label style={etiquette}>
-              {mainOeuvre ? "Taux horaire ($/h)" : "Prix unitaire ($)"}
-              <input inputMode="decimal" value={formulaire.prix} onChange={(e) => setFormulaire({ ...formulaire, prix: e.target.value })} required placeholder="0,00" style={champ} />
-            </label>
-          </div>
-          {apercu != null && (
-            <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: 0 }}>
-              Total facturé : <strong style={{ color: "var(--text)" }}>{argent(apercu)}</strong> (avant taxes)
-              {mainOeuvre && coutHoraire != null && (
-                <> · coûtant {argent(nombre(formulaire.qte) * coutHoraire)} ({argent(coutHoraire)}/h, Paramètres) · marge {argent(apercu - nombre(formulaire.qte) * coutHoraire)}</>
-              )}
-            </p>
-          )}
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="submit" disabled={enCours} style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#17150f", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
-              {formulaire.id ? "Enregistrer" : "Ajouter à la facture"}
-            </button>
-            <button type="button" onClick={() => { setFormulaire(null); setErreur(""); }} disabled={enCours} style={{ padding: "7px 14px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "var(--text-muted)", fontSize: 12.5, cursor: "pointer" }}>
-              Annuler
-            </button>
-          </div>
-        </form>
-      )}
-      {erreur && <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 6 }}>{erreur}</p>}
-    </div>
+    </section>
   );
 }
-
-const etiquette = { display: "flex", flexDirection: "column", gap: 3, fontSize: 10.5, color: "var(--text-muted)" };
-const champ = {
-  width: "100%", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)",
-  background: "var(--surface)", color: "var(--text)", fontSize: 13, boxSizing: "border-box",
-};
-const boutonIcone = { background: "none", border: "none", cursor: "pointer", fontSize: 13, padding: 2 };
