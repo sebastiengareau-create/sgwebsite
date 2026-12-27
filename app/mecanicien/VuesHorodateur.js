@@ -16,7 +16,7 @@ import { correspondRecherche } from "@/lib/recherche";
 import { vignetteTravail } from "@/lib/visuelBon";
 import { Icone } from "../components/StyleSection";
 import { Jauge, Piste, SEMAINE_NORMALE } from "../gerant/employes/VisuelEmploye";
-import { Av, BLEU, BoutonChrono, GRIS, Jouer, ROUGE, VERT, Vignette } from "./MorceauxHorodateur";
+import { Av, BLEU, BoutonChrono, GRIS, Jouer, ROUGE, VERT, Vignette, NoBon } from "./MorceauxHorodateur";
 
 const AMBRE = "#c98a0c", MAUVE = "#8a6bbd";
 const Groupe = ({ nom, n, couleur, droite }) => <p className="mois" style={{ "--c": couleur }}><i className="rond" />{nom}<span>{n}</span>{droite && <em>{droite}</em>}</p>;
@@ -52,11 +52,11 @@ function Temps({ l: { bon, tache }, moiId, maintenant }) {
 const choisi = ({ bon, tache }, objet) => objet?.bon.id === bon.id && (!tache?.actifs.length || objet.tache?.id === tache.id);
 function Rang({ l, objet, choisir, moiId, maintenant, poincons, reprendre, sansBouton }) {
   const { bon, tache, n } = l, mien = tache?.actifs.some((a) => a.employeId === moiId), aide = !mien && tache?.actifs.length > 0;
-  const nom = tache?.nom || `Bon ${bon.numero}`, bouton = !sansBouton && tache && moiId;
+  const bouton = !sansBouton && tache && moiId;
   return (
     <div className={`hor-rang${bouton ? "" : " simple"}`} aria-current={choisi(l, objet) || undefined}>
       <Vignette nom={tache?.vignette}><Icone nom="document" taille={20} /></Vignette>
-      <button type="button" className="quoi" onClick={() => choisir(tache?.id || bon.id)}><b>{nom}</b><small>{[bon.vehicule, bon.client].filter(Boolean).join(", ")}</small></button>
+      <button type="button" className="quoi" onClick={() => choisir(tache?.id || bon.id)}><NoBon {...bon} />{tache && <b>{tache.nom}</b>}<small>{bon.vehicule}</small></button>
       <Temps l={l} moiId={moiId} maintenant={maintenant} />
       {bouton && (
         <span className="action">
@@ -127,7 +127,7 @@ function Internes({ taches, moiId, maintenant, poincons }) {
 // groupes, absents : equipeEnCe ; commencer, continuer : les bons que personne
 // n'a pris
 export function VueEquipe({ groupes, absents, commencer, continuer, q, acces, objet, choisir, ...commun }) {
-  const garde = ({ e, chrono, fait }) => correspondRecherche(q, e.nom, e.nomRole, chrono?.travail, chrono?.vehicule, fait.titre), montres = groupes.map((g) => ({ ...g, membres: g.membres.filter(garde) })).filter((g) => g.membres.length);
+  const garde = ({ e, chrono, fait }) => correspondRecherche(q, e.nom, e.nomRole, chrono?.numero, chrono?.client, chrono?.travail, chrono?.vehicule, fait.titre), montres = groupes.map((g) => ({ ...g, membres: g.membres.filter(garde) })).filter((g) => g.membres.length);
   const [libres, entames] = [commencer, continuer].map((l) => (q ? l.filter(trouve(q)) : l)), sans = absents.filter((e) => correspondRecherche(q, e.nom, e.nomRole));
   const rang = ({ e, chrono, autres, fait, droite, cle }) => {
     const t = chrono?.temps, poste = e.journee[0], id = chrono?.bonId ? chrono.tacheId : null;
@@ -136,7 +136,7 @@ export function VueEquipe({ groupes, absents, commencer, continuer, q, acces, ob
       <div key={e.id} className="hor-rang equipe" aria-current={(id && objet?.tache?.id === id) || undefined}>
         <Av e={e} couleur={GROUPES_EQUIPE[cle].couleur} />
         {id ? <button type="button" className="quoi" onClick={() => choisir(id)}>{qui}</button> : acces.fiches ? <Link className="quoi" href={`/gerant/employes?voir=${e.id}`}>{qui}</Link> : <span className="quoi">{qui}</span>}
-        <span className="fait"><Vignette nom={chrono?.vignette}><Icone nom={fait.icone} taille={20} /></Vignette><span><b>{fait.titre}</b><small>{fait.sous}{autres > 0 && `, et ${autres} autre${autres > 1 ? "s" : ""} chrono${autres > 1 ? "s" : ""}`}</small></span></span>
+        <span className="fait"><Vignette nom={chrono?.vignette}><Icone nom={fait.icone} taille={20} /></Vignette><span>{chrono?.numero && <NoBon {...chrono} />}<b>{fait.titre}</b><small>{fait.sous}{autres > 0 && `, et ${autres} autre${autres > 1 ? "s" : ""} chrono${autres > 1 ? "s" : ""}`}</small></span></span>
         {(t || droite) && <span className="temps">
           {!t ? <span><span className={droite === "En retard" ? "danger" : undefined}>{droite}</span></span> : t.prevu ? <><span><span>{dureeChrono(t.fait)} sur {dureeChrono(t.prevu)}</span><Reste t={t} /></span><Avancement t={t} couleur={BLEU} /></> : <span><b>{dureeChrono(t.fait)}</b>{chrono.genre === "bon" && <span>Temps prévu inconnu</span>}</span>}
         </span>}
@@ -183,7 +183,7 @@ export function VueMaJournee({ moi, regles, semaine, aujourdhui, temps, quarts }
           {fil.map((x) => (
             <li key={x.cle} className={x.genre === "prevu" ? "futur" : undefined}>
               <b>{x.heure}</b><Vignette nom={x.travail && vignetteTravail(x.travail, estVr)}><Icone nom={x.diner ? "diner" : ICONES[x.genre]} taille={20} /></Vignette>
-              <span><b>{x.titre}</b>{x.sous && <small>{x.sous}</small>}</span>
+              <span>{x.numero && <NoBon {...x} />}<b>{x.titre}</b>{x.sous && <small>{x.sous}</small>}</span>
               <b className={x.vif ? "vif" : undefined}>{x.heures === null ? "" : x.genre === "prevu" ? textePrevu(x.heures) : dureeChrono(x.heures)}</b>
             </li>
           ))}

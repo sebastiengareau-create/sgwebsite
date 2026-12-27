@@ -40,9 +40,9 @@ export default function ApercuHorodateur({ bon, tache, d, maintenant, poincons, 
   return (
     <>
       {superpose && <div className="facture-voile" onClick={fermer} />}
-      <aside ref={cadre} className={`facture-apercu bon-apercu dep-apercu piece-apercu fourn-apercu cli-apercu hor-apercu${ouvert ? " ouvert" : ""}`} aria-label={tache?.nom || `Bon ${bon.numero}`} style={{ "--c": actifs.length ? etat.couleur : GRIS }} {...(superpose ? { role: "dialog", "aria-modal": true } : {})}>
+      <aside ref={cadre} className={`facture-apercu bon-apercu dep-apercu piece-apercu fourn-apercu cli-apercu hor-apercu${ouvert ? " ouvert" : ""}`} aria-label={`Bon ${bon.numero}`} style={{ "--c": actifs.length ? etat.couleur : GRIS }} {...(superpose ? { role: "dialog", "aria-modal": true } : {})}>
         <header>
-          <div><h2>{tache?.nom || `Bon ${bon.numero}`}</h2><span>{[bon.vehicule, bon.client].filter(Boolean).join(", ")}</span></div>
+          <div><h2>{[`Bon ${bon.numero}`, bon.client].filter(Boolean).join(", ")}</h2><span>{[tache?.nom, bon.vehicule].filter(Boolean).join(", ")}</span></div>
           <span className={`facture-statut ${etat.classe}`}><Icone nom={etat.icone} taille={13} />{etat.nom}</span>
           <button ref={croix} type="button" className="fermer" onClick={fermer} aria-label="Fermer l'aperçu">✕</button>
         </header>
