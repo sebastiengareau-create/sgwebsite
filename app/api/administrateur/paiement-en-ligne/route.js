@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { obtenirSession, estAdministrateur } from "@/lib/auth";
 import { CLE_DEPOT_POURCENT } from "@/lib/paiementEnLigne";
 
 // Dépôt demandé en ligne à l'approbation d'une soumission ou des travaux
 // d'une inspection : { pourcentDepot } (1 à 100 ; vide : pas de dépôt)
 export async function PUT(request) {
   const session = await obtenirSession();
-  if (!(await aAccesSection(session, "parametres"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  if (!(await estAdministrateur(session))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
   const { pourcentDepot } = await request.json().catch(() => ({}));
   const texte = String(pourcentDepot ?? "").replace(/[\s%]/g, "").replace(",", ".");
   const n = texte === "" ? null : Number(texte);

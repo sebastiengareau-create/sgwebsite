@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { numeroLisible } from "@/lib/textos";
-import { TitrePanneau, stylePanneau, TEINTES, Pastille } from "../../components/StyleSection";
+import { TitrePanneau, stylePanneau, TEINTES, Pastille } from "../../../components/StyleSection";
 
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 export const LIBELLES_TYPES = {
@@ -38,7 +38,7 @@ const CHOIX_ABONNEMENTS = [
   { cle: "reponses", titre: "Réponses des clients", detail: "Les réponses aux textos de facture arrivent dans la page Textos, avec un avis dans la cloche. Sinon, le client reçoit une réponse automatique avec le numéro de l'entreprise. Les textos de facture et de rappel se règlent dans Abonnements → Réglages → Automatisations." },
 ];
 
-// Paramètres → Textos automatiques (module Textos automatiques,
+// Administrateur → Textos automatiques (module Textos automatiques,
 // lib/textosAuto.js) : ce qui part tout seul, texto d'essai, journal ;
 // atelier : les envois du garage (véhicule prêt, rappel de rendez-vous,
 // réponses) ; sinon memos (Immobilier, Copropriété) et abonnements (textos
@@ -55,7 +55,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
     setReglages(suivants);
     setEnCours(true);
     setMessage(null);
-    const res = await fetch("/api/parametres/textos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(suivants) }).catch(() => null);
+    const res = await fetch("/api/administrateur/textos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(suivants) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setEnCours(false);
     if (res?.ok) {
@@ -70,7 +70,7 @@ export default function TextosSection({ numeroEnvoi, adresseEntrant, reglagesIni
   async function essayer(e) {
     e.preventDefault();
     setMessageEssai(null);
-    const res = await fetch("/api/parametres/textos/essai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telephone: numeroEssai }) }).catch(() => null);
+    const res = await fetch("/api/administrateur/textos/essai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telephone: numeroEssai }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setMessageEssai(res?.ok ? { texte: `Texto d'essai envoyé au ${numeroLisible(data.texto.telephone)}.` } : { texte: data?.erreur || "Le texto n'a pas pu être envoyé.", erreur: true });
   }

@@ -143,7 +143,7 @@ export default function EnvoiGroupe({ module, lieu = null, lieux = [], textosDir
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
               <input type="checkbox" checked={courriel} onChange={(e) => setCourriel(e.target.checked)} /> ✉️ Courriel <span style={{ color: "var(--text-muted)" }}>({avecCourriel} sur {choisis.length})</span>
             </label>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: textosDirects ? "pointer" : "not-allowed", opacity: textosDirects ? 1 : 0.55 }} title={textosDirects ? undefined : "Exige les Textos automatiques (Paramètres)"}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: textosDirects ? "pointer" : "not-allowed", opacity: textosDirects ? 1 : 0.55 }} title={textosDirects ? undefined : "Exige les Textos automatiques"}>
               <input type="checkbox" checked={texto} disabled={!textosDirects} onChange={(e) => setTexto(e.target.checked)} /> 💬 Texto <span style={{ color: "var(--text-muted)" }}>({avecTexto} sur {choisis.length}){textosDirects ? "" : " — exige les Textos automatiques"}</span>
             </label>
           </div>

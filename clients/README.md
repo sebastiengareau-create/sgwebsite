@@ -1134,7 +1134,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   sur sa page `/payer/<jeton>` (lien dans le courriel de la facture, ou par
   texto depuis la facture du bon), ou verse un dépôt après avoir approuvé en
   ligne sa soumission ou les travaux de son inspection (pourcentage réglé dans
-  Paramètres → Paiement en ligne). Stripe confirme par un avis signé
+  Administrateur → Paiement en ligne, développeur seulement). Stripe confirme par un avis signé
   (`/api/stripe/webhook`) : le paiement s'inscrit tout seul sur la facture ou
   en dépôt (compte de trésorerie « Paiements en ligne (Stripe) », GL 1020),
   frais de Stripe en frais bancaires ; **code QR au comptoir** sur la facture
@@ -1143,7 +1143,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   à montrer au client, qui la scanne avec son téléphone, avec le solde, plein
   écran, et « ✅ Paiement reçu » dès que Stripe l'a inscrit (suivi toutes les
   4 s, 20 minutes au plus) ; un paiement qui ne peut pas s'inscrire
-  tout seul reste « à traiter » dans Paramètres. **Filet de l'avis de
+  tout seul reste « à traiter » dans Administrateur → Paiement en ligne (l'avis mène
+  au bon ou à la soumission). **Filet de l'avis de
   Stripe** (`verifierPaiementsOuverts`, `verifierSessionStripe`) : une page
   de paiement encore ouverte (3 derniers jours) est vérifiée auprès de
   Stripe chaque heure et à l'ouverture de sa page de paiement ou de la fiche
@@ -1159,7 +1160,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   **Textos automatiques (Twilio)** (inactif par défaut, option payante,
   `lib/textosAuto.js`, exige `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` et
   `TWILIO_NUMERO` — voir GUIDE-NOUVEAU-CLIENT.md) : chaque envoi s'active à
-  part dans Paramètres → Textos automatiques — les boutons « 💬 Texto »
+  part dans Administrateur → Textos (Twilio), développeur seulement — les boutons « 💬 Texto »
   envoient du numéro de l'atelier sans ouvrir Messages, texto « véhicule
   prêt » à la facturation du bon (avec le lien de paiement en ligne s'il
   reste un solde), rappel la veille du rendez-vous à l'heure choisie, et

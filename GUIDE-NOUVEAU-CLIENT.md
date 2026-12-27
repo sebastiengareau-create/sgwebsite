@@ -115,7 +115,7 @@ Chaque client a son **propre projet Railway complet** :
    et copie son secret de signature (`whsec_…`) dans `STRIPE_WEBHOOK_SECRET`.
    `APP_URL` doit être l'adresse publique : Stripe y renvoie le client. Puis
    active le module dans Administrateur → Modules (refusé sans les deux clés)
-   et règle le dépôt demandé dans Paramètres → Paiement en ligne. Avec les
+   et règle le dépôt demandé dans Administrateur → Paiement en ligne. Avec les
    Abonnements, les factures FA-… deviennent payables par carte (lien dans
    le courriel et le PDF). Voir `lib/paiementEnLigne.js`.
    **Prélèvement bancaire** (Copropriété, Immobilier, factures des
@@ -144,7 +144,7 @@ Chaque client a son **propre projet Railway complet** :
    l'adresse publique (les états de livraison reviennent à
    `<APP_URL>/api/twilio/statut`). Puis active le module dans Administrateur →
    Modules (refusé sans les clés), choisis ce qui part tout seul dans
-   Paramètres → Textos automatiques et envoie-toi un texto d'essai. Voir
+   Administrateur → Textos (Twilio) et envoie-toi un texto d'essai. Voir
    `lib/textosAuto.js`.
 
 ### 3. Initialiser la base de données de ce client

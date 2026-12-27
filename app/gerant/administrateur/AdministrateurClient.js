@@ -76,6 +76,8 @@ export default function AdministrateurClient({ modules, atelierDemo, troupeauDem
 
   const nbActifs = modules.filter((m) => m.actif).length;
 
+  const actif = (id) => !!modules.find((m) => m.id === id)?.actif;
+
   return (
     <div className="conteneur-page">
       <BandeauSection icone="⚙️" titre="Administrateur" sousTitre="Visible seulement par toi. Active ou désactive des modules complets sur cette installation." />
@@ -87,6 +89,8 @@ export default function AdministrateurClient({ modules, atelierDemo, troupeauDem
         liens={[
           { href: "/gerant/administrateur/entreprise", icone: "immeuble", label: "Informations de l'entreprise", detail: "Nom, adresse, téléphone, responsable" },
           { href: "/gerant/administrateur/google-places", icone: "epingle", label: "Google — adresses", detail: "Clé API pour compléter les adresses" },
+          { href: "/gerant/administrateur/textos", icone: "bulle", label: "Textos (Twilio)", detail: actif("textos") ? "Envois automatiques, essai et journal" : "Module inactif" },
+          { href: "/gerant/administrateur/paiement-en-ligne", icone: "banque", label: "Paiement en ligne (Stripe)", detail: actif("paiement_en_ligne") ? "Dépôt demandé et derniers paiements" : "Module inactif" },
         ]}
       />
       <GroupeLiens

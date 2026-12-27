@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { obtenirSession, aAccesSection } from "@/lib/auth";
+import { obtenirSession, estAdministrateur } from "@/lib/auth";
 import { obtenirInfosEntreprise } from "@/lib/config";
 import { envoyerTexto, ErreurTexto } from "@/lib/textosAuto";
 
 // Texto d'essai à un numéro choisi : { telephone }
 export async function POST(request) {
   const session = await obtenirSession();
-  if (!(await aAccesSection(session, "parametres"))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
+  if (!(await estAdministrateur(session))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
   const { telephone } = await request.json().catch(() => ({}));
   const { nomEntreprise } = await obtenirInfosEntreprise();
   try {

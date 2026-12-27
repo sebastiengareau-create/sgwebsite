@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { argent } from "@/lib/format";
-import { TitrePanneau, stylePanneau, TEINTES, Pastille } from "../../components/StyleSection";
+import { TitrePanneau, stylePanneau, TEINTES, Pastille } from "../../../components/StyleSection";
 
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 const STATUTS = {
@@ -12,17 +12,17 @@ const STATUTS = {
   EXPIRE: { libelle: "Abandonné", couleur: "var(--text-muted)", fond: "var(--surface-alt)" },
 };
 
-// Paramètres → Paiement en ligne (module Paiement en ligne,
+// Administrateur → Paiement en ligne (module Paiement en ligne,
 // lib/paiementEnLigne.js) : mode, avis de Stripe, dépôt demandé, derniers
-// paiements
-export default function PaiementEnLigneSection({ modeTest, adresseAvis, pourcentInitial, paiements }) {
+// paiements ; sans atelier, pas de dépôt (ni soumission ni inspection)
+export default function PaiementEnLigneSection({ atelier = true, modeTest, adresseAvis, pourcentInitial, paiements }) {
   const [pourcent, setPourcent] = useState(pourcentInitial == null ? "" : String(pourcentInitial).replace(".", ","));
   const [message, setMessage] = useState(null);
 
   async function enregistrer(e) {
     e.preventDefault();
     setMessage(null);
-    const res = await fetch("/api/parametres/paiement-en-ligne", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pourcentDepot: pourcent }) }).catch(() => null);
+    const res = await fetch("/api/administrateur/paiement-en-ligne", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pourcentDepot: pourcent }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setMessage(res?.ok ? { texte: "Enregistré." } : { texte: data?.erreur || "Rien n'a été enregistré.", erreur: true });
   }
@@ -39,6 +39,7 @@ export default function PaiementEnLigneSection({ modeTest, adresseAvis, pourcent
           avec les événements checkout.session.completed, checkout.session.async_payment_succeeded et checkout.session.expired.
           Les paiements arrivent dans le compte de trésorerie « Paiements en ligne (Stripe) » ; les frais de Stripe passent en frais bancaires.
         </p>
+        {atelier && (<>
         <form onSubmit={enregistrer} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13.5 }}>
           Dépôt demandé à l&apos;approbation d&apos;une soumission ou des travaux d&apos;une inspection :
           <input value={pourcent} onChange={(e) => setPourcent(e.target.value)} inputMode="decimal" placeholder="ex. 25" className="champ" style={{ width: 80, fontSize: 14, textAlign: "right" }} />
@@ -47,6 +48,7 @@ export default function PaiementEnLigneSection({ modeTest, adresseAvis, pourcent
         </form>
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Vide : pas de dépôt demandé. Le client peut toujours payer le solde de sa facture en ligne.</p>
         {message && <p role={message.erreur ? "alert" : "status"} style={{ fontSize: 12.5, margin: "6px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
+        </>)}
 
         <div style={{ fontSize: 13.5, fontWeight: 800, margin: "16px 0 6px" }}>Derniers paiements en ligne</div>
         {paiements.length === 0 ? (

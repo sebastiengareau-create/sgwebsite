@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { numeroLisible, numeroE164, segmentsTexto } from "@/lib/textos";
 import { Pastille } from "../components/StyleSection";
-import { LIBELLES_TYPES, STATUTS_TEXTO } from "../gerant/parametres/TextosSection";
+import { LIBELLES_TYPES, STATUTS_TEXTO } from "../gerant/administrateur/textos/TextosSection";
 
 const FUSEAU = "America/Toronto";
 const HEURE = new Intl.DateTimeFormat("fr-CA", { hour: "numeric", minute: "2-digit", timeZone: FUSEAU });
