@@ -1,7 +1,8 @@
 // Vérifie le visuel de l'accueil de la Comptabilité (lib/comptaVisuel.js) :
 // les 12 derniers mois, les piles de pièces proportionnelles au plus grand
 // montant, la phrase du mois et la liste « À faire », le plus pressant
-// d'abord.
+// d'abord. Vérifie aussi les cumulatifs des talons de paie
+// (lib/cumulatifPaie.js).
 //
 //   node scripts/tester-comptabilite.mjs
 //
@@ -787,6 +788,85 @@ test("budget : un mois pas encore commencé est « à venir », jamais défavora
     assert.equal(prevision.clientsARecevoir, 1722.84);
     assert.equal(prevision.liquiditesProjetees, 1722.84);
     assert.equal(t(checklist.informatifs.find((i) => i.cle === "clients_a_recevoir").valeur).replace(/\u202f/g, " "), "1 722,84 $ (3)");
+  });
+}
+
+// ---------- Talon de paie : cumulatifs selon l'année du versement ----------
+// lib/cumulatifPaie.js et les feuillets roulent sur une fausse base qui
+// applique les filtres demandés (égalité, gte / lte, OR), comme le fait Prisma.
+{
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const jour = (s) => s && new Date(`${s}T12:00:00Z`);
+  const paie = (id, periodeFin, dateVersement, salaireBrut, plus = {}) => ({
+    id, employeId: "e1", statut: "VERSEE", periodeFin: jour(periodeFin), dateVersement: jour(dateVersement), salaireBrut,
+    rrqEmploye: salaireBrut * 0.06, rrq2Employe: 0, rqapEmploye: salaireBrut * 0.004, aeEmploye: salaireBrut * 0.013,
+    impotFederal: salaireBrut * 0.08, impotQuebec: salaireBrut * 0.1, salaireNet: salaireBrut * 0.7, heuresTravaillees: 80,
+    rrqEmployeur: 0, rrq2Employeur: 0, rqapEmployeur: 0, aeEmployeur: 0, fssEmployeur: 0, cntEmployeur: 0, cnesstEmployeur: 0,
+    retenuesDetail: [{ libelle: "REER", type: "REER", montant: 50 }], ...plus,
+  });
+  const PAIES = [
+    paie("versee-janv-2026", "2025-12-27", "2026-01-08", 900),
+    paie("nov-28", "2026-11-28", "2026-12-10", 1000),
+    paie("dec-12", "2026-12-12", "2026-12-24", 1100),
+    paie("dec-26", "2026-12-26", "2027-01-07", 1200), // du 13 au 26 décembre, versée le 7 janvier
+    paie("janv-9", "2027-01-09", "2027-01-21", 1300),
+    paie("ancienne", "2027-01-23", null, 1400), // sans date de versement : la fin de la période
+    // Même jour de versement : la période finie d'abord passe d'abord, peu importe l'heure
+    paie("fev-6", "2027-02-06", "2027-02-18", 1500, { dateVersement: new Date("2027-02-18T19:30:00Z") }),
+    paie("fev-13", "2027-02-13", "2027-02-18", 1600),
+    paie("brouillon", "2026-12-26", "2027-01-07", 5000, { statut: "BROUILLON" }),
+    paie("corrigee", "2026-12-26", "2027-01-07", 6000, { statut: "CORRIGEE" }),
+    paie("autre", "2026-12-26", "2027-01-07", 7000, { employeId: "e2" }),
+  ];
+  const convient = (p, where = {}) => Object.entries(where).every(([champ, v]) => {
+    if (champ === "OR") return v.some((w) => convient(p, w));
+    if (v === null || typeof v !== "object") return p[champ] === v;
+    assert.ok(Object.keys(v).every((c) => c === "gte" || c === "lte"), `filtre inconnu : ${champ}`);
+    return p[champ] !== null && (!v.gte || p[champ] >= v.gte) && (!v.lte || p[champ] <= v.lte);
+  });
+  const prisma = {
+    paie: {
+      findMany: async ({ where }) => PAIES.filter((p) => convient(p, where)),
+      count: async ({ where }) => PAIES.filter((p) => convient(p, where)).length,
+    },
+    user: { findMany: async ({ where }) => where.id.in.map((id) => ({ id, nom: `Employé ${id}` })) },
+  };
+  const chemin = require.resolve("../lib/prisma.js");
+  require.cache[chemin] = { id: chemin, filename: chemin, loaded: true, exports: { prisma } };
+  const { cumulatifTalon } = require("../lib/cumulatifPaie.js");
+  const { calculerFeuillets } = require("../lib/feuilletsFiscaux.js");
+  const talons = {};
+  for (const p of PAIES) talons[p.id] = await cumulatifTalon(p);
+  const feuillets = { 2026: await calculerFeuillets(2026), 2027: await calculerFeuillets(2027) };
+  const cumul = (id) => [talons[id].anneeCourante, Math.round(talons[id].cumulatif.brut * 100) / 100];
+
+  test("talon : période finie en décembre, versée en janvier — cumul de la nouvelle année", () => {
+    assert.deepEqual(cumul("dec-26"), [2027, 1200]); // première paie versée en 2027
+    assert.equal(talons["dec-26"].cumulatif.heures, 80);
+    assert.deepEqual(talons["dec-26"].cumulatif.retenues, { REER: 50 });
+    assert.deepEqual(cumul("janv-9"), [2027, 2500]); // elle compte dans les talons suivants
+    assert.deepEqual(talons["janv-9"].cumulatif.retenues, { REER: 100 });
+    assert.deepEqual(cumul("dec-12"), [2026, 3000]); // et pas dans ceux de 2026
+    assert.deepEqual(cumul("versee-janv-2026"), [2026, 900]);
+  });
+
+  test("talon : sans date de versement, la fin de la période ; même jour, l'ordre des périodes", () => {
+    assert.deepEqual(cumul("ancienne"), [2027, 3900]);
+    assert.deepEqual(cumul("fev-6"), [2027, 5400]);
+    assert.deepEqual(cumul("fev-13"), [2027, 7000]);
+  });
+
+  test("talon : le dernier de l'année donne les montants du T4 et du RL-1", () => {
+    for (const [annee, dernier] of [[2026, "dec-12"], [2027, "fev-13"]]) {
+      const { montants } = feuillets[annee].feuillets.find((f) => f.employe.id === "e1");
+      const { brut, ...c } = talons[dernier].cumulatif;
+      assert.equal(talons[dernier].anneeCourante, annee);
+      assert.ok(Math.abs(brut - montants.revenus) < 0.005, `revenus ${annee} : ${brut} / ${montants.revenus}`);
+      for (const cle of ["rrq", "rrq2", "rqap", "ae", "impotFederal", "impotQuebec"]) {
+        assert.ok(Math.abs(c[cle] - montants[cle]) < 0.0051, `${cle} ${annee} : ${c[cle]} / ${montants[cle]}`);
+      }
+    }
   });
 }
 
