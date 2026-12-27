@@ -17,11 +17,12 @@ import { paiementEnLigneActif } from "@/lib/paiementEnLigne";
 import { resumeGrilles } from "@/lib/grillesInspection";
 import EnTete from "../../components/EnTete";
 import BonDetailClient from "../BonDetailClient";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 import { ORDRE_TACHES } from "@/lib/ordreTaches";
 import { historiqueTemps } from "@/lib/baremeTempsDonnees";
 import { estimerTemps } from "@/lib/baremeTemps";
 import { estLignePieceSoumission } from "@/lib/piecesSoumission";
+import { tempsPrevus } from "@/lib/suiviBon";
+import { ficheVehicule, photoVehicule } from "@/lib/apercuVehicule";
 
 export default async function DetailBonPage(props) {
   const params = await props.params;
@@ -39,7 +40,7 @@ export default async function DetailBonPage(props) {
       include: {
         client: { include: { vehicules: { orderBy: { creeLe: "desc" } } } },
         vehicule: true,
-        vehiculeVente: { select: { id: true, numero: true } },
+        vehiculeVente: { select: { id: true, numero: true, vehicule: true } },
         // Positions seulement : les images se chargent sur demande
         photosArrivee: { select: { id: true, position: true, ajouteeLe: true } },
         problemes: {
@@ -87,7 +88,7 @@ export default async function DetailBonPage(props) {
       },
     }),
     // Seulement ce qu'utilisent le choix de pièce, le scan et les pièces à
-    // commander (BonDetailClient, PiecesACommander) — l'inventaire peut compter
+    // commander (AjoutPiece, PiecesACommander) — l'inventaire peut compter
     // des milliers de pièces, envoyées à chaque ouverture d'un bon
     prisma.piece.findMany({
       where: { actif: true },
@@ -138,7 +139,8 @@ export default async function DetailBonPage(props) {
   const tvqTaux = bon.vehiculeVente ? 0 : Number(dict.tvq_taux || 9.975);
   const sitesPieces = lireSites(dict[CLE_SITES_PIECES]);
   const peutPoinconner = estGerantOuDev(session) || session.role === "MECANICIEN";
-  const [creditClient, fournisseurs, clientsChoix, grillesInspection, aRevoirInspection, jeuxPneus, reglagesPneus] = await Promise.all([
+  const vehicule = bon.vehicule || bon.vehiculeVente?.vehicule || null;
+  const [creditClient, fournisseurs, clients, grilles, aRevoir, jeux, reglagesPneus, photo, soumission] = await Promise.all([
     // Crédit du client disponible pour la facture (lib/creditClient.js)
     bon.vehiculeVenteId ? 0 : soldeCredit(bon.clientId),
     peutCommander
@@ -168,6 +170,10 @@ export default async function DetailBonPage(props) {
     modulePneus && !bon.comptoir
       ? Promise.all([lirePrixSaison(), lirePlanEntrepot(), lireSeuilsPneus(), emplacementsOccupes()]).then(([prixSaison, plan, seuils, occupes]) => ({ prixSaison, plan, seuils, occupes }))
       : null,
+    // Bandeau : la photo du véhicule, à l'arrivée ou à une autre visite
+    bon.comptoir ? null : photoVehicule({ bonId: bon.id, vehiculeId: bon.vehiculeId }),
+    // Temps promis au client, s'il vient d'une soumission
+    bon.comptoir ? null : prisma.soumission.findUnique({ where: { bonId: bon.id }, select: { taches: { select: { description: true, tempsEstime: true, refusee: true } } } }),
   ]);
 
   // Barème de temps appris de l'atelier (lib/baremeTemps.js) : le temps
@@ -183,35 +189,14 @@ export default async function DetailBonPage(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <BonDetailClient
-        nomEntreprise={nomEntreprise}
-        bon={bonAvecBareme}
-        inventaire={inventaire}
-        employes={employes}
-        postesRevenu={postesRevenu}
-        comptesTresorerie={comptesTresorerie}
-        tauxHoraireClient={tauxHoraireClient}
-        coutHoraireMecanicien={coutHoraireMecanicien}
-        tpsTaux={tpsTaux}
-        tvqTaux={tvqTaux}
-        tpsNumero={dict.tps_numero || ""}
-        tvqNumero={dict.tvq_numero || ""}
-        sitesPieces={sitesPieces}
-        fournisseurs={fournisseurs}
-        peutCommander={peutCommander}
-        peutModifier={peutModifier}
-        peutEnvoyer={peutEnvoyer}
-        peutPoinconner={peutPoinconner}
-        estGerant={estGerantOuDev(session)}
-        peutArreterChrono={!!CLIENT.arretChronoNiveau4 && estNiveauMaxOuDev(session)}
-        moi={session.id}
-        clientsChoix={clientsChoix}
-        creditClient={creditClient}
-        moduleInspection={moduleInspection}
-        grillesInspection={grillesInspection}
-        aRevoirInspection={aRevoirInspection}
-        pneus={modulePneus && !bon.comptoir ? { jeux: jeuxPneus, ...reglagesPneus } : null}
-        paiementEnLigne={paiementEnLigne}
-        visuel={momentQuebec()}
+        bon={bonAvecBareme} vehicule={vehicule && ficheVehicule(vehicule, bon.kilometrage)} photo={photo} nomEntreprise={nomEntreprise} heure={new Date().toISOString()} moi={session.id}
+        prevus={Object.fromEntries(bon.comptoir ? [] : tempsPrevus(bon, { soumission, historique }))}
+        inventaire={inventaire} fournisseurs={fournisseurs} employes={employes} postesRevenu={postesRevenu} comptesTresorerie={comptesTresorerie} clients={clients} sitesPieces={sitesPieces}
+        tauxHoraire={tauxHoraireClient} coutHoraire={coutHoraireMecanicien} creditClient={creditClient} paiementEnLigne={paiementEnLigne}
+        taxes={{ tps: tpsTaux, tvq: tvqTaux, tpsNumero: dict.tps_numero || "", tvqNumero: dict.tvq_numero || "" }}
+        droits={{ modifier: peutModifier, commander: peutCommander, envoyer: peutEnvoyer, poinconner: peutPoinconner, gerant: estGerantOuDev(session), arreterChrono: !!CLIENT.arretChronoNiveau4 && estNiveauMaxOuDev(session) }}
+        inspection={moduleInspection ? { grilles, aRevoir } : null}
+        pneus={reglagesPneus && { jeux, ...reglagesPneus }}
       />
     </div>
   );

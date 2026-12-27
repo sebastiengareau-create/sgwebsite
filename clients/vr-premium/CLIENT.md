@@ -63,15 +63,15 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   colle pas de résultat : pour l'ajouter, passer par une commande.
 - `photosArrivee: true` — à la création d'un bon, **5 photos du véhicule à
   l'arrivée** (Coin 1 à 4, Dash), compressées fort (800 px, JPEG 0,5) pour
-  prendre le moins d'espace possible. Gardées en haut du bon, repliées et
-  cliquables sur demande ; jamais imprimées. Facultatives. Chaque photo se
+  prendre le moins d'espace possible. Gardées en haut du bon : un clic sur
+  la photo du bandeau les montre ; jamais imprimées. Facultatives. Chaque photo se
   prend avec la caméra ou se choisit dans la photothèque ou les fichiers.
 - `arretChronoNiveau4: true` — sur la **fiche d'un bon**, le **niveau 4**
   (et le développeur) peut arrêter le chrono en cours d'un employé sur une
-  tâche : « ⏹ Arrêter » à côté de son chrono, sous « Temps sur cette
-  tâche », avec confirmation. La fin est l'heure du clic, comme si
+  tâche : « Arrêter » à côté de son chrono, dans « Temps » de la tâche,
+  avec confirmation. La fin est l'heure du clic, comme si
   l'employé l'avait arrêté à l'horodateur ; le temps se corrige ensuite au
-  besoin (✏️). Pas sur un bon facturé (`/api/entrees-temps/<id>/arreter`).
+  besoin (le crayon). Pas sur un bon facturé (`/api/entrees-temps/<id>/arreter`).
 - `photoPiece: true` (maintenant par défaut, partout) — dans l'aperçu de
   l'Inventaire et sur la **fiche d'une pièce d'inventaire** (onglet
   Résumé), une **photo de référence** facultative, une seule par pièce, pour
@@ -87,9 +87,9 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   passe à la fiche gardée si celle-ci n'en a pas. Comme les autres photos,
   hors de la sauvegarde quotidienne par courriel (`lib/photoPiece.js`,
   `/api/inventaire/[id]/photo`).
-- `piecesEnHautDuBon: true` — sur le bon, une seule section **« Pièces du
-  bon »** en haut des tâches (plusieurs pièces possibles) au lieu d'une
-  section par tâche. Les pièces ajoutées sont rattachées à la première tâche
+- `piecesEnHautDuBon: true` — sur le bon, les **pièces** en haut des
+  tâches, à côté du hors inventaire, au téléphone aussi ; la tâche ne se
+  choisit pas. Les pièces ajoutées sont rattachées à la première tâche
   du bon ; sur la facture (page imprimée et PDF), elles sont dans une
   section « Pièces » à part, après les tâches.
   Même présentation dans les **soumissions** : une section « Pièces de la
@@ -105,18 +105,17 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   chaque ligne de problème (plusieurs photos possibles, compressées comme
   les photos à l'arrivée) ; elles deviennent les photos de la tâche, comme
   celles prises ensuite sur le bon ou dans l'horodateur.
-- `rechercheSousVehicule: false` — pas de bouton « 🔎 Rechercher des
-  pièces » sous le véhicule du bon ; la recherche reste dans « Pièces du
-  bon » (bouton 🔎).
+- `rechercheSousVehicule: false` — pas de « Chercher des pièces pour ce
+  véhicule » sous le véhicule du bon ; la recherche reste sous les pièces
+  (« Chercher chez les fournisseurs »).
 - `photosTachesImprimees: false` — les photos des tâches **ne sont pas
   imprimées** sur le bon ni sur la facture ; elles restent sur le bon à
   l'écran (et ne sont jamais dans le PDF de la facture).
-- `envoiPhotosCourriel: true` — dans la section facture du bon, un bouton
-  **« 📷 Envoyer les photos »** sous la ligne « 📧 Envoyer par courriel » /
-  « 🚗 Aviser le client » envoie par courriel au client les photos des tâches, en pièces
+- `envoiPhotosCourriel: true` — dans « Client et facturation » du bon,
+  **« Envoyer les photos »**, à côté de « Aviser », envoie par courriel au client les photos des tâches, en pièces
   jointes (`POST /api/bons/[id]/envoyer-photos`). Courriel du dossier
   proposé, modifiable. Le même bouton est offert sur le **bon pas encore
-  facturé**, au-dessus de « Émettre la facture » (sauf facture comptoir et
+  facturé** (sauf facture comptoir et
   bon interne).
 - `avertirBonNonFacture: true` — créer un bon pour un client qui a déjà un
   bon non facturé (en attente, planifié ou en cours) affiche un
@@ -130,11 +129,12 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   y reste — le message dit alors « au dossier C-… ». Au nouveau bon,
   continuer garde un rappel ⚠️ avec lien vers ces bons.
 - `noteInterneBon: true` — sur le bon, une section **« Note interne »**
-  entre « Pièces du bon » et les tâches : texte libre pour l'équipe
+  entre les pièces et les tâches (au bas du bon tant qu'elle est vide) :
+  texte libre pour l'équipe
   (`noteInterne` du bon, enregistré avec le bouton « Enregistrer »), consulté
   à l'écran seulement — jamais imprimé, ni sur la facture ou son PDF.
 - `coutantPiecesBon: true` — sur le bon, chaque **pièce d'inventaire**
-  affiche son **coûtant** sur sa ligne (« 2 × 16,67 $ · coûtant 10,00 $ »),
+  affiche son **coûtant** sur sa ligne (« à 16,67 $ · coûtant 10,00 $ »),
   à l'écran seulement et pour qui peut modifier le bon : jamais sur la
   facture ni le bon imprimé. Coûtant figé à la sortie du stock ; pour une
   pièce en B/O (pas encore sortie), celui de la fiche de la pièce. Les

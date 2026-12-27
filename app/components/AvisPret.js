@@ -1,7 +1,7 @@
 "use client";
 
 // Aviser le client que son véhicule est prêt : sur la fiche du bon
-// (BonDetailClient.js) et dans l'aperçu de l'accueil (ApercuBon.js)
+// (PanneauBon.js) et dans l'aperçu de l'accueil (ApercuBon.js)
 
 import { dateCourteQuebec, heureQuebec } from "@/lib/regroupementDates";
 import { MESSAGES_TEXTO } from "@/lib/textos";

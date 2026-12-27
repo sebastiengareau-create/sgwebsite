@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
 import { STATUTS_JEU, SEUILS_PNEUS_DEFAUT, libelleJeu, saisonAVenir, normaliserJeu, evaluerJeu, resumeEquipement, placesLibres, cleEmplacement } from "@/lib/pneusCalculs";
-import { Icone, TEINTES, Pastille } from "../components/StyleSection";
+import { Pastille } from "../components/StyleSection";
 import ChampsJeu, { champsDuJeu, SaisieUsures } from "../pneus/ChampsJeu";
 import ChoixEmplacement from "../pneus/ChoixEmplacement";
 import { PastilleEtat, EncadreEtat } from "../pneus/EtatJeu";
+import RangeeBon from "./RangeeBon";
 
-// Carte « Pneus entreposés » du bon (module Entreposage de pneus,
+// Rangée « Pneus entreposés » du bon (module Entreposage de pneus,
 // lib/pneus.js) : les jeux du véhicule, et le changement de saison — le jeu
 // entreposé est posé, celui qui sort du véhicule entre à l'entrepôt (à
 // l'emplacement libéré), avec la tâche et le prix de l'entreposage ajoutés
@@ -26,51 +27,46 @@ export default function CartePneus({ bonId, clientId, vehiculeId, jeux, prixSais
   const peutChanger = modifiable && comptoir;
   const lienNouveau = `/pneus/nouveau?client=${clientId}${vehiculeId ? `&vehicule=${vehiculeId}` : ""}&bon=${bonId}`;
 
+  const etat = !jeux.length ? "Aucun jeu inscrit"
+    : entrepose.length ? entrepose.map((j) => `${libelleJeu(j)}, ${j.emplacement ? `entrepôt ${j.emplacement}` : "à l'entrepôt"}`).join(" ; ")
+    : `${jeux.length} jeu${jeux.length > 1 ? "x" : ""} inscrit${jeux.length > 1 ? "s" : ""}, rien à l'entrepôt`;
+
   return (
-    <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-        <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: 12, background: TEINTES.bleu.fond, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-          <Icone nom="pneu" taille={20} couleur={TEINTES.bleu.couleur} />
-        </span>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800, letterSpacing: "-0.01em" }}>Pneus entreposés</div>
-        <Link href={lienNouveau} style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text)", border: "1px solid var(--border)", padding: "6px 12px", borderRadius: 999, textDecoration: "none", whiteSpace: "nowrap" }}>+ Inscrire un jeu</Link>
-      </div>
-
-      {jeux.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Aucun jeu de pneus inscrit pour ce véhicule.</p>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {jeux.map((j) => {
-            const s = STATUTS_JEU[j.statut];
-            const equipement = j.statut === "ENTREPOSE" ? resumeEquipement(j) : [];
-            return (
-              <Link key={j.id} href={`/pneus/${j.id}`} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", textDecoration: "none", color: "inherit", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 12px", background: "var(--bg)" }}>
-                <span style={{ flex: "1 1 200px", minWidth: 0, fontSize: 13.5 }}>
-                  <b>{j.numero}</b> · {libelleJeu(j)}{j.marque ? ` · ${j.marque}` : ""}
-                  {equipement.length > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>🔧 {equipement.join(" · ")}</span>}
-                </span>
-                <PastilleEtat etat={evaluerJeu(j, seuils)} bonAussi={false} />
-                <Pastille couleur={s.couleur} fond={s.fond}>{j.statut === "ENTREPOSE" ? `Entrepôt ${j.emplacement}` : s.libelle}</Pastille>
-              </Link>
-            );
-          })}
-        </div>
+    <RangeeBon icone="pneu" couleur="#2f8f4f" titre="Pneus entreposés" etat={etat} action={jeux.length ? "Voir" : "Ajouter"}>
+      {() => (
+        <>
+          {jeux.length > 0 && (
+            <div className="jeux">
+              {jeux.map((j) => {
+                const s = STATUTS_JEU[j.statut];
+                const equipement = j.statut === "ENTREPOSE" ? resumeEquipement(j) : [];
+                return (
+                  <Link key={j.id} href={`/pneus/${j.id}`}>
+                    <span><b>{j.numero}</b> · {libelleJeu(j)}{j.marque ? ` · ${j.marque}` : ""}{equipement.length > 0 && <small>{equipement.join(" · ")}</small>}</span>
+                    <PastilleEtat etat={evaluerJeu(j, seuils)} bonAussi={false} />
+                    <Pastille couleur={s.couleur} fond={s.fond}>{j.statut === "ENTREPOSE" ? `Entrepôt ${j.emplacement}` : s.libelle}</Pastille>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+          {!ouvert && (
+            <div className="bon-boutons">
+              {peutChanger && <button type="button" className="bon-bouton plein" onClick={() => { setOuvert(true); setMessage(null); }}>{entrepose.length ? "Changement de saison" : "Entreposer les pneus qui sortent du véhicule"}</button>}
+              <Link href={lienNouveau} className="bon-bouton">Inscrire un jeu</Link>
+            </div>
+          )}
+          {ouvert && (
+            <ChangementSaison
+              bonId={bonId} entrepose={entrepose} poses={poses} prixSaison={prixSaison} plan={plan} seuils={seuils} occupes={occupes}
+              onFermer={() => setOuvert(false)}
+              onFait={(texte) => { setOuvert(false); setMessage(texte); router.refresh(); }}
+            />
+          )}
+          {message && <p role="status" className="bon-succes">{message}</p>}
+        </>
       )}
-
-      {peutChanger && !ouvert && (
-        <button type="button" onClick={() => { setOuvert(true); setMessage(null); }} className="bouton-3d" style={{ width: "100%", marginTop: 12, padding: 12, borderRadius: 12, fontSize: 14.5, fontWeight: 800, cursor: "pointer" }}>
-          {entrepose.length ? "Changement de saison" : "Entreposer les pneus qui sortent du véhicule"}
-        </button>
-      )}
-      {ouvert && (
-        <ChangementSaison
-          bonId={bonId} entrepose={entrepose} poses={poses} prixSaison={prixSaison} plan={plan} seuils={seuils} occupes={occupes}
-          onFermer={() => setOuvert(false)}
-          onFait={(texte) => { setOuvert(false); setMessage(texte); router.refresh(); }}
-        />
-      )}
-      {message && <p role="status" style={{ fontSize: 13, color: "var(--success)", margin: "10px 0 0" }}>{message}</p>}
-    </div>
+    </RangeeBon>
   );
 }
 
@@ -134,7 +130,7 @@ function ChangementSaison({ bonId, entrepose, poses, prixSaison, plan, seuils, o
   }
 
   return (
-    <form onSubmit={confirmer} style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 12 }}>
+    <form onSubmit={confirmer} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {entrepose.length > 0 && (
         <fieldset style={groupe}>
           <legend style={legende}>Sortir de l&apos;entrepôt et poser</legend>
@@ -147,7 +143,7 @@ function ChangementSaison({ bonId, entrepose, poses, prixSaison, plan, seuils, o
           <label style={choix}><input type="radio" name="sortir" checked={!sortirId} onChange={() => setSortirId("")} /> <span>Rien à poser</span></label>
           {sortant && (equipement.length > 0 || evaluerJeu(sortant, seuils).conseils.length > 0 || ["REMPLACER", "SURVEILLER"].includes(evaluerJeu(sortant, seuils).code)) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
-              {equipement.length > 0 && <div style={{ fontSize: 13, padding: "8px 10px", borderRadius: 10, background: "var(--surface-alt)" }}>🔧 À la pose : {equipement.join(" · ")}</div>}
+              {equipement.length > 0 && <div style={{ fontSize: 13, padding: "8px 10px", borderRadius: 10, background: "var(--surface-alt)" }}>À la pose : {equipement.join(" · ")}</div>}
               <EncadreEtat jeu={sortant} seuils={seuils} />
             </div>
           )}
@@ -182,15 +178,13 @@ function ChangementSaison({ bonId, entrepose, poses, prixSaison, plan, seuils, o
         )}
       </div>
 
-      {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, margin: 0 }}>{erreur}</p>}
-      <div style={{ display: "flex", gap: 8 }}>
-        <button type="submit" disabled={enCours} className="bouton-3d" style={{ flex: 1, padding: 12, borderRadius: 12, fontSize: 14.5, fontWeight: 800, cursor: "pointer" }}>
-          {enCours ? "Enregistrement…" : "Confirmer"}
-        </button>
-        <button type="button" onClick={onFermer} style={{ padding: "0 16px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Annuler</button>
+      {erreur && <p role="alert" className="bon-erreur">{erreur}</p>}
+      <div className="bon-boutons">
+        <button type="submit" className="bon-bouton plein" disabled={enCours}>{enCours ? "Enregistrement…" : "Confirmer"}</button>
+        <button type="button" className="bon-bouton" onClick={onFermer}>Annuler</button>
       </div>
       {!entrepose.length && !poses.length && (
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>Les pneus posés aujourd&apos;hui peuvent aussi être inscrits (« + Inscrire un jeu », sur le véhicule) pour le prochain changement.</p>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>Les pneus posés aujourd&apos;hui peuvent aussi être inscrits (« Inscrire un jeu », sur le véhicule) pour le prochain changement.</p>
       )}
     </form>
   );

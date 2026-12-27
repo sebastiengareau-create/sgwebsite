@@ -2205,22 +2205,6 @@ a { color: inherit; }
 html[data-theme="light"] .logo-clair { display: inline-block; }
 html[data-theme="light"] .logo-sombre { display: none; }
 
-/* Ajout d'une pièce à un bon (PiecesBon, app/bons/BonDetailClient.js) : sur
-   cellulaire, le choix de la pièce prend toute la largeur, sur sa propre
-   rangée ; scanner, quantité et « + Ajouter » suivent en dessous, en gros
-   boutons faciles à toucher. Dès 700 px : tout sur une rangée (styles du
-   composant). */
-.ajout-piece-libelle { display: none; }
-@media (max-width: 699px) {
-  .ajout-piece { flex-wrap: wrap; }
-  .ajout-piece > button { min-height: 46px; min-width: 46px; }
-  .ajout-piece-choix { flex: 1 1 100% !important; order: -1; }
-  .ajout-piece-choix > button { min-height: 46px; font-size: 15px !important; padding: 10px 12px !important; align-items: center; }
-  .ajout-piece-qte { flex: 1 1 0 !important; width: auto !important; min-width: 56px; min-height: 46px; font-size: 16px !important; }
-  .ajout-piece-plus { flex: 2 1 0; font-weight: 700; }
-  .ajout-piece-libelle { display: inline; font-size: 14px; }
-}
-
 /* Élevage → Viande : une coupe en stock. Une rangée de colonnes sur un écran
    large ; sur un téléphone, une petite carte où le bouton « Vendre » reste
    visible sans faire défiler de côté. */
@@ -2699,73 +2683,273 @@ html[data-theme="light"] {
   .talon { box-shadow: none !important; border-radius: 0 !important; margin: 0 auto !important; }
 }
 
-/* Fiche d'un bon (app/bons/ScenesBon.js) : étapes et chiffres */
-.scene-bon-legende { position: absolute; left: 18px; top: 14px; max-width: 52%; color: #fff; text-shadow: 0 1px 8px rgba(10,5,30,0.45); display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
-.scene-bon-legende strong { font-size: 14px; font-weight: 800; }
-.scene-bon-legende span { font-size: 12.5px; opacity: 0.95; }
-.etapes-bon { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; }
-.etape-bon { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-muted); }
-/* Trait qui relie les étapes, plein jusqu'à l'étape actuelle */
-.etape-bon + .etape-bon::before {
-  content: "";
-  position: absolute;
-  top: 13px;
-  right: 50%;
-  width: 100%;
-  height: 3px;
-  margin-right: 15px;
-  border-radius: 3px;
-  background: var(--border);
-  z-index: 0;
-}
-.etape-bon.faite + .etape-bon::before { background: var(--marque, var(--accent)); }
-.etape-bon-pastille {
-  position: relative;
-  z-index: 1;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--surface-alt);
-  border: 2px solid var(--border);
-}
-.etape-bon.faite .etape-bon-pastille { background: var(--marque, var(--accent)); border-color: transparent; }
-.etape-bon.actuelle .etape-bon-pastille { background: var(--fond-marque); border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--marque, var(--accent)) 25%, transparent); }
-.etape-bon.actuelle { color: var(--text); }
-.etape-bon-texte small { display: block; font-size: 10.5px; font-weight: 600; color: var(--text-muted); }
-@keyframes etape-pouls { 0%, 100% { box-shadow: 0 0 0 4px rgba(63, 174, 90, 0.35); } 50% { box-shadow: 0 0 0 8px rgba(63, 174, 90, 0.08); } }
-.etape-bon-pastille.en-marche { background: linear-gradient(135deg, #2f9e55, #3fae5a) !important; animation: etape-pouls 1.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .etape-bon-pastille.en-marche { animation: none; } }
+/* Fiche d'un bon (app/bons/BonDetailClient.js) : bandeau, inspection, pièces
+   et hors inventaire côte à côte, travaux, puis le reste ; à droite, le client
+   et la facturation. Sous 1280 px, ce panneau s'ouvre par-dessus la page et une
+   barre au bas garde le total et la suite en vue. */
+.bon-page { max-width: 1280px !important; padding-bottom: 96px !important; }
+.bon-retour-page { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -10px 0 4px -6px; padding: 0 6px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.bon-retour-page:hover { color: var(--text); }
+.bon-deux { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.bon-main { min-width: 0; display: flex; flex-direction: column; }
+.bon-carte { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); margin-bottom: 12px; }
+.bon-tete { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.bon-tete h2 { margin: 0; font-size: 16.5px; }
+.bon-tete h2 small { margin-left: 7px; padding: 2px 8px; border-radius: 99px; background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.bon-tete > b, .bon-tete > .bon-lien { margin-left: auto; }
+.bon-tete > b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.bon-avis { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-alt); font-size: 13px; }
+.bon-avis svg { flex-shrink: 0; margin-top: 1px; }
+.bon-erreur { margin: 8px 0 0; font-size: 13px; color: var(--danger); }
+.bon-succes { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--success); }
+.bon-carte > .bon-erreur, .bon-pieces > .bon-erreur, .bon-pieces > .bon-succes { margin: 0; padding: 0 16px 11px; }
 
-.chiffres-bon { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
-.chiffre-bon {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 12px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--teinte) 12%, var(--surface)) 0%, var(--surface) 75%);
+/* Boutons, liens et petits outils */
+.bon-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.bon-bouton:hover, .bon-bouton[aria-expanded="true"] { background: color-mix(in srgb, var(--marque) 9%, var(--surface)); }
+.bon-bouton svg { flex-shrink: 0; color: var(--marque); }
+.bon-bouton.plein { border-color: transparent; background: var(--fond-marque); color: #fff; }
+.bon-bouton.arret { border-color: transparent; background: #b23f2c; color: #fff; }
+.bon-bouton.plein:hover, .bon-bouton.arret:hover { filter: brightness(1.07); }
+.bon-bouton.plein svg, .bon-bouton.arret svg { color: #fff; }
+.bon-bouton.danger, .bon-bouton.danger svg { color: var(--danger); }
+.bon-bouton.points { letter-spacing: 1px; }
+.bon-page button:disabled { opacity: 0.55; cursor: default; }
+.bon-boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.bon-lien { padding: 4px 0; border: 0; background: none; color: var(--marque); font: inherit; font-size: 13px; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer; }
+.bon-lien:hover { text-decoration: underline; }
+.bon-lien.danger { color: var(--danger); }
+.bon-outil { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.bon-outil:hover, .bon-outil[aria-expanded="true"] { background: var(--surface-alt); color: var(--text); }
+.bon-plus { width: 100%; min-height: 38px; border: 1.5px dashed color-mix(in srgb, var(--marque) 45%, var(--border)); border-radius: 9px; background: none; color: var(--marque); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.bon-plus:hover { background: color-mix(in srgb, var(--marque) 7%, var(--surface)); }
+html[data-theme="light"] .bon-lien:not(.danger), html[data-theme="light"] .bon-plus { color: color-mix(in srgb, var(--marque) 88%, #000); }
+html:not([data-theme="light"]) .bon-lien:not(.danger), html:not([data-theme="light"]) .bon-plus, html:not([data-theme="light"]) .bon-bouton:not(.plein, .arret, .danger) svg { color: color-mix(in srgb, var(--marque) 62%, #fff); }
+
+.bon-deroulant { position: relative; display: inline-flex; }
+.bon-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; box-sizing: border-box; width: 288px; max-width: calc(100vw - 40px); padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 14px 34px rgba(20, 20, 30, 0.28); }
+.bon-menu.gauche { right: auto; left: 0; }
+.bon-menu[role="menu"] > * { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 42px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.bon-menu[role="menu"] > *:hover, .bon-menu[role="menu"] > *:focus-visible { background: var(--surface-alt); }
+.bon-menu[role="menu"] svg { flex-shrink: 0; color: var(--text-muted); }
+.bon-menu small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.bon-menu .danger, .bon-menu .danger svg { color: var(--danger); }
+.bon-envoi { display: grid; gap: 8px; padding: 8px; font-size: 13px; }
+.bon-envoi label { display: grid; gap: 5px; font-weight: 700; }
+.bon-envoi small { font-size: 12px; color: var(--text-muted); }
+.bon-envoi .bon-erreur, .bon-envoi .bon-succes { margin: 0; }
+
+/* Bandeau. Ses menus s'ouvrent par-dessous : seule la photo est coupée aux coins */
+.bon-bandeau { position: relative; z-index: 3; display: flex; align-items: center; min-height: 178px; margin-bottom: 12px; border-radius: 16px; background: #151a24; color: #fff; box-shadow: 0 8px 22px rgba(20, 20, 30, 0.16); }
+.bon-bandeau .photo { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.bon-bandeau .photo img { position: absolute; right: 0; top: 0; width: 66%; height: 100%; object-fit: cover; -webkit-mask: linear-gradient(90deg, transparent, #000 46%); mask: linear-gradient(90deg, transparent, #000 46%); }
+.bon-bandeau .photo.vraie img { width: 54%; }
+.bon-bandeau .texte { position: relative; z-index: 1; max-width: 540px; padding: 18px 20px; text-shadow: 0 1px 8px rgba(10, 12, 20, 0.6); }
+.bon-bandeau .no, .bon-tel .no { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: 13.5px; font-weight: 700; color: rgba(255, 255, 255, 0.86); }
+.bon-bandeau .facture-statut, .bon-tel .facture-statut { background: #fff; text-shadow: none; }
+.bon-bandeau h1 { margin: 4px 0 2px; font-size: 25px; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.bon-bandeau p { margin: 0 0 13px; font-size: 14px; color: rgba(255, 255, 255, 0.9); }
+.bon-bandeau .boutons { display: flex; flex-wrap: wrap; gap: 8px; text-shadow: none; }
+.bon-bandeau .boutons > a, .bon-bandeau .bon-deroulant > button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(38, 44, 58, 0.72); color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.bon-bandeau .boutons > a:hover, .bon-bandeau .bon-deroulant > button:hover, .bon-bandeau .bon-deroulant > button[aria-expanded="true"] { background: rgba(70, 78, 98, 0.9); }
+.bon-bandeau .bon-deroulant > .points { letter-spacing: 1px; }
+.bon-bandeau .prise { position: absolute; right: 12px; bottom: 10px; display: grid; justify-items: end; gap: 5px; }
+.bon-bandeau .prise > button, .bon-bandeau .prise > a { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(15, 18, 26, 0.72); color: #fff; font: inherit; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.bon-bandeau .prise > button:hover, .bon-bandeau .prise > a:hover { background: rgba(15, 18, 26, 0.92); }
+.bon-bandeau .prise small { max-width: 330px; padding: 3px 8px; border-radius: 7px; background: rgba(15, 18, 26, 0.66); font-size: 11px; line-height: 1.35; text-align: right; color: rgba(255, 255, 255, 0.86); }
+.bon-bandeau .prise small a { color: inherit; }
+.bon-tel { display: none; }
+.bon-photos > div:last-child { padding: 0 16px 14px; }
+
+/* Inspection : une ligne, un bouton par grille */
+.bon-insp > .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; }
+.bon-insp > .ligne > i, .bon-autre .ligne > i { flex: 0 0 34px; height: 34px; border-radius: 10px; background: #3b74c9; color: #fff; display: flex; align-items: center; justify-content: center; }
+.bon-insp > .ligne > span { flex: 1; min-width: 120px; font-size: 14px; }
+.bon-insp small, .bon-autre small { display: block; font-size: 12.5px; color: var(--text-muted); }
+.bon-insp > .ligne > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.bon-insp > .ligne button small { display: inline; margin-left: 2px; font-weight: 500; font-size: 12px; }
+.bon-insp > .suite { display: grid; border-top: 1px solid var(--border); }
+.bon-insp h3 { margin: 0; padding: 11px 16px 3px; font-size: 13px; }
+.bon-insp .faite { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 16px; color: inherit; text-decoration: none; font-size: 13px; }
+.bon-insp .faite + .faite, .bon-insp .faite + h3 { border-top: 1px solid var(--border); }
+.bon-insp .faite:hover { background: color-mix(in srgb, var(--marque) 5%, var(--surface)); }
+.bon-insp .faite .nom { min-width: 140px; } .bon-insp .faite .nom b { font-size: 14px; }
+.bon-insp .comptes { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 12px; color: var(--text-muted); }
+.bon-insp .comptes > span { margin: 0; } .bon-insp .comptes b { color: var(--text); }
+.bon-insp .comptes i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 9px; }
+.bon-insp .revoir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 16px; padding: 7px 0 7px 12px; border-left: 4px solid; font-size: 14px; }
+.bon-insp .revoir > span:first-child { flex: 1 1 220px; min-width: 0; } .bon-insp .revoir .prix { font-variant-numeric: tabular-nums; }
+.bon-insp .revoir.regle { opacity: 0.65; } .bon-insp .revoir > small { margin: 0; }
+
+/* Pièces et hors inventaire */
+.bon-cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.bon-cote > .bon-carte { min-width: 0; margin: 0; display: flex; flex-direction: column; }
+.bon-pieces { flex: 1; display: flex; flex-direction: column; border-top: 1px solid var(--border); font-size: 13.5px; }
+.bon-pieces > .entete, .bon-pieces > .ligne { display: grid; grid-template-columns: minmax(0, 1fr) 40px 82px 20px; gap: 8px; align-items: center; padding: 8px 16px; font-variant-numeric: tabular-nums; }
+.bon-pieces > .entete { padding-block: 6px; background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.bon-pieces > .ligne { border-top: 1px solid var(--border); }
+.bon-pieces > .entete + .ligne { border-top: 0; }
+.bon-pieces > :is(.entete, .ligne) > :nth-child(2), .bon-pieces > :is(.entete, .ligne) > :nth-child(3) { text-align: right; white-space: nowrap; }
+.bon-pieces > .ligne > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.bon-pieces > .ligne small { display: block; font-size: 12px; color: var(--text-muted); }
+.bon-pieces em { margin-right: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-style: normal; font-weight: 700; }
+.bon-pieces em.bo { background: color-mix(in srgb, #d9822b 20%, var(--surface)); color: color-mix(in srgb, #d9822b 70%, var(--text)); }
+.bon-pieces em.retour { background: var(--bleu-fond); color: var(--bleu); }
+.bon-pieces > .ligne > .edition { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 4px 0; }
+.bon-pieces .edition label { flex: 1 1 74px; } .bon-pieces .edition label, .bon-formulaire label { display: grid; gap: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.bon-pieces > .pied { margin-top: auto; padding: 11px 16px; border-top: 1px solid var(--border); }
+.bon-pieces > .pied:first-child { margin-top: 0; border-top: 0; }
+.bon-cote > .bon-carte:has(.bon-pieces > .pied:first-child) { align-self: start; } /* vide : à sa taille, sans grand trou blanc */
+.bon-pieces .liens { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; }
+.bon-formulaire { display: grid; gap: 10px; }
+.bon-formulaire .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.bon-formulaire .trois { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 10px; align-items: end; }
+.bon-formulaire .total { font-size: 12.5px; color: var(--text-muted); } .bon-formulaire .total b { display: block; padding-block: 8px; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+.bon-formulaire small { font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.bon-formulaire .bon-erreur, .bon-formulaire .bon-succes { margin: 0; }
+.bon-listes-prix > small { display: block; margin-top: 5px; }
+.bon-listes-prix > div { max-height: 230px; margin-top: 5px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; }
+.bon-listes-prix button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.bon-listes-prix button:first-child { border-top: 0; } .bon-listes-prix button:hover { background: var(--surface-alt); }
+.bon-listes-prix button small { display: block; } .bon-listes-prix button > :last-child { flex-shrink: 0; text-align: right; }
+
+/* Ajout d'une pièce : le champ de recherche, le scanner, puis quantité et tâche */
+.bon-ajout .rangee, .bon-bo .rangee, .bon-retour .rangee { display: flex; align-items: flex-end; gap: 8px; }
+.bon-ajout .suite { flex-wrap: wrap; margin-top: 8px; }
+.bon-ajout .choix { position: relative; flex: 1; min-width: 0; }
+.bon-champ { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 38px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text-muted); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.bon-champ:hover { border-color: color-mix(in srgb, var(--marque) 45%, var(--border)); } .bon-champ svg { flex-shrink: 0; }
+.bon-champ.choisie { background: var(--surface); color: var(--text); font-weight: 600; }
+.bon-champ small { display: block; font-weight: 500; font-size: 12px; color: var(--text-muted); }
+.bon-carre { flex: 0 0 40px; min-height: 38px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.bon-ajout label, .bon-bo label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.bon-ajout .qte { flex: 0 0 74px; } .bon-ajout .tache { flex: 1 1 150px; min-width: 0; } .bon-ajout .suite .bon-bouton { min-height: 38px; flex: 0 1 auto; }
+.bon-choix-piece { position: absolute; left: 0; top: calc(100% + 5px); z-index: 30; box-sizing: border-box; width: max(100%, 330px); padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 14px 34px rgba(20, 20, 30, 0.28); }
+.bon-choix-piece .liste { max-height: 290px; margin-top: 6px; overflow-y: auto; }
+.bon-choix-piece .liste button { display: block; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.bon-choix-piece .liste button:hover, .bon-choix-piece .liste button:focus-visible { background: var(--surface-alt); }
+.bon-choix-piece .liste b { display: block; } .bon-choix-piece small { font-size: 12px; color: var(--text-muted); } .bon-choix-piece .manque { color: var(--danger); }
+.bon-choix-piece .liste p { margin: 10px; font-size: 13px; color: var(--text-muted); }
+.bon-choix-piece.plein { position: fixed; inset: 0 0 auto; z-index: 1000; display: flex; flex-direction: column; width: auto; padding: 0; border: 0; border-radius: 0; }
+.bon-choix-piece.plein header { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); } .bon-choix-piece.plein header .champ { grid-column: 1 / -1; font-size: 16px; }
+.bon-choix-piece.plein .liste { flex: 1; max-height: none; margin: 0; padding: 6px; overscroll-behavior: contain; } .bon-choix-piece.plein .liste button { padding: 12px 10px; font-size: 15px; }
+.bon-bo { display: grid; gap: 9px; margin-top: 9px; padding: 10px 12px; border-radius: 10px; background: var(--avertissement-fond); font-size: 13px; }
+.bon-bo p { margin: 0; } .bon-bo .rangee { flex-wrap: wrap; } .bon-bo .rangee label { flex: 1 1 120px; } .bon-bo small { font-size: 12px; } .bon-bo .bon-erreur { margin: 0; }
+.bon-bo .deja { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
+.bon-retour { display: grid; gap: 9px; font-size: 13px; } .pied > .bon-retour { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); }
+.bon-retour .titre { display: flex; justify-content: space-between; gap: 10px; } .bon-retour .rangee { flex-wrap: wrap; align-items: center; } .bon-retour p { margin: 0; color: var(--text-muted); } .bon-retour .bon-erreur { color: var(--danger); }
+.bon-retour .liste { display: grid; gap: 8px; max-height: 340px; overflow-y: auto; } .bon-retour .liste > div { display: grid; gap: 7px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; } .bon-retour .liste small { font-size: 12px; color: var(--text-muted); }
+.bon-retour .qte { width: 76px; } .bon-retour .coche { flex: 1 1 150px; display: flex; align-items: center; gap: 7px; } .bon-retour .fiche { display: grid; gap: 7px; } .bon-retour .fiche .champ { flex: 1 1 120px; }
+
+/* Travaux : une ligne par tâche, une seule ouverte */
+.bon-travaux .bon-tete .temps { margin-left: auto; display: grid; gap: 4px; width: 200px; font-size: 12.5px; color: var(--text-muted); text-align: right; }
+.bon-travaux .bon-tete .temps b { color: var(--text); }
+.bon-jauge { display: block; height: 5px; border-radius: 9px; background: color-mix(in srgb, var(--text-muted) 20%, var(--surface)); overflow: hidden; }
+.bon-jauge u { display: block; height: 100%; border-radius: 9px; background: #2f8f4f; } .bon-jauge.trop u { background: #d18a1b; }
+.bon-tache { border-top: 1px solid var(--border); }
+.bon-tache > .rang { display: grid; grid-template-columns: 46px minmax(0, 1fr) 122px 92px 20px; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bon-tache > .rang:hover { background: color-mix(in srgb, var(--marque) 5%, var(--surface)); }
+.bon-tache.ouverte { background: color-mix(in srgb, var(--marque) 4%, var(--surface)); box-shadow: inset 3px 0 0 var(--marque); }
+.bon-tache:last-child, .bon-tache:last-child > .rang:last-child { border-radius: 0 0 13px 13px; }
+.bon-tache .rang img { width: 46px; height: 46px; border-radius: 10px; object-fit: contain; background: linear-gradient(180deg, #f3f5f8, #dde2e9); }
+.bon-tache .nom b { display: block; font-size: 15px; overflow-wrap: anywhere; } .bon-tache .nom small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); }
+.bon-tache .nom i { flex: 0 0 8px; height: 8px; border-radius: 9px; background: color-mix(in srgb, var(--text-muted) 55%, var(--surface)); }
+.bon-tache .nom i.entame { background: #3b74c9; } .bon-tache .nom i.fini { background: #2f9e57; }
+.bon-tache .nom i.vif, .bon-tache .qui.vif > i { background: #2f9e57; animation: pastille-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bon-tache .nom i.vif, .bon-tache .qui.vif > i { animation: none; } }
+.bon-tache .duree { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); } .bon-tache .duree > span { white-space: nowrap; } .bon-tache .duree b { font-size: 13.5px; color: var(--text); }
+.bon-tache .droite { text-align: right; font-size: 12px; color: var(--text-muted); } .bon-tache .droite b { display: block; font-size: 13.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.bon-tache .chev { display: flex; color: var(--text-muted); transform: rotate(90deg); } .bon-tache.ouverte .chev { transform: rotate(-90deg); }
+.bon-tache > .detail { display: grid; gap: 12px; padding: 0 16px 15px; }
+.bon-tache > .detail > .bon-erreur, .bon-tache > .detail > .bon-succes { margin: 0; }
+.bon-tache .actions { display: flex; flex-wrap: wrap; gap: 7px; } .bon-tache .actions > .bon-deroulant:last-child:not(:first-child) { margin-left: auto; }
+.bon-tache .moitie { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; } .bon-tache .moitie > :only-child { grid-column: 1 / -1; }
+.bon-case { box-sizing: border-box; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); font-size: 13px; line-height: 1.45; }
+.bon-case h3 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.bon-case textarea { box-sizing: border-box; width: 100%; resize: vertical; font-family: inherit; }
+.bon-case .photos { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } .bon-case .photos > span { position: relative; }
+.bon-case .photos img { display: block; width: 64px; height: 50px; border-radius: 8px; object-fit: cover; }
+.bon-case .photos span button { position: absolute; right: -7px; top: -7px; width: 24px; height: 24px; padding: 0; border: 2px solid var(--surface); border-radius: 99px; background: #4a4d55; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+.bon-case .photos .ajouter { display: flex; align-items: center; justify-content: center; width: 64px; height: 50px; border: 1.5px dashed var(--border); border-radius: 8px; background: none; color: var(--marque); cursor: pointer; }
+.bon-tache .notes { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .bon-page .vide { margin: 0; font-size: 13px; color: var(--text-muted); } .bon-page .vide a { color: var(--marque); }
+.bon-tache .temps { display: grid; gap: 8px; }
+.bon-tache .qui { display: flex; align-items: center; gap: 8px; } .bon-tache .qui small { display: block; font-size: 12px; color: var(--text-muted); } .bon-tache .qui > i { flex: 0 0 8px; height: 8px; border-radius: 9px; }
+.bon-tache .qui > b, .bon-tache .qui > .bon-lien { margin-left: auto; font-variant-numeric: tabular-nums; } .bon-tache .qui > b { font-size: 14.5px; } .bon-tache .qui > b + .bon-lien { margin-left: 4px; }
+.bon-tache .habituel { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); }
+.bon-tache .inspection { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid color-mix(in srgb, #3b74c9 40%, var(--border)); border-radius: 11px; background: var(--bleu-fond); color: var(--text); font-size: 13.5px; font-weight: 700; text-decoration: none; } .bon-tache .inspection.faite { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); background: var(--success-fond); }
+.bon-tache .inspection svg { flex-shrink: 0; } .bon-tache .inspection span { flex: 1; min-width: 0; } .bon-tache .inspection small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.bon-nouvelle { display: flex; gap: 8px; padding: 11px 16px; border-top: 1px solid var(--border); } .bon-nouvelle .champ { flex: 1; min-width: 0; } .bon-nouvelle .bon-bouton { min-height: 38px; padding: 0 16px; }
+.bon-en-tache { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: -5px 0 0; padding: 0 16px 10px; font-size: 12.5px; color: var(--text-muted); }
+
+/* Le reste : une rangée chacun, qui s'ouvre dessous */
+.bon-reste:empty { display: none; }
+.bon-autre + .bon-autre { border-top: 1px solid var(--border); }
+.bon-autre .ligne { display: flex; align-items: center; gap: 12px; padding: 9px 16px; font-size: 14px; }
+.bon-autre .ligne > span { flex: 1; min-width: 0; } .bon-autre .ligne small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bon-autre:has(.contenu) .ligne small { white-space: normal; }
+.bon-note-lue .ligne small { white-space: pre-line; overflow-wrap: anywhere; font-size: 13.5px; color: var(--text); }
+.bon-autre .contenu { display: grid; gap: 11px; padding: 3px 16px 14px; } .bon-autre .contenu > * { min-width: 0; margin: 0; }
+.bon-autre .jeux { display: grid; gap: 6px; } .bon-autre .jeux a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; color: inherit; font-size: 13.5px; text-decoration: none; } .bon-autre .jeux a > span:first-child { flex: 1 1 200px; min-width: 0; }
+.bon-autre .a-commander { display: grid; } .bon-autre .a-commander > div { display: grid; gap: 9px; padding: 9px 0; border-top: 1px solid var(--border); }
+.bon-autre .piece { display: flex; align-items: center; gap: 10px; font-size: 13.5px; } .bon-autre .piece > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .bon-autre .piece .faite b { text-decoration: line-through; color: var(--text-muted); } .bon-autre .piece a { color: var(--marque); }
+.bon-autre .suivi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; } .bon-autre .suivi > * { margin: 0; padding: 4px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--bg); color: var(--text); font-size: 12.5px; font-weight: 700; text-decoration: none; } .bon-autre .suivi .danger { color: var(--danger); } .bon-autre .suivi .bon-succes { color: var(--success); }
+
+/* Client et facturation */
+.bon-panneau > header b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.bon-actions-tel { display: none; }
+.bon-panneau .etapes { padding: 14px 10px 12px; border-bottom: 1px solid var(--border); }
+.bon-panneau .avis { margin-top: 12px; }
+.bon-fiche { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.bon-fiche .l { display: flex; align-items: flex-start; gap: 10px; } .bon-fiche .l:not(:first-child) { margin-top: 11px; } .bon-fiche .l > svg { flex-shrink: 0; margin-top: 2px; color: var(--marque); }
+.bon-fiche .l > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .bon-fiche .l b { display: block; font-size: 14.5px; } .bon-fiche .l :is(small, span, a, em) { display: block; font-size: 12.5px; color: var(--text-muted); text-decoration: none; }
+.bon-fiche .l a:hover { text-decoration: underline; } .bon-fiche .l .niv { user-select: all; font-size: 12px; } .bon-fiche .l em { margin-top: 3px; font-style: normal; font-weight: 700; color: color-mix(in srgb, var(--success) 85%, var(--text)); }
+.bon-fiche .edition { margin: 9px 0 3px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); } .bon-fiche .edition > * + * { margin-top: 0; } .bon-fiche .edition > form + div { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border); }
+.bon-fiche .suggestions { overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); } .bon-fiche .suggestions button { display: block; width: 100%; padding: 8px 11px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; } .bon-fiche .suggestions button:first-child { border-top: 0; } .bon-fiche .suggestions button:hover { background: var(--surface-alt); } .bon-fiche .suggestions small { display: block; font-size: 12px; color: var(--text-muted); }
+.bon-fiche .joindre { display: flex; gap: 6px; margin-top: 12px; } .bon-fiche .joindre > * { flex: 1; min-height: 38px; }
+.bon-note { margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--border); font-size: 12.5px; line-height: 1.45; color: var(--text-muted); } .bon-note a { color: var(--marque); font-weight: 700; }
+.bon-panneau .totaux { padding: 11px 16px 4px; } .bon-panneau .totaux > .discrete { padding-block: 1px; font-size: 12.5px; color: var(--text-muted); } .bon-panneau .totaux + .totaux { margin: 9px 16px 0; padding: 8px 0 0; border-top: 1px dashed var(--border); }
+.bon-panneau .liens { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 5px 16px 0; } .bon-panneau .liens .bon-lien { font-size: 12.5px; }
+.bon-panneau .volet { margin: 9px 16px 0; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); } .bon-panneau .bon-erreur.volet { border-color: var(--danger); font-size: 13px; }
+.bon-depots, .bon-suite { display: grid; gap: 9px; padding: 11px 16px 0; font-size: 13px; } .bon-depots > *, .bon-suite > * { min-width: 0; margin: 0; } .bon-suite > .bon-note { padding: 0; border: 0; }
+.bon-panneau .paiements { overflow: hidden; border: 1px solid var(--border); border-radius: 11px; font-variant-numeric: tabular-nums; } .bon-panneau .paiements h3 { margin: 0; padding: 7px 12px; background: var(--surface-alt); font-size: 12px; color: var(--text-muted); }
+.bon-panneau .paiements > div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); } .bon-panneau .paiements > div > span { flex: 1; min-width: 0; } .bon-panneau .paiements small { display: block; font-size: 12px; color: var(--text-muted); } .bon-panneau .paiements .ok { color: var(--success); } .bon-panneau .paiements .manque { color: var(--danger); } .bon-panneau .paiements .reste { font-weight: 700; }
+.bon-suite .solde { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--marque) 13%, var(--surface)); font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bon-suite .offre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--success-fond); } .bon-suite .offre > span { flex: 1 1 160px; }
+.bon-panneau .autres, .bon-panneau .autres:not(:has(> button)) { grid-template-columns: 1fr 1fr; } .bon-panneau .autres > :is(button, a, .bon-bouton) { min-height: 38px; } .bon-panneau .autres > :is(button, a):last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+.bon-panneau .pied > p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); } .bon-panneau .pied > .refus { color: var(--danger); font-size: 13px; }
+.bon-panneau .revenir { padding: 3px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+.bon-panneau .aviser { padding: 4px; border: 1px solid var(--border); border-radius: 11px; }
+
+/* Petit écran : le total et la suite, toujours en vue */
+.bon-bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 16px max(11px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -8px 24px rgba(20, 20, 30, 0.12); }
+.bon-bas .ouvrir { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .bon-bas .ouvrir b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; } .bon-bas .ouvrir small { font-size: 12.5px; font-weight: 700; color: var(--marque); }
+.bon-bas .bon-bouton { min-height: 46px; padding: 0 20px; border-radius: 11px; font-size: 14.5px; }
+@media (min-width: 1100px) { .bon-bas { left: 232px; } }
+@media (min-width: 1280px) {
+  .bon-page { padding-bottom: 32px !important; } .bon-bas { display: none; }
+  .bon-deux { grid-template-columns: minmax(0, 1fr) 372px; }
 }
-.chiffre-bon-tuile {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 58%), var(--teinte);
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--teinte) 30%, transparent);
+@media (max-width: 700px) {
+  .bon-bandeau, .bon-retour-page { display: none; }
+  .bon-tel { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 11px; align-items: center; margin-bottom: 10px; padding: 10px; border-radius: 14px; background: #151a24; color: #fff; }
+  .bon-tel .vue { position: relative; display: block; width: 92px; height: 72px; padding: 0; border: 0; border-radius: 10px; background: #232a38; overflow: hidden; cursor: pointer; } .bon-tel .vue img { width: 100%; height: 100%; object-fit: cover; }
+  .bon-tel .vue i { position: absolute; right: 4px; bottom: 4px; display: flex; padding: 4px; border-radius: 6px; background: rgba(15, 18, 26, 0.72); color: #fff; }
+  .bon-tel .no { font-size: 12.5px; } .bon-tel h1 { margin: 3px 0 1px; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; } .bon-tel small { font-size: 12.5px; color: rgba(255, 255, 255, 0.82); }
+  .bon-tel .appeler { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); color: #fff; }
+  .bon-actions-tel { display: grid; grid-template-columns: 1fr 1.35fr 46px; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--border); } .bon-actions-tel .bon-bouton { width: 100%; min-height: 42px; padding: 0 6px; } .bon-actions-tel > :nth-child(2):not(:last-child) .bon-menu { left: 50%; transform: translateX(-50%); }
+  .bon-tete { padding: 11px 12px; } .bon-travaux .bon-tete .temps { width: 132px; }
+  .bon-pieces > :is(.entete, .ligne, .pied), .bon-nouvelle, .bon-autre .ligne, .bon-insp > .ligne, .bon-insp .faite { padding-inline: 12px; } .bon-autre .contenu, .bon-en-tache { padding-inline: 12px; }
+  .bon-tache > .rang { grid-template-columns: 42px minmax(0, 1fr) 88px 16px; gap: 10px; padding: 11px 12px; } .bon-tache .rang img { width: 42px; height: 42px; } .bon-tache .droite { display: none; } .bon-tache > .detail { padding: 0 12px 12px; }
+  .bon-tache .actions { display: grid; grid-template-columns: minmax(86px, auto) 1fr 44px; } .bon-tache .actions .bon-bouton { width: 100%; min-height: 42px; padding: 0 8px; } .bon-tache .actions > :is(.plein, .arret) { grid-column: 1 / -1; min-height: 46px; font-size: 14.5px; }
+  .bon-tache .moitie { grid-template-columns: minmax(0, 1fr); } .bon-tache .moitie > :last-child:not(:first-child) { order: -1; }
+  /* Garage : les travaux avant les pièces, qui vont à une tâche ; où les pièces
+     vont en haut du bon (piecesEnHautDuBon), elles restent en premier */
+  .bon-main:not(.haut) > .bon-cote { order: 2; } .bon-main:not(.haut) > .bon-reste { order: 3; }
+  .bon-insp > .ligne > div { flex: 1 0 100%; } .bon-insp > .ligne .bon-bouton { flex: 1 1 calc(50% - 4px); flex-direction: column; gap: 0; min-height: 46px; padding: 5px 8px; line-height: 1.25; } .bon-insp > .ligne .bon-bouton small { margin: 0; }
+  .bon-insp .faite .nom { flex: 1; } .bon-insp .comptes { flex: 1 0 100%; order: 3; }
+  .bon-outil { width: 38px; height: 38px; margin: -9px; } .bon-champ, .bon-carre, .bon-plus, .bon-nouvelle .bon-bouton { min-height: 44px; } .bon-carre { flex-basis: 46px; }
+  .bon-ajout .suite .bon-bouton { flex: 1 1 100px; min-height: 44px; }
 }
-.chiffre-bon-libelle { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
-.chiffre-bon-valeur { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.chiffre-bon-note { display: block; font-size: 11px; color: var(--text-muted); }
-.chiffre-bon.marque { background: var(--fond-marque); border-color: transparent; color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent); }
-.chiffre-bon.marque .chiffre-bon-tuile { background: rgba(255, 255, 255, 0.22); box-shadow: none; }
-.chiffre-bon.marque .chiffre-bon-libelle, .chiffre-bon.marque .chiffre-bon-note { color: rgba(255, 255, 255, 0.85); }
 
 /* Calendrier : point vert d'un chrono en marche sur un bloc de la grille */
 @keyframes pastille-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(62, 224, 122, 0.45); } 50% { box-shadow: 0 0 0 5px rgba(62, 224, 122, 0.05); } }

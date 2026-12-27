@@ -11,9 +11,7 @@ export default function TableauRentabilite({ titre, document, coutPieces, coutMa
   const ligne = { display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, marginBottom: 3 };
   return (
     <div style={{ padding: 10, borderRadius: 8, background: "var(--bg)", border: "1px solid var(--border)", ...style }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.3 }}>
-        📊 {titre}
-      </div>
+      <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>{titre}</div>
       <div style={ligne}>
         <span style={{ color: "var(--text-muted)" }}>Coûtant des pièces vendues</span>
         <span>{argent(coutPieces)}</span>
@@ -30,11 +28,11 @@ export default function TableauRentabilite({ titre, document, coutPieces, coutMa
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
           Rentabilité (dépenses = {nombre(ratioDepenses, 0)} % {document} avant taxes)
         </span>
-        <span style={{ fontWeight: 700, fontSize: 14, color: rentabilitePourcent >= 0 ? "var(--success)" : "var(--danger)" }}>
+        <span style={{ fontWeight: 700, fontSize: 14, whiteSpace: "nowrap", color: rentabilitePourcent >= 0 ? "var(--success)" : "var(--danger)" }}>
           {nombre(rentabilitePourcent, 0)} %
         </span>
       </div>
-      {note && <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginTop: 6 }}>{note}</div>}
+      {note && <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>{note}</div>}
     </div>
   );
 }

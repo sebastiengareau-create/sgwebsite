@@ -11,7 +11,7 @@ let prochaineCle = 1;
 // lib/paiementsFactures.js) — ex. 1000 $ comptant + 3500 $ par virement.
 // Le total peut être plus petit que le solde : la facture reste alors
 // impayée avec le reste, à encaisser plus tard. Utilisé par
-// app/bons/BonDetailClient.js et app/secretaire/factures/FacturesClient.js.
+// app/bons/SuiteFacture.js et app/secretaire/factures/FacturesClient.js.
 // Mode depot (app/components/SectionDepots.js) : dépôt avant la facture —
 // montant libre, solde = total estimé moins les dépôts déjà reçus, à titre
 // indicatif seulement (un dépôt peut le dépasser).

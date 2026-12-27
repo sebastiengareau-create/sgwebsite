@@ -22,8 +22,8 @@ register("data:text/javascript," + encodeURIComponent(`
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { separerMarque, typeConnuVr } = await import("../lib/catalogueVr.js");
 const clientsV = await import("../lib/clientsVisuel.js");
-const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon } = await import("../lib/bonsVisuel.js");
-const { chiffrerBon, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
+const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon, jourPrevu, phraseFicheBon } = await import("../lib/bonsVisuel.js");
+const { chiffrerBon, etatTache, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
 const { DECORS, TAILLES_DECOR, imageDecor, matriceVers, surImage } = await import("../lib/decorsBandeaux.js");
@@ -46,12 +46,12 @@ const { coutLigneMainOeuvre } = await import("../lib/piecesSoumission.js");
 const { motsCles, ressemblance, preparerHistorique, estimerTemps, typesDeTravaux, heuresLisibles, fourchetteLisible, ecartEstime, auQuart } = await import("../lib/baremeTemps.js");
 const { totalCommande, resteARecevoir, joursDepuis, aRelancer: aRelancerCommande, texteDepuis, filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, numeroCourt: numeroCourtCommande, etapesCommande, phraseCommande } = await import("../lib/commandesVisuel.js");
 const { totauxLignesFixes, lireLigneService, estLigneService, estLigneMainOeuvreFixe, ligneComptoirVide } = await import("../lib/piecesSoumission.js");
-const { totalAvantTaxesBon } = await import("../lib/totalBon.js");
+const { totalAvantTaxesBon, detailTotalBon, coutsBon } = await import("../lib/totalBon.js");
 const { arrondirQte, lireQte, qteOuMinimum, formaterQte, stockSuffit, montantLigne } = await import("../lib/quantites.js");
 const { kitsDisponibles, validerComposantsKit, libelleContenuKit } = await import("../lib/kits.js");
 const { quantiteSuggeree } = await import("../lib/commandesFournisseurs.js");
 const { suggestionReappro, suggestionSuivie, fournisseurPropose, coutPrevu } = await import("../lib/reapprovisionnement.js");
-const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
+const { grillesParDefaut, completerAvecProfil, grillesDuProfil, GRILLES_PROFIL, normaliserGrilles, etatsPoint, pointsDeGrille, nbPointsGrille, nomCourtGrille, UNITES_MESURE } = await import("../lib/grillesInspection.js");
 const { COLONNES: COLONNES_SOU, etatSoumission, estAcceptee, dansFiltre, montantSoumission, trierSoumissions, suiviSoumission, joursAttente, resumeSoumissions, tauxAcceptation, phraseSoumissions, moyenEnvoi } = await import("../lib/soumissionsVisuel.js");
 
 let reussis = 0;
@@ -686,6 +686,48 @@ test("bons : montant à ce jour comme la facture, et montant prévu tant que ce 
   assert.ok(Math.abs(vif.jour - jour) < 1e-9);
   assert.deepEqual([vif.actifs, vif.qui], [["2026-11-29T17:30:00Z"], ["Sophie"]]);
   assert.deepEqual(tempsTache({}), { fait: 0, actifs: [], qui: [] });
+});
+
+test("bons : la phrase en tête de la fiche dit où en sont les travaux", () => {
+  const maintenant = new Date("2026-11-29T18:00:00Z"); // dimanche, 13 h au Québec
+  const dit = (b) => sansInsecables(phraseFicheBon({ qui: [], fait: 0, ...b }, maintenant));
+  assert.equal(dit({ etat: "ATTENTE" }), "Pas encore commencé.");
+  assert.equal(dit({ etat: "PLANIFIE", datePrevue: "2026-12-03T14:00:00Z" }), "Pas encore commencé. Prévu pour jeudi.");
+  assert.equal(dit({ etat: "ATTENTE", datePrevue: "2026-11-28T14:00:00Z" }), "Pas encore commencé. Il était prévu pour hier.");
+  assert.equal(dit({ etat: "TRAVAIL", qui: ["Marc"], depuis: "2026-11-29T17:25:00Z" }), "Marc y travaille depuis 0 h 35.");
+  assert.equal(dit({ etat: "TRAVAIL", qui: ["Marc", "Ana"], depuis: "2026-11-29T17:25:00Z", datePrevue: "2026-12-22T14:00:00Z" }), "Marc et Ana y travaillent. Prévu pour le 22 déc.");
+  assert.equal(dit({ etat: "COURS", fait: 1.5 }), "1 h 30 de travail inscrites, personne dessus en ce moment.");
+  assert.match(dit({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z" }), /^Travaux terminés .+\. Client pas encore avisé\.$/);
+  assert.match(dit({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z", avisLe: "2026-11-29T15:42:00Z" }), /Client avisé à 10 h 42\.$/);
+  assert.doesNotMatch(dit({ etat: "PRET", pretLe: "2026-11-29T15:00:00Z", interne: true }), /avisé/);
+  const facture = (plus) => ({ etat: "FACTURE", facture: { statut: "IMPAYEE", dateEmission: "2026-11-08T15:00:00Z", totalAvecTaxes: 100, montantPaye: 25, ...plus } });
+  assert.equal(dit(facture()), "Facturé le 8 nov. Il reste 75,00 $ à encaisser."); // un seul point après « nov. »
+  assert.equal(dit(facture({ statut: "PAYEE", montantPaye: 100, dateEmission: maintenant })), "Facturé aujourd'hui. La facture est payée.");
+  assert.match(dit({ etat: "ATTENTE", comptoir: true }), /^Ajoute les pièces/);
+  assert.deepEqual(["2026-11-29T20:00:00Z", "2026-11-30T14:00:00Z", "2026-12-05T14:00:00Z", "2026-12-06T14:00:00Z"].map((d) => sansInsecables(jourPrevu(d, maintenant))), ["aujourd'hui", "demain", "samedi", "le 6 déc."]);
+});
+
+test("bons : où en est une tâche, le détail du total et ce que le bon coûte", () => {
+  const heure = { debut: "2026-11-29T13:00:00Z", fin: "2026-11-29T14:00:00Z", employe: { nom: "Marc", tauxHoraireEmploye: 30 } };
+  const enMarche = { debut: "2026-11-29T17:30:00Z", fin: null };
+  const etats = (bon) => [[], [heure], [heure, enMarche]].map((entreesTemps) => etatTache(bon, { entreesTemps }));
+  assert.deepEqual(etats({ statut: "EN_COURS" }), ["FAIRE", "COMMENCE", "VIF"]);
+  assert.deepEqual(etats({ statut: "EN_COURS", pretLe: "2026-11-29T15:00:00Z" }), ["FAIT", "FAIT", "VIF"]);
+  assert.deepEqual(etats({ statut: "TERMINE" }), ["FAIT", "FAIT", "VIF"]);
+  const tache = (plus) => ({ categorieRevenu: "MAIN_OEUVRE", pieces: [], entreesTemps: [], ...plus });
+  const bon = { escomptePourcent: 10, problemes: [tache({ entreesTemps: [heure], pieces: [{ qte: 2, prix: 50, coutant: 20 }] }), tache({ categorieRevenu: "4050", facturePrixUnitaire: 125, factureQte: 1 })] };
+  const d = detailTotalBon(bon, 100);
+  assert.deepEqual([d.piecesInventaire, d.piecesFixes, d.heures, d.tauxHoraire, d.mainOeuvre, d.autres], [100, 0, 1, 100, 100, 125]);
+  assert.ok(Math.abs(d.sousTotal - d.escompte - d.total) < 1e-9 && Math.abs(d.escompte - d.sousTotal * 0.1) < 1e-9);
+  assert.equal(d.total, totalAvantTaxesBon(bon, 100));
+  assert.equal(detailTotalBon({ ...bon, tauxHoraireOverride: 135 }, 100).mainOeuvre, 135); // le taux de ce bon seulement
+  const c = coutsBon(bon, 45);
+  assert.deepEqual([c.pieces, c.mainOeuvre, c.fixe], [40, 30, false]); // au vrai taux de l'employé
+});
+
+test("bons : la grille d'inspection s'écrit court sur son bouton", () => {
+  const noms = { "Inspection complète": "Complète", "Inspection VR": "VR", "Inspection de l'auvent": "Auvent", "Inspection des freins": "Freins", "Inspection sommaire — Aspect maison": "Sommaire — Aspect maison", "Tournée du matin": "Tournée du matin", "Inspection": "Inspection" };
+  for (const [titre, court] of Object.entries(noms)) assert.equal(nomCourtGrille(titre), court);
 });
 
 test("bons : la vignette du travail et le dessin du véhicule existent et disent vrai", () => {

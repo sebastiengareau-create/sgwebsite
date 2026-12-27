@@ -5,18 +5,19 @@ import { useRouter } from "next/navigation";
 import FormulaireEncaissement from "./FormulaireEncaissement";
 import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import { argent } from "@/lib/format";
+import { dateCourteQuebec } from "@/lib/regroupementDates";
 
 const arrondir = (n) => Math.round(n * 100) / 100;
 
-// Dépôts reçus avant la facture, sur une soumission ou un bon de commande
-// (lib/depots.js) : liste, solde estimé après dépôts et bouton « 💰 Encaisser
-// un dépôt » (mêmes lignes de paiement qu'une facture). Utilisé par
-// app/bons/BonDetailClient.js et la liste des soumissions.
-// cible : { soumissionId } ou { bonId } ; totalEstime : total taxes incluses
-// (null : pas de solde affiché) ; peutEncaisser : faux une fois facturé.
-export default function SectionDepots({ depots = [], totalEstime = null, comptesTresorerie = [], cible, peutModifier = true, peutEncaisser = true, compact = false }) {
+// Dépôts reçus avant la facture, sur un bon de commande (lib/depots.js) :
+// liste, solde estimé après dépôts, et de quoi en encaisser un (mêmes lignes
+// de paiement qu'une facture). Dans le panneau du bon (app/bons/PanneauBon.js
+// et SuiteFacture.js).
+// cible : { bonId } ; totalEstime : total taxes incluses (null : pas de solde
+// affiché) ; encaisse : le formulaire d'un nouveau dépôt est ouvert ; onFini :
+// dépôt encaissé, ou abandonné
+export default function SectionDepots({ depots = [], totalEstime = null, comptesTresorerie = [], cible, peutModifier = true, encaisse = false, onFini }) {
   const router = useRouter();
-  const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState("");
   const [avertissement, setAvertissement] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -33,7 +34,7 @@ export default function SectionDepots({ depots = [], totalEstime = null, comptes
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return data.erreur || "Erreur.";
     if (data.avertissementComptable) setAvertissement(`Dépôt enregistré, mais aucune écriture comptable créée : ${data.avertissementComptable}.`);
-    setOuvert(false);
+    onFini();
     router.refresh();
     return null;
   }
@@ -64,65 +65,37 @@ export default function SectionDepots({ depots = [], totalEstime = null, comptes
     router.refresh();
   }
 
-  if (depots.length === 0 && !(peutModifier && peutEncaisser)) return null;
+  if (!depots.length && !encaisse && !erreur && !avertissement) return null;
 
   return (
-    <div style={{ marginTop: compact ? 8 : 12, padding: compact ? 0 : 10, borderRadius: 8, background: compact ? "none" : "var(--bg)", border: compact ? "none" : "1px solid var(--border)" }}>
+    <div className="bon-depots">
       {depots.length > 0 && (
-        <div style={{ marginBottom: peutModifier && peutEncaisser ? 8 : 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.3 }}>Dépôts reçus</div>
+        <div className="paiements">
+          <h3>Dépôts reçus</h3>
           {depots.map((d) => {
             const applique = d.paiementFacture != null;
             const auCredit = d.creditClient?.montant ?? 0;
             const reste = applique ? arrondir(d.montant - d.paiementFacture.montant - auCredit) : 0;
             return (
-              <div key={d.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, padding: "3px 0" }}>
-                <span style={{ color: "var(--text-muted)", minWidth: 0 }}>
-                  {new Date(d.datePaiement).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })} — {LABEL_MODE_PAIEMENT[d.modePaiement] || "Paiement"}
-                  {d.compteTresorerie ? ` · ${d.compteTresorerie.nom}` : ""}{d.reference ? ` · réf. ${d.reference}` : ""}
-                  {applique && <span style={{ color: "var(--success)" }}> · appliqué à la facture</span>}
-                  {auCredit > 0.005 && <span style={{ color: "var(--success)" }}> · {argent(auCredit)} au crédit du client</span>}
-                  {reste > 0.005 && <span style={{ color: "var(--danger)" }}> · {argent(reste)} à rembourser</span>}
-                  {reste > 0.005 && peutModifier && (
-                    <button onClick={() => crediter(d, reste)} disabled={enCours} style={{ background: "none", border: "none", color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: 11.5, padding: "0 0 0 6px" }}>
-                      → garder en crédit
-                    </button>
-                  )}
+              <div key={d.id}>
+                <span>
+                  {dateCourteQuebec(d.datePaiement)}
+                  <small>{LABEL_MODE_PAIEMENT[d.modePaiement] || "Paiement"}{d.compteTresorerie ? ` · ${d.compteTresorerie.nom}` : ""}{d.reference ? ` · réf. ${d.reference}` : ""}</small>
+                  {applique && <small className="ok">Appliqué à la facture</small>}
+                  {auCredit > 0.005 && <small className="ok">{argent(auCredit)} au crédit du client</small>}
+                  {reste > 0.005 && <small className="manque">{argent(reste)} à rembourser{peutModifier && <> <button type="button" className="bon-lien" onClick={() => crediter(d, reste)} disabled={enCours}>Garder en crédit</button></>}</small>}
                 </span>
-                <span style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
-                  <strong>{argent(d.montant)}</strong>
-                  {peutModifier && !applique && !auCredit && (
-                    <button onClick={() => retirer(d)} disabled={enCours} aria-label="Retirer ce dépôt" style={{ background: "none", border: "none", color: "var(--danger)", cursor: "pointer", fontSize: 13, padding: 0 }}>✕</button>
-                  )}
-                </span>
+                <b>{argent(d.montant)}</b>
+                {peutModifier && !applique && !auCredit && <button type="button" className="bon-outil" onClick={() => retirer(d)} disabled={enCours} aria-label="Retirer ce dépôt" title="Retirer ce dépôt">✕</button>}
               </div>
             );
           })}
-          {solde != null && (
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, paddingTop: 5, marginTop: 3, borderTop: "1px solid var(--border)" }}>
-              <span>Solde après dépôt{depots.length > 1 ? "s" : ""}</span>
-              <span style={{ color: solde < -0.005 ? "var(--danger)" : "#C9A227" }}>{argent(solde)}</span>
-            </div>
-          )}
+          {solde != null && <div className="reste"><span>Solde après dépôt{depots.length > 1 ? "s" : ""}</span><b>{argent(solde)}</b></div>}
         </div>
       )}
-      {peutModifier && peutEncaisser && (
-        ouvert ? (
-          <FormulaireEncaissement
-            depot comptesTresorerie={comptesTresorerie} solde={Math.max(0, solde ?? 0)}
-            onConfirmer={encaisser} onAnnuler={() => setOuvert(false)}
-          />
-        ) : (
-          <button
-            onClick={() => setOuvert(true)}
-            style={{ width: compact ? "auto" : "100%", padding: compact ? "6px 10px" : 9, borderRadius: 8, border: "1px solid var(--border)", background: "none", color: "var(--accent)", fontWeight: 700, fontSize: compact ? 11 : 12.5, cursor: "pointer" }}
-          >
-            💰 Encaisser un dépôt
-          </button>
-        )
-      )}
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 11.5, margin: "6px 0 0" }}>{erreur}</p>}
-      {avertissement && <p style={{ color: "var(--accent)", fontSize: 11, margin: "6px 0 0" }}>⚠️ {avertissement}</p>}
+      {peutModifier && encaisse && <FormulaireEncaissement depot comptesTresorerie={comptesTresorerie} solde={Math.max(0, solde ?? 0)} onConfirmer={encaisser} onAnnuler={onFini} />}
+      {erreur && <p role="alert" className="bon-erreur">{erreur}</p>}
+      {avertissement && <p role="status" className="bon-erreur">{avertissement}</p>}
     </div>
   );
 }
