@@ -944,21 +944,22 @@ a { color: inherit; }
 .payer-depense .confirmer:hover { filter: brightness(1.06); }
 .payer-depense .confirmer:disabled { opacity: 0.6; cursor: wait; }
 .payer-depense .annuler { justify-self: center; padding: 4px 8px; border: 0; background: none; font-family: inherit; font-size: 12.5px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
-.gestion { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Les tuiles d'une page, sous ses quatre chiffres */
+.gestion { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.gestion svg { color: var(--marque); }
 .gestion > * { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .gestion > :hover, .gestion > [aria-expanded="true"] { border-color: var(--marque); }
-.gestion.haut { margin: 0 0 12px; } .gestion.haut svg { color: var(--marque); }
 .gestion > .import { display: block; box-sizing: border-box; flex: 0 0 100%; cursor: default; font-weight: 400; }
 /* Au téléphone, et à la tablette quand il y en a beaucoup : deux rangées qui
    glissent de côté, la liste reste proche */
-@media (max-width: 1200px) { .gestion.haut > :not(.import) { padding: 0 11px; font-size: 12.5px; } }
+@media (max-width: 1200px) { .gestion > :not(.import) { padding: 0 11px; font-size: 12.5px; } }
 @media (max-width: 1000px) {
-  .gestion.haut:has(> :nth-child(6)):not(:has(> .import)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content; justify-content: start; margin: 0 -16px 12px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
-  .gestion.haut::-webkit-scrollbar { display: none; }
+  .gestion:has(> :nth-child(6)):not(:has(> .import)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content; justify-content: start; margin: 0 -16px 12px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .gestion::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 560px) {
-  .gestion.haut:not(:has(> :nth-child(3))) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gestion.haut:not(:has(> :nth-child(3))) > * { gap: 6px; padding: 0 8px; font-size: 12px; }
+  .gestion:not(:has(> :nth-child(3))) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gestion:not(:has(> :nth-child(3))) > * { gap: 6px; padding: 0 8px; font-size: 12px; }
 }
 
 /* ---------- Inventaire (app/secretaire/inventaire) ---------- */
@@ -4152,11 +4153,13 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .prd-rapides button:last-child { grid-column: 1 / -1; }
 .prd-rapides button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--marque); font-weight: 700; }
 
-/* Les bons en vert, comme les cadrans ; l'interne, hachuré */
-.prd .bon { background: #2f8f4f; }
-.prd .interne { background: repeating-linear-gradient(135deg, #7b8494 0 3px, #b3b9c3 3px 6px); }
-html:not([data-theme="light"]) .prd .bon { background: #3aa35d; }
-html:not([data-theme="light"]) .prd .interne { background: repeating-linear-gradient(135deg, #7b8494 0 3px, #505763 3px 6px); }
+/* Une couleur par travail (--c : colorerJour, lib/productiviteVisuel.js) :
+   pleine sur un bon, rayée à l'interne, en deux tons passé le douzième */
+.prd .bon { background: var(--c); }
+.prd .bon.double { background: linear-gradient(var(--c) 55%, color-mix(in srgb, var(--c) 45%, #fff) 55%); }
+.prd .interne { background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, #fff) 4px 7px); }
+.prd-pastille { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; }
+.prd .en-cours + .en-cours::before { content: " · "; }
 
 /* La journée, heure par heure */
 .prd-frise { display: block; min-width: 0; }
@@ -4165,7 +4168,7 @@ html:not([data-theme="light"]) .prd .interne { background: repeating-linear-grad
 .prd-frise .ouvert { position: absolute; top: 0; bottom: 0; }
 .prd-frise u { position: absolute; top: 3px; bottom: 3px; box-sizing: border-box; border-radius: 4px; }
 .prd-frise u.vif { border-radius: 4px 0 0 4px; box-shadow: inset -3px 0 0 color-mix(in srgb, var(--text) 80%, transparent); }
-.prd-frise u.douteux { box-shadow: 0 0 0 2px var(--danger); }
+.prd-frise u.douteux { box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--danger); }
 .prd-frise.grande .piste { height: 30px; }
 .prd-frise .reperes { position: relative; display: block; height: 18px; margin-top: 3px; }
 .prd-frise .reperes small { position: absolute; transform: translateX(-50%); font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }

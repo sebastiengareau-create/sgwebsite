@@ -35,7 +35,7 @@ const cal = await import("../lib/calendrierVisuel.js");
 const { vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, ordonnerRentabilite, montresPeriode, periodesRapides, periodeVoisine, periodeDite, tranchesPeriode, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
-const { statsEmploye, resumeEquipe, repartitionJour, phraseJour, niveauRatio, heuresMinutes, finComptee, heuresAVenir, lireHeures, etatJour, nomEtat, ordonnerJour, fenetreJour, segmentsJour, travauxDuJour, montresJour, trouLibre } = await import("../lib/productiviteVisuel.js");
+const { statsEmploye, resumeEquipe, repartitionJour, phraseJour, niveauRatio, heuresMinutes, finComptee, heuresAVenir, lireHeures, etatJour, nomEtat, ordonnerJour, fenetreJour, segmentsJour, travauxDuJour, colorerJour, COULEURS_TRAVAUX, montresJour, trouLibre } = await import("../lib/productiviteVisuel.js");
 const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
 const fdt = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible,
@@ -1596,6 +1596,30 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     const { bons, internes } = travauxDuJour(equipe);
     assert.deepEqual(bons.map((g) => [g.bon.id, g.heures, g.lignes.map((l) => l.id).join(), g.gens.map((e) => e.id).join()]), [["b2", 2.5, "4,2", "Béa,Ali"], ["b1", 2, "1", "Ali"]]);
     assert.deepEqual(internes.map((g) => [g.tache.nom, g.heures]), [["Ménage", 0.5]]);
+  });
+
+  test("productivité : une couleur par bon et par tâche", () => {
+    const bon = (id, no, debut, rang = 1) => ({ genre: "bon", id, bon: { id: `b${no}`, numero: String(no) }, rang, debut: `2027-01-12T${debut}:00Z` });
+    const tache = (id, tacheId, debut) => ({ genre: "interne", id, tacheId, debut: `2027-01-12T${debut}:00Z` });
+    const de = (personnes) => new Map(colorerJour(personnes).flatMap((p) => [...p.entrees, ...p.taches]).map((x) => [x.id, x.couleur]));
+    const ali = { id: "Ali", entrees: [bon("1", 1, "13:00"), bon("2", 1, "14:00", 2), bon("5", 1, "18:00", 3)], taches: [tache("3", "menage", "15:00")] };
+    const bea = { id: "Béa", entrees: [bon("4", 2, "13:30"), bon("6", 1, "19:00")], taches: [tache("7", "menage", "16:00"), tache("8", "formation", "17:00")] };
+    const c = de([ali, bea]);
+    // Le même bon, la même couleur chez tout le monde ; une nuance par tâche
+    assert.equal(c.get("1").base, COULEURS_TRAVAUX[0]);
+    assert.deepEqual(c.get("6"), c.get("1"));
+    assert.equal(new Set(["1", "2", "5"].map((id) => c.get(id).teinte)).size, 3);
+    assert.equal(new Set(["1", "2", "5"].map((id) => c.get(id).base)).size, 1);
+    // Les autres bons et chaque tâche interne : la leur, dans l'ordre de la journée
+    assert.deepEqual(["1", "4", "3", "8"].map((id) => COULEURS_TRAVAUX.indexOf(c.get(id).base)), [0, 1, 2, 3]);
+    assert.equal(c.get("7").base, c.get("3").base);
+    // Un bon commencé plus tard ne change pas les autres
+    const apres = de([ali, { ...bea, entrees: [...bea.entrees, bon("9", 3, "20:00")] }]);
+    for (const [id, couleur] of c) assert.deepEqual(apres.get(id), couleur);
+    // Une grosse journée : toujours des couleurs, vingt-quatre différentes, jamais de gris
+    const grosse = [...de([{ id: "Dan", entrees: Array.from({ length: 24 }, (_, i) => bon(`x${i}`, 100 + i, `${String(i).padStart(2, "0")}:00`)), taches: [] }]).values()];
+    assert.equal(new Set(grosse.map((x) => `${x.base}${x.double}`)).size, 24);
+    for (const x of COULEURS_TRAVAUX) { const v = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)); assert.ok(Math.max(...v) - Math.min(...v) > 80, x); }
   });
 
   test("productivité : les chronomètres du bandeau", () => {

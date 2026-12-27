@@ -248,7 +248,7 @@ export default function InventaireClient({
           </div>
         )}
         <ChiffresInventaire pieces={actives} valeur={valeurStock} mois={mois} categories={categories} choix={choixCarte} onChoix={choisirCarte} />
-        <nav className="gestion haut" aria-label="Commandes, étiquettes et rapports">
+        <nav className="gestion" aria-label="Commandes, étiquettes et rapports">
           {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Rechercher chez nos fournisseurs</button>}
           {CLIENT.vehiculesAVendre && <Link href={`${PAGE}/vehicules`}><Icone nom="vehicule" taille={16} />Véhicules à vendre</Link>}
           <Link href={`${PAGE}/commandes`}><Icone nom="panier" taille={16} />Commandes de pièces</Link>

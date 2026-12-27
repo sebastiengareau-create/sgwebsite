@@ -16,7 +16,7 @@ import { cleJourQuebec } from "@/lib/regroupementDates";
 import { Icone } from "../../components/StyleSection";
 import SortieOubliee, { envoyer, useSortieOubliee } from "../employes/SortieOubliee";
 import { Cadre, Lignes, M } from "../paie/MorceauxPaie";
-import { Frise, PAGE_RENTABILITE, plage, pourcent, useGeste } from "./MorceauxProductivite";
+import { Frise, PAGE_RENTABILITE, peinture, plage, pourcent, useGeste } from "./MorceauxProductivite";
 
 const SOURCES = { HORAIRE: "à l'horaire", POSTE: "pointées au poste", SAISIE: "entrées à la main" };
 const parQui = (x, moi) => `${x.par ? ` par ${x.par === moi ? "toi" : x.par}` : ""}, le ${dateDite(cleJourQuebec(x.le))}`;
@@ -62,7 +62,7 @@ export default function ApercuJour({ p, taux, contexte, acces, moi, ouvert, onFe
               <ul>
                 {poincons.map((x) => (
                   <li key={x.id}>
-                    <i className={x.genre} aria-hidden="true" />
+                    <i {...peinture(x)} aria-hidden="true" />
                     <span>
                       {x.genre === "bon" ? <><Link href={`/bons/${x.bon.id}`}>Bon {x.bon.numero}{x.bon.client && `, ${x.bon.client}`}</Link><span>{x.nbTaches > 1 && `${x.rang}. `}{x.travail}</span></> : <><b>{x.travail}</b><span>Tâche interne, <M>{argent(x.heures * taux.cout)}</M></span></>}
                       <small className={x.suspect ? "voir" : undefined}>{plage(x)}</small>

@@ -291,6 +291,12 @@ export default function CalendrierClient({ rdvs: recus, charge, periodes, employ
           choix={aRappeler ? "RAPPELER" : q ? null : vue === "JOUR" && jour === aujourdhui ? "JOUR" : vue === "SEMAINE" && semaine.includes(aujourdhui) ? "SEMAINE" : null}
           onJour={() => aller(aujourdhui, "JOUR")} onSemaine={() => aller(aujourdhui, "SEMAINE")} onRappeler={rappeler}
         />
+        <nav className="gestion" aria-label="Réglages et impression">
+          <Link href={`${PAGE}/parametres-web`}><Icone nom="globe" taille={16} />Réservations en ligne</Link>
+          {acces.parametres && <Link href="/gerant/parametres"><Icone nom="horloge" taille={16} />Heures d&apos;ouverture</Link>}
+          <button type="button" aria-expanded={bloquer} onClick={() => (bloquer ? setBloquer(false) : voirBloquer())}><Icone nom="bloque" taille={16} />Heures bloquées</button>
+          <Link href={`${PAGE}/imprimer?date=${jourVu}`} target="_blank"><Icone nom="imprimante" taille={16} />Imprimer la journée</Link>
+        </nav>
 
         <div className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`}>
           <section className="factures-liste bons-liste" aria-label="Calendrier">
@@ -350,12 +356,6 @@ export default function CalendrierClient({ rdvs: recus, charge, periodes, employ
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Réglages et impression">
-          <Link href={`${PAGE}/parametres-web`}><Icone nom="globe" taille={16} />Réservations en ligne</Link>
-          {acces.parametres && <Link href="/gerant/parametres"><Icone nom="horloge" taille={16} />Heures d&apos;ouverture</Link>}
-          <button type="button" aria-expanded={bloquer} onClick={() => (bloquer ? setBloquer(false) : voirBloquer())}><Icone nom="bloque" taille={16} />Heures bloquées</button>
-          <Link href={`${PAGE}/imprimer?date=${jourVu}`} target="_blank"><Icone nom="imprimante" taille={16} />Imprimer la journée</Link>
-        </nav>
       </div>
       {annonce && (
         <div className={`cal-annonce${annonce.alerte ? " alerte" : ""}`} role="status">

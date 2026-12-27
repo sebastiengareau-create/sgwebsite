@@ -27,15 +27,23 @@ export const pourcent = (v) => (v === null || v === undefined ? "—" : `${Math.
 export const plage = (x) => (x.fin ? `${heureDe(x.debut)} à ${heureDe(x.fin)}` : x.marche ? `${heureDe(x.debut)} à maintenant` : `${heureDe(x.debut)}, resté ouvert`);
 const quoiPoincon = (x) => (x.genre === "bon" ? [`Bon ${x.bon.numero}`, x.bon.client, x.travail].filter(Boolean).join(", ") : `${x.travail}, à l'interne`);
 
-// Sa journée, heure par heure : ses bons en vert, comme les cadrans, l'interne
-// hachuré, les heures ouvertes en plus pâle. heuresEcrites : avec les heures dessous
+// La couleur d'un travail (colorerJour) : pleine sur un bon, rayée à l'interne.
+// base : celle du bon, sans la nuance de la tâche
+export const peinture = (x, base) => ({ className: `${x.genre}${x.couleur.double ? " double" : ""}`, style: { "--c": base ? x.couleur.base : x.couleur.teinte } });
+export function Pastille({ x, base }) {
+  const { className, style } = peinture(x, base);
+  return <i className={`prd-pastille ${className}`} style={style} aria-hidden="true" />;
+}
+
+// Sa journée, heure par heure : chaque bon et chaque tâche de sa couleur, les
+// heures ouvertes en plus pâle. heuresEcrites : avec les heures dessous
 export function Frise({ p, jour, fenetre, heures, heuresEcrites }) {
   const o = ouvertureJour(jour, heures, fenetre), place = (a, b) => ({ left: `${a}%`, width: `${b - a}%` });
   return (
     <span className={`prd-frise${heuresEcrites ? " grande" : ""}`} aria-hidden="true">
       <span className="piste">
         {o && <i className="ouvert" style={place(Math.max(0, o.a), Math.min(100, o.b))} />}
-        {segmentsJour(p, jour, fenetre).map((s) => <u key={s.id} className={`${s.genre}${s.marche ? " vif" : ""}${s.suspect ? " douteux" : ""}`} style={{ left: `${s.a}%`, width: `max(3px, calc(${s.b - s.a}% - 2px))` }} title={`${quoiPoincon(s)} : ${plage(s)}, ${texteHeures(s.heures)}`} />)}
+        {segmentsJour(p, jour, fenetre).map((s) => <u key={s.id} className={`${peinture(s).className}${s.marche ? " vif" : ""}${s.suspect ? " douteux" : ""}`} style={{ ...peinture(s).style, left: `${s.a}%`, width: `max(3px, calc(${s.b - s.a}% - 2px))` }} title={`${quoiPoincon(s)} : ${plage(s)}, ${texteHeures(s.heures)}`} />)}
       </span>
       {heuresEcrites && <span className="reperes">{reperesJour(fenetre).map((h) => <small key={h} style={{ left: `${((h - fenetre.debut) / (fenetre.fin - fenetre.debut)) * 100}%` }}>{libelleHeure(h)}</small>)}</span>}
     </span>

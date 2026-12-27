@@ -13,7 +13,7 @@ import { NIVEAUX_RENTABILITE, niveauRentabilite, tauxMarge } from "@/lib/rentabi
 import { Icone } from "../../components/StyleSection";
 import { Av } from "../feuilles-temps/MorceauxFeuilles";
 import { M } from "../paie/MorceauxPaie";
-import { Frise, Marge, Montant, plage, pourcent } from "./MorceauxProductivite";
+import { Frise, Marge, Montant, Pastille, peinture, plage, pourcent } from "./MorceauxProductivite";
 
 const Entete = ({ groupe, n, couleur }) => <p className="mois" style={{ "--c": couleur }}><i className="rond" />{groupe} <span>{n}</span></p>;
 const Taux = ({ valeur, couleur }) => <span className="prd-taux" style={{ "--c": couleur }}><b>{pourcent(valeur)}</b><span className="prd-jauge" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, valeur ?? 0))}%` }} /></span></span>;
@@ -21,10 +21,22 @@ const Taux = ({ valeur, couleur }) => <span className="prd-taux" style={{ "--c":
 // Ce qu'il fait, ou ce qu'il a fait
 function texteJournee(p, { jour, aujourdhui, nomsRoles }) {
   const enMarche = [...p.entrees, ...p.taches].filter((x) => x.marche);
-  if (enMarche.length) return enMarche.map((x) => (x.genre === "bon" ? `Bon ${numeroCourt(x.bon.numero)}, ${x.travail}` : x.travail)).join(" · ");
+  if (enMarche.length) return enMarche.map((x) => <span key={x.id} className="en-cours"><Pastille x={x} />{x.genre === "bon" ? `Bon ${numeroCourt(x.bon.numero)}, ${x.travail}` : x.travail}</span>);
   if (p.absent) return nomsRoles[p.role];
   const bons = new Set(p.entrees.map((x) => x.bon.id)).size;
   return [bons ? `${bons} bon${bons > 1 ? "s" : ""}` : "Aucun bon", p.internes > 0.005 && `${texteHeures(p.internes)} à l'interne`, !p.entrees.length && !p.taches.length && jour <= aujourdhui && `${texteHeures(p.heuresJour)} sans poinçon`].filter(Boolean).join(", ");
+}
+
+// Les couleurs du jour : ses bons, puis ses tâches internes
+function Legende({ personnes }) {
+  const { bons, internes } = travauxDuJour(personnes), parNumero = (a, b) => numeroCourt(a.bon.numero).localeCompare(numeroCourt(b.bon.numero), "fr", { numeric: true });
+  return (
+    <p className="fdt-legende">
+      {[...bons].sort(parNumero).map((g) => <span key={g.bon.id} title={[g.bon.client, g.bon.vehicule].filter(Boolean).join(", ")}><i {...peinture(g.lignes[0], true)} />Bon {numeroCourt(g.bon.numero)}</span>)}
+      {internes.map((g) => <span key={g.tache.id} title="Tâche interne"><i {...peinture(g.lignes[0], true)} />{g.tache.nom}</span>)}
+      <span><i className="ouvert" />Heures ouvertes</span>
+    </p>
+  );
 }
 
 // La journée. personnes : celles trouvées ; tri : un des quatre chiffres, ou
@@ -58,7 +70,7 @@ export function VueJournee({ personnes, tri, choisi, onChoisir, contexte }) {
         const siens = liste.filter((p) => etatJour(p) === etat);
         return siens.length > 0 && <section key={etat}><Entete groupe={nomEtat(etat, { ceJour }).replace(/^A travaillé$/, siens.length > 1 ? "Ont travaillé" : "A travaillé")} n={siens.length} couleur={ETATS_JOUR[etat].couleur} />{siens.map(Rang)}</section>;
       })}
-      <p className="fdt-legende"><span><i className="bon" />Sur un bon</span><span><i className="interne" />Tâche interne</span><span><i className="ouvert" />Heures ouvertes</span></p>
+      <Legende personnes={personnes} />
     </>
   );
 }
@@ -70,20 +82,20 @@ export function VueBons({ personnes, filtre, taux, choisi, onChoisir }) {
   const [surBons, taches] = [garder(bons), garder(internes)];
   const Ligne = (x) => (
     <button key={x.id} type="button" className="prd-ligne" aria-current={x.p.id === choisi || undefined} onClick={() => onChoisir(x.p.id)}>
-      <Av e={x.p} petit /><span><b>{x.p.nom}</b><small>{x.genre === "bon" ? `${x.nbTaches > 1 ? `${x.rang}. ` : ""}${x.travail}` : x.ajoute ? "Ajouté à la main" : "Poinçonné"}</small></span><span className="quand">{x.suspect ? <em>{plage(x)}</em> : plage(x)}</span><b>{texteHeures(x.heures)}</b>
+      <Av e={x.p} petit /><span><b>{x.p.nom}</b><small>{x.genre === "bon" && x.nbTaches > 1 && <Pastille x={x} />}{x.genre === "bon" ? `${x.nbTaches > 1 ? `${x.rang}. ` : ""}${x.travail}` : x.ajoute ? "Ajouté à la main" : "Poinçonné"}</small></span><span className="quand">{x.suspect ? <em>{plage(x)}</em> : plage(x)}</span><b>{texteHeures(x.heures)}</b>
     </button>
   );
   return (
     <>
       {surBons.map((g) => (
         <section key={g.bon.id} className="prd-bon">
-          <header><i className="bon" aria-hidden="true" /><Link href={`/bons/${g.bon.id}`} title="Ouvrir ce bon"><b>Bon {g.bon.numero}</b><small>{[g.bon.client, g.bon.vehicule].filter(Boolean).join(", ")}</small></Link><span><b>{texteHeures(g.heures)}</b><small><M>{argent(g.heures * taux.client, 0)}</M></small></span></header>
+          <header><i {...peinture(g.lignes[0], true)} aria-hidden="true" /><Link href={`/bons/${g.bon.id}`} title="Ouvrir ce bon"><b>Bon {g.bon.numero}</b><small>{[g.bon.client, g.bon.vehicule].filter(Boolean).join(", ")}</small></Link><span><b>{texteHeures(g.heures)}</b><small><M>{argent(g.heures * taux.client, 0)}</M></small></span></header>
           {g.lignes.map(Ligne)}
         </section>
       ))}
       {taches.map((g) => (
         <section key={g.tache.id} className="prd-bon">
-          <header><i className="interne" aria-hidden="true" /><span className="nom"><b>{g.tache.nom}</b><small>Tâche interne</small></span><span><b>{texteHeures(g.heures)}</b><small><M>{`−${argent(g.heures * taux.cout, 0)}`}</M></small></span></header>
+          <header><i {...peinture(g.lignes[0], true)} aria-hidden="true" /><span className="nom"><b>{g.tache.nom}</b><small>Tâche interne</small></span><span><b>{texteHeures(g.heures)}</b><small><M>{`−${argent(g.heures * taux.cout, 0)}`}</M></small></span></header>
           {g.lignes.map(Ligne)}
         </section>
       ))}

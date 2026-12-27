@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pluriel } from "@/lib/bonsVisuel";
 import { heureDe, texteHeures, texteOubli } from "@/lib/employesVisuel";
-import { COULEURS_RATIO, etatJour, fenetreJour, montresJour, nomEtat, ordonnerJour, phraseJour, resumeEquipe } from "@/lib/productiviteVisuel";
+import { colorerJour, COULEURS_RATIO, etatJour, fenetreJour, montresJour, nomEtat, ordonnerJour, phraseJour, resumeEquipe } from "@/lib/productiviteVisuel";
 import { jourComplet } from "@/lib/quartsVisuel";
 import { correspondRecherche } from "@/lib/recherche";
 import CarteBarres from "../../components/CarteBarres";
@@ -31,7 +31,8 @@ const ROUGE = "#d64545";
 
 // Ce que montre la page : chargerJour (lib/tableauProductivite.js) ; moi : le nom
 // de la personne connectée ; vueDepart, employeDepart : dans l'adresse
-export default function ProductiviteClient({ jour, aujourdhui, charge, heures, prevues, taux, personnes, tachesInternes, semaine, acces, nomsRoles, moi, cacheDepart, vueDepart, employeDepart }) {
+export default function ProductiviteClient({ jour, aujourdhui, charge, heures, prevues, taux, personnes: recues, tachesInternes, semaine, acces, nomsRoles, moi, cacheDepart, vueDepart, employeDepart }) {
+  const personnes = useMemo(() => colorerJour(recues), [recues]);
   const router = useRouter(), liste = useRef(null), ceJour = jour === aujourdhui;
   const [vue, setVue] = useState(vueDepart), [tri, setTri] = useState(null), [recherche, setRecherche] = useState(""), q = useDeferredValue(recherche).trim();
   const [choix, setChoix] = useState(employeDepart), [ouvert, setOuvert] = useState(!!employeDepart); // ouvert : l'aperçu par-dessus la page (petit écran)
