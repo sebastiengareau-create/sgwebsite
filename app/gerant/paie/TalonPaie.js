@@ -7,9 +7,10 @@ import LogoClient from "@/app/components/LogoClient";
 // l'entreprise et période, l'employé et sa rémunération (taux horaire ou
 // salaire fixe, lib/talonPaie.js), trois chiffres (brut, retenues, net), le
 // détail des gains (heures × taux, heures supplémentaires, fériés, boni), les
-// retenues de la paie et de l'année, puis les cumulatifs. Fait pour
-// l'impression : fond blanc, couleurs gardées (print-color-adjust), filet et
-// net dans la couleur de la déclinaison (--marque).
+// retenues de la paie et de l'année, puis les cumulatifs (anneeCourante :
+// l'année du versement, lib/cumulatifPaie.js). Fait pour l'impression : fond
+// blanc, couleurs gardées (print-color-adjust), filet et net dans la couleur
+// de la déclinaison (--marque).
 
 const FUSEAU = "America/Toronto";
 const dateLongue = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: FUSEAU }) : "—");
