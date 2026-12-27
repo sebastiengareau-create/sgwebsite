@@ -143,7 +143,7 @@ export default function EmployesClient({ employes: recus, acces, regles, semaine
         </BandeauPhoto>
       </div>
       <div ref={haut} className="conteneur-page-large emp" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
-        {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} /></div>}
+        {formulaire && <FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} />}
         <ChiffresEmployes {...{ employes: actifs, acces, nomsRoles, aujourdhui, semaine, passee, jours, paies, temps }} vue={vueMontree} onVue={setVue} />
         <nav className="gestion" aria-label="Rapports et accès">
           <a href="/gerant/comptabilite/rapports/employes" target="_blank" rel="noreferrer" title="PDF, Excel ou imprimer"><Icone nom="imprimante" taille={16} />Liste des employés</a>

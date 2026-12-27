@@ -2286,4 +2286,20 @@ test("nouveau bon : la phrase du bandeau dit ce qu'il reste à faire", async () 
   assert.match(dire(b, true), /choisis d'abord le client/);
 });
 
+test("nouvelle soumission et nouveau rendez-vous : la phrase du bandeau", async () => {
+  const { phraseNouvelleSoumission: s } = await import("../lib/soumissionsVisuel.js"), { phraseNouveauRdv: r } = await import("../lib/calendrierVisuel.js");
+  const net = (t) => t.replace(/[\u00a0\u202f]/g, " ");
+  assert.match(s({ client: "", taches: 0, total: 0 }), /^Le client, son véhicule/);
+  assert.equal(net(s({ client: "", taches: 1, total: 20 })), "1 tâche, 20,00 $ avec les taxes. Il reste à choisir le client.");
+  assert.equal(s({ client: "Luc", taches: 0, total: 0 }), "Pour Luc. Il reste à écrire les travaux.");
+  assert.equal(net(s({ client: "Luc", taches: 2, total: 660.53 })), "Prête à créer pour Luc : 2 tâches, 660,53 $ avec les taxes.");
+  assert.equal(net(s({ client: "Luc", taches: 2, total: 660.53, existante: true })), "Pour Luc : 2 tâches, 660,53 $ avec les taxes.");
+  const j = "2027-01-12", b = { client: "Luc", motif: "Pneus", jour: "2027-01-15", heure: "09:30" };
+  assert.match(r({ ...b, client: "", motif: "" }, j), /^Le client, le motif/);
+  assert.equal(r({ ...b, client: "" }, j), "Il reste à choisir le client.");
+  assert.equal(r({ ...b, motif: "" }, j), "Pour Luc. Il reste à écrire le motif.");
+  assert.equal(r({ ...b, jour: "" }, j), "Pour Luc. Il reste à choisir la date et l'heure.");
+  assert.equal(net(r(b, j)), "Prêt à créer pour Luc : vendredi 15 janvier à 9 h 30.");
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

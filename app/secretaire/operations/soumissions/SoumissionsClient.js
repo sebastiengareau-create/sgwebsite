@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { argent } from "@/lib/format";
-import { jourBon, numeroCourt } from "@/lib/bonsVisuel";
+import { jourBon } from "@/lib/bonsVisuel";
 import { cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
 import { correspondRecherche } from "@/lib/recherche";
 import { imageTravail } from "@/lib/visuelBon";
@@ -29,6 +29,7 @@ import { useMoisCharges, useRechercheServeur } from "../../../components/useHist
 import { BoutonPlein, Icone } from "../../../components/StyleSection";
 import ApercuSoumission, { FAIT_FACTURE, StatutSoumission } from "./ApercuSoumission";
 import ChiffresSoumissions from "./ChiffresSoumissions";
+import { papierSoumission } from "./papierSoumission";
 
 const NOUVELLE = "/secretaire/operations/soumissions/nouvelle";
 const VUES = [["TABLEAU", "grille", "Tableau"], ["LISTE", "listePlate", "Liste"], ["ACCEPTEES", "crochet", "Acceptées"]];
@@ -104,14 +105,7 @@ export default function SoumissionsClient({ cartes, acceptees, moisAnciens, taux
   }
 
   // Papiers du bandeau : les plus pressantes d'abord ; un clic ouvre l'aperçu
-  const papiers = cartes.filter((c) => c.etat !== "REFUSEE").slice(0, 3).map((c) => {
-    const { libelle, couleur } = ETATS_SOUMISSION[c.etat];
-    return {
-      id: c.id, href: `/secretaire/operations/soumissions?voir=${c.id}`, entete: "Soumission", numero: numeroCourt(c.numero), nom: c.client, detail: c.vehicule, montant: argent(c.montant),
-      tampon: libelle, couleur, texte: `Soumission ${c.numero} · ${c.client} · ${argent(c.montant)} · ${libelle.toLowerCase()}`,
-      onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); ouvrir(c); },
-    };
-  });
+  const papiers = cartes.filter((c) => c.etat !== "REFUSEE").slice(0, 3).map((c) => ({ ...papierSoumission(c), onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); ouvrir(c); } }));
   const ecran = taux.pourcent !== null && (
     <>
       <svg viewBox="0 0 40 40" className="anneau">

@@ -17,7 +17,7 @@ import {
   placesLibres, premierRdv, prochaineJournee, prochainJourOuvert, semaineDe, semainesDuMois, situer,
 } from "@/lib/calendrierVisuel";
 import { estVr } from "@/lib/client";
-import { nomCourtVehicule, nomVehicule } from "@/lib/clientsVisuel";
+import { nomVehicule } from "@/lib/clientsVisuel";
 import { correspondRecherche } from "@/lib/recherche";
 import { cleJourQuebec, decalerCle, libelleMois } from "@/lib/regroupementDates";
 import { dateHeureLocaleVersUTC } from "@/lib/temps";
@@ -28,6 +28,7 @@ import ApercuRendezVous from "./ApercuRendezVous";
 import ChiffresCalendrier from "./ChiffresCalendrier";
 import GrilleCalendrier from "./GrilleCalendrier";
 import HeuresBloquees from "./HeuresBloquees";
+import { panneauReserve } from "./panneauReserve";
 import { Avatar, ListeRendezVous, MoisCalendrier, RubanJours } from "./VuesCalendrier";
 
 const PAGE = "/secretaire/calendrier";
@@ -261,14 +262,7 @@ export default function CalendrierClient({ rdvs: recus, charge, periodes, employ
   };
 
   // Bandeau : un panneau « Réservé » par client attendu. Un clic ouvre l'aperçu.
-  const papiers = panneaux(actifs, maintenant).map(({ r, tard, pied }) => {
-    const vehicule = nomCourtVehicule(r.vehicule, estVr), h = libelleHeure(r.debut);
-    return {
-      id: r.id, href: `${PAGE}?voir=${r.id}`, genre: tard ? "place tard" : "place", entete: "RÉSERVÉ", montant: h, nom: r.nom, detail: vehicule, pied: [pied],
-      texte: [h, r.nom, vehicule, r.motif, tard && pied].filter(Boolean).join(", "),
-      onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(r); },
-    };
-  });
+  const papiers = panneaux(actifs, maintenant).map((p) => ({ ...panneauReserve(p), onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(p.r); } }));
 
   const titre = { JOUR: () => jourLong(jourVu), SEMAINE: () => libelleSemaine(jours, aujourdhui), MOIS: () => libelleMois(jour.slice(0, 7)), LISTE: () => (debutListe === accueil ? "À partir d'aujourd'hui" : libelleSemaine(joursListe, aujourdhui)) }[vueMontree]();
   const ailleurs = vue === "MOIS" ? jour.slice(0, 7) !== accueil.slice(0, 7) : vue === "JOUR" ? jour !== accueil : !semaine.includes(accueil);

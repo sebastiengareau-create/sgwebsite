@@ -4,6 +4,7 @@ import { obtenirSession, aAccesSection, estGerantOuDev } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CLIENT } from "@/lib/client";
 import { inventairePourSoumission } from "@/lib/soumissions";
+import { soumissionsOuvertes } from "@/lib/tableauSoumissions";
 import EnTete from "../../../../../components/EnTete";
 import SoumissionForm from "../../nouvelle/SoumissionForm";
 
@@ -13,7 +14,7 @@ export default async function ModifierSoumissionPage(props) {
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "operations"))) redirect("/login");
 
-  const [soumissionExistante, clients, parametres, inventaire] = await Promise.all([
+  const [soumissionExistante, clients, parametres, inventaire, cartes] = await Promise.all([
     prisma.soumission.findUnique({
       where: { id: params.id },
       include: { taches: { include: { pieces: true } }, client: { include: { vehicules: { orderBy: { creeLe: "desc" } } } } },
@@ -22,6 +23,7 @@ export default async function ModifierSoumissionPage(props) {
     prisma.parametre.findMany(),
     // Profil rentabiliteBonEtSoumission, gérant : coûtants des pièces, pour la rentabilité de la soumission
     inventairePourSoumission({ avecCoutant: CLIENT.rentabiliteBonEtSoumission && estGerantOuDev(session) }),
+    soumissionsOuvertes(), // sur les autres papiers du bandeau
   ]);
   if (!soumissionExistante) notFound();
 
@@ -33,7 +35,7 @@ export default async function ModifierSoumissionPage(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <SoumissionForm rentabilite={CLIENT.rentabiliteBonEtSoumission && estGerantOuDev(session)} coutHoraireMecanicien={Number(dict.cout_horaire_mecanicien || 95)} clientsExistants={clients} inventaire={inventaire} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} tpsNumero={dict.tps_numero || ""} tvqNumero={dict.tvq_numero || ""} soumissionExistante={soumissionExistante} vientDEtreCreee={searchParams?.creee === "1"} />
+      <SoumissionForm cartes={cartes} rentabilite={CLIENT.rentabiliteBonEtSoumission && estGerantOuDev(session)} coutHoraireMecanicien={Number(dict.cout_horaire_mecanicien || 95)} clientsExistants={clients} inventaire={inventaire} tauxHoraireClient={tauxHoraireClient} tpsTaux={tpsTaux} tvqTaux={tvqTaux} tpsNumero={dict.tps_numero || ""} tvqNumero={dict.tvq_numero || ""} soumissionExistante={soumissionExistante} vientDEtreCreee={searchParams?.creee === "1"} />
     </div>
   );
 }
