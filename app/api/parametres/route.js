@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { obtenirSession, estGerantOuDev } from "@/lib/auth";
+import { obtenirSession, estGerantOuDev, estAdministrateur } from "@/lib/auth";
 import { oublierProchainRappelPoincons } from "@/lib/rappelPoincons";
+
+// Réglages de Twilio et de Stripe : seulement dans Administrateur
+const CLES_ADMINISTRATEUR = ["module_textos", "textos_reglages", "module_paiement_en_ligne", "paiement_depot_pourcent"];
 
 export async function GET() {
   const session = await obtenirSession();
@@ -20,6 +23,9 @@ export async function PATCH(request) {
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ erreur: "Données invalides." }, { status: 400 });
+  if (CLES_ADMINISTRATEUR.some((cle) => Object.hasOwn(body, cle)) && !(await estAdministrateur(session))) {
+    return NextResponse.json({ erreur: "Ce réglage se change seulement dans Administrateur." }, { status: 403 });
+  }
   try {
     // Tout ou rien, en une seule transaction
     await prisma.$transaction(Object.entries(body).map(([cle, valeur]) => prisma.parametre.upsert({

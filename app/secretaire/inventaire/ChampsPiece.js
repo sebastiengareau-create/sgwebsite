@@ -6,7 +6,8 @@ import ScannerCodeBarres from "../../components/ScannerCodeBarres";
 import { extraireIdEtiquette } from "@/lib/codesBarres";
 
 // Champs d'une fiche de pièce, les mêmes pour « Nouvelle pièce »
-// (InventaireClient) et « Modifier la pièce » (PieceDetailClient).
+// et « Corriger » (FormulairePiece.js) ; la fiche complète a les siens en
+// colonnes ([id]/ModifierPiece.js).
 // valeurs : { nom, numero, autresNumeros, codeBarre, qte, qteMin, qteMax,
 // coutant, prix, emplacement, fournisseurId, categorie, fraction } ;
 // fraction : la pièce se vend au dixième (½ tube de graisse, 4,5 L d'huile —

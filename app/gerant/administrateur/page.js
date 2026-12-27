@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession } from "@/lib/auth";
+import { obtenirSession, estAdministrateur } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../components/EnTete";
 import AdministrateurClient from "./AdministrateurClient";
@@ -15,13 +15,7 @@ export default async function Administrateur() {
   const session = await obtenirSession();
   if (!session) redirect("/login");
 
-  if (session.role !== "DEVELOPPEUR") {
-    // Vérifié directement en base — jamais fait confiance au seul cookie de
-    // session pour ce niveau d'accès, pour qu'un retrait de ce statut prenne
-    // effet immédiatement, sans attendre une reconnexion.
-    const utilisateur = await prisma.user.findUnique({ where: { id: session.id }, select: { estSuperAdmin: true } });
-    if (!utilisateur?.estSuperAdmin) redirect("/gerant");
-  }
+  if (!(await estAdministrateur(session))) redirect("/gerant");
 
   const parametres = await prisma.parametre.findMany({ where: { cle: { in: ["module_calendrier", "module_comptabilite", "module_paie", "module_jobs_deplacement", "module_notifications", "module_documents", "module_elevage", "module_copropriete", "module_immobilier", "module_immobilier_comptabilite", "module_copropriete_comptabilite", "module_elevage_comptabilite", "module_abonnements", "module_abonnements_comptabilite", "module_productivite", "module_quarts", "module_inspection", "module_pneus", "module_paiement_en_ligne", "module_textos", "module_portail_client", "module_double_verification", "compte_verrouille", "theme_developpeur", "taille_texte_developpeur"] } } });
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
@@ -46,7 +40,7 @@ export default async function Administrateur() {
           { id: "paie", label: "Paie", description: "Paie — retenues à la source, cotisations de l'employeur, heures supplémentaires, jours fériés, talons et sommaires T4 / RL-1", actif: dict.module_paie === "actif" },
           { id: "inspection", label: "Inspection numérique", description: "Inspection multipoint sur le bon (grille complète, rapide ou VR) : état de chaque point, mesures, constats et photos ; rapport envoyé au client par courriel ou texto, qui approuve et signe en ligne les travaux recommandés, ajoutés ensuite au bon", actif: dict.module_inspection !== "inactif" },
           { id: "paiement_en_ligne", label: "Paiement en ligne (Stripe)", description: "Le client paie le solde de sa facture par carte (lien dans le courriel de la facture ou par texto), ou verse un dépôt en approuvant sa soumission ou les travaux de son inspection ; le copropriétaire paie le solde de son unité depuis son portail (module Copropriété), le locataire son loyer depuis son espace (Immobilier), le client des Abonnements sa facture FA-… (lien dans le courriel et le PDF) ; le paiement s'inscrit tout seul sur la facture, en dépôt, au compte de l'unité ou du bail, frais de Stripe compris. Exige STRIPE_SECRET_KEY et STRIPE_WEBHOOK_SECRET (avis vers /api/stripe/webhook) dans Railway", actif: dict.module_paiement_en_ligne === "actif" },
-          { id: "textos", label: "Textos automatiques (Twilio)", description: "Option payante (environ 10 $ par mois de textos) : les boutons « Texto » envoient depuis l'appli, texto « véhicule prêt » à la facturation, rappel la veille du rendez-vous, factures et rappels de retard des Abonnements par texto, réponses des clients dans la page Textos — chaque envoi se règle dans Paramètres → Textos automatiques. Exige TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN et TWILIO_NUMERO dans Railway", actif: dict.module_textos === "actif" },
+          { id: "textos", label: "Textos automatiques (Twilio)", description: "Option payante (environ 10 $ par mois de textos) : les boutons « Texto » envoient depuis l'appli, texto « véhicule prêt » à la facturation, rappel la veille du rendez-vous, factures et rappels de retard des Abonnements par texto, réponses des clients dans la page Textos — chaque envoi se règle dans Administrateur → Textos (Twilio). Exige TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN et TWILIO_NUMERO dans Railway", actif: dict.module_textos === "actif" },
           { id: "portail_client", label: "Portail client", description: "Un lien secret par client vers son dossier : solde à payer (paiement en ligne si actif), travaux en cours, soumissions et rapports d'inspection à approuver, rendez-vous, véhicules (points à surveiller, pneus entreposés), factures en PDF, choix des courriels de promotion. Le lien se crée et s'envoie depuis la fiche du client", actif: dict.module_portail_client !== "inactif" },
           { id: "pneus", label: "Entreposage de pneus", description: "Jeux de pneus des clients gardés à l'atelier : emplacements, étiquettes à code QR, historique, changement de saison sur le bon (pose du jeu entreposé, entreposage de celui qui sort, prix de l'entreposage ajouté au bon) et rappels aux clients avant le 1er décembre et au printemps", actif: dict.module_pneus === "actif" },
           { id: "productivite", label: "Productivité par employés", description: "Rapport de productivité (heures poinçonnées, facturables, poinçons oubliés) et rentabilité par employé", actif: dict.module_productivite !== "inactif" },

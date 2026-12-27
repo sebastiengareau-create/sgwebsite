@@ -30,7 +30,7 @@ const { DECORS, TAILLES_DECOR, imageDecor, matriceVers, surImage } = await impor
 const { etatsEquipe, formaterHeures, couleurRole, auTravail, roleAuPluriel } = await import("../lib/equipeVisuel.js");
 const { anciennete, enCours, etatEmploye, fenetreJournee, ficheCasier, finChoisie, finConfirmable, finProposee, groupeEmploye, heuresJour, heuresJours, jourDePaie, joursMontres, numeroCourt: numeroEmploye, ordreCasiers, partSurLesBons, phraseEmployes, prochainePaie, quandJour, semaineDePaie, tempsDuTravail, texteFait, texteHeures, texteOubli, titreSemaine } = await import("../lib/employesVisuel.js");
 const { preparerPhoto } = await import("../lib/photoEmploye.js");
-const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
+const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, phrasePiece, voisinesPiece, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const cal = await import("../lib/calendrierVisuel.js");
 const { vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
@@ -2308,6 +2308,20 @@ test("nouvelle soumission et nouveau rendez-vous : la phrase du bandeau", async 
   assert.equal(r({ ...b, motif: "" }, j), "Pour Luc. Il reste à écrire le motif.");
   assert.equal(r({ ...b, jour: "" }, j), "Pour Luc. Il reste à choisir la date et l'heure.");
   assert.equal(net(r(b, j)), "Prêt à créer pour Luc : vendredi 15 janvier à 9 h 30.");
+});
+
+test("fiche d'une pièce : la phrase du bandeau et ses voisines", () => {
+  const p = { actif: true, qte: 12, qteMin: 5, emplacement: "A-03-02" };
+  assert.equal(phrasePiece(p), "12 en stock, emplacement A-03-02.");
+  assert.equal(phrasePiece({ ...p, qte: 3, etat: "COMMANDER", suggestion: { qte: 8 } }), "3 en stock, emplacement A-03-02. 8 à commander, le minimum est de 5.");
+  assert.equal(phrasePiece({ ...p, qte: 0, etat: "COMMANDER", suggestion: { qte: 6 }, attendue: { envoyee: 2, brouillon: 0 } }), "Épuisée. 2 en route. 6 à commander.");
+  assert.equal(phrasePiece({ ...p, qte: 0, etat: "ROUTE", attendue: { envoyee: 0, brouillon: 4 } }), "Épuisée. 4 dans une commande à envoyer.");
+  assert.equal(phrasePiece({ ...p, emplacement: null, etat: "RECUE", recue: { qte: 10 } }), "12 en stock, dont 10 reçues cette semaine.");
+  assert.equal(phrasePiece({ ...p, etat: "DORT", sansVente: { mois: 9, jamais: false } }), "12 en stock, emplacement A-03-02. Aucune vente depuis 9 mois.");
+  assert.match(phrasePiece({ ...p, actif: false }), /^Pièce désactivée/);
+  const autre = (id, plus) => ({ id, nom: id, actif: true, categorie: "FILTRE", emplacement: null, ...plus });
+  const autres = [autre("meme-rayon"), autre("autre", { categorie: "PNEU" }), autre("voisine", { categorie: "PNEU", emplacement: "a-03-04" }), autre("inactive", { actif: false }), autre("kit", { estKit: true })];
+  assert.deepEqual(voisinesPiece({ id: "x", categorie: "FILTRE", emplacement: "A-03-02" }, autres).map((v) => v.id), ["voisine", "meme-rayon"]);
 });
 
 test("fiche d'un employé : la phrase du bandeau et le prénom de chacun", async () => {

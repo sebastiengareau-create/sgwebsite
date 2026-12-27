@@ -8,7 +8,7 @@ import { numeroLisible, numeroE164 } from "@/lib/textos";
 // { telephone, corps, type, clientId?, bonId?, rendezVousId? }.
 // type « MESSAGE » : réponse écrite dans une conversation (page Textos) ;
 // les autres viennent des boutons « 💬 Texto » et exigent l'envoi direct
-// (Paramètres → Textos automatiques).
+// (Administrateur → Textos).
 const SECTIONS = ["operations", "clients", "calendrier", "pneus"];
 
 export async function POST(request) {
@@ -21,7 +21,7 @@ export async function POST(request) {
 
   if (!(await textosActifs())) return NextResponse.json({ erreur: "Les textos automatiques ne sont pas actifs." }, { status: 409 });
   if (type !== "MESSAGE" && !(await lireReglagesTextos()).envoiDirect) {
-    return NextResponse.json({ erreur: "L'envoi depuis l'appli n'est pas actif (Paramètres → Textos automatiques)." }, { status: 409 });
+    return NextResponse.json({ erreur: "L'envoi depuis l'appli n'est pas actif." }, { status: 409 });
   }
 
   try {

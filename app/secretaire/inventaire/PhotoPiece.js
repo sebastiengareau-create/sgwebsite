@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { compresserImage } from "@/lib/images";
-import { LARGEUR_PHOTO_PIECE, QUALITE_PHOTO_PIECE, urlPhotoPiece } from "@/lib/photoPiece";
+import { LARGEUR_PHOTO_PIECE, QUALITE_PHOTO_PIECE } from "@/lib/photoPiece";
 import { useChoixPhoto } from "../../components/ChoixPhoto";
-import { Icone, TEINTES, BoutonAction, stylePanneau } from "../../components/StyleSection";
+import { Icone, TEINTES, BoutonAction } from "../../components/StyleSection";
 
-const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 const compresser = (file) => compresserImage(file, LARGEUR_PHOTO_PIECE, QUALITE_PHOTO_PIECE);
 
 // Prend ou remplace la photo d'une pièce → sa date, ou une erreur à afficher
@@ -16,54 +15,6 @@ export async function envoyerPhotoPiece(pieceId, file) {
   const data = await res?.json().catch(() => ({}));
   if (!res?.ok) throw new Error(data?.erreur || (res ? `Le serveur a refusé la photo (code ${res.status}).` : "Pas de réponse du serveur. Réessaie."));
   return data.ajouteeLe;
-}
-
-// Fiche d'une pièce : sa photo de référence (lib/photoPiece.js). photoLe :
-// date de la photo (null s'il n'y en a pas), aussi sa version pour l'adresse.
-// modifiable : réglage photoPiece du profil — sans lui, une photo déjà prise
-// reste visible et peut être retirée.
-export function PanneauPhotoPiece({ pieceId, photoLe, onChange, onAgrandir, modifiable }) {
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const choix = useChoixPhoto(([f]) => prendre(f));
-
-  async function prendre(file) {
-    setErreur("");
-    setEnCours(true);
-    try {
-      onChange(await envoyerPhotoPiece(pieceId, file));
-    } catch (e) {
-      setErreur(e.message);
-    } finally {
-      setEnCours(false);
-    }
-  }
-
-  async function retirer() {
-    if (!window.confirm("Retirer la photo de cette pièce ?")) return;
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch(`/api/inventaire/${pieceId}/photo`, { method: "DELETE" });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
-    onChange(null);
-  }
-
-  return (
-    <div style={stylePanneau}>
-      <LignePhoto
-        src={photoLe ? urlPhotoPiece(pieceId, photoLe) : null}
-        sousTitre={photoLe ? `Prise le ${dateCourte(photoLe)}` : "Aucune — facultative, pour reconnaître la pièce au besoin."}
-        onAgrandir={onAgrandir} onPrendre={modifiable ? choix.ouvrir : null} onRetirer={retirer} enCours={enCours}
-      />
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginTop: 8 }}>{erreur}</p>}
-      {choix.element}
-    </div>
-  );
 }
 
 // Formulaire « Nouvelle pièce » : la photo est prise avant que la pièce
