@@ -208,6 +208,12 @@ export default function ComptesAPayerClient({
           </div>
         )}
         <ChiffresDepenses cartes={cartes} resume={resume} moisPayes={moisPayes} moisCourant={moisCourant} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
+        <nav className="gestion" aria-label="Gestion des fournisseurs et des dépenses">
+          <Link href="/gerant/fournisseurs"><Icone nom="immeuble" taille={16} />Fournisseurs</Link>
+          <button type="button" aria-expanded={postesOuverts} onClick={() => setPostesOuverts((v) => !v)}><Icone nom="liste" taille={16} />Postes de dépenses</button>
+          <Link href="/gerant/comptabilite/rapports/comptes-fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Rapport chronologique</Link>
+        </nav>
+        {postesOuverts && <div style={{ maxWidth: 640, margin: "0 0 12px" }}><PostesDepenses categories={categories} comptesDepense={comptesDepense} onModifie={() => router.refresh()} /></div>}
         <div className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`}>
           <section className="factures-liste bons-liste dep-liste" aria-label="Factures des fournisseurs">
             <div className="barre-liste">
@@ -296,12 +302,6 @@ export default function ComptesAPayerClient({
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Gestion des fournisseurs et des dépenses">
-          <Link href="/gerant/fournisseurs"><Icone nom="immeuble" taille={16} />Fournisseurs</Link>
-          <button type="button" aria-expanded={postesOuverts} onClick={() => setPostesOuverts((v) => !v)}><Icone nom="liste" taille={16} />Postes de dépenses</button>
-          <Link href="/gerant/comptabilite/rapports/comptes-fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Rapport chronologique</Link>
-        </nav>
-        {postesOuverts && <div style={{ maxWidth: 640, marginTop: 12 }}><PostesDepenses categories={categories} comptesDepense={comptesDepense} onModifie={() => router.refresh()} /></div>}
       </div>
     </>
   );

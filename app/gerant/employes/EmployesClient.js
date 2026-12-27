@@ -98,6 +98,15 @@ export default function EmployesClient({ employes: recus, acces, regles, semaine
     setFormulaire(true);
     requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
+  // Comptes désactivés : au bout de la liste, on y va
+  function voirInactifs() {
+    setInactifs(!inactifs);
+    if (inactifs) return;
+    setRecherche("");
+    setRole(null);
+    const premier = employes.filter((e) => !e.actif).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))[0];
+    setTimeout(() => document.getElementById(`employe-${premier.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
   // Sortie corrigée, photo ajoutée… : la page et l'aperçu se relisent
   function change(avis) {
     setChoix(affiche.id);
@@ -136,6 +145,13 @@ export default function EmployesClient({ employes: recus, acces, regles, semaine
       <div ref={haut} className="conteneur-page-large emp" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
         {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} nomsRoles={nomsRoles} rolesAssignables={rolesAssignables} /></div>}
         <ChiffresEmployes {...{ employes: actifs, acces, nomsRoles, aujourdhui, semaine, passee, jours, paies, temps }} vue={vueMontree} onVue={setVue} />
+        <nav className="gestion" aria-label="Rapports et accès">
+          <a href="/gerant/comptabilite/rapports/employes" target="_blank" rel="noreferrer" title="PDF, Excel ou imprimer"><Icone nom="imprimante" taille={16} />Liste des employés</a>
+          {acces.productivite && <Link href="/gerant/rapports"><Icone nom="graphique" taille={16} />Productivité</Link>}
+          {acces.roles && <Link href="/gerant/parametres/acces"><Icone nom="cadenas" taille={16} />Qui voit quoi</Link>}
+          {eteints > 0 && <button type="button" aria-expanded={inactifs} onClick={voirInactifs}><Icone nom={inactifs ? "oeilBarre" : "personne"} taille={16} />{inactifs ? "Cacher les comptes désactivés" : `Comptes désactivés (${eteints})`}</button>}
+          {peutImporter && <BoutonImporterFichier apiUrl="/api/employes/importer" libelle="depuis Excel" libellePluriel="employé" tuile />}
+        </nav>
 
         <div className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`}>
           <section className="factures-liste bons-liste" aria-label="Employés">
@@ -167,13 +183,6 @@ export default function EmployesClient({ employes: recus, acces, regles, semaine
             />
           )}
         </div>
-        <nav className="gestion" aria-label="Rapports et accès">
-          <a href="/gerant/comptabilite/rapports/employes" target="_blank" rel="noreferrer" title="PDF, Excel ou imprimer"><Icone nom="imprimante" taille={16} />Liste des employés</a>
-          {acces.productivite && <Link href="/gerant/rapports"><Icone nom="graphique" taille={16} />Productivité</Link>}
-          {acces.roles && <Link href="/gerant/parametres/acces"><Icone nom="cadenas" taille={16} />Qui voit quoi</Link>}
-          {eteints > 0 && <button type="button" aria-expanded={inactifs} onClick={() => setInactifs((v) => !v)}><Icone nom={inactifs ? "oeilBarre" : "personne"} taille={16} />{inactifs ? "Cacher les comptes désactivés" : `Comptes désactivés (${eteints})`}</button>}
-          {peutImporter && <BoutonImporterFichier apiUrl="/api/employes/importer" libelle="depuis Excel" libellePluriel="employé" />}
-        </nav>
       </div>
     </>
   );

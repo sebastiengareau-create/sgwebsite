@@ -167,7 +167,7 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
       <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
         {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} /></div>}
         <ChiffresFournisseurs fournisseurs={fournisseurs} mois={mois} stock={stock} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
-        <nav className="gestion haut" aria-label="Commandes, recherche et rapports">
+        <nav className="gestion" aria-label="Commandes, recherche et rapports">
           {stock && <Link href={COMMANDES}><Icone nom="panier" taille={16} />Commandes de pièces</Link>}
           {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
           <Link href="/gerant/comptabilite/rapports/fournisseurs" target="_blank"><Icone nom="imprimante" taille={16} />Liste des fournisseurs</Link>

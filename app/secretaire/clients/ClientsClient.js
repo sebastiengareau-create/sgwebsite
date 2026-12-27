@@ -169,7 +169,7 @@ export default function ClientsClient({ clients, delai, mois, sansDossier, deman
       <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
         {formulaire && <div className="nouvelle-depense"><FormulaireCreation onCree={cree} onAnnuler={() => setFormulaire(false)} /></div>}
         <ChiffresClients clients={clients} mois={mois} delai={delai} rendezVous={acces.calendrier} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
-        <nav className="gestion haut" aria-label="Rappels et rapports">
+        <nav className="gestion" aria-label="Rappels et rapports">
           <Link href={`${PAGE}/rappels`}><Icone nom="cloche" taille={16} />Rappels d&apos;entretien</Link>
           <Link href="/gerant/comptabilite/rapports/comptes-clients" target="_blank"><Icone nom="banque" taille={16} />Comptes à recevoir</Link>
           <Link href="/gerant/comptabilite/rapports/clients" target="_blank"><Icone nom="imprimante" taille={16} />Liste des clients</Link>

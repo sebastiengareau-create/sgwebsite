@@ -184,7 +184,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   dès 90 %, ambre dès 75 %, rouge en dessous), un clic range la liste.
   Le jour d'avant, d'après, un calendrier, et l'œil qui cache les montants
   (l'appareil s'en souvient). Trois vues : **Journée** (chacun heure par
-  heure, à vérifier, au travail, a travaillé, sans poinçon), **Par bon**
+  heure, à vérifier, au travail, a travaillé, sans poinçon — **une
+  couleur par bon**, la même chez tout le monde, une nuance par tâche du
+  même bon, une couleur rayée par tâche interne : `colorerJour`,
+  `COULEURS_TRAVAUX`), **Par bon**
   (qui a travaillé sur quoi, puis les tâches internes) et **Rentabilité**
   (gérant). À côté, l'aperçu (`ApercuJour.js`) : la part poinçonnée de ses
   heures, revenu, coût et marge, chaque poinçon avec son bon ; on y ajoute
@@ -1941,7 +1944,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   (`ChiffresEmployes.js`) : au travail, heures de la semaine (dimanche au
   samedi, comme la paie), part de leur temps sur les bons, prochaine paie
   (déduite du rythme des dernières ; sans l'accès à la Paie, la semaine
-  passée). Trois vues (`VuesEmployes.js`) : **Équipe** (ce que fait chacun),
+  passée). Dessous, les **tuiles** : liste des employés, Productivité, qui voit
+  quoi, comptes désactivés. Trois vues (`VuesEmployes.js`) : **Équipe** (ce que fait chacun),
   **Aujourd'hui** (heure par heure : bons, tâches internes, pauses, et ce que
   le calendrier lui réserve) et **Semaine** (ses heures jour par jour, à côté
   de la semaine passée, au-delà de 40 heures). Les heures sont celles des
@@ -1977,7 +1981,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   (`HeuresBloquees.js`). Puis **quatre cartes** (`ChiffresCalendrier.js`) :
   les clients d'aujourd'hui, la part des heures prises cette semaine, la
   prochaine place libre (un clic y donne un rendez-vous) et les clients à
-  rappeler pour la prochaine journée. **Quatre vues**, la dernière retenue
+  rappeler pour la prochaine journée. Dessous, les **tuiles** : réservations
+  en ligne, heures d'ouverture, heures bloquées, imprimer la journée. **Quatre vues**, la dernière retenue
   sur l'appareil : **Jour** (une colonne par mécanicien, et « À assigner » —
   `RendezVous.employeId`), **Semaine** (la première fois ; les prénoms en
   boutons n'en gardent qu'un), **Mois** (un clic ouvre la journée) et
@@ -2038,8 +2043,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   les cartes, une rangée de **tuiles** : la recherche chez les fournisseurs
   (`rechercheFournisseursInventaire`), les véhicules à vendre
   (`vehiculesAVendre`), commandes, étiquettes, kit, rapports, catégories
-  (gérant) ; au téléphone, deux rangées qui glissent de côté (`.gestion.haut`,
-  comme dans les Clients et les Fournisseurs). L'écart avec le grand livre ne s'affiche en haut que
+  (gérant) ; au téléphone, deux rangées qui glissent de côté (`.gestion`,
+  comme dans les autres pages). L'écart avec le grand livre ne s'affiche en haut que
   s'il y en a un (`AlignementInventaire.js`).
   **Photo d'une pièce** (`photoPiece`, activée partout, `lib/photoPiece.js`) :
   une par pièce, facultative, prise dans « Nouvelle pièce », dans l'aperçu
@@ -2245,8 +2250,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   **autres factures dues au même fournisseur**, à cocher pour les payer
   d'un coup ; Payer (mode, compte, référence), Corriger, Supprimer. Une
   facture venue de l'Immobilier, de la Copropriété, de l'Élevage ou des
-  Abonnements le dit et n'offre que « Payer ». Au bas : Fournisseurs,
-  Postes de dépenses et le rapport chronologique.
+  Abonnements le dit et n'offre que « Payer ». Sous les cartes, les **tuiles** :
+  Fournisseurs, Postes de dépenses et le rapport chronologique.
   **Facture gardée** (`FichierDepense`, `lib/fichiersDepense.js`) : la
   photo ou le PDF du fournisseur reste avec la dépense — jusqu'à 10 pages,
   ajoutées à la saisie, dans l'aperçu ou sur la fiche ; un clic l'ouvre en
