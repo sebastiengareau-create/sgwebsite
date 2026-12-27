@@ -14,16 +14,16 @@ export async function PATCH(request, props) {
   }
 
   const lot = await prisma.lotPaie.findUnique({ where: { id: params.id } });
-  if (!lot) return NextResponse.json({ erreur: "Lot introuvable." }, { status: 404 });
+  if (!lot) return NextResponse.json({ erreur: "Cette paie n'existe plus. Actualise la page." }, { status: 404 });
   if (lot.statut !== "BROUILLON") {
-    return NextResponse.json({ erreur: "Ce lot est déjà comptabilisé — impossible d'ajuster une paie individuellement ici." }, { status: 409 });
+    return NextResponse.json({ erreur: "Cette paie est déjà traitée : utilise « Corriger ». Actualise la page." }, { status: 409 });
   }
 
   const paie = await prisma.paie.findUnique({ where: { id: params.paieId } });
-  if (!paie || paie.lotId !== lot.id) return NextResponse.json({ erreur: "Paie introuvable dans ce lot." }, { status: 404 });
+  if (!paie || paie.lotId !== lot.id) return NextResponse.json({ erreur: "Cette personne n'est plus dans cette paie. Actualise la page." }, { status: 404 });
   // Traitement du lot interrompu en cours de route : cette paie-ci a déjà
   // son écriture comptable, elle ne se modifie plus (voir comptabiliser)
-  if (paie.statut !== "BROUILLON") return NextResponse.json({ erreur: "Cette paie est déjà versée et comptabilisée — relance le traitement du lot pour terminer les autres." }, { status: 409 });
+  if (paie.statut !== "BROUILLON") return NextResponse.json({ erreur: "Sa paie est déjà versée. Traite la paie de nouveau pour terminer les autres." }, { status: 409 });
 
   const { heuresManuelles, heuresSupManuelles, indemniteFeriesManuelle, montantVacances, vacancesForfaitaire, boni } = await request.json();
 
@@ -61,14 +61,14 @@ export async function DELETE(request, props) {
   }
 
   const lot = await prisma.lotPaie.findUnique({ where: { id: params.id } });
-  if (!lot) return NextResponse.json({ erreur: "Lot introuvable." }, { status: 404 });
+  if (!lot) return NextResponse.json({ erreur: "Cette paie n'existe plus. Actualise la page." }, { status: 404 });
   if (lot.statut !== "BROUILLON") {
-    return NextResponse.json({ erreur: "Ce lot est déjà comptabilisé." }, { status: 409 });
+    return NextResponse.json({ erreur: "Cette paie est déjà traitée. Actualise la page." }, { status: 409 });
   }
 
   const paie = await prisma.paie.findUnique({ where: { id: params.paieId } });
-  if (!paie || paie.lotId !== lot.id) return NextResponse.json({ erreur: "Paie introuvable dans ce lot." }, { status: 404 });
-  if (paie.statut !== "BROUILLON") return NextResponse.json({ erreur: "Cette paie est déjà versée et comptabilisée — elle ne peut plus être retirée du lot." }, { status: 409 });
+  if (!paie || paie.lotId !== lot.id) return NextResponse.json({ erreur: "Cette personne n'est plus dans cette paie. Actualise la page." }, { status: 404 });
+  if (paie.statut !== "BROUILLON") return NextResponse.json({ erreur: "Sa paie est déjà versée : elle ne se retire plus." }, { status: 409 });
 
   await prisma.paie.delete({ where: { id: paie.id } });
   return NextResponse.json({ ok: true });

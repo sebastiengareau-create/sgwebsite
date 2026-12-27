@@ -27,7 +27,7 @@ export default async function TalonDePaie(props) {
         body { background: #f2f0ea; margin: 0; }
       `}</style>
       <div className="cacher-impression" style={{ padding: 16, textAlign: "center" }}>
-        <BoutonFermerPage retour="/gerant/paie" />
+        <BoutonFermerPage retour={paie.lotId ? `/gerant/paie?lot=${paie.lotId}&paie=${paie.id}` : "/gerant/paie"} />
         <BoutonImprimerRapport />
       </div>
 

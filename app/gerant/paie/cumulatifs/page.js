@@ -7,6 +7,8 @@ import BoutonImprimerRapport from "../../comptabilite/rapports/BoutonImprimerRap
 import BoutonFermerPage from "@/app/components/BoutonFermerPage";
 import { argent } from "@/lib/format";
 
+// ?debut=&fin= : la période (selon la fin de la période de paie, ou selon le
+// versement avec ?par=versement, comme les T4) ; ?employe= : ses paies, une par une
 export default async function CumulatifsPaie(props) {
   const searchParams = await props.searchParams;
   const session = await obtenirSession();
@@ -21,15 +23,20 @@ export default async function CumulatifsPaie(props) {
   const debut = new Date(`${debutStr}T00:00:00`);
   const fin = new Date(`${finStr}T23:59:59`);
 
+  const parVersement = searchParams?.par === "versement", employeId = searchParams?.employe || null;
+  const bornes = { gte: debut, lte: fin };
+
   const paies = await prisma.paie.findMany({
-    where: { periodeFin: { gte: debut, lte: fin }, statut: "VERSEE" },
+    where: { ...(parVersement ? { OR: [{ dateVersement: bornes }, { dateVersement: null, periodeFin: bornes }] } : { periodeFin: bornes }), statut: "VERSEE", ...(employeId && { employeId }) },
     include: { employe: true },
     orderBy: [{ employe: { nom: "asc" } }, { periodeFin: "asc" }],
   });
+  const personne = employeId && (paies[0]?.employe || (await prisma.user.findUnique({ where: { id: employeId }, select: { nom: true } })));
+  const versement = (p) => (p.dateVersement || p.periodeFin).toISOString().slice(0, 10);
 
   const parEmploye = {};
   for (const p of paies) {
-    const nom = p.employe.nom;
+    const nom = employeId ? `${versement(p)}${p.typePaie === "VACANCES" ? ", vacances" : ""}` : p.employe.nom;
     if (!parEmploye[nom]) {
       parEmploye[nom] = { brut: 0, rrq: 0, rqap: 0, ae: 0, impotFederal: 0, impotQuebec: 0, net: 0, vacancesAccumulees: 0, vacancesVersees: 0, nbPaies: 0 };
     }
@@ -64,6 +71,8 @@ export default async function CumulatifsPaie(props) {
       <div className="cacher-impression" style={{ padding: 16, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         <BoutonFermerPage retour="/gerant/paie" />
         <form method="get" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
+          {parVersement && <input type="hidden" name="par" value="versement" />}
+          {employeId && <input type="hidden" name="employe" value={employeId} />}
           <input type="date" max="9999-12-31" name="debut" defaultValue={debutStr} style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }} />
           <span style={{ color: "var(--text-muted)" }}>à</span>
           <input type="date" max="9999-12-31" name="fin" defaultValue={finStr} style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }} />
@@ -78,7 +87,7 @@ export default async function CumulatifsPaie(props) {
         <div style={{ borderBottom: "2px solid #17150f", paddingBottom: 16, marginBottom: 24 }}>
           <h1 style={{ fontSize: 22, margin: 0 }}>{nomEntreprise}</h1>
           <p style={{ fontSize: 11.5, color: "#666", margin: "3px 0 0" }}>{adresseLigne1}, {adresseLigne2}</p>
-          <p style={{ fontSize: 16, fontWeight: 700, marginTop: 12, marginBottom: 0 }}>Cumulatifs de paie par employé</p>
+          <p style={{ fontSize: 16, fontWeight: 700, marginTop: 12, marginBottom: 0 }}>{personne ? `Paies versées à ${personne.nom}` : "Cumulatifs de paie par employé"}</p>
           <p style={{ fontSize: 11.5, color: "#666", margin: "2px 0 0" }}>
             Du {new Date(`${debutStr}T12:00:00`).toLocaleDateString("fr-CA")} au {new Date(`${finStr}T12:00:00`).toLocaleDateString("fr-CA")}
           </p>
@@ -87,7 +96,7 @@ export default async function CumulatifsPaie(props) {
         <table style={{ width: "100%", fontSize: 11.5, borderCollapse: "collapse" }}>
           <thead>
             <tr style={{ borderBottom: "1px solid #17150f" }}>
-              <th style={{ textAlign: "left", padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" }}>Employé</th>
+              <th style={{ textAlign: "left", padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" }}>{employeId ? "Versée le" : "Employé"}</th>
               <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" }}>Brut</th>
               <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" }}>RRQ</th>
               <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 10, textTransform: "uppercase", color: "#888" }}>RQAP</th>
@@ -100,7 +109,7 @@ export default async function CumulatifsPaie(props) {
           <tbody>
             {lignes.map(([nom, d]) => (
               <tr key={nom} style={{ borderBottom: "1px solid #eee" }}>
-                <td style={{ padding: "6px 4px" }}>{nom} <span style={{ color: "#999", fontSize: 10 }}>({d.nbPaies})</span></td>
+                <td style={{ padding: "6px 4px" }}>{nom} {(!employeId || d.nbPaies > 1) && <span style={{ color: "#999", fontSize: 10 }}>({d.nbPaies})</span>}</td>
                 <td style={{ padding: "6px 4px", textAlign: "right", fontWeight: 600 }}>{argent(d.brut)}</td>
                 <td style={{ padding: "6px 4px", textAlign: "right" }}>{argent(d.rrq)}</td>
                 <td style={{ padding: "6px 4px", textAlign: "right" }}>{argent(d.rqap)}</td>

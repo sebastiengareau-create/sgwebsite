@@ -17,7 +17,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
-const { prochainePaieVue, phrasePaie } = await import("../lib/paieVisuel.js");
+const { partsSalaire, retenues, partEmployeur, totaliserPaies, heuresPayees, etatPaie, ordonnerPaies, etatLot, pointsAvantTraiter, periodeSuivante, prochainePeriode, periodeValide, lireNombre, ecrireNombre, cocheeDepart, etatPreparation, anneeParEmploye, phrasePaie, lignePaie } = await import("../lib/paieVisuel.js");
 const { achatsParAnnee, phraseFournisseur, phraseFournisseurs, couleurFournisseur, etatsDe, valeurEtat, fournisseursEtat, premierFournisseur, premiersFournisseurs, delaiHabituel, suiviLivraison, livraisons, porteCamion, quandAttendue, texteLivraison, jaugeLivraison, carteFournisseur, comparaisonAnnee, partAchats, genresFournisseurs } = await import("../lib/fournisseurVisuel.js");
 const { joursOuvrablesEntre, ajouterJoursOuvrables } = await import("../lib/joursFeries.js");
 const { preparerLogo } = await import("../lib/logoFournisseur.js");
@@ -206,18 +206,94 @@ test("fournisseurs : textes des cartes et phrase du bandeau", () => {
   assert.equal(couleurFournisseur("abc"), couleurFournisseur("abc"));
 });
 
-test("paie : compte à rebours de la prochaine paie et phrase de l'en-tête", () => {
-  const vue = prochainePaieVue("2026-12-04", "2026-11-29");
-  assert.equal(vue.jours, 5);
-  assert.equal(vue.grand, "J-5");
-  assert.equal(vue.texte, "Prochaine paie vendredi 4 décembre, dans 5 jours");
-  assert.equal(prochainePaieVue("2026-11-30", "2026-11-29").grand, "Demain");
-  assert.equal(prochainePaieVue("2026-11-29", "2026-11-29").texte, "La paie est versée aujourd'hui");
-  assert.equal(prochainePaieVue(null, "2026-11-29"), null);
-  assert.equal(t(phrasePaie({ prochaine: vue, dernierLot: { numero: 12, statut: "COMPTABILISEE", totalNet: 8420, nbEmployes: 6 }, brouillons: 1 })),
-    "Prochaine paie vendredi 4 décembre, dans 5 jours · 1 lot en brouillon à comptabiliser · dernier lot #12 : 8 420,00 $ versés à 6 employés.");
-  assert.equal(phrasePaie({ nbEmployes: 3 }), "3 employés actifs · aucun lot de paie encore : calcule la première paie.");
-});
+// ---------- Paie (lib/paieVisuel.js) ----------
+{
+  const tt = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const LE = "2027-01-12";
+  const gens = { marc: { id: "marc", nom: "Marc Dufour", typeRemuneration: "HORAIRE" }, luc: { id: "luc", nom: "Luc Bergeron", typeRemuneration: "HORAIRE" }, nat: { id: "nat", nom: "Nathalie Roy", typeRemuneration: "SALAIRE" } };
+  const paie = (qui, plus = {}) => ({
+    id: `p-${qui}`, employe: gens[qui], statut: "BROUILLON", typePaie: "REGULIERE", soucis: [], remarques: [], heuresTravaillees: 80, heuresSupplementaires: 0, indemniteFeries: 0, boni: 0,
+    salaireBrut: 2000, salaireNet: 1500, impotFederal: 150, impotQuebec: 180, rrqEmploye: 110, rrq2Employe: 0, rqapEmploye: 10, aeEmploye: 25, retenuesDeductibles: 0, retenuesApresImpot: 25,
+    rrqEmployeur: 110, rrq2Employeur: 0, rqapEmployeur: 14, aeEmployeur: 35, fssEmployeur: 33, cnesstEmployeur: 40, cntEmployeur: 1.2, vacancesAccumulees: 80, ...plus,
+  });
+  const lot = (paies, plus = {}) => ({ statut: "BROUILLON", versement: "2027-01-14", vacances: false, paies, ...plus });
+  const p = (l, plus = {}) => tt(phrasePaie(l, { aujourdhui: LE, employes: 3, ...plus }));
+
+  test("paie : où va le salaire — les parts font le brut, l'employeur paie en plus", () => {
+    const x = paie("marc"), parts = partsSalaire(x);
+    assert.deepEqual(parts.map((y) => [y.cle, y.montant]), [["net", 1500], ["impots", 330], ["cotisations", 145], ["autres", 25]]);
+    assert.equal(parts.reduce((s, y) => s + y.montant, 0), x.salaireBrut);
+    assert.equal(retenues(x), 500);
+    assert.equal(partEmployeur(x), 233.2);
+    assert.deepEqual(partsSalaire(paie("marc", { retenuesApresImpot: 0 })).map((y) => y.cle), ["net", "impots", "cotisations"]);
+    // Une paie annulée ne compte plus dans le total
+    const total = totaliserPaies([x, paie("luc", { statut: "CORRIGEE" }), paie("nat")]);
+    assert.deepEqual([total.salaireBrut, total.salaireNet, partEmployeur(total)], [4000, 3000, 466.4]);
+  });
+  test("paie : les heures payées comptent le congé férié ; un nombre s'écrit de plusieurs façons", () => {
+    assert.equal(heuresPayees(paie("marc", { heuresTravaillees: 72, heuresSupplementaires: 2, indemniteFeries: 200, salaireBrut: 2000 + 0, employe: { ...gens.marc, tauxHoraireEmploye: 24 } })) > 74, true);
+    assert.equal(heuresPayees(paie("marc", { heuresTravaillees: 72, heuresSupplementaires: 2.5 })), 74.5);
+    assert.deepEqual(["78 h 30", "78:30", "78,5", "78.5", ""].map((x) => lireNombre(x, { heures: true })), [78.5, 78.5, 78.5, 78.5, 0]);
+    assert.deepEqual(["1 250,50 $", "abc", "-5", "78 h 75"].map((x) => lireNombre(x, { heures: true })), [1250.5, null, null, null]);
+    assert.equal(lireNombre("78 h 30"), null); // un montant n'a pas d'heures
+    assert.equal(ecrireNombre(32.5), "32,5");
+  });
+  test("paie : ce qui est à régler passe d'abord", () => {
+    const taux = paie("marc", { soucis: [{ code: "TAUX", taux: 28 }] }), negatif = paie("luc", { salaireNet: -10, soucis: [{ code: "NET_NEGATIF", bloquant: true }] }), prete = paie("nat");
+    assert.deepEqual([taux, negatif, prete, paie("nat", { statut: "VERSEE" }), paie("nat", { statut: "VERSEE", modePaiement: "VIREMENT" }), paie("nat", { statut: "CORRIGEE" })].map(etatPaie), ["VERIFIER", "CORRIGER", "PRETE", "NOTER", "PAYEE", "CORRIGEE"]);
+    assert.deepEqual(ordonnerPaies([prete, taux, negatif]).map((x) => x.employe.id), ["luc", "marc", "nat"]);
+    assert.deepEqual([etatLot(null), etatLot(lot([prete])), etatLot(lot([prete, taux])), etatLot(lot([prete, taux, negatif])), etatLot(lot([prete], { statut: "COMPTABILISEE" }))].map((x) => x.libelle), ["À calculer", "Prête à traiter", "À vérifier", "À corriger", "Traitée"]);
+  });
+  test("paie : la boîte « Traiter » reprend la vérification, avec les noms", () => {
+    const taux = paie("marc", { soucis: [{ code: "TAUX", taux: 28 }] }), checklist = { pret: true, blocages: [{ cle: "sans_remuneration", ok: true }, { cle: "salaire_net_negatif", ok: true }], informatifs: [{ cle: "jours_feries", label: "Jour férié dans la période : Jour de l'An", valeur: "" }, { cle: "ecart_important", ids: ["p-luc"] }] };
+    const points = pointsAvantTraiter(checklist, [taux, paie("luc")]);
+    assert.deepEqual(points.map((x) => [x.ok, x.titre]), [[true, "Tout le monde a une rémunération"], [true, "Aucun salaire net sous zéro"], [false, "1 paie à vérifier"], [false, "Un net bien différent de la dernière fois"], [false, "Jour férié dans la période : Jour de l'An"]].map(([ok, x]) => [ok, x]));
+    assert.equal(points[2].texte, "Marc : pas de taux horaire dans sa fiche.");
+    assert.equal(points[3].texte, "Luc.");
+  });
+  test("paie : la période qui suit garde le même rythme", () => {
+    const suit = (debut, fin) => Object.values(periodeSuivante({ debut, fin })).join(" ");
+    assert.equal(suit("2026-12-13", "2026-12-26"), "2026-12-27 2027-01-09");
+    assert.equal(suit("2026-12-20", "2026-12-26"), "2026-12-27 2027-01-02");
+    assert.equal(suit("2027-01-01", "2027-01-15"), "2027-01-16 2027-01-31");
+    assert.equal(suit("2027-01-16", "2027-01-31"), "2027-02-01 2027-02-15");
+    assert.equal(suit("2027-01-01", "2027-01-31"), "2027-02-01 2027-02-28");
+    const lots = [{ debut: "2026-12-13", fin: "2026-12-26", versement: "2026-12-31" }, { debut: "2026-12-21", fin: "2027-01-02", versement: "2026-12-22", vacances: true }];
+    assert.deepEqual(prochainePeriode(lots, { aujourdhui: LE }), { debut: "2026-12-27", fin: "2027-01-09", versement: "2027-01-14", terminee: true });
+    assert.equal(prochainePeriode(lots, { aujourdhui: "2027-01-05" }).terminee, false);
+    assert.equal(prochainePeriode(lots, { aujourdhui: "2027-01-20" }).versement, "2027-01-20"); // en retard : aujourd'hui
+    assert.deepEqual(prochainePeriode([], { aujourdhui: LE }), { debut: "2026-12-27", fin: "2027-01-09", versement: LE, terminee: true });
+    assert.equal(prochainePeriode(lots, { aujourdhui: LE, approuvee: { debut: "2026-12-27", fin: "2027-01-02" } }).fin, "2027-01-02");
+    assert.deepEqual([periodeValide("2027-01-10", "2027-01-09"), periodeValide("2027-02-30", "2027-03-01"), periodeValide("2027-01-09", "2027-01-09")], [false, false, true]);
+  });
+  test("paie : qui est coché au départ, et pourquoi", () => {
+    const l = { salaire: false, heures: 40, solde: 0, tauxGlobal: false, approuvee: true };
+    assert.deepEqual([l, { ...l, heures: 0 }, { ...l, salaire: true, heures: 0 }, { ...l, deja: "PAIE-012" }, { ...l, erreur: "x" }].map((x) => cocheeDepart(x, false)), [true, false, true, false, false]);
+    assert.deepEqual([cocheeDepart(l, true), cocheeDepart({ ...l, solde: 500 }, true)], [false, true]);
+    assert.deepEqual([etatPreparation(l, { quarts: true }), etatPreparation({ ...l, approuvee: false }, { quarts: true }), etatPreparation({ ...l, deja: "PAIE-012" }), etatPreparation({ ...l, tauxGlobal: true })].map((x) => x.texte), ["Feuille approuvée", "Feuille à approuver", "Déjà dans PAIE-012", "Pas de taux dans sa fiche"]);
+  });
+  test("paie : l'année de chacun, le plus gros salaire d'abord", () => {
+    const an = anneeParEmploye([paie("luc", { id: "a" }), paie("marc", { id: "b", salaireBrut: 2500 }), paie("luc", { id: "c", salaireBrut: 700, vacances: true })]);
+    assert.deepEqual(an.map((a) => [a.employe.id, a.nb, a.salaireBrut, a.vacancesVersees]), [["luc", 2, 2700, 700], ["marc", 1, 2500, 0]]);
+  });
+  test("paie : la phrase de l'en-tête suit la paie, du calcul aux talons", () => {
+    const prep = { debut: "2026-12-27", fin: "2027-01-09", versement: "2027-01-14", heures: 503.2, personnes: 8, quarts: true, approuvee: true, solde: 0, vacances: false };
+    assert.equal(p(null, { preparation: prep }), "Feuilles de temps approuvées : 503 h 12 à payer. Versement jeudi 14 janvier.");
+    assert.equal(p(null, { preparation: { ...prep, fin: "2027-01-23" } }), "Période en cours jusqu'au 23 janv. : 503 h 12 pour l'instant.");
+    assert.equal(p(null, { preparation: { ...prep, vacances: true, solde: 1200, personnes: 1, versement: LE } }), "Vacances accumulées : 1 200,00 $, à 1 personne. Versement aujourd'hui.");
+    assert.equal(p(null, { employes: 0 }), "Aucun employé actif : ajoute le premier pour calculer sa paie.");
+    const taux = paie("marc", { soucis: [{ code: "TAUX", taux: 28 }] });
+    assert.equal(p(lot([taux, paie("luc")])), "À verser jeudi 14 janvier, à 2 personnes. Une paie est à vérifier avant : Marc.");
+    assert.equal(p(lot([paie("luc")], { versement: "2027-01-13" })), "À verser demain, à 1 personne. Tout est prêt.");
+    const versee = (qui, mode) => paie(qui, { statut: "VERSEE", modePaiement: mode });
+    assert.equal(p(lot([versee("luc", "VIREMENT"), versee("nat", null)], { statut: "COMPTABILISEE" })), "Paie traitée, 2 talons prêts à imprimer. Il reste un paiement à noter : Nathalie.");
+    assert.equal(p(lot([])), "Cette paie est vide. Ajoute quelqu'un, ou supprime-la.");
+    const ligne = (l, plus = {}) => tt(lignePaie(l, { aujourdhui: LE, ...plus }).slice(0, 2).join(" "));
+    assert.equal(ligne(lot([taux, paie("luc")])), "3 000 $ à verser, 1 paie à vérifier");
+    assert.equal(ligne(lot([versee("luc", "CHEQUE")], { statut: "COMPTABILISEE" })), "1 500 $ versés à 1 personne");
+    assert.equal(ligne(null, { preparation: { ...prep, fin: "2027-01-23" } }), "503 h 12 pour l'instant, période en cours");
+  });
+}
 
 // ---------- Comptes à payer (lib/comptesAPayerVisuel.js) ----------
 {

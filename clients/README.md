@@ -125,17 +125,29 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   dans l'appli de chaque installation, sans changer le profil — ex. Paie
   (paie de démonstration à charger ou retirer dans Administrateur : employés
   fictifs, heures, lots comptabilisés et un lot en brouillon, `lib/paieDemo.js` ;
-  **accueil de la Paie** (`/gerant/paie`) : en tête, le **bureau de paie**
-  sous le ciel du moment (`BureauPaie.js`) — l'équipe devant (mêmes
-  personnages que les Employés), une enveloppe de paie à la main de ceux
-  payés au dernier lot (point ambre s'il est en brouillon), un clic ouvre
-  la fiche de l'employé ; au mur, le calendrier de la prochaine paie (J-N,
-  Demain, Aujourd'hui — `prochainePaieVue`, `lib/paieVisuel.js`, vérifié par
-  `npm run test:comptabilite`), qui ouvre le lot à faire ; phrase (prochaine
-  paie, brouillons, dernier lot versé), puces (employés actifs, net du
-  dernier lot, brouillons, retenues à remettre, T4 et RL-1 de décembre à
-  février) et boutons Finir le lot ou Nouveau lot, Journal, Remises à
-  payer, T4 et RL-1 en fin d'année ;
+  **page Paie** (`app/gerant/paie`, données : `lib/tableauPaie.js`, règles :
+  `lib/paieVisuel.js`, vérifiées par `npm run test:comptabilite`) : en tête,
+  le coffre ouvert et une enveloppe par employé (`BandeauPaie.js` ; la photo
+  d'un motorisé dans le coffre pour la déclinaison VR), étampe « À calculer »,
+  « À vérifier », « Prête » ou « Payée », et le bouton du moment : calculer,
+  vérifier, traiter, imprimer les talons. Trois vues : **cette paie** (à
+  vérifier d'abord, où va le salaire : net, impôts, cotisations, REER et
+  assurance), **toutes les paies** (mois par mois, coût total avec la part
+  d'employeur), **l'année** de chacun (T4 et RL-1, « Imprimer son année » :
+  `cumulatifs?par=versement&employe=`). La **prochaine paie** se propose
+  seule (même rythme que la dernière, ou la période de feuilles de temps
+  approuvée : `lib/preparationPaie.js`) et reprend les primes des feuilles de
+  temps de ces dates ; des vacances se paient à part. À côté, la paie de
+  quelqu'un (`ApercuPaie.js`) : ce qui est à régler d'un clic (taux absent de
+  la fiche, heures changées depuis le calcul, vacances dépassées), ses gains
+  modifiables tant qu'elle n'est pas traitée, ses retenues, ce que tu paies
+  en plus, ses vacances ; ensuite son mode de paiement, son talon et sa
+  correction (annulée, puis refaite pour les mêmes dates). **Traiter la
+  paie** (`BoitesPaie.js`) montre ce qui est à savoir et note virement ou
+  chèque pour tout le monde d'un coup. **L'œil** cache tous les montants à
+  l'écran, et l'appareil s'en souvient. Adresses : `?lot=`, `?lot=&paie=`,
+  `?nouveau=1&debut=&fin=`, `?vue=toutes`, `?vue=annee&annee=` (les anciennes,
+  `/gerant/paie/nouveau` et `/gerant/paie/lots/ID`, y mènent) ;
   **talon de paie** (`app/gerant/paie/TalonPaie.js`, un par paie ou tous
   ceux d'un lot, un par page) : en-tête de l'entreprise et période,
   l'employé avec son **taux horaire** ou son **salaire fixe** (par paie, et
@@ -271,7 +283,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   VR) — nom, heures à payer, ses jours en petits carrés, étampe « À corriger »,
   « À vérifier », « Prête » ou « Approuvée » —, un clic ouvre la sienne ; un
   grand bouton selon la situation : corriger, puis approuver, puis « Faire la
-  paie » (`/gerant/paie/nouveau?debut=&fin=`, avec l'accès « Paie »). Trois
+  paie » (`/gerant/paie?nouveau=1&debut=&fin=`, avec l'accès « Paie »). Trois
   vues : **par personne** (à corriger d'abord, la raison en rouge), **par
   jour** (un tableau, totaux par semaine et pour l'équipe), **corrections**
   (qui a changé quoi, et pourquoi). À côté, la feuille choisie

@@ -14,7 +14,7 @@ export async function GET(request, props) {
     where: { id: params.id },
     include: { paies: { include: { employe: true }, orderBy: { creeLe: "asc" } } },
   });
-  if (!lot) return NextResponse.json({ erreur: "Lot introuvable." }, { status: 404 });
+  if (!lot) return NextResponse.json({ erreur: "Cette paie n'existe plus. Actualise la page." }, { status: 404 });
 
   const checklist = lot.statut === "BROUILLON" ? await obtenirChecklistLot(lot.paies) : null;
 
@@ -29,9 +29,9 @@ export async function DELETE(request, props) {
   }
 
   const lot = await prisma.lotPaie.findUnique({ where: { id: params.id } });
-  if (!lot) return NextResponse.json({ erreur: "Lot introuvable." }, { status: 404 });
+  if (!lot) return NextResponse.json({ erreur: "Cette paie n'existe plus. Actualise la page." }, { status: 404 });
   if (lot.statut !== "BROUILLON") {
-    return NextResponse.json({ erreur: "Ce lot est déjà comptabilisé — il ne peut plus être supprimé au complet." }, { status: 409 });
+    return NextResponse.json({ erreur: "Cette paie est déjà traitée : elle ne se supprime plus. Une erreur se corrige une personne à la fois." }, { status: 409 });
   }
 
   await prisma.$transaction(async (tx) => {

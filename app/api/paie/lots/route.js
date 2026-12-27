@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prochainNumeroLotPaie, creerAvecNumero } from "@/lib/numerotation";
 import { calculerPaiePourEmploye, champsCalculPaie } from "@/lib/paie";
+import { primesFeuilles } from "@/lib/preparationPaie";
 
 // Ces dates sont des journées civiles (Québec), pas des instants précis — on
 // les ancre à midi UTC pour qu'elles retombent sur le même jour peu importe
@@ -27,9 +28,11 @@ export async function POST(request) {
 
   const typePaieFinal = typePaie === "VACANCES" ? "VACANCES" : "REGULIERE";
 
+  // Primes inscrites aux feuilles de temps de la période (module Pointage de quart)
+  const primes = typePaieFinal === "REGULIERE" ? await primesFeuilles(periodeDebut.slice(0, 10), periodeFin.slice(0, 10)) : {};
   const resultats = [];
   for (const employeId of employeIds) {
-    const resultat = await calculerPaiePourEmploye(employeId, { periodeDebut, periodeFin, dateVersement: dateVersementFinale, typePaie: typePaieFinal, vacancesForfaitaire: vacancesForfaitaire === true });
+    const resultat = await calculerPaiePourEmploye(employeId, { boni: primes[employeId], periodeDebut, periodeFin, dateVersement: dateVersementFinale, typePaie: typePaieFinal, vacancesForfaitaire: vacancesForfaitaire === true });
     if (resultat.erreur) {
       return NextResponse.json({ erreur: resultat.erreur === "Employé introuvable." ? `${resultat.erreur} (employé ${employeId})` : resultat.erreur }, { status: 400 });
     }
