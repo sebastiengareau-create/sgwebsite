@@ -2,12 +2,14 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Icone } from "./StyleSection";
 
 // Bouton "Importer depuis Excel" générique — upload un .xlsx/.xls/.csv vers
 // `apiUrl`, puis affiche le résumé { importes, doublons, ignores } (ou une
 // erreur) retourné par la route. `libellePluriel` nomme les entités
-// importées (ex. "client", "pièce") pour le message de succès.
-export default function BoutonImporterFichier({ apiUrl, libelle, libellePluriel }) {
+// importées (ex. "client", "pièce") pour le message de succès. tuile : dans une
+// rangée de tuiles (.gestion, globals.css), le résumé dessous.
+export default function BoutonImporterFichier({ apiUrl, libelle, libellePluriel, tuile }) {
   const router = useRouter();
   const fichierRef = useRef(null);
   const [enCours, setEnCours] = useState(false);
@@ -38,14 +40,13 @@ export default function BoutonImporterFichier({ apiUrl, libelle, libellePluriel 
       <button
         onClick={() => fichierRef.current?.click()}
         disabled={enCours}
-        className="bouton-3d-sombre"
-        style={{ padding: "8px 14px", borderRadius: 10, fontSize: 12, fontWeight: 700 }}
+        {...(tuile ? { type: "button" } : { className: "bouton-3d-sombre", style: { padding: "8px 14px", borderRadius: 10, fontSize: 12, fontWeight: 700 } })}
       >
-        {enCours ? "Import…" : `📥 Importer ${libelle || "depuis Excel"}`}
+        {tuile && <Icone nom="document" taille={16} />}{enCours ? "Import…" : `${tuile ? "" : "📥 "}Importer ${libelle || "depuis Excel"}`}
       </button>
 
       {resultat && (
-        <div style={{
+        <div className="import" style={{
           background: resultat.erreur ? "rgba(193,91,74,0.12)" : "rgba(111,169,107,0.12)",
           border: `1px solid ${resultat.erreur ? "var(--danger)" : "var(--success)"}`,
           borderRadius: 10, padding: 12, marginTop: 12, fontSize: 12.5, width: "100%",

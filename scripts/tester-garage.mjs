@@ -34,8 +34,8 @@ const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece
 const cal = await import("../lib/calendrierVisuel.js");
 const { vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
-const { resumeRentabilite, niveauRentabilite, balances, periodesRapides, periodeLisible, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
-const { statsEmploye, resumeEquipe, repartitionJour, phraseProductivite, niveauRatio, heuresMinutes } = await import("../lib/productiviteVisuel.js");
+const { resumeRentabilite, niveauRentabilite, ordonnerRentabilite, montresPeriode, periodesRapides, periodeVoisine, periodeDite, tranchesPeriode, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
+const { statsEmploye, resumeEquipe, repartitionJour, phraseJour, niveauRatio, heuresMinutes, finComptee, heuresAVenir, lireHeures, etatJour, nomEtat, ordonnerJour, fenetreJour, segmentsJour, travauxDuJour, montresJour, trouLibre } = await import("../lib/productiviteVisuel.js");
 const { estPoinconSuspect, estPoinconAccepte, intervalleAccepte } = await import("../lib/poinconsOublies.js");
 const fdt = await import("../lib/quartsVisuel.js");
 const { etatFacture, trancheAge, filtrerFactures, groupesImpayees, resumeFactures, phraseFactures, soldeFacture, ageLisible,
@@ -1486,22 +1486,23 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 // ---------- Productivité par employés (lib/productiviteVisuel.js) ----------
 {
   const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const heures = Object.fromEntries(["lun", "mar", "mer", "jeu", "ven"].map((j) => [j, { ouverture: "08:00", fermeture: "17:00" }])), diner = { debut: "12:00", fin: "13:00" };
   const params = { heuresAttendues: 8, coutHoraire: 50, tauxHoraireClient: 100 };
-  const m = (id, o) => ({ employe: { id, nom: `${id} Roy`, role: "MECANICIEN" }, entrees: [], entreesInternes: [], heuresPoinconnees: 0, heuresInternes: 0, heuresReelles: null, ...o });
-  const ali = statsEmploye(m("Ali", { entrees: [{ fin: "x" }], entreesInternes: [{ fin: null }], heuresPoinconnees: 6, heuresInternes: 1 }), params);
-  const bea = statsEmploye(m("Béa", { entrees: [{ fin: "x" }], heuresPoinconnees: 4 }), params);
-  const cam = statsEmploye(m("Cam", {}), params);
-  const dan = statsEmploye(m("Dan", { heuresReelles: 5 }), params); // a travaillé sans poinçonner
+  const m = (o) => ({ entrees: [], entreesInternes: [], heuresPoinconnees: 0, heuresInternes: 0, heuresReelles: null, ...o });
+  const ali = statsEmploye(m({ entrees: [{}], entreesInternes: [{}], heuresPoinconnees: 6, heuresInternes: 1 }), params);
+  const bea = statsEmploye(m({ entrees: [{}], heuresPoinconnees: 4 }), params);
+  const cam = statsEmploye(m({}), params);
+  const dan = statsEmploye(m({ heuresReelles: 5 }), params); // a travaillé sans poinçonner
 
-  test("productivité : chiffres d'un employé (les mêmes que le rapport)", () => {
+  test("productivité : chiffres d'un employé", () => {
     assert.equal(ali.absent, false);
-    assert.equal(ali.auTravail, true);
     assert.equal(ali.cout, 400); // 8 h × 50 $
     assert.equal(ali.revenu, 600); // 6 h sur les bons × 100 $
     assert.equal(ali.marge, 200);
     assert.equal(ali.ratio, 87.5); // (6 + 1) ÷ 8
     assert.equal(ali.niveau, "MOYEN");
     assert.equal(ali.nonPoinconne, 1);
+    assert.equal(ali.coutInternes, 50);
     assert.equal(bea.niveau, "FAIBLE");
     assert.equal(cam.absent, true);
     assert.equal(cam.cout, 0);
@@ -1513,10 +1514,36 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.equal(niveauRatio(75), "MOYEN");
   });
 
+  test("productivité : la journée en cours ne compte que jusqu'à maintenant", () => {
+    // 3 h à venir, 4 h poinçonnées sur 8 : 5 h payées, dont 1 h sans poinçon
+    const s = statsEmploye(m({ entrees: [{}], heuresPoinconnees: 4 }), { ...params, reste: 3 });
+    assert.deepEqual([s.heuresJour, s.payees, s.nonPoinconne, s.cout, s.ratio], [8, 5, 1, 250, 80]);
+    // Déjà tout son temps, ou des heures entrées à la main : rien à retrancher
+    assert.equal(statsEmploye(m({ entrees: [{}], heuresPoinconnees: 7 }), { ...params, reste: 3 }).payees, 7);
+    assert.equal(statsEmploye(m({ heuresReelles: 5 }), { ...params, reste: 3 }).payees, 5);
+    const maintenant = (h) => new Date(`2027-01-12T${h}:00Z`), avenir = (h, jour = "2027-01-12") => heuresAVenir(jour, { heures, diner, aujourdhui: "2027-01-12", maintenant: maintenant(h) });
+    assert.equal(avenir("15:00"), 6); // de 10 h à 17 h, moins le dîner
+    assert.equal(avenir("17:30"), 4); // 12 h 30 : le reste du dîner, puis 13 h à 17 h
+    assert.equal(avenir("23:00"), 0); // après la fermeture
+    assert.equal(avenir("15:00", "2027-01-11"), 0); // une journée passée
+    // Un poinçon : en marche, jusqu'à maintenant ; oublié, jusqu'à la fermeture
+    const fin = (debut, o = {}) => finComptee({ debut, fin: null, ...o }, { heures, aujourdhui: "2027-01-12", maintenant: maintenant("15:00") }).toISOString().slice(5, 16);
+    assert.equal(fin("2027-01-12T13:00:00Z"), "01-12T15:00");
+    assert.equal(fin("2027-01-11T18:00:00Z"), "01-11T22:00");
+    assert.equal(fin("2027-01-11T23:00:00Z"), "01-12T00:00"); // commencé après la fermeture : une heure
+    assert.equal(fin("2027-01-09T15:00:00Z"), "01-09T16:00"); // un samedi, fermé
+    assert.equal(fin("2027-01-11T18:00:00Z", { fin: "2027-01-11T19:00:00Z" }), "01-11T19:00");
+  });
+
+  test("productivité : heures tapées à la main", () => {
+    assert.deepEqual(["7,5", "7.5", "7 h 30", "7:30", "8h", "45 min", "0", "24"].map(lireHeures), [7.5, 7.5, 7.5, 7.5, 8, 0.75, 0, 24]);
+    assert.deepEqual(["", "abc", "25", "7 h 75", "-2", null].map(lireHeures), [null, null, null, null, null, null]);
+  });
+
   test("productivité : répartition de la journée", () => {
     assert.deepEqual(repartitionJour(ali).map((r) => [r.cle, r.heures, r.pour]), [["BONS", 6, 75], ["INTERNES", 1, 12.5], ["NON_POINCONNE", 1, 12.5]]);
     // Plus d'heures poinçonnées que prévu : la barre se rapporte au plus grand
-    const long = statsEmploye(m("Eve", { entrees: [{ fin: "x" }], heuresPoinconnees: 10 }), params);
+    const long = statsEmploye(m({ entrees: [{}], heuresPoinconnees: 10 }), params);
     assert.deepEqual(repartitionJour(long).map((r) => [r.cle, r.pour]), [["BONS", 100]]);
   });
 
@@ -1531,9 +1558,61 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.equal(Math.round(r.ratio), 52); // (7 + 4 + 0) ÷ (8 + 8 + 5)
     assert.equal(heuresMinutes(1.5), "1h30");
     assert.equal(heuresMinutes(2.999), "3h00");
-    assert.equal(t(phraseProductivite({ dateStr: "2026-11-30", resume: r, total: 4, poinconsOublies: 1 })),
-      "Lundi 30 novembre : 3 présents sur 4 · 10h00 sur des bons (présence à 52 %) · marge de -5 % (−50 $) · 1 poinçon oublié.");
-    assert.equal(phraseProductivite({ dateStr: "2026-11-29", resume: resumeEquipe([cam]), total: 1 }), "Dimanche 29 novembre : personne n'a poinçonné.");
+    // Au dollar : 100,40 $ − 60,50 $ s'écrit 100 $ − 61 $ = 39 $
+    const s = resumeEquipe([{ ...ali, revenu: 100.4, cout: 60.5 }]);
+    assert.deepEqual([s.revenu, s.cout, s.marge], [100, 61, 39]);
+    assert.equal(t(phraseJour({ jour: "2027-01-11", aujourdhui: "2027-01-12", resume: r, nbTravail: 0, oublis: 1 })),
+      "Lundi 11 janvier : 3 personnes au poste, 10 h sur les bons. 52 % de leur journée est poinçonnée. 1 poinçon est resté ouvert ou trop long.");
+    assert.equal(t(phraseJour({ jour: "2027-01-12", aujourdhui: "2027-01-12", resume: r, nbTravail: 2, oublis: 0 })),
+      "Aujourd'hui, mardi 12 janvier : 2 personnes au travail sur 3, 10 h sur les bons. 52 % de leur journée est poinçonnée.");
+    assert.equal(t(phraseJour({ jour: "2027-01-10", aujourdhui: "2027-01-12", resume: resumeEquipe([cam]), nbTravail: 0, oublis: 0 })), "Dimanche 10 janvier : personne n'a poinçonné.");
+    assert.equal(t(phraseJour({ jour: "2027-01-12", aujourdhui: "2027-01-12", resume: resumeEquipe([cam]), nbTravail: 0, oublis: 0 })), "Aujourd'hui, mardi 12 janvier : personne n'a encore poinçonné.");
+  });
+
+  // Une journée : Ali au travail (deux bons, l'interne), Béa a fini, Cam absent, Dan sans poinçon, Eve à vérifier
+  const x = (id, a, b, bon, o = {}) => ({ id, debut: `2027-01-12T${a}:00.000Z`, fin: b && `2027-01-12T${b}:00.000Z`, jusqua: `2027-01-12T${b || "17:00"}:00.000Z`, heures: 1, marche: !b, genre: bon ? "bon" : "interne", travail: bon ? "Freins" : "Ménage", ...(bon ? { bon: { id: bon, numero: bon } } : { tacheId: "t1" }), ...o });
+  const p = (nom, s, o = {}) => ({ id: nom, nom: `${nom} Roy`, ...s, compte: true, entrees: [], taches: [], oublis: [], auTravail: false, ...o });
+  const equipe = [
+    p("Dan", dan), p("Cam", cam),
+    p("Ali", ali, { auTravail: true, entrees: [x("1", "13:00", "15:00", "b1", { heures: 2 }), x("2", "15:30", null, "b2")], taches: [x("3", "15:00", "15:30", null, { heures: 0.5 })] }),
+    p("Béa", bea, { entrees: [x("4", "13:30", "15:00", "b2", { heures: 1.5 })] }),
+    p("Eve", cam, { oublis: [{}] }),
+  ];
+
+  test("productivité : où en est chacun, et l'ordre de la liste", () => {
+    assert.deepEqual(equipe.map(etatJour), ["FAIT", "ABSENT", "LA", "FAIT", "VOIR"]);
+    assert.deepEqual([nomEtat("FAIT", { ceJour: true }), nomEtat("FAIT"), nomEtat("LA", { ceJour: true })], ["Rien en cours", "A travaillé", "Au travail"]);
+    const noms = (tri) => ordonnerJour(equipe, tri).map((e) => e.id).join(" ");
+    assert.equal(noms(), "Eve Ali Béa Dan Cam");
+    assert.equal(noms("MARGE"), "Ali Béa Dan Cam Eve"); // 200, 0, −250 ; les absents à la fin
+    assert.equal(noms("PRESENCE"), "Ali Béa Dan Cam Eve");
+    assert.equal(noms("COUT"), "Ali Béa Dan Cam Eve");
+  });
+
+  test("productivité : la journée heure par heure, et bon par bon", () => {
+    const fenetre = fenetreJour("2027-01-12", heures, equipe);
+    assert.deepEqual([fenetre.debut, fenetre.fin], [7, 18]);
+    assert.deepEqual(segmentsJour(equipe[2], "2027-01-12", { debut: 8, fin: 18 }).map((s) => [s.id, Math.round(s.a), Math.round(s.b)]), [["1", 0, 20], ["3", 20, 25], ["2", 25, 40]]);
+    const { bons, internes } = travauxDuJour(equipe);
+    assert.deepEqual(bons.map((g) => [g.bon.id, g.heures, g.lignes.map((l) => l.id).join(), g.gens.map((e) => e.id).join()]), [["b2", 2.5, "4,2", "Béa,Ali"], ["b1", 2, "1", "Ali"]]);
+    assert.deepEqual(internes.map((g) => [g.tache.nom, g.heures]), [["Ménage", 0.5]]);
+  });
+
+  test("productivité : les chronomètres du bandeau", () => {
+    const [a, b, d, c] = montresJour(equipe);
+    assert.deepEqual([a.id, t(a.texte), a.pct, a.marche, a.arcs.map((r) => [r.de, r.a])], ["Ali", "88 %", 87.5, true, [[0, 75], [75, 87.5]]]);
+    assert.deepEqual([b.id, t(b.texte), t(b.sous)], ["Béa", "50 %", "4 h"]);
+    assert.deepEqual([d.id, t(d.texte), d.arcs.length], ["Dan", "0 %", 0]);
+    assert.deepEqual([c.eteint, c.texte], [true, "—"]);
+    assert.equal(montresJour([...equipe, ...equipe]).length, 5);
+    assert.ok(montresJour(equipe).at(-1).voir);
+  });
+
+  test("productivité : où proposer un poinçon ajouté", () => {
+    const temps = { heures, aujourdhui: "2027-01-12", maintenant: new Date("2027-01-12T21:00:00Z") };
+    assert.deepEqual(trouLibre(equipe[2], "2027-01-12", temps), { debut: "12:00", fin: "16:00" }); // Ali : jusqu'à maintenant
+    assert.deepEqual(trouLibre(null, "2027-01-11", temps), { debut: "08:00", fin: "17:00" });
+    assert.equal(trouLibre(p("Zoé", ali, { entrees: [x("5", "13:00", "21:00", "b1")] }), "2027-01-12", temps), null);
   });
 }
 
@@ -1825,17 +1904,38 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   test("rentabilité : totaux de l'équipe et niveaux", () => {
     const r = resumeRentabilite(donnees);
     assert.deepEqual([r.n, r.revenu, r.cout, r.marge, Math.round(r.taux), r.niveau, r.rentables], [3, 3100, 2500, 600, 19, "MOYEN", 2]);
-    assert.equal(Math.round(r.utilisation * 100), 62); // 31 h sur les bons ÷ 50 h payées
     assert.deepEqual([r.heuresInternes, r.coutInternes, r.heuresEstimees], [3, 150, 2]);
-    assert.deepEqual(r.meilleur, { id: "a", nom: "Ali Roy", marge: 1000 });
+    assert.deepEqual([r.heuresFacturables, r.heuresPayees], [31, 50]);
     assert.deepEqual([25, 20, 5, 0, -3, null].map(niveauRentabilite), ["BON", "BON", "MOYEN", "MOYEN", "PERTE", "AUCUN"]);
-    assert.equal(resumeRentabilite([]).meilleur, null);
+    assert.deepEqual([resumeRentabilite([]).taux, resumeRentabilite([]).niveau], [null, "AUCUN"]);
+    const ordre = (tri) => ordonnerRentabilite(donnees, tri).map((x) => x.employe.id).join("");
+    assert.deepEqual([ordre(), ordre("COUT"), ordre("TAUX"), ordre("REVENU")], ["abc", "acb", "abc", "abc"]);
   });
 
-  test("rentabilité : balances de l'en-tête", () => {
-    const b = balances(donnees);
-    assert.deepEqual(b.map((x) => [x.prenom, x.angle, x.pieces, x.jetons, x.niveau]),
-      [["Ali", 8, 8, 4, "BON"], ["Béa", 2, 3, 3, "MOYEN"], ["Cam", -10, 1, 3, "PERTE"]]);
+  test("rentabilité : les chronomètres du bandeau", () => {
+    assert.deepEqual(montresPeriode(donnees).map((x) => [x.id, t(x.texte), x.sous, x.pct, x.arcs.map((r) => [r.de, r.a])]), [
+      ["a", "50 %", "Rentable", 50, [[0, 50]]], ["b", "13 %", "Juste", 12.5, [[0, 12.5]]],
+      ["c", "−167 %", "À perte", -50, [[-50, 0]]], // l'aiguille s'arrête à −50 %
+    ]);
+  });
+
+  test("rentabilité : la période d'avant et d'après, de la même sorte", () => {
+    const v = (debut, fin, sens, aujourdhui = "2027-01-12") => { const r = periodeVoisine({ debut, fin }, sens, aujourdhui); return r && `${r.debut} ${r.fin}`; };
+    assert.equal(v("2027-01-01", "2027-01-12", -1), "2026-12-01 2026-12-31"); // le mois en cours
+    assert.equal(v("2026-12-01", "2026-12-31", 1), "2027-01-01 2027-01-12");
+    assert.equal(v("2027-01-01", "2027-01-12", 1), null);
+    assert.equal(v("2026-01-01", "2026-12-31", -1), "2025-01-01 2025-12-31");
+    assert.equal(v("2026-10-01", "2026-12-31", -1), "2026-07-01 2026-09-30"); // un trimestre
+    assert.equal(v("2027-01-11", "2027-01-12", -1), "2027-01-04 2027-01-10"); // la semaine en cours
+    assert.equal(v("2026-12-03", "2026-12-05", -1), "2026-11-30 2026-12-02"); // trois jours
+  });
+
+  test("rentabilité : la période en morceaux", () => {
+    const m = (a, b) => tranchesPeriode(a, b).map((x) => [x.genre, x.debut, x.fin, t(x.nom)]);
+    assert.deepEqual(m("2027-01-11", "2027-01-12"), [["JOUR", "2027-01-11", "2027-01-11", "Lundi 11 janvier"], ["JOUR", "2027-01-12", "2027-01-12", "Mardi 12 janvier"]]);
+    assert.deepEqual(m("2026-12-01", "2026-12-31").map((x) => x[3]), ["1er au 6 déc.", "7 au 13 déc.", "14 au 20 déc.", "21 au 27 déc.", "28 au 31 déc."]);
+    const an = m("2026-10-15", "2027-02-10");
+    assert.deepEqual([an.length, an[0], an.at(-1)], [5, ["MOIS", "2026-10-15", "2026-10-31", "Octobre 2026"], ["MOIS", "2027-02-01", "2027-02-10", "Février 2027"]]);
   });
 
   test("rentabilité : périodes rapides et phrase", () => {
@@ -1845,15 +1945,13 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
       trimestre: ["2026-10-01", "2026-12-01"], annee: ["2026-01-01", "2026-12-01"],
     });
     assert.equal(periodesRapides("2026-01-15").find((x) => x.cle === "mois-passe").debut, "2025-12-01");
-    assert.equal(periodeLisible("2026-11-01", "2026-11-30"), "Du 1er au 30 novembre 2026");
-    assert.equal(periodeLisible("2026-10-28", "2026-11-03"), "Du 28 octobre au 3 novembre 2026");
-    assert.equal(periodeLisible("2025-12-29", "2026-01-01"), "Du 29 décembre 2025 au 1er janvier 2026");
-    assert.equal(periodeLisible("2026-11-05", "2026-11-05"), "Le 5 novembre 2026");
-    assert.equal(t(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite(donnees) })),
-      "Du 1er au 30 novembre 2026 : 3 employés sur des bons · 3 100 $ de revenu pour 2 500 $ de coût · marge de 600 $ (19 %).");
-    assert.equal(t(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite([donnees[2]]) })),
-      "Du 1er au 30 novembre 2026 : 1 employé sur des bons · 300 $ de revenu pour 800 $ de coût · perte de 500 $.");
-    assert.equal(phraseRentabilite({ debut: "2026-11-01", fin: "2026-11-30", resume: resumeRentabilite([]) }), "Du 1er au 30 novembre 2026 : aucune heure poinçonnée sur un bon.");
+    const dite = (debut, fin) => t(periodeDite({ debut, fin }, "2026-12-01"));
+    assert.deepEqual([dite("2026-11-01", "2026-11-30"), dite("2026-10-28", "2026-11-03"), dite("2025-12-29", "2025-12-31"), dite("2025-01-01", "2025-12-31"), dite("2026-11-05", "2026-11-05")],
+      ["1er au 30 novembre", "28 oct. au 3 nov.", "29 au 31 décembre 2025", "Toute l'année 2025", "jeudi 5 novembre"]);
+    const phrase = (l, debut = "2026-11-01", fin = "2026-11-30") => t(phraseRentabilite({ debut, fin, resume: resumeRentabilite(l), aujourdhui: "2026-12-01" }).map((x) => x.montant ?? x).join(""));
+    assert.equal(phrase(donnees), "Du 1er au 30 novembre : 3 personnes sur les bons, 3 100 $ de revenu pour 2 500 $ de temps payé. Il reste 600 $, soit 19 % du revenu.");
+    assert.equal(phrase([donnees[2]], "2026-11-05", "2026-11-05"), "Jeudi 5 novembre : 1 personne sur les bons, 300 $ de revenu pour 800 $ de temps payé. Il manque 500 $.");
+    assert.equal(phrase([], "2025-12-29", "2026-01-01"), "Du 29 décembre 2025 au 1er janvier : aucune heure poinçonnée sur un bon.");
   });
 }
 

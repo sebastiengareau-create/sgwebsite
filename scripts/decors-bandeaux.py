@@ -5,7 +5,8 @@
 # (app/mecanicien/BandeauHorodateur.js) ; Feuilles de temps
 # (app/gerant/feuilles-temps/BandeauFeuilles.js) ; Paie
 # (app/gerant/paie/BandeauPaie.js) ; Comptabilité
-# (app/gerant/comptabilite/BandeauCompta.js).
+# (app/gerant/comptabilite/BandeauCompta.js) ; Productivité
+# (app/gerant/rapports/BandeauProductivite.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -26,6 +27,11 @@
 # (compta), le motorisé en miniature (compta-vr) ou rien (compta-livres,
 # déclinaisons sans Inventaire) ; et les piles de pièces à part (compta-pieces : deux
 # planches, or et argent, de 1 à 20 pièces), que l'appli pose sur le présentoir.
+# La Productivité trois : à droite du coffret, des clés pendues (productivite)
+# ou deux motorisés en miniature (productivite-vr) ; et le chronomètre à part
+# (productivite-chrono, cadran vide), que l'appli pend aux crochets. Pour voir
+# la scène avec ses chronomètres : --montre 1. Rendues avec --qualite 72 (200
+# pour le chronomètre).
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -40,7 +46,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
+SCENES = {"compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -90,7 +96,7 @@ if ARGS[0] == "tout":
         for variante, maximum in zip(("large", "etroit"), maxima):
             for n in range(0 if maximum is None else maximum + 1):  # None : la même image que la scène principale
                 planches = scene == "compta-pieces"  # deux fichiers : -or et -argent
-                sortie = os.path.join(ARGS[1], f"{scene}.webp" if planches else f"{scene}-{variante}-{n}.webp")
+                sortie = os.path.join(ARGS[1], f"{scene}.webp" if planches or scene == "productivite-chrono" else f"{scene}-{variante}-{n}.webp")
                 if not os.path.exists(sortie.replace(".webp", "-argent.webp") if planches else sortie):
                     subprocess.run([sys.executable, __file__, scene, variante, str(n), sortie, *ARGS[2:]], check=True)
     sys.exit()
@@ -2130,6 +2136,167 @@ def comptoir():
     sys.exit()
 
 
+def feutre(nom, couleur):
+    """Le feutre d'un coffret : un duvet ras, des nuances à peine visibles."""
+    m = matiere(nom, couleur, .95, reflet=.12)
+    a = m.node_tree
+    b = a.nodes["Principled BSDF"].inputs
+    b["Sheen Weight"].default_value, b["Sheen Roughness"].default_value = .35, .45
+    b["Sheen Tint"].default_value = (*[min(1, c * 5 + .08) for c in couleur], 1)
+    pos = a.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+
+    def bruit(echelle, detail):
+        n = a.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = echelle, detail
+        a.links.new(pos, n.inputs["Vector"])
+        return n.outputs[0]
+    relief = a.nodes.new("ShaderNodeBump")
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .45, .0005
+    a.links.new(bruit(1500, 4), relief.inputs["Height"])
+    a.links.new(relief.outputs[0], b["Normal"])
+    plage = a.nodes.new("ShaderNodeMapRange")
+    plage.inputs[1].default_value, plage.inputs[2].default_value, plage.inputs[3].default_value, plage.inputs[4].default_value = .3, .7, .90, 1.10
+    a.links.new(bruit(26, 5), plage.inputs[0])
+    teinte = a.nodes.new("ShaderNodeVectorMath")
+    teinte.operation = "SCALE"
+    teinte.inputs[0].default_value = couleur
+    a.links.new(plage.outputs[0], teinte.inputs["Scale"])
+    a.links.new(teinte.outputs[0], b["Base Color"])
+    return m
+
+
+# ---------- Productivité : le coffret du chronométreur ----------
+def coffret():
+    vr, seul = SCENE.endswith("vr"), SCENE == "productivite-chrono"
+    u, d = .0005, 2.4  # mètres par pixel, au fond de feutre ; distance
+    atelier(option("--tour", 150), option("--ciel", .42))
+    camera((0, -d, 0), (0, 0, 0), 2 * math.atan(L / 2 * u / d), d - .012, option("--ouverture", 5.0))
+    X = lambda x: (x - L / 2) * u
+    Z = lambda y: (H / 2 - y) * u
+    bois, laiton = noyer(option("--noyer", .30)), matiere("laiton", (.80, .57, .24), .22, 1)
+    drap = feutre("feutre", hexa(option_texte("--feutre", "#1d3b33")))
+    fond = maille([(-2, 0, -1), (2, 0, -1), (2, 0, 1), (-2, 0, 1)], [(0, 1, 2, 3)], drap)
+
+    def planche(x1, x2, z1, z2, prof, sens):  # le fil du bois : 0, couché ; 1, debout
+        o = maille([(x, y, z) for x in (x1, x2) for y in (-prof, .002) for z in (z1, z2)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], bois)
+        uv = o.data.uv_layers.new(name="UVMap")
+        for p in o.data.polygons:
+            for i in p.loop_indices:
+                v = o.data.vertices[o.data.loops[i].vertex_index].co
+                a, b = v.x + v.y * .3, v.z + v.y
+                uv.data[i].uv = (a * 1.6 + .2, b * 1.6 + .3) if not sens else (b * 1.6 + .6, a * 1.6 + .1)
+        e = o.modifiers.new("arrondi", "BEVEL")
+        e.width, e.segments = .0016, 4
+        o.modifiers.new("normales", "WEIGHTED_NORMAL").keep_sharp = True
+        return o
+    pas, x1, n = 134, 648, 5
+    prof = .024
+    planche(X(-500), X(1900), Z(5), Z(-60), prof, 0)
+    planche(X(-500), X(1900), Z(280), Z(213), prof, 0)
+    planche(X(1254), X(1263), Z(216), Z(2), prof - .005, 1)
+    acier = matiere("acier", (.66, .67, .69), .20, 1)
+    cy = 139
+
+    def crochet(x):  # une tige de laiton, le bout relevé
+        tournee([(0, -.0030), (.0030, -.0026), (.0036, -.0010), (.0036, 0)], laiton, T((x, 0, Z(50))))
+        cylindre((x, 0, Z(50)), (x, -.0150, Z(50.6)), .0011, laiton)
+        cylindre((x, -.0147, Z(50.8)), (x, -.0172, Z(46.5)), .0011, laiton)
+    for i in range(n):
+        x = X(x1 + i * pas)
+        crochet(x)
+        # la plaque : un cadre de laiton, ses deux vis, un carton glissé dedans
+        lm, hm, f, zc = 116 * u, 34 * u, .0012, Z(25)
+        for dx, dz, l_, h_ in ((0, hm / 2 - f / 2, lm, f), (0, -hm / 2 + f / 2, lm, f), (-lm / 2 + f / 2, 0, f, hm), (lm / 2 - f / 2, 0, f, hm)):
+            boite((l_, .0020, h_), laiton, .0005, T((x + dx, -.0010, zc + dz)), 3)
+        boite((lm - f, .0007, hm - f), papier(), .0002, T((x, -.0005, zc)), 1)
+        PAPIERS.append(rectangle(T((x, -.0009, zc)) @ R(90), lm - 2 * f, hm - 2 * f, 0))
+    ECRANS["cadrans"] = [Vector((X(x1 + i * pas), -.0120, Z(cy))) for i in range(n)]
+
+    def chrono(x):
+        q, r = T((x, 0, Z(cy))) @ Matrix.Scale(u, 4), 61  # en pixels
+        chrome = matiere("chrome", (.80, .81, .83), .09, 1)
+        satin = matiere("satine", (.62, .63, .65), .30, 1)
+        email = matiere("email", (.88, .88, .85), .30, vernis=.6)
+        rouge = matiere("rouge", hexa("#b3231a"), .28, vernis=.5)
+        # la boîte, sa lunette et le rehaut ; le cadran d'émail, vide
+        tournee([(0, -1), (r - 9, -1), (r - 2, -5), (r + .5, -10), (r + 1, -15), (r + .4, -20)], satin, q, 128)
+        tournee([(r + .4, -20), (r + 2.0, -21), (r + 2.4, -23.5), (r + 1.4, -26.5), (r - 1.6, -28.4), (r - 4.6, -28.6), (r - 6.6, -27.4), (r - 7.2, -25.6), (r - 7.6, -23.4)], chrome, q, 160)
+        tournee([(r - 7.6, -23.4), (r - 9.2, -22.6)], satin, q, 160)
+        tournee([(r - 9.0, -22.6), (0, -22.6)], email, q, 128)
+        # le col, la couronne striée, l'anneau autour, le poussoir rouge à une heure
+        haut = q @ T((0, -14, r)) @ R(90)
+        tournee([(7.5, -2), (7.5, 5), (6.2, 6.2), (6.2, 8)], chrome, haut, 48)
+        k = 30
+        points, faces = [], []
+        for h_, e_ in ((7.4, .86), (8.4, 1), (17.4, 1), (18.6, .9), (19.2, .7)):
+            for i in range(k * 4):
+                a = 2 * math.pi * i / (k * 4)
+                ray = 9.4 * e_ * (1 - (.055 if i % 4 in (0, 1) and e_ == 1 else 0))
+                points.append((ray * math.cos(a), h_, ray * math.sin(a)))
+        m_ = k * 4
+        faces = [(j * m_ + i, j * m_ + (i + 1) % m_, (j + 1) * m_ + (i + 1) % m_, (j + 1) * m_ + i) for j in range(4) for i in range(m_)] + [tuple(range(4 * m_, 5 * m_))]
+        maille(points, faces, satin).matrix_world = haut
+        anneau(15.5, 1.7, chrome, q @ T((0, -15, r + 13.5)))
+        for s_ in (-1, 1):
+            tournee([(0, -3.6), (2.6, -3.0), (3.0, -1.5), (3.0, 1.5), (2.6, 3.0), (0, 3.6)], chrome, q @ T((s_ * 12.4, -15, r + 4.4)) @ R(0, s_ * 40, 0) @ R(0, 0, 90), 24)
+        p = q @ R(0, 33, 0) @ T((0, -14, r)) @ R(90)
+        tournee([(4.4, -2), (4.4, 3.4), (3.6, 4.2)], chrome, p, 32)
+        tournee([(3.6, 3.6), (4.6, 4.4), (4.8, 6.0), (4.8, 8.6), (4.2, 9.6), (0, 10)], rouge, p, 32)
+        # le verre bombé : seulement ses reflets
+        verre = matiere("verre", (1, 1, 1), .02, reflet=.5)
+        a = verre.node_tree
+        sortie = a.nodes["Material Output"]
+        clair, brillant, mele, bord_ = a.nodes.new("ShaderNodeBsdfTransparent"), a.nodes.new("ShaderNodeBsdfGlossy"), a.nodes.new("ShaderNodeMixShader"), a.nodes.new("ShaderNodeFresnel")
+        brillant.inputs["Roughness"].default_value, bord_.inputs["IOR"].default_value = .03, option("--verre", 1.32)
+        a.links.new(bord_.outputs[0], mele.inputs[0]); a.links.new(clair.outputs[0], mele.inputs[1]); a.links.new(brillant.outputs[0], mele.inputs[2]); a.links.new(mele.outputs[0], sortie.inputs[0])
+        rc = r - 6.8
+        dome = [(rc * math.sin(t * math.pi / 24), -25.4 - 5.2 * (math.cos(t * math.pi / 24) ** .8 if t < 12 else 0)) for t in range(12, -1, -1)]
+        tournee(dome, verre, q, 128)
+    # la lumière : une lampe de table en haut à gauche, un reflet long devant, un filet froid
+    lampe((-.42, -.95, .72), (.10, 0, -.01), .20, option("--lampe", 13.0), (1, .91, .78))
+    lampe((.45, -1.6, .10), (.12, 0, 0), .60, option("--devant", 13.0), (.88, .93, 1))
+    lampe((.62, -.55, .30), (.30, 0, 0), .16, option("--coin", 1.5), (1, .95, .88))
+    if seul:
+        for o in list(sc.objects):
+            if o.type == "MESH":
+                o.visible_camera = o.visible_shadow = False
+        ombre = maille([(X(560), -.0001, Z(212)), (X(820), -.0001, Z(212)), (X(820), -.0001, Z(5)), (X(560), -.0001, Z(5))], [(0, 1, 2, 3)], matiere("ombre", hexa("#1d3b33"), .9))
+        ombre.is_shadow_catcher = True
+        chrono(X(L / 2))
+        crochet(X(L / 2) + 0)
+        sc.render.film_transparent, sc.render.image_settings.color_mode = True, "RGBA"
+        x_1, x_2, y_1, y_2 = L / 2 - 70, L / 2 + 86, 42, 213
+        sc.render.use_border = sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x_1 / L, x_2 / L, 1 - y_2 / H, 1 - y_1 / H
+        from PIL import Image, ImageChops
+        sc.render.filepath = os.path.join(tempfile.gettempdir(), "chrono.png")
+        bpy.ops.render.render(write_still=True)
+        im = Image.open(sc.render.filepath).convert("RGBA")
+        # l'ombre s'éteint avant le bord de l'image : rien ne se voit autour
+        k_, voile = im.width / (x_2 - x_1), im.getchannel("A").getpixel((0, 0)) + 4
+        bord = Image.new("L", im.size, 0)
+        bord.putdata([min(255, round(255 * min(x, im.width - 1 - x, y * 9 + 99, im.height - 1 - y) / (11 * k_))) for y in range(im.height) for x in range(im.width)])
+        im.putalpha(ImageChops.multiply(im.getchannel("A").point(lambda a: max(0, round((a - voile) * 255 / (255 - voile)))), bord))
+        im.save(SORTIE, quality=90, method=6)
+        print(json.dumps({"image": SCENE, "cellule": [x_2 - x_1, y_2 - y_1], "centre": [L / 2 - x_1, cy - y_1]}), flush=True)
+        sys.exit()
+    if option("--montre", 0):  # pour juger la scène : les montres en place
+        for i in range(n):
+            chrono(X(x1 + i * pas))
+    # dans la case de droite : deux motorisés miniatures, ou trois clés pendues
+    if vr:
+        dossier, long = tempfile.mkdtemp(), option("--mini", .0505)
+        planche(X(1262), X(1900), Z(111), Z(117), prof - .005, 0)
+        for z, tourne in ((Z(111), 26), (Z(213), 154)):
+            motorise(T((X(1321), -.0115, z)) @ R(0, 0, tourne) @ Matrix.Scale(long / VR_LONG, 4) @ T((-VR_LONG / 2, 0, 0)), dossier)
+    else:
+        for px_, haut_, penche in ((1290, 158, .8), (1326, 141, -.6), (1360, 124, .5)):
+            crochet(X(px_))
+            e = haut_ * u / .337
+            for o in modele("combination_wrench"):
+                o.matrix_world = T((X(px_), -.0120, Z(50.5))) @ R(0, penche, 0) @ Matrix.Scale(e, 4) @ T((0, 0, .009)) @ R(90, 0, 0) @ R(0, 0, 180) @ T((0, .161, 0))
+
+
 def piece(r, ep, m):
     """Une pièce posée à plat (0, 0, 0) : tranche striée, listel, grain et étoile."""
     n, stries = 288, 72
@@ -2197,7 +2364,7 @@ def texture_photo(chemin):
     return m
 
 
-{"compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
+{"compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

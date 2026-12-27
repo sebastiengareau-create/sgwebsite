@@ -168,48 +168,53 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   vérification du lot) ; relevés d'emploi préparés à partir des paies, fichier .BLK pour
   RE Web (`lib/releveEmploi.js`, `/gerant/paie/releves-emploi`) et copie de
   travail en PDF pour les dossiers (`lib/pdfReleveEmploi.js`)),
-  Jobs en déplacement, **Productivité par employés** (rapport de
-  productivité et rentabilité par employé, actif par défaut,
-  `lib/productivite.js` ; rapport journalier `/gerant/rapports` : en tête,
-  le **tableau de production** de l'atelier sous le ciel du moment
-  (`TableauProduction.js`, `lib/productiviteVisuel.js`, vérifié par
-  `npm run test:garage`) — une colonne par employé, sa jauge du ratio de
-  présence (bons et tâches internes ÷ heures du jour : verte dès 90 %,
-  ambre dès 75 %, rouge en dessous, ligne pointillée des 90 %), ce qu'il a
-  rapporté — sa marge, revenu moins coût, verte ou rouge —, et lui-même devant (personnages des Employés, point vert s'il
-  poinçonne, pâle s'il est absent), un clic montre sa carte ; phrase et
-  puces (présents, au travail, heures sur les bons, rapporté — la marge en
-  dollars, ou la perte —, marge en %, poinçons oubliés), jauge de la présence de l'équipe ; barre du jour
-  (veille, date, lendemain, Rentabilité par période) ; **poinçons
-  oubliés** (plus de 10 h, ou sur deux jours, des 7 derniers jours — et
-  tous ceux encore ouverts ; `lib/poinconsOublies.js`, vérifié par
-  `npm run test:garage`) : « Corriger » avec la vraie fin, ou « ✓ C'est
-  correct » pour le garder tel quel (longue job, soirée de travail ; un
-  poinçon encore ouvert, jusqu'au soir) — dans les deux cas il est accepté
-  (`accepteDebut`, `accepteFin`, qui et quand ; « ✓ vérifié » sur la carte
-  de l'employé) et ne revient plus, sauf s'il est allongé ensuite ; quatre chiffres
-  (revenu, coût, marge, présence de l'équipe), puis une carte par employé,
-  les présents d'abord : avatar à la couleur de son rôle, **journée
-  répartie** (sur les bons, tâches internes, non poinçonné), coût, revenu
-  et marge en cases, frise et poinçons ; seuls l'identifiant, le nom et le
-  rôle des employés vont à la page — jamais leur salaire ni leur date de
-  naissance ; **Rentabilité par période** `/gerant/rapports/rentabilite` :
-  en tête, sous le ciel du moment, **la balance** de chaque employé qui a
-  travaillé sur des bons (`BalancesRentabilite.js`,
-  `lib/rentabiliteVisuel.js`, vérifié par `npm run test:garage`) — pièces
-  d'or du revenu à gauche, jetons grenat du coût à droite, le plateau le
-  plus lourd penche ; l'employé à côté, son prénom et sa marge verte ou
-  rouge dessous, un clic montre sa carte (5 au bureau, 2 au téléphone) ;
-  phrase (période, revenu, coût, marge ou perte), puces (meilleure marge,
-  rentables, heures pas encore facturées) et jauge des heures sur les bons
-  sur les heures payées ; périodes rapides (cette semaine, ce mois-ci, le
-  mois passé, ce trimestre, cette année — `periodesRapides`) ou du … au …,
-  en journées du Québec ; quatre chiffres (revenu, coût, marge,
-  rentabilité : rentable dès 20 %, juste de 0 à 20 %, à perte sous 0 %),
-  puis une carte par employé, la meilleure marge d'abord (🏆) : revenu et
-  coût en barres, heures sur les bons sur les heures payées, tâches
-  internes, heures au taux client d'un bon pas encore facturé, rentabilité
-  — deux colonnes au bureau), **Élevage** (troupeau de bœuf wagyu, découpe et vente
+  Jobs en déplacement, **Productivité par employés** (la journée de
+  l'équipe et la rentabilité de chacun, actif par défaut,
+  `lib/productivite.js` ; `/gerant/rapports`, données
+  `lib/tableauProductivite.js`, règles et textes
+  `lib/productiviteVisuel.js`, vérifiés par `npm run test:garage`) : en
+  tête, un coffret de feutre où pendent les **chronomètres** de l'équipe
+  (`BandeauProductivite.js` : cinq au plus, trois quand la place manque,
+  pas d'image au téléphone), le nom de chacun sur sa plaque ; le cadran se
+  remplit de ce qu'il a poinçonné (vert : sur les bons, gris : à
+  l'interne), la trotteuse tourne tant qu'il travaille, un clic ouvre sa
+  journée ; grand bouton du moment (corriger les poinçons oubliés, sinon
+  en ajouter un à l'interne). Quatre chiffres et leur semaine (revenu,
+  coût, marge, présence : bons et tâches internes ÷ heures du jour, verte
+  dès 90 %, ambre dès 75 %, rouge en dessous), un clic range la liste.
+  Le jour d'avant, d'après, un calendrier, et l'œil qui cache les montants
+  (l'appareil s'en souvient). Trois vues : **Journée** (chacun heure par
+  heure, à vérifier, au travail, a travaillé, sans poinçon), **Par bon**
+  (qui a travaillé sur quoi, puis les tâches internes) et **Rentabilité**
+  (gérant). À côté, l'aperçu (`ApercuJour.js`) : la part poinçonnée de ses
+  heures, revenu, coût et marge, chaque poinçon avec son bon ; on y ajoute
+  ou ajuste un poinçon interne (`BoitesProductivite.js`, le plus long
+  moment sans poinçon est proposé) et on y change ses heures du jour.
+  La journée en cours ne compte que jusqu'à maintenant, et un poinçon
+  resté ouvert un autre jour compte jusqu'à la fermeture en attendant
+  d'être corrigé. **Poinçons oubliés** (plus de 10 h, ou sur deux jours,
+  des 7 derniers jours — et tous ceux encore ouverts ;
+  `lib/poinconsOublies.js`, vérifié par `npm run test:garage`) : l'heure
+  de fermeture, une autre heure, ou « C'est correct » pour le garder tel
+  quel (longue job, soirée de travail ; un poinçon encore ouvert,
+  jusqu'au soir) — dans tous les cas il est accepté (`accepteDebut`,
+  `accepteFin`, qui et quand ; « Vérifié » sous le poinçon) et ne revient
+  plus, sauf s'il est allongé ensuite. Seuls l'identifiant, le nom, le
+  rôle et la photo des employés vont à la page — jamais leur salaire ni
+  leur date de naissance. **Rentabilité par employé**
+  `/gerant/rapports/rentabilite` (gérant ; `lib/rentabiliteVisuel.js`,
+  vérifié par `npm run test:garage`) : le même coffret, où chaque cadran
+  montre ce qu'il reste du revenu une fois le temps payé (l'aiguille
+  recule, en rouge, à perte) ; quatre chiffres au fil de la période
+  (revenu, coût, marge, rentabilité : rentable dès 20 %, juste de 0 à
+  20 %, à perte sous 0 %) ; périodes courantes (cette semaine, ce
+  mois-ci, le mois passé, ce trimestre, cette année — `periodesRapides`),
+  du … au …, ou la même sorte avant et après (`periodeVoisine`), en
+  journées du Québec ; chacun avec son revenu et son coût en barres, la
+  meilleure marge d'abord, et à côté (`ApercuRentabilite.js`) ses heures
+  (sur les bons, à l'interne, pas poinçonnées), celles au taux client d'un
+  bon pas encore facturé, et le détail jour par jour, semaine par semaine
+  ou mois par mois (`tranchesPeriode`) ; un jour mène à sa journée), **Élevage** (troupeau de bœuf wagyu, découpe et vente
   de viande, registre de soins avec délai de retrait, saillies, vêlages et lignée
   avec alerte de consanguinité, courbe de poids et gain visé, date d'abattage prévue selon le poids visé, boucle ATQ validée, déplacements et
   registre à déclarer à Attestra, anciennement Agri-Traçabilité Québec (`lib/registreElevage.js`),
@@ -1820,8 +1825,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   véhicule, nombre de jours), des clés de VR pour la déclinaison VR —, la
   phrase et deux boutons : « Nouveau client » et « Rendez-vous ». Puis
   **quatre cartes** (attendus d'ici deux semaines, à recevoir, à relancer,
-  nouveaux de l'année ; un clic filtre la liste). La page s'ouvre sur la
-  **liste** : tous, de A à Z, avec leur situation et ce qu'ils ont payé cette
+  nouveaux de l'année ; un clic filtre la liste) et une rangée de **tuiles** :
+  rappels d'entretien, comptes à recevoir, liste des clients. La page s'ouvre
+  sur la **liste** : tous, de A à Z, avec leur situation et ce qu'ils ont payé cette
   année, 100 à la fois ; la recherche (nom, téléphone, plaque ou VR, NIV,
   numéro de bon ou de facture) y mène. À côté, le **tableau** : attendus (rendez-vous à venir, ou bon prévu un autre jour), chez nous (bon
   ouvert), à recevoir, à relancer. Le même client peut être dans plusieurs
@@ -1852,8 +1858,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   « Nouveau » (fournisseur), « Commander » (« Facture » sans l'Inventaire) et
   « Comptes à payer », toujours à côté. Puis **quatre cartes** (à
   commander, en route, à payer, achats de l'année à côté des mois d'avant ;
-  un clic filtre la liste). La page s'ouvre sur la **liste** : tous, les plus
-  gros achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce)
+  un clic filtre la liste) et une rangée de **tuiles** : commandes de pièces,
+  recherche d'une pièce chez tous, liste des fournisseurs, désactivés. La page
+  s'ouvre sur la **liste** : tous, les plus gros achats de l'année d'abord ; la recherche (nom, téléphone, ville, pièce)
   y mène. À côté, le **tableau** : à commander, en route, à
   payer, à jour. Une carte est une chose à faire : le même fournisseur peut
   être dans plusieurs colonnes. Chacun a l'image de ce qu'il vend
@@ -2027,11 +2034,12 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   ajoute au brouillon ouvert chez ce fournisseur, ou en commence un : rien
   ne part sans être vérifié sur la commande. Aussi : recevoir la commande,
   imprimer les étiquettes des pièces reçues, ajuster le stock, changer le
-  prix, corriger la fiche, prendre ou reprendre la photo. Au bas :
-  commandes, étiquettes, kit, rapports, catégories (gérant). Avec
-  `rechercheFournisseursInventaire` ou `vehiculesAVendre`, la recherche chez
-  les fournisseurs, les véhicules à vendre et les commandes sont plutôt
-  au-dessus des pièces. L'écart avec le grand livre ne s'affiche en haut que
+  prix, corriger la fiche, prendre ou reprendre la photo. Sous
+  les cartes, une rangée de **tuiles** : la recherche chez les fournisseurs
+  (`rechercheFournisseursInventaire`), les véhicules à vendre
+  (`vehiculesAVendre`), commandes, étiquettes, kit, rapports, catégories
+  (gérant) ; au téléphone, deux rangées qui glissent de côté (`.gestion.haut`,
+  comme dans les Clients et les Fournisseurs). L'écart avec le grand livre ne s'affiche en haut que
   s'il y en a un (`AlignementInventaire.js`).
   **Photo d'une pièce** (`photoPiece`, activée partout, `lib/photoPiece.js`) :
   une par pièce, facultative, prise dans « Nouvelle pièce », dans l'aperçu
