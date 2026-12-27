@@ -58,6 +58,10 @@ deux motorisés en miniature) ; l'appli pend les chronomètres, pris d'une seule
 image au cadran vide et au fond transparent (`productivite-chrono.webp`,
 156 × 171), dessine le cadran et l'aiguille, et grave les plaques
 (`app/gerant/rapports/BandeauProductivite.js`).
+Les piles de pneus de l'Entreposage, les rayonnages et les étiquettes aussi
+(`pneus-vr` : le motorisé derrière, au lieu des rayonnages) ; `pneus-pile.webp`,
+au fond transparent, est posée par l'appli à chaque place prise du plan
+(`app/pneus/PlanPneus.js`).
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

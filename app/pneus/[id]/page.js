@@ -11,9 +11,11 @@ import JeuClient from "./JeuClient";
 // (sortir — sur un bon de travail, nouveau ou ouvert, au choix —,
 // entreposer, déplacer, remettre), photos, reçu d'entreposage,
 // étiquettes à code QR et historique. Le QR des étiquettes mène ici.
+// ?geste=sortir | entreposer : ouvert d'avance (bouton de l'aperçu, /pneus)
 export default async function FicheJeu(props) {
   const session = await exigerAccesPneus();
   const { id } = await props.params;
+  const { geste } = (await props.searchParams) || {};
   const jeu = await prisma.jeuPneus.findUnique({
     where: { id },
     include: {
@@ -39,6 +41,7 @@ export default async function FicheJeu(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <JeuClient
+        gesteInitial={(geste === "sortir" && jeu.statut === "ENTREPOSE") || (geste === "entreposer" && jeu.statut !== "ENTREPOSE") ? geste : null}
         jeuInitial={simple(jeu)} autres={autres} peutBon={peutBon} bonsOuverts={simple(bonsOuverts)} plan={plan} seuils={seuils} courrielPret={courrielConfigure()}
         occupes={occupes.filter((e) => e !== jeu.emplacement || jeu.statut !== "ENTREPOSE")}
       />

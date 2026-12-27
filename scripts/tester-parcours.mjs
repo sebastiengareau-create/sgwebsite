@@ -120,8 +120,9 @@ async function verifierRecherche(titre, u) {
   const bons = await prisma.bonTravail.findMany({ where: { numero: { in: ["BON-TREMBLAY", "BON-TREMBLAY-2"] } }, select: { id: true } });
   const depense = await prisma.depense.findFirst({ where: { fournisseur: { nom: "Tremblay Essai-Recherche" } }, select: { id: true, fournisseurId: true, fichiers: { select: { id: true } } } });
   const piece = await prisma.piece.findUnique({ where: { numero: "PIECE-TREMBLAY" }, select: { id: true } });
+  const jeuPneus = await prisma.jeuPneus.findUnique({ where: { numero: "PN-TREMBLAY" }, select: { id: true } });
   const aPayer = "/gerant/comptabilite/comptes-a-payer";
-  for (const [page, adresse, champ = "totaux"] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`]), ["/secretaire/inventaire", `/api/inventaire/${piece.id}`, "mouvements"], [aPayer, `/api/depenses/${depense.id}`, "fichiers"], [aPayer, `/api/depenses/fichiers/${depense.fichiers[0].id}`, null], ["/gerant/fournisseurs", `/api/fournisseurs/${depense.fournisseurId}/logo`, null]]) {
+  for (const [page, adresse, champ = "totaux"] of [["/secretaire/factures", `/api/factures/${factureId}`], ...bons.map((b) => ["/secretaire", `/api/bons/${b.id}`]), ["/secretaire/inventaire", `/api/inventaire/${piece.id}`, "mouvements"], [aPayer, `/api/depenses/${depense.id}`, "fichiers"], [aPayer, `/api/depenses/fichiers/${depense.fichiers[0].id}`, null], ["/gerant/fournisseurs", `/api/fournisseurs/${depense.fournisseurId}/logo`, null], ["/pneus", `/api/pneus/${jeuPneus.id}`, "historique"]]) {
     const permis = !(await ouvrir(u, page)).vers;
     const apercu = await api(u, adresse);
     const detail = await apercu.json().catch(() => null);

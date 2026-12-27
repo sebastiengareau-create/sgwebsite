@@ -13,9 +13,3 @@ export async function exigerAccesPneus() {
 
 // Données Prisma → objets simples pour un composant client
 export const simple = (x) => JSON.parse(JSON.stringify(x));
-
-// Champs du client et du véhicule montrés avec un jeu
-export const AVEC_CLIENT_VEHICULE = {
-  client: { select: { id: true, nom: true, telephone: true, courriel: true, promotionsRefuseesLe: true } },
-  vehicule: { select: { id: true, annee: true, marque: true, modele: true, version: true, plaque: true } },
-};

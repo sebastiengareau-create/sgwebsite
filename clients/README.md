@@ -1048,21 +1048,21 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   (`lib/pdfRecuPneus.js`, conditions réglables `pneus_conditions`) ;
   historique des entrées, sorties, déplacements et remises ; étiquettes à code
   QR qui ouvrent la fiche du jeu. **Plan de l'entrepôt** (rangées et nombre de
-  places, `pneus_entrepot` : places A-01, A-02…) : grille colorée par saison,
+  places, `pneus_entrepot` : places A-01, A-02…) : une pile par place prise,
   places libres proposées dans les formulaires, place déjà prise refusée.
-  En tête, **l'entrepôt de pneus** en coupe sous le ciel du moment
-  (`app/pneus/EntrepotPneus.js`) : un rack par rangée du plan
-  (`racksEntrepot`), une pile de pneus par place occupée, étiquette à la
-  couleur de la saison (rouge « ! » à remplacer), places libres en
-  pointillé, un clic ouvre le plan ; au mur, le **calendrier du compte à
-  rebours** (`compteARebours` : J-N avant le 1er décembre, pneus d'hiver
-  obligatoires jusqu'au 15 mars, retour aux pneus d'été le 16 mars) ; jauge
-  de l'avancement de la saison, puces et actions (Nouveau jeu, Rappeler les
-  N, Pneus neufs à proposer, Plan) ; onglets dans la couleur de la
-  déclinaison.
-  Tableau de bord : avancement du changement de saison, jeux à remplacer
-  (pneus neufs à proposer, texto prérempli), jeux oubliés (plus d'un an à
-  l'entrepôt), liste en CSV. Sur le bon, « Changement de saison » pose le jeu
+  En tête, une photo de l'entrepôt (un motorisé derrière en VR) et l'étiquette
+  des jeux les plus pressants (`jeuxPressants`) ; quatre cartes (à l'entrepôt,
+  à rappeler, à remplacer, oubliés) ; puis le plan, la liste, les rappels ou
+  les jeux à remplacer, avec l'aperçu du jeu choisi à côté (`ApercuJeu.js`,
+  `/api/pneus/<id>`). La couleur d'un jeu dit ce qu'il y a à faire
+  (`etatPneus`, `lib/pneusVisuel.js`) : à remplacer, oublié (plus d'un an à
+  l'entrepôt), rendez-vous pris, à rappeler, rappelé ou rangé. « Rendez-vous
+  pris » : un rendez-vous à venir du client, pour ce véhicule, où l'on parle
+  de pneus (`rendezVousDuJeu`) ; « Prendre le rendez-vous » et « Faire une
+  soumission » ouvrent ces pages avec le client, le véhicule et le travail déjà
+  écrits. « Scanner » ouvre le jeu d'une étiquette ; étiquettes d'un ou de
+  plusieurs jeux ;
+  liste en CSV. Sur le bon, « Changement de saison » pose le jeu
   entreposé et entrepose celui qui sort du véhicule à l'emplacement libéré,
   avec la tâche (clé antivol et serrage à revérifier) et le prix de
   l'entreposage (réglage `pneus_prix_saison`, poste 4040) ajoutés au bon.
@@ -1073,7 +1073,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   d'où le jeu qui sort du véhicule s'entrepose ; ou « Sortir sans bon ».
   Rappels de changement de saison (pneus d'hiver avant le 1er décembre, d'été
   au printemps) par courriel ou texto, qui signalent un jeu à remplacer ; le
-  portail client le signale aussi. Calculs vérifiés par `npm run test:pneus`.
+  portail client le signale aussi. Les courriels préparés d'un coup se lisent
+  avant de partir. Calculs vérifiés par `npm run test:pneus`.
   Jeux de démonstration (et un plan, s'il n'y en a pas) avec l'atelier de
   démonstration.
   **Paiement par virement Interac** (Copropriété et Immobilier — et les

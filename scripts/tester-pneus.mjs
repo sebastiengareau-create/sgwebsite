@@ -18,7 +18,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const {
   normaliserJeu, normaliserPneus, pneusDuJeu, appliquerUsures, positionsPour, lireDot, ageDot, evaluerJeu, conseilsPose,
   normaliserSeuils, SEUILS_PNEUS_DEFAUT, normaliserPlan, emplacementsRangee, cleEmplacement, canoniserEmplacement, occupationPlan,
-  placesLibres, progressionSaison, estOublie, saisonAVenir, resumeEquipement, compteARebours, racksEntrepot,
+  placesLibres, progressionSaison, estOublie, saisonAVenir, resumeEquipement, compteARebours,
 } = await import("../lib/pneusCalculs.js");
 
 let reussis = 0;
@@ -190,24 +190,67 @@ test("compte à rebours : 1er décembre, puis jusqu'au 15 mars, retour le 16 mar
   assert.equal(compteARebours(ete, "2027-05-02").phrase, "Les pneus d'été peuvent être posés depuis le 16 mars.");
 });
 
-test("racks de l'en-tête : une rangée par rack, places prises et libres", () => {
-  const plan = { rangees: [{ code: "A", nom: "", places: 14 }, { code: "B", nom: "Mezzanine", places: 3 }] };
-  const entrepot = [
-    { id: "1", emplacement: "A-01", saison: "HIVER", statut: "ENTREPOSE" },
-    { id: "2", emplacement: "A-03", saison: "ETE", statut: "ENTREPOSE" },
-    { id: "3", emplacement: "B-02", saison: "QUATRE_SAISONS", statut: "ENTREPOSE" },
-  ];
-  const racks = racksEntrepot(occupationPlan(plan, entrepot), entrepot, new Set(["2"]));
-  assert.equal(racks.length, 2);
-  assert.equal(racks[0].titre, "Rangée A");
-  assert.equal(racks[0].sousTitre, "2 / 14 places");
-  assert.equal(racks[0].cases.length, 12);
-  assert.equal(racks[0].reste, 2);
-  assert.deepEqual(racks[0].cases.slice(0, 3), [{ saison: "HIVER", remplacer: false }, null, { saison: "ETE", remplacer: true }]);
-  assert.equal(racks[1].titre, "Rangée B · Mezzanine");
-  const sansPlan = racksEntrepot(occupationPlan({ rangees: [] }, entrepot), entrepot);
-  assert.deepEqual(sansPlan.map((r) => [r.titre, r.sousTitre]), [["Rack 1", "3 jeux"]]);
-  assert.equal(racksEntrepot(occupationPlan({ rangees: [] }, []), [])[0].sousTitre, "Aucun jeu entreposé");
+// ---------- Ce qu'il y a à faire avec chaque jeu (lib/pneusVisuel.js) ----------
+const V = await import("../lib/pneusVisuel.js");
+const JANVIER = new Date("2027-01-12T15:00:00Z");
+const cadre = { aVenir: saisonAVenir(JANVIER), seuils: SEUILS_PNEUS_DEFAUT, maintenant: JANVIER };
+const jeuDe = (plus) => ({ id: "j", numero: "PN-027", statut: "ENTREPOSE", saison: "ETE", quantite: 4, dimension: "205/55R16", usure: "8, 8, 8, 8", emplacement: "A-07", creeLe: "2026-11-02T15:00:00Z", clientId: "c1", vehiculeId: "v1", client: { nom: "Annie Gagnon" }, mouvements: [{ type: "ENTREE", date: "2026-11-02T15:00:00Z" }], ...plus });
+const code = (plus) => V.etatPneus(jeuDe(plus), cadre).code;
+
+test("état d'un jeu : le plus pressant d'abord", () => {
+  assert.equal(code(), "RAPPELER");
+  assert.equal(code({ rappelLe: "2027-01-05T15:00:00Z" }), "RAPPELE");
+  assert.equal(code({ rappelLe: "2026-10-05T15:00:00Z" }), "RAPPELER"); // rappel de l'automne
+  assert.equal(code({ rdv: { date: "2027-03-16T12:00:00Z" } }), "RDV");
+  assert.equal(code({ saison: "HIVER" }), "RANGE"); // pas la saison qui vient
+  assert.equal(code({ saison: "HIVER", mouvements: [{ type: "ENTREE", date: "2025-11-02T15:00:00Z" }] }), "OUBLIE");
+  assert.equal(code({ usure: "4, 4, 3, 3", rdv: { date: "2027-03-16T12:00:00Z" } }), "REMPLACER");
+  assert.equal(code({ usure: "3", statut: "REMIS" }), "REMIS");
+  assert.equal(code({ statut: "POSE" }), "POSE");
+  assert.equal(V.resteARappeler(jeuDe({ usure: "3" }), cadre.aVenir), true); // usé, mais son client reste à joindre
+  assert.equal(V.resteARappeler(jeuDe({ rdv: {} }), cadre.aVenir), false);
+});
+
+test("rendez-vous de la pose : on y parle de pneus, et du bon véhicule", () => {
+  const autos = [{ id: "v1", marque: "Honda", modele: "Civic", annee: 2019 }, { id: "v2", marque: "Ford", modele: "F-150", annee: 2020 }];
+  const huile = { date: "2027-01-20", motif: "Changement d'huile" }, pose = { date: "2027-03-16", motif: "Pose des pneus d'été" };
+  assert.deepEqual(V.rendezVousDuJeu(jeuDe(), [huile, pose], autos), { pose, autre: huile });
+  assert.equal(V.rendezVousDuJeu(jeuDe(), [{ ...pose, vehiculeInfo: "2020 Ford F-150" }], autos).pose, null);
+  assert.ok(V.rendezVousDuJeu(jeuDe(), [{ ...pose, vehiculeInfo: "2019 Honda Civic" }], autos).pose);
+  assert.equal(V.rendezVousDuJeu(jeuDe(), [{ ...pose, vehiculeId: "v2" }], autos).pose, null);
+  assert.ok(V.rendezVousDuJeu(jeuDe({ vehiculeId: null }), [{ ...pose, vehiculeId: "v2" }], autos).pose);
+  assert.ok(V.rendezVousDuJeu(jeuDe(), [{ ...pose, vehiculeInfo: "2019 Honda Civic" }], [{ ...autos[0], id: "double" }, ...autos]).pose);
+  assert.equal(V.rendezVousDuJeu(jeuDe(), [{ motif: "Crevaison, pneu avant droit" }], autos).pose, null);
+  assert.ok(V.rendezVousDuJeu(jeuDe(), [{ motif: "Entretien", taches: ["Changement de saison"] }], autos).pose);
+});
+
+test("phrase et étiquettes du bandeau", () => {
+  const phrase = (plus, aujourdhui = "2027-01-12") => V.phrasePneus({ aVenir: cadre.aVenir, aujourdhui, rappeler: 0, remplacer: 0, entreposes: 5, ...plus });
+  assert.equal(phrase({ rappeler: 33, remplacer: 3 }), "Les pneus d'été reviennent dans 63 jours : 33 rappels à faire, 3 jeux à remplacer.");
+  assert.equal(phrase({ rappeler: 1 }, "2027-03-15"), "Les pneus d'été reviennent demain : 1 rappel à faire.");
+  assert.equal(phrase({}, "2027-04-02"), "Les pneus d'été se posent depuis le 16 mars : tout le monde est rappelé.");
+  assert.equal(phrase({ entreposes: 0 }), "Les pneus d'été reviennent dans 63 jours. Aucun jeu à l'entrepôt pour l'instant.");
+  const jeux = [jeuDe({ id: "1" }), jeuDe({ id: "2", usure: "3" }), jeuDe({ id: "3", usure: "2" }), jeuDe({ id: "4", usure: "4" }), jeuDe({ id: "5", rdv: { date: "2027-03-16T12:00:00Z" } })];
+  const etats = new Map(jeux.map((j) => [j.id, V.etatPneus(j, cadre)]));
+  assert.deepEqual(V.jeuxPressants(jeux, etats).map((j) => j.id), ["3", "2", "5", "1"]);
+  assert.deepEqual(V.jeuxPressants(jeux.slice(0, 1), etats).map((j) => j.id), ["1"]);
+  assert.equal(V.piedEtiquette(jeux[1], etats.get("2"), JANVIER), "3/32");
+  assert.equal(V.piedEtiquette(jeux[4], etats.get("5"), JANVIER), "16 mars");
+});
+
+test("scan d'une étiquette, textes et liens préremplis", () => {
+  const jeux = [jeuDe()];
+  assert.equal(V.jeuScanne("https://exemple.test/pneus/j", jeux), jeux[0]);
+  assert.equal(V.jeuScanne("PN-027", jeux), jeux[0]);
+  assert.equal(V.jeuScanne("27", jeux), jeux[0]);
+  assert.equal(V.jeuScanne("https://exemple.test/pneus/autre", jeux), null);
+  assert.equal(V.jeuScanne("012345678905", jeux), null);
+  assert.equal(V.texteJeu(jeuDe()), "4 pneus d'été 205/55R16");
+  assert.equal(new URLSearchParams(V.adresseRendezVous(jeuDe()).split("?")[1]).get("motif"), "Pose des pneus d'été (PN-027, place A-07)");
+  assert.ok(V.parleDePneus({ motif: V.motifPose(jeuDe()) }));
+  assert.equal(new URLSearchParams(V.adresseSoumission(jeuDe()).split("?")[1]).get("travail"), "Remplacement de 4 pneus d'été 205/55R16");
+  assert.equal(V.nomPlace("Annie Gagnon"), "Gagnon");
+  assert.equal(V.nomPlace("Transport Roy inc."), "Transport Roy inc.");
 });
 
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}.`);

@@ -2,26 +2,25 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import AvisFeuilleEntamee from "../../components/AvisFeuilleEntamee";
 import { useRouter } from "next/navigation";
 import { libelleVehicule } from "@/lib/vehicules";
 import { compresserImage } from "@/lib/images";
 import {
-  STATUTS_JEU, JANTES, TYPES_MOUVEMENT, FORMATS_ETIQUETTES_PNEUS, PHOTOS_MAX_JEU, LARGEUR_PHOTO_PNEUS, QUALITE_PHOTO_PNEUS,
+  STATUTS_JEU, JANTES, TYPES_MOUVEMENT, PHOTOS_MAX_JEU, LARGEUR_PHOTO_PNEUS, QUALITE_PHOTO_PNEUS,
   libelleJeu, libelleJeuMinuscule, normaliserJeu, evaluerJeu, resumeEquipement, placesLibres, pneusDuJeu,
 } from "@/lib/pneusCalculs";
 import { Pastille } from "../../components/StyleSection";
 import ChampsJeu, { champsDuJeu, SaisieUsures } from "../ChampsJeu";
 import ChoixEmplacement from "../ChoixEmplacement";
+import EtiquettesPneus from "../EtiquettesPneus";
 import { PastilleEtat, EncadreEtat, VueDetailPneus } from "../EtatJeu";
 
 const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
-const CLE_FORMAT = "pneus_format_etiquettes";
 
-export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, courrielPret, peutBon = false, bonsOuverts = [] }) {
+export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, courrielPret, peutBon = false, bonsOuverts = [], gesteInitial = null }) {
   const router = useRouter();
   const [jeu, setJeu] = useState(jeuInitial);
-  const [geste, setGeste] = useState(null); // "sortir" | "entreposer" | "deplacer" | "remettre" | null
+  const [geste, setGeste] = useState(gesteInitial); // "sortir" | "entreposer" | "deplacer" | "remettre" | null
   const [choixBon, setChoixBon] = useState("nouveau"); // sortie : "nouveau", id d'un bon ouvert, ou "aucun"
   const [emplacement, setEmplacement] = useState("");
   const [usures, setUsures] = useState([]);
@@ -227,7 +226,10 @@ export default function JeuClient({ jeuInitial, autres, plan, seuils, occupes, c
 
       <Recu jeu={jeu} courrielPret={courrielPret} />
 
-      <Etiquettes jeu={jeu} />
+      <section style={panneau}>
+        <h2 style={{ ...titre, marginBottom: 4 }}>Étiquettes</h2>
+        <EtiquettesPneus jeux={[jeu]} />
+      </section>
 
       {/* Fiche */}
       <section style={panneau}>
@@ -382,65 +384,6 @@ function Recu({ jeu, courrielPret }) {
       </div>
       {courrielPret && !courriel && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Pas de courriel au dossier du client : imprimez le reçu.</p>}
       {message && <p role={message.erreur ? "alert" : "status"} style={{ fontSize: 12.5, color: message.erreur ? "var(--danger)" : "var(--success)", margin: "6px 0 0" }}>{message.texte}</p>}
-    </section>
-  );
-}
-
-// Étiquettes à code QR : une par pneu, ouvertes en PDF dans un nouvel onglet
-function Etiquettes({ jeu }) {
-  const [format, setFormat] = useState(() => {
-    try { return localStorage.getItem(CLE_FORMAT) || FORMATS_ETIQUETTES_PNEUS[0].code; } catch { return FORMATS_ETIQUETTES_PNEUS[0].code; }
-  });
-  const [copies, setCopies] = useState(String(jeu.quantite));
-  const [depart, setDepart] = useState("1");
-  const [erreur, setErreur] = useState("");
-  const parFeuille = FORMATS_ETIQUETTES_PNEUS.find((f) => f.code === format)?.parFeuille || 1;
-
-  async function imprimer() {
-    setErreur("");
-    try { localStorage.setItem(CLE_FORMAT, format); } catch { /* préférence non gardée */ }
-    // Onglet ouvert au clic : ouvert après la réponse, il serait bloqué
-    const onglet = window.open("", "_blank");
-    const res = await fetch("/api/pneus/etiquettes", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jeuId: jeu.id, copies, format, depart: parFeuille > 1 ? Math.min(parFeuille, Math.max(1, parseInt(depart) || 1)) : 1, origine: window.location.origin }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      onglet?.close();
-      const data = await res?.json().catch(() => ({}));
-      return setErreur(data?.erreur || "Les étiquettes n'ont pas pu être créées.");
-    }
-    const url = URL.createObjectURL(await res.blob());
-    if (onglet) onglet.location.href = url;
-    else { const lien = document.createElement("a"); lien.href = url; lien.download = `etiquettes-${jeu.numero}.pdf`; lien.click(); }
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-
-  return (
-    <section style={panneau}>
-      <h2 style={{ ...titre, marginBottom: 4 }}>Étiquettes</h2>
-      <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>Une par pneu, avec un code QR : la caméra du téléphone ouvre cette fiche.</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
-        <label style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <span style={etiquette}>Format</span>
-          <select value={format} onChange={(e) => setFormat(e.target.value)} className="champ" style={{ fontSize: 14 }}>
-            {FORMATS_ETIQUETTES_PNEUS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}
-          </select>
-        </label>
-        <label style={{ flex: "0 1 80px" }}>
-          <span style={etiquette}>Copies</span>
-          <input value={copies} onChange={(e) => setCopies(e.target.value)} inputMode="numeric" className="champ" style={{ fontSize: 14 }} />
-        </label>
-        {parFeuille > 1 && (
-          <label style={{ flex: "0 1 110px" }}>
-            <span style={etiquette}>Commencer à la</span>
-            <input value={depart} onChange={(e) => setDepart(e.target.value)} inputMode="numeric" className="champ" style={{ fontSize: 14 }} />
-          </label>
-        )}
-        <button type="button" onClick={imprimer} style={boutonContour}>🖨️ Imprimer</button>
-      </div>
-      {parFeuille > 1 && <div style={{ marginTop: 8 }}><AvisFeuilleEntamee depart={depart} /></div>}
-      {erreur && <p role="alert" style={{ fontSize: 12.5, color: "var(--danger)", margin: "6px 0 0" }}>{erreur}</p>}
     </section>
   );
 }
