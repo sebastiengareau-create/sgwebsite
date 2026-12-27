@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
+import { dateAujourdhuiQuebec, jourEcrit } from "@/lib/temps";
 import EnTete from "../../../components/EnTete";
 import ImmobilisationsClient from "./ImmobilisationsClient";
 
@@ -21,14 +22,15 @@ export default async function Immobilisations() {
 
   // Amortissement cumulé à ce jour, calculé par immobilisation (linéaire,
   // au prorata du nombre de mois écoulés depuis l'acquisition)
-  const maintenant = new Date();
+  const rangMois = (jour) => Number(jour.slice(0, 4)) * 12 + Number(jour.slice(5, 7)), ceMois = rangMois(dateAujourdhuiQuebec());
   const avecValeurNette = immobilisations.map((im) => {
-    const moisEcoules = Math.max(0, (maintenant.getFullYear() - im.dateAcquisition.getFullYear()) * 12 + (maintenant.getMonth() - im.dateAcquisition.getMonth()));
+    const acheteeLe = jourEcrit(im.dateAcquisition);
+    const moisEcoules = Math.max(0, ceMois - rangMois(acheteeLe));
     const baseAmortissable = Math.max(0, im.coutAcquisition - im.valeurResiduelle);
     const amortissementMensuel = baseAmortissable / im.dureeVieAns / 12;
     const amortissementCumule = Math.min(baseAmortissable, amortissementMensuel * moisEcoules);
     const valeurNette = im.coutAcquisition - amortissementCumule;
-    return { ...im, amortissementMensuel, amortissementCumule, valeurNette };
+    return { ...im, acheteeLe, amortissementMensuel, amortissementCumule, valeurNette };
   });
 
   return (

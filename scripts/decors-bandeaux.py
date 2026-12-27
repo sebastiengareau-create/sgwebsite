@@ -4,7 +4,8 @@
 # (app/gerant/BandeauEnsemble.js) ; Horodateur
 # (app/mecanicien/BandeauHorodateur.js) ; Feuilles de temps
 # (app/gerant/feuilles-temps/BandeauFeuilles.js) ; Paie
-# (app/gerant/paie/BandeauPaie.js).
+# (app/gerant/paie/BandeauPaie.js) ; Comptabilité
+# (app/gerant/comptabilite/BandeauCompta.js).
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -21,6 +22,10 @@
 # Les Feuilles de temps deux : à côté de l'étampe, un tampon encreur (feuilles)
 # ou le motorisé en miniature (feuilles-vr). La Paie aussi : à côté du coffre,
 # les registres (paie), ou les registres et la photo d'un motorisé (paie-vr).
+# La Comptabilité trois : à droite du présentoir, des bougies d'allumage
+# (compta), le motorisé en miniature (compta-vr) ou rien (compta-livres,
+# déclinaisons sans Inventaire) ; et les piles de pièces à part (compta-pieces : deux
+# planches, or et argent, de 1 à 20 pièces), que l'appli pose sur le présentoir.
 #
 #   pip install bpy pillow            (Python de la même version que bpy)
 #   python3 scripts/decors-bandeaux.py tout public/bandeaux
@@ -35,7 +40,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
+SCENES = {"compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -84,8 +89,9 @@ if ARGS[0] == "tout":
     for scene, maxima in SCENES.items():
         for variante, maximum in zip(("large", "etroit"), maxima):
             for n in range(0 if maximum is None else maximum + 1):  # None : la même image que la scène principale
-                sortie = os.path.join(ARGS[1], f"{scene}-{variante}-{n}.webp")
-                if not os.path.exists(sortie):
+                planches = scene == "compta-pieces"  # deux fichiers : -or et -argent
+                sortie = os.path.join(ARGS[1], f"{scene}.webp" if planches else f"{scene}-{variante}-{n}.webp")
+                if not os.path.exists(sortie.replace(".webp", "-argent.webp") if planches else sortie):
                     subprocess.run([sys.executable, __file__, scene, variante, str(n), sortie, *ARGS[2:]], check=True)
     sys.exit()
 
@@ -1993,6 +1999,194 @@ def coffre():
     lampe((1.7, -1.5, .5), (.5, 0, 0), .7, 8, (.80, .88, 1))
 
 
+# ---------- Comptabilité : les derniers mois en piles de pièces, sur un présentoir ----------
+def comptoir():
+    vr, pieces = SCENE.endswith("vr"), SCENE == "compta-pieces"
+    u, d, el = .00066, 2.4, math.radians(option("--angle", 12))
+    oeil, cible = Vector((0, -d * math.cos(el), d * math.sin(el))), Vector((0, 0, 0))
+    atelier(option("--tour", 205), option("--ciel", .34))
+    camera(tuple(oeil), tuple(cible), 2 * math.atan(L / 2 * u / d), d + option("--net", 0), option("--ouverture", 1.15))
+    droite_, haut_ = Vector((1, 0, 0)), Vector((0, math.sin(el), math.cos(el)))
+
+    def rayon(x, y):  # le point de l'image, sur le plan de netteté
+        return droite_ * ((x - L / 2) * u) + haut_ * ((H / 2 - y) * u)
+
+    def sur(x, y, z=0.0):  # le point de hauteur z vu au pixel (x, y)
+        p = rayon(x, y)
+        t = (z - oeil.z) / (p.z - oeil.z)
+        return oeil + (p - oeil) * t
+
+    def face(x, y, prof):  # le point du plan vertical « prof » vu au pixel (x, y)
+        p = rayon(x, y)
+        t = (prof - oeil.y) / (p.y - oeil.y)
+        return oeil + (p - oeil) * t
+    laiton = matiere("laiton", (.78, .55, .22), .24, 1)
+    bois = noyer(option("--noyer", .27))
+    # le présentoir : le dessus passe au pixel 172 devant, 140 derrière
+    zt = -.034
+    avant = sur(900, 173, zt).y
+    prof, haut = .098, .060
+    g, dr = sur(646, 173, zt).x, sur(1236, 173, zt).x
+    planche = maille([(sx * (dr - g) / 2, y, z) for sx in (-1, 1) for y, z in ((0, -haut), (prof, -haut), (prof, 0), (0, 0))],
+                     [(0, 1, 2, 3), (4, 7, 6, 5), (0, 3, 7, 4), (3, 2, 6, 7), (1, 5, 6, 2)], bois)
+    uv = planche.data.uv_layers.new(name="UVMap")
+    for p in planche.data.polygons:
+        for i in p.loop_indices:
+            v = planche.data.vertices[planche.data.loops[i].vertex_index].co
+            uv.data[i].uv = ((v.x + v.z * .2) * 1.7 + .2, (v.y + v.z) * 1.7 + .35)
+    planche.matrix_world = T(((g + dr) / 2, avant, zt))
+    e = planche.modifiers.new("arrondi", "BEVEL")
+    e.width, e.segments = .0022, 4
+    # le bureau de cuir, derrière et de chaque côté
+    zb = zt - option("--marche", .036)
+    peau = cuir("sous-main", hexa(option_texte("--cuir", "#1d2f33")), 900, .5, .45)
+    maille([(-3, -.6, zb), (3, -.6, zb), (3, 1.2, zb), (-3, 1.2, zb)], [(0, 1, 2, 3)], peau)
+    # les vieux registres, debout au fond, flous
+    al, x = random.Random(int(option("--graine", 8))), -1.35
+    teintes = ["#4c1d1f", "#1f2e42", "#21382c", "#432c18", "#2a3038", "#4c1d1f", "#21382c"]
+    vieux = matiere("vieux-papier", hexa("#a8966e"), .8, reflet=.2)
+    yl = option("--fond", .24)
+    k = 0
+    while x < 1.35:
+        larg, hauteur, teinte = al.uniform(.044, .074), al.uniform(.27, .33), teintes[k % len(teintes)]
+        c = cuir(f"registre{k}", hexa(teinte), 700, .48, .5)
+        recul = al.uniform(-.006, .014)
+        pose = T((x + larg / 2, yl + recul + .11, zb + hauteur / 2))
+        boite((larg, .22, hauteur), c, .012, pose, 6)
+        bas, ecart, fin = al.uniform(.026, .040), al.uniform(.044, .062), al.choice((.0016, .0022, .0030))
+        for z in (bas, bas + .0075, bas + ecart, bas + ecart + .0075)[al.choice((0, 0, 1)):]:
+            boite((larg * .97, .003, fin), laiton, .0008, T((x + larg / 2, yl + recul - .0004, zb + z)), 1)
+        for z in (bas + .0037, bas + ecart + .0037):  # les nerfs du dos
+            boite((larg * .99, .008, .0052), c, .0024, T((x + larg / 2, yl + recul + .001, zb + z)), 3)
+        if al.random() < .34:
+            boite((larg * .70, .002, ecart * .52), vieux, .0008, T((x + larg / 2, yl + recul - .0008, zb + bas + ecart * .56)), 2)
+        x += larg + .0035
+        k += 1
+    # les étiquettes : un cadre de laiton par mois, son carton
+    n, pas, x1 = 6, 96, 701
+    if not pieces:
+        for i in range(n):
+            xc, lc, hc, f = x1 + i * pas, 86, 38, .0021
+            c = face(xc, 196.5, avant)
+            lm, hm = lc * u, hc * u
+            for dx, dz, l_, h_ in ((0, hm / 2 - f / 2, lm, f), (0, -hm / 2 + f / 2, lm, f), (-lm / 2 + f / 2, 0, f, hm), (lm / 2 - f / 2, 0, f, hm)):
+                boite((l_, .0024, h_), laiton, .0007, T((c.x + dx, avant - .0012, c.z + dz)), 3)
+            boite((lm - f, .0008, hm - f), papier(), .0002, T((c.x, avant - .0006, c.z)), 1)
+            PAPIERS.append(rectangle(T((c.x, avant - .0011, c.z)) @ R(90), lm - 2 * f, hm - 2 * f, 0))
+    # la lumière : une lampe de bureau à gauche, un reflet doux devant, un filet derrière
+    lampe((-.55, -.62, .75), (.12, .0, -.02), .30, option("--lampe", 9.0), (1, .90, .76))
+    lampe((.75, -1.3, .55), (.15, 0, 0), .55, option("--devant", 5.0), (.86, .92, 1))
+    lampe((.55, .30, .42), (.12, .02, 0), .22, option("--contre", 2.2), (1, .86, .66))
+    lampe((.13, .20, .125), (.13, 0, -.02), .52, option("--dessus", .34), (1, .93, .80))
+    lampe((.42, -.75, .28), (.42, .02, -.03), .20, option("--coin", 1.3), (1, .95, .88))
+    if not pieces:
+        if vr:
+            dossier, long = tempfile.mkdtemp(), option("--mini", .104)
+            q = sur(1306, 198, zb)
+            motorise(T((q.x, q.y + .02, zb)) @ R(0, 0, option("--tourne", 24)) @ Matrix.Scale(long / VR_LONG, 4) @ T((-VR_LONG / 2, 0, 0)), dossier)
+        elif SCENE == "compta":
+            bougie(T(tuple(sur(1278, 199, zb))) @ R(0, 0, 20))
+            q = sur(1335, 210, zb)
+            bougie(T((q.x + .010, q.y, zb + .0122)) @ R(0, 0, -62) @ R(-90) @ T((0, 0, -.040)))
+        return
+    # une pile seule, n pièces, sur le dessus du présentoir (le reste ne se voit pas)
+    metaux = {"or": matiere("or", hexa(option_texte("--or", "#f2bd4a")), .27, 1), "argent": matiere("argent", hexa(option_texte("--argent", "#c3c9d1")), .22, 1)}
+    for o in list(sc.objects):
+        if o.type == "MESH":
+            o.visible_camera = o.visible_shadow = False
+    sol = maille([(g, avant, zt + .00004), (dr, avant, zt + .00004), (dr, avant + prof, zt + .00004), (g, avant + prof, zt + .00004)], [(0, 1, 2, 3)], matiere("ombre", (.25, .15, .09), .5))
+    sol.is_shadow_catcher = True
+    xc, yc = 960, 158
+    pied, ep, rp = sur(xc, yc, zt), 6 * u / math.cos(el), 20 * u
+    sc.render.film_transparent, sc.render.image_settings.color_mode = True, "RGBA"
+    x_1, y_1, x_2, y_2 = xc - 30, 26, xc + 62, 176
+    sc.render.use_border = sc.render.use_crop_to_border = True
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x_1 / L, x_2 / L, 1 - y_2 / H, 1 - y_1 / H
+    from PIL import Image
+    for nom, m in metaux.items():
+        al = random.Random(3 if nom == "or" else 11)
+        images = []
+        sc.render.filepath = os.path.join(tempfile.gettempdir(), "pile-vide.png")
+        bpy.ops.render.render(write_still=True)
+        vide = Image.open(sc.render.filepath).convert("RGBA").getchannel("A").getextrema()[1]
+        for k in range(20):
+            o = piece(rp, ep, m)
+            o.matrix_world = T((pied.x + al.uniform(-1.3, 1.3) * u, pied.y + al.uniform(-1.3, 1.3) * u, zt + k * ep)) @ R(0, 0, al.uniform(0, 360))
+            sc.render.filepath = os.path.join(tempfile.gettempdir(), f"pile-{nom}-{k + 1}.png")
+            if option("--une", 0) in (0, k + 1):
+                bpy.ops.render.render(write_still=True)
+                im = Image.open(sc.render.filepath).convert("RGBA")
+                im.putalpha(im.getchannel("A").point(lambda a: max(0, round((a - vide - 3) * 255 / (252 - vide)))))  # l'ombre de la pile seulement
+                images.append(im)
+        l_, h_ = images[0].size
+        feuille_ = Image.new("RGBA", (l_ * len(images), h_))
+        for i, im in enumerate(images):
+            feuille_.paste(im, (i * l_, 0))
+        feuille_.save(SORTIE.replace(".webp", f"-{nom}.webp"), quality=88, method=6)
+        for o in list(sc.objects):
+            if o.name.startswith("piece"):
+                bpy.data.objects.remove(o)
+        print(json.dumps({"image": f"compta-pieces-{nom}", "cellule": [l_, h_], "pied": [xc - x_1, yc - y_1]}), flush=True)
+    sys.exit()
+
+
+def piece(r, ep, m):
+    """Une pièce posée à plat (0, 0, 0) : tranche striée, listel, grain et étoile."""
+    n, stries = 288, 72
+    profil = [(0, .0), (.965, .0), (1, .10), (1, .90), (.965, 1), (.90, 1), (.875, .945), (0, .945)]
+    points, faces = [(0, 0, 0)], []
+    anneaux = profil[1:-1]
+    for a, z in anneaux:
+        for i in range(n):
+            t = 2 * math.pi * i / n
+            strie = 1 - (.012 * (.5 + .5 * math.cos(t * stries)) if a == 1 else 0)
+            points.append((r * a * strie * math.cos(t), r * a * strie * math.sin(t), z * ep))
+    points.append((0, 0, .945 * ep))
+    k = len(anneaux)
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((0, 1 + j, 1 + i))
+        for q in range(k - 1):
+            faces.append((1 + q * n + i, 1 + q * n + j, 1 + (q + 1) * n + j, 1 + (q + 1) * n + i))
+        faces.append((1 + (k - 1) * n + i, 1 + (k - 1) * n + j, len(points) - 1))
+    # le relief : une étoile et des perles
+    depart = len(points)
+    for i in range(10):
+        a, q = math.pi / 5 * i + math.pi / 2, r * (.50 if i % 2 == 0 else .21)
+        points.append((q * math.cos(a), q * math.sin(a), .95 * ep))
+    points.append((0, 0, 1.0 * ep))
+    faces += [(depart + i, depart + (i + 1) % 10, depart + 10) for i in range(10)]
+    for i in range(40):
+        a, c, b = 2 * math.pi * i / 40, .77 * r, .026 * r
+        s_ = len(points)
+        points += [(c * math.cos(a) + b * math.cos(t * math.pi / 3), c * math.sin(a) + b * math.sin(t * math.pi / 3), .945 * ep) for t in range(6)] + [(c * math.cos(a), c * math.sin(a), .99 * ep)]
+        faces += [(s_ + t, s_ + (t + 1) % 6, s_ + 6) for t in range(6)]
+    o = maille(points, faces, m, True)
+    o.name = "piece"
+    e = o.modifiers.new("aretes", "EDGE_SPLIT")
+    e.split_angle = math.radians(28)
+    return o
+
+
+def bougie(pose):
+    """Une bougie d'allumage debout, l'électrode en bas ; 80 mm."""
+    q = pose @ R(90)
+    acier, ceramique = matiere("acier", (.60, .61, .62), .26, 1), matiere("ceramique", (.86, .86, .83), .16, vernis=.7)
+    filet = [(.0060, 0)]
+    for i in range(14):
+        filet += [(.0070, .0008 + i * .00125), (.0061, .0014 + i * .00125)]
+    tournee([(0, 0)] + filet + [(.0066, .0195), (.0108, .0200), (.0108, .0222), (.0088, .0226), (.0088, .0260)], acier, q, 64)
+    decoupe([(.0118 * math.cos(math.pi / 3 * i), .0118 * math.sin(math.pi / 3 * i)) for i in range(6)], .0105, acier, .0009, q @ T((0, .0312, 0)))
+    tournee([(.0096, .0360), (.0098, .0385), (.0084, .0402), (.0068, .0406)], acier, q, 64)
+    profil = [(.0066, .0400)]
+    for i in range(5):
+        z = .0450 + i * .0040
+        profil += [(.0064 - i * .0002, z), (.0056 - i * .0002, z + .0010), (.0056 - i * .0002, z + .0022), (.0064 - i * .0002, z + .0034)]
+    profil += [(.0054, .0665), (.0046, .0700), (.0034, .0706)]
+    tournee(profil, ceramique, q, 64)
+    tournee([(.0036, .0700), (.0036, .0722), (.0024, .0730), (.0024, .0745), (.0040, .0752), (.0042, .0790), (.0032, .0806), (0, .0808)], acier, q, 48)
+
+
 def texture_photo(chemin):
     m = matiere("photo", (1, 1, 1), .6, lueur=(0, 0, 0), force=.35, reflet=.15)
     a = m.node_tree
@@ -2003,7 +2197,7 @@ def texture_photo(chemin):
     return m
 
 
-{"paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
+{"compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

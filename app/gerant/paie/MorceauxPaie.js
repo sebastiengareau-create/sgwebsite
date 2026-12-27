@@ -61,10 +61,11 @@ export function Pli({ titre, montant, depart = false, force = false, children })
   );
 }
 
-// b : { icone, texte, href (un document, autre onglet), page (de l'appli), onClick, vert, desactive }
+// b : { icone, texte, href (un document, autre onglet), page (de l'appli), tel, onClick, vert, desactive }
 export function Geste({ b, classe, taille = 16 }) {
   const contenu = <><Icone nom={b.icone} taille={taille} />{b.texte}</>, props = { className: classe && `${classe}${b.vert ? " vert" : ""}`, title: b.titre };
   if (b.page) return <Link href={b.page} {...props}>{contenu}</Link>;
+  if (b.tel) return <a href={`tel:${b.tel}`} {...props}>{contenu}</a>;
   if (b.href) return <a href={b.href} target="_blank" rel="noreferrer" {...props}>{contenu}</a>;
   return <button type="button" disabled={b.desactive} onClick={b.onClick} {...props}>{contenu}</button>;
 }

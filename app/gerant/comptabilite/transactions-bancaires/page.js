@@ -93,6 +93,7 @@ export default async function TransactionsBancaires(props) {
           ...versClient(t), statut: t.statut, creeType: t.creeType, examinePar: t.examinePar,
           liens: t.lignes.map((l) => ({ numero: l.ecriture.numero, description: l.description || l.ecriture.description })),
         }))}
+        ongletDepart={searchParams?.onglet === "examinees" ? "examinees" : "examiner"}
         exclues={exclues.map((t) => ({ ...versClient(t), examinePar: t.examinePar }))}
         nbExaminees={nbExaminees}
         totalDoublons={totalDoublons._sum.nbDoublons || 0}

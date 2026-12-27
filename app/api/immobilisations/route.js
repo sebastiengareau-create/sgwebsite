@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
 import { posterAcquisitionImmobilisation, verifierPeriodeModifiable } from "@/lib/comptabilite";
+import { lireJour } from "@/lib/temps";
 
 export async function POST(request) {
   const session = await obtenirSession();
@@ -17,8 +18,11 @@ export async function POST(request) {
     return NextResponse.json({ erreur: "La durée de vie doit être d'au moins 1 an." }, { status: 400 });
   }
 
+  const acquiseLe = lireJour(dateAcquisition);
+  if (!acquiseLe) return NextResponse.json({ erreur: "Cette date d'achat n'existe pas. Choisis-la dans le calendrier." }, { status: 400 });
+
   try {
-    await verifierPeriodeModifiable(new Date(dateAcquisition), { nouvellePiece: true });
+    await verifierPeriodeModifiable(acquiseLe, { nouvellePiece: true });
   } catch (e) {
     return NextResponse.json({ erreur: e.message.replace("PERIODE_LOCK:", "") }, { status: 423 });
   }
@@ -27,7 +31,7 @@ export async function POST(request) {
     data: {
       nom,
       description: description || null,
-      dateAcquisition: new Date(dateAcquisition),
+      dateAcquisition: acquiseLe,
       coutAcquisition: Number(coutAcquisition),
       valeurResiduelle: Number(valeurResiduelle) || 0,
       dureeVieAns: Number(dureeVieAns),

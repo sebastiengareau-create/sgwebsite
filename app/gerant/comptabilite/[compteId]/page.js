@@ -28,7 +28,7 @@ export default async function GrandLivre(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <div className="conteneur-page">
-        <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour au plan comptable</Link>
+        <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
         <h1 style={{ fontSize: 20, marginTop: 8 }}>
           <span style={{ fontFamily: "monospace", fontSize: 14, color: "var(--text-muted)", marginRight: 8 }}>{compte.numero}</span>
           {compte.nom}

@@ -17,16 +17,18 @@ const LABEL_TYPE = {
   DEPENSE: "🟧 Dépenses",
 };
 
-function nouvelleLigne() {
-  return { id: Math.random().toString(36).slice(2), compteNumero: "", debit: "", credit: "" };
+function nouvelleLigne(champs) {
+  return { id: Math.random().toString(36).slice(2), compteNumero: "", debit: "", credit: "", ...champs };
 }
 
-export default function EcritureManuelleClient({ comptes }) {
+// modele : une écriture à corriger (corriger) ou à copier ; compteDepart : le
+// compte de la première ligne
+export default function EcritureManuelleClient({ comptes, modele, corriger, compteDepart }) {
   const router = useRouter();
-  const [date, setDate] = useState(dateAujourdhuiQuebec());
-  const [reference, setReference] = useState("");
-  const [description, setDescription] = useState("");
-  const [lignes, setLignes] = useState([nouvelleLigne(), nouvelleLigne()]);
+  const [date, setDate] = useState((corriger && modele.date) || dateAujourdhuiQuebec());
+  const [reference, setReference] = useState((corriger && modele.reference) || "");
+  const [description, setDescription] = useState(modele?.description || "");
+  const [lignes, setLignes] = useState(() => (modele ? modele.lignes.map(nouvelleLigne) : [nouvelleLigne({ compteNumero: compteDepart }), nouvelleLigne()]));
   const [enCours, setEnCours] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -62,8 +64,8 @@ export default function EcritureManuelleClient({ comptes }) {
     setMessage(null);
     if (!peutSoumettre) return;
     setEnCours(true);
-    const res = await fetch("/api/comptabilite/ecritures-manuelles", {
-      method: "POST",
+    const res = await fetch(corriger ? `/api/comptabilite/ecritures/${modele.id}` : "/api/comptabilite/ecritures-manuelles", {
+      method: corriger ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         date,
@@ -82,6 +84,10 @@ export default function EcritureManuelleClient({ comptes }) {
       setMessage({ type: "erreur", texte: data.erreur || "Erreur lors de l'enregistrement." });
       return;
     }
+    if (corriger) {
+      router.push(`/gerant/comptabilite?vue=ecritures&mois=${date.slice(0, 7)}&ecriture=${modele.id}`);
+      return;
+    }
     setMessage({ type: "succes", texte: `Écriture ${data.numero} enregistrée ✓` });
     setReference("");
     setDescription("");
@@ -91,9 +97,9 @@ export default function EcritureManuelleClient({ comptes }) {
 
   return (
     <div className="conteneur-page conteneur-formulaire">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour au plan comptable</Link>
+      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
       <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="✍️" titre="Écriture supplémentaire" sousTitre="Corrections, ajustements, amortissements, fin de période — n'importe quel compte du plan comptable." />
+        <BandeauSection icone="✍️" titre={corriger ? `Corriger l'écriture ${modele.numero}` : "Écriture supplémentaire"} sousTitre={corriger ? "La date, la description et les lignes sont remplacées." : "Corrections, ajustements, amortissements, fin de période — n'importe quel compte du plan comptable."} />
       </div>
 
       <form onSubmit={soumettre}>
@@ -187,7 +193,7 @@ export default function EcritureManuelleClient({ comptes }) {
             cursor: peutSoumettre ? "pointer" : "not-allowed",
           }}
         >
-          {enCours ? "Enregistrement…" : "Enregistrer l'écriture"}
+          {enCours ? "Enregistrement…" : corriger ? "Enregistrer la correction" : "Enregistrer l'écriture"}
         </button>
       </form>
     </div>
