@@ -15,8 +15,7 @@ import Link from "next/link";
 import { pluriel } from "@/lib/bonsVisuel";
 import { argent } from "@/lib/format";
 import {
-  ETATS_FOURNISSEUR as ETATS, MAX_A_JOUR, MAX_COLONNE, etatsDe, facturesEchues, fournisseursEtat, genresFournisseurs, livraisons, nbPieces, ordreEtats, phraseFournisseurs, piecesCommande, porteCamion, premierFournisseur,
-  premiersFournisseurs, totalFactures, valeurEtat,
+  ETATS_FOURNISSEUR as ETATS, MAX_A_JOUR, MAX_COLONNE, camionCompte, camionLivraison, etatsDe, fournisseursEtat, genresFournisseurs, livraisons, nbPieces, ordreEtats, phraseFournisseurs, premierFournisseur, premiersFournisseurs, valeurEtat,
 } from "@/lib/fournisseurVisuel";
 import { correspondRecherche } from "@/lib/recherche";
 import { cleJourQuebec } from "@/lib/regroupementDates";
@@ -131,20 +130,10 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
 
   // Bandeau : les livraisons, la plus en retard d'abord ; sans l'Inventaire,
   // ses principaux fournisseurs. Un clic ouvre l'aperçu.
-  const papier = (f, e, contenu) => ({ href: `${PAGE}?voir=${f.id}`, nom: f.nom, onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(f, e); }, ...contenu });
-  const jour = cleJourQuebec(maintenant);
+  const papier = (f, e, contenu) => ({ ...contenu, href: `${PAGE}?voir=${f.id}`, onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(f, e); } });
   const papiers = stock
-    ? livraisons(fournisseurs).slice(0, 3).map((c) => {
-      const { pied, tard } = porteCamion(c, jour);
-      const pieces = nbPieces(piecesCommande(c));
-      return papier(c.fournisseur, "ROUTE", { id: c.id, genre: `camion${tard ? " tard" : ""}`, entete: c.numero, numero: pieces, pied, texte: `${c.fournisseur.nom} · ${c.numero} · ${pieces} · ${tard ? pied.join(", ") : [...pied].reverse().join(" ")}` });
-    })
-    : premiersFournisseurs(fournisseurs, maintenant).slice(0, 3).map(({ fournisseur: f, etat: e }) => {
-      const du = e !== "JOUR", tard = e === "RETARD";
-      const factures = tard ? facturesEchues(f, maintenant) : f.payer;
-      const pied = [argent(du ? totalFactures(factures) : f.annee, 0), tard ? "en retard" : du ? "à payer" : `achetés en ${jour.slice(0, 4)}`];
-      return papier(f, e, { id: f.id, genre: `camion${tard ? " tard" : ""}`, entete: f.numero, numero: du ? pluriel(factures.length, "facture") : "", pied, texte: `${f.nom} · ${pied.join(" ")}` });
-    });
+    ? livraisons(fournisseurs).slice(0, 3).map((c) => papier(c.fournisseur, "ROUTE", camionLivraison(c, c.fournisseur.nom, cleJourQuebec(maintenant))))
+    : premiersFournisseurs(fournisseurs, maintenant).slice(0, 3).map(({ fournisseur: f, etat: e }) => papier(f, e, camionCompte(f, e, maintenant)));
 
   const pastilles = genres.filter((g, i) => tousGenres || i < MAX_GENRES || g.cle === genre);
   // Au téléphone, un genre montre la colonne où il y a quelque chose
@@ -206,7 +195,7 @@ export default function FournisseursClient({ fournisseurs, mois, sansFournisseur
                     return (
                       <section key={e} className={`colonne${colonneVue === e ? " montre" : ""}`} style={{ "--c": couleur }} aria-label={nom}>
                         <h2 title={aide}><Icone nom={icone} taille={17} couleur={couleur} />{nom}<b>{siens.length}</b></h2>
-                        <div className="somme">{argent(siens.reduce((s, f) => s + valeurEtat(f, e), 0), 0)} {somme}{e === "JOUR" && ` en ${jour.slice(0, 4)}`}</div>
+                        <div className="somme">{argent(siens.reduce((s, f) => s + valeurEtat(f, e), 0), 0)} {somme}{e === "JOUR" && ` en ${cleJourQuebec(maintenant).slice(0, 4)}`}</div>
                         {siens.slice(0, max).map((f) => <CarteFournisseur key={f.id} f={f} etat={e} maintenant={maintenant} choisie={f.id === affiche?.id && e === etat} pareil={f.id === affiche?.id && e !== etat} onClick={() => ouvrir(f, e)} />)}
                         {siens.length === 0 && <p>{genre ? "Personne pour ce choix" : vide}</p>}
                         {reste > 0 && <button type="button" className="suite" onClick={() => voir("LISTE", e)}>{pluriel(reste, "autre")} dans la liste</button>}

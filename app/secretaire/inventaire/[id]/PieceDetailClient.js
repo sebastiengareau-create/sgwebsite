@@ -5,7 +5,7 @@
 // photo, son stock et de quoi la commander (le même aperçu que dans
 // l'Inventaire, ApercuPiece.js) ; à gauche, son dossier en cartes
 // (FournisseursPiece.js, CartesPiece.js). Modifier ouvre un seul panneau
-// (ModifierPiece.js). Styles : .emp-fiche et .piece-fiche, globals.css.
+// (ModifierPiece.js). Styles : .emp-fiche et .fiche-cartes, globals.css.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -54,7 +54,7 @@ export default function PieceDetailClient({ piece, detail, voisines, categories,
     pied: [texteReste(p), p.qteMin > 0 ? `min. ${p.qteMin}` : ""], texte: `${p.nom} · ${p.numero} · ${texteReste(p)}`,
   }));
   return (
-    <div className="conteneur-page-large emp-fiche piece-fiche">
+    <div className="conteneur-page-large emp-fiche fiche-cartes">
       <BandeauPhoto decor="inventaire" titre={piece.nom} phrase={phrasePiece(detail)} papiers={papiers}>
         <div className="rangee">
           {/* key : deux boutons distincts, sinon le clic sur Modifier enverrait aussitôt le formulaire */}

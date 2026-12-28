@@ -8,7 +8,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TitrePanneau, TEINTES, BoutonPlein, BoutonAction, stylePanneau } from "../../../components/StyleSection";
+import { Tete } from "../../../components/CarteDossier";
+import { Icone } from "../../../components/StyleSection";
 import { argent } from "@/lib/format";
 
 const nb = (n) => Number(n || 0).toLocaleString("fr-CA");
@@ -79,82 +80,82 @@ export default function ListePrix({ fournisseur, nbArticles, imports }) {
 
   const dernier = imports[0];
   return (
-    <div style={stylePanneau}>
-      <TitrePanneau
-        icone="listePlate" teinte={TEINTES.vert} titre="Liste de prix"
-        sousTitre={nbArticles > 0
-          ? `${pluriel(nbArticles, "article")}${dernier ? ` · importée le ${DATE.format(new Date(dernier.creeLe))}${dernier.creePar ? ` par ${dernier.creePar}` : ""}` : ""}`
-          : "Importe la liste de prix de ce fournisseur (Excel ou CSV) : ses pièces se cherchent ensuite dans les commandes et les bons, sans être mises en inventaire."}
-      />
+    <section className="bon-carte" id="liste-prix">
+      <Tete icone="listePlate" titre="Liste de prix" />
+      <div className="corps-carte">
+        <p className="doux">{nbArticles > 0
+          ? `${pluriel(nbArticles, "article")}${dernier ? `, importée le ${DATE.format(new Date(dernier.creeLe))}${dernier.creePar ? ` par ${dernier.creePar}` : ""}` : ""}.`
+          : "Importe la liste de prix de ce fournisseur (Excel ou CSV) : ses pièces se cherchent ensuite dans les commandes et les bons, sans être mises en inventaire."}</p>
 
-      <input ref={refFichier} type="file" accept=".xlsx,.xls,.csv" onChange={choisir} style={{ display: "none" }} />
-      {!apercu && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          {enCours
-            ? <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text-muted)" }}>Lecture du fichier…</span>
-            : <BoutonPlein icone="plus" onClick={() => refFichier.current?.click()}>{nbArticles > 0 ? "Importer une nouvelle liste" : "Importer la liste de prix"}</BoutonPlein>}
-          {nbArticles > 0 && !enCours && (
-            <button type="button" onClick={vider} style={{ background: "none", border: "none", color: "var(--danger)", fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}>Vider la liste</button>
-          )}
-        </div>
-      )}
-      {!apercu && (
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>
-          Colonnes reconnues : numéro (obligatoire), description, coûtant ou prix net, prix suggéré (PDSF), code-barres, marque. Une nouvelle liste remplace la précédente.
-        </p>
-      )}
-      {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700, margin: "10px 0 0" }}>{erreur}</p>}
+        <input ref={refFichier} type="file" accept=".xlsx,.xls,.csv" onChange={choisir} style={{ display: "none" }} />
+        {!apercu && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {enCours
+              ? <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text-muted)" }}>Lecture du fichier…</span>
+              : <button type="button" className={`bon-bouton${nbArticles > 0 ? "" : " plein"}`} onClick={() => refFichier.current?.click()}><Icone nom="plus" taille={15} />{nbArticles > 0 ? "Importer une nouvelle liste" : "Importer la liste de prix"}</button>}
+            {nbArticles > 0 && !enCours && (
+              <button type="button" className="bon-bouton danger" onClick={vider}>Vider la liste</button>
+            )}
+          </div>
+        )}
+        {!apercu && !nbArticles && (
+          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>
+            Colonnes reconnues : numéro (obligatoire), description, coûtant ou prix net, prix suggéré (PDSF), code-barres, marque. Une nouvelle liste remplace la précédente.
+          </p>
+        )}
+        {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700, margin: "10px 0 0" }}>{erreur}</p>}
 
-      {fait && (
-        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "var(--success-fond)", border: "1px solid var(--success)", fontSize: 13 }}>
-          ✅ <strong>{pluriel(fait.nbArticles, "article")}</strong> dans la liste de {fournisseur.nom}
-          {fait.piecesMaj > 0 && ` · coûtant mis à jour pour ${pluriel(fait.piecesMaj, "pièce")} de l'inventaire`}.
-        </div>
-      )}
+        {fait && (
+          <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "var(--success-fond)", border: "1px solid var(--success)", fontSize: 13 }}>
+            <strong>{pluriel(fait.nbArticles, "article")}</strong> dans la liste de {fournisseur.nom}
+            {fait.piecesMaj > 0 && ` · coûtant mis à jour pour ${pluriel(fait.piecesMaj, "pièce")} de l'inventaire`}.
+          </div>
+        )}
 
-      {apercu && <Apercu apercu={apercu} fournisseur={fournisseur} majCoutants={majCoutants} setMajCoutants={setMajCoutants} enCours={enCours}
-        onAppliquer={appliquer} onAnnuler={() => { setApercu(null); setFichier(null); }} />}
+        {apercu && <Apercu apercu={apercu} fournisseur={fournisseur} majCoutants={majCoutants} setMajCoutants={setMajCoutants} enCours={enCours}
+          onAppliquer={appliquer} onAnnuler={() => { setApercu(null); setFichier(null); }} />}
 
-      {nbArticles > 0 && !apercu && (
-        <form onSubmit={chercher} style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un numéro ou une description dans la liste…" aria-label="Chercher dans la liste de prix"
-            style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13.5 }} />
-          <BoutonAction icone="loupe" onClick={chercher}>Chercher</BoutonAction>
-        </form>
-      )}
-      {resultats && !apercu && (
-        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-          {resultats.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Rien trouvé dans la liste.</p>}
-          {resultats.map((a) => (
-            <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 10px", borderRadius: 10, background: "var(--bg)", border: "1px solid var(--border)" }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{a.description}</div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "ui-monospace, monospace" }}>{a.numero}{a.marque ? ` · ${a.marque}` : ""}</div>
+        {nbArticles > 0 && !apercu && (
+          <form onSubmit={chercher} style={{ display: "flex", gap: 8, marginTop: 14 }}>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Numéro ou description…" aria-label="Chercher dans la liste de prix"
+              style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13.5 }} />
+            <button type="submit" className="bon-bouton" aria-label="Chercher" title="Chercher"><Icone nom="loupe" taille={16} /></button>
+          </form>
+        )}
+        {resultats && !apercu && (
+          <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+            {resultats.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Rien trouvé dans la liste.</p>}
+            {resultats.map((a) => (
+              <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 10px", borderRadius: 10, background: "var(--bg)", border: "1px solid var(--border)" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{a.description}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "ui-monospace, monospace" }}>{a.numero}{a.marque ? ` · ${a.marque}` : ""}</div>
+                </div>
+                <div style={{ textAlign: "right", flexShrink: 0, fontSize: 13 }}>
+                  <div style={{ fontWeight: 800 }}>{a.coutant != null ? argent(a.coutant) : "—"}</div>
+                  {a.prixSuggere != null && <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>PDSF {argent(a.prixSuggere)}</div>}
+                </div>
               </div>
-              <div style={{ textAlign: "right", flexShrink: 0, fontSize: 13 }}>
-                <div style={{ fontWeight: 800 }}>{a.coutant != null ? argent(a.coutant) : "—"}</div>
-                {a.prixSuggere != null && <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>PDSF {argent(a.prixSuggere)}</div>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {imports.length > 0 && !apercu && (
-        <details style={{ marginTop: 14 }}>
-          <summary style={{ fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: "var(--text-muted)" }}>Derniers imports</summary>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7 }}>
-            {imports.map((i) => (
-              <li key={i.id}>
-                {DATE.format(new Date(i.creeLe))} — {i.fichier} : {pluriel(i.nbArticles, "article")}
-                {[i.nbNouveaux && `${nb(i.nbNouveaux)} nouveaux`, i.nbHausses && `${nb(i.nbHausses)} hausses`, i.nbBaisses && `${nb(i.nbBaisses)} baisses`, i.nbRetires && `${nb(i.nbRetires)} retirés`, i.nbPiecesMaj && `${nb(i.nbPiecesMaj)} pièces mises à jour`].filter(Boolean).map((t) => ` · ${t}`).join("")}
-                {i.creePar ? ` (${i.creePar})` : ""}
-              </li>
             ))}
-          </ul>
-        </details>
-      )}
-    </div>
+          </div>
+        )}
+
+        {imports.length > 0 && !apercu && (
+          <details style={{ marginTop: 14 }}>
+            <summary style={{ fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: "var(--text-muted)" }}>Derniers imports</summary>
+            <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7 }}>
+              {imports.map((i) => (
+                <li key={i.id}>
+                  {DATE.format(new Date(i.creeLe))} — {i.fichier} : {pluriel(i.nbArticles, "article")}
+                  {[i.nbNouveaux && `${nb(i.nbNouveaux)} nouveaux`, i.nbHausses && `${nb(i.nbHausses)} hausses`, i.nbBaisses && `${nb(i.nbBaisses)} baisses`, i.nbRetires && `${nb(i.nbRetires)} retirés`, i.nbPiecesMaj && `${nb(i.nbPiecesMaj)} pièces mises à jour`].filter(Boolean).map((t) => ` · ${t}`).join("")}
+                  {i.creePar ? ` (${i.creePar})` : ""}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -231,8 +232,8 @@ function Apercu({ apercu: a, fournisseur, majCoutants, setMajCoutants, enCours, 
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         {enCours
           ? <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text-muted)", padding: "10px 0" }}>Enregistrement de la liste…</span>
-          : <BoutonPlein icone="crochet" onClick={onAppliquer}>Appliquer la liste ({pluriel(a.nbArticles, "article")})</BoutonPlein>}
-        {!enCours && <BoutonAction icone="bloque" onClick={onAnnuler}>Annuler</BoutonAction>}
+          : <button type="button" className="bon-bouton plein" onClick={onAppliquer}>Appliquer la liste ({pluriel(a.nbArticles, "article")})</button>}
+        {!enCours && <button type="button" className="bon-bouton" onClick={onAnnuler}>Annuler</button>}
       </div>
     </div>
   );

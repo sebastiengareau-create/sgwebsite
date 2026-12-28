@@ -1,19 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "../../../components/StyleSection";
-import ChampsVehicule, { VEHICULE_VIDE } from "../../../components/ChampsVehicule";
-import { libelleVehicule, identifiantsVehicule, valeursFormulaireVehicule } from "@/lib/vehicules";
-import { ETATS_VEHICULE } from "@/lib/garageVisuel";
-import TuileVehicule from "../../../components/TuileVehicule";
+// Les véhicules d'un client : chacun en photo (ou le dessin de son genre), avec
+// son bon ouvert ou son rendez-vous ; en ajouter, modifier ou retirer (refusé
+// si le véhicule figure sur un bon)
 
-// Dossier véhicule sur la fiche client : tous les véhicules du client, avec
-// ajout, modification et suppression (bloquée si le véhicule figure sur un bon).
-// Chacun dessiné comme dans l'atelier ; aLAtelier : { [vehiculeId]: { etat,
-// bonId } } pour ceux qui ont un bon ouvert (vehiculesDuClient).
-export default function DossierVehicules({ clientId, vehicules, vr = false, aLAtelier = {} }) {
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { pluriel } from "@/lib/bonsVisuel";
+import { ETATS_CLIENT as ETATS, etatTravaux, quandAttendu } from "@/lib/clientsVisuel";
+import { identifiantsVehicule, libelleVehicule, valeursFormulaireVehicule } from "@/lib/vehicules";
+import { CarteListe } from "../../../components/CarteDossier";
+import ChampsVehicule, { VEHICULE_VIDE } from "../../../components/ChampsVehicule";
+import { Icone } from "../../../components/StyleSection";
+import { ImageVehicule } from "../VisuelClient";
+
+// vehicules : au complet ; situation : le client, tel que chargerClients —
+// les photos et les genres, ses bons ouverts et son rendez-vous
+export default function DossierVehicules({ clientId, vehicules, situation: c }) {
   const router = useRouter();
   const [edition, setEdition] = useState(null); // null | "nouveau" | id du véhicule
   const [valeur, setValeur] = useState(VEHICULE_VIDE);
@@ -25,104 +29,61 @@ export default function DossierVehicules({ clientId, vehicules, vr = false, aLAt
     setEdition(v ? v.id : "nouveau");
     setValeur(v ? valeursFormulaireVehicule(v) : VEHICULE_VIDE);
   }
-
-  async function sauvegarder(e) {
-    e.preventDefault();
+  async function envoyer(adresse, options) {
     setErreur("");
     setEnCours(true);
-    const res = await fetch(edition === "nouveau" ? `/api/clients/${clientId}/vehicules` : `/api/vehicules/${edition}`, {
-      method: edition === "nouveau" ? "POST" : "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(valeur),
-    });
+    const res = await fetch(adresse, options).catch(() => null);
+    const data = await res?.json().catch(() => null);
     setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
+    if (!res?.ok) return setErreur(data?.erreur || "Pas de réponse du serveur. Réessaie.");
     setEdition(null);
     router.refresh();
   }
-
-  async function supprimer(v) {
-    if (!window.confirm(`Retirer « ${libelleVehicule(v) || "ce véhicule"} » du dossier ?`)) return;
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch(`/api/vehicules/${v.id}`, { method: "DELETE" });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur lors de la suppression.");
-      return;
-    }
-    router.refresh();
+  function sauvegarder(e) {
+    e.preventDefault();
+    const nouveau = edition === "nouveau";
+    envoyer(nouveau ? `/api/clients/${clientId}/vehicules` : `/api/vehicules/${edition}`, { method: nouveau ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(valeur) });
   }
+  const retirer = (v) => window.confirm(`Retirer « ${libelleVehicule(v) || "ce véhicule"} » du dossier ?`) && envoyer(`/api/vehicules/${v.id}`, { method: "DELETE" });
 
+  // Celui dont il est question d'abord
+  const rang = (v) => (c.bons?.some((b) => b.vehiculeId === v.id) ? 0 : c.rdv?.vehiculeId === v.id ? 1 : 2);
+  const ranges = [...vehicules].sort((a, b) => rang(a) - rang(b));
+  const formulaire = (
+    <form className="fiche-form" onSubmit={sauvegarder}>
+      <b>{edition === "nouveau" ? "Nouveau véhicule" : "Modifier le véhicule"}</b>
+      <ChampsVehicule valeur={valeur} onChange={setValeur} />
+      {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      <div className="bon-boutons">
+        <button type="submit" className="bon-bouton plein" disabled={enCours}>{enCours ? "Un instant…" : "Enregistrer"}</button>
+        <button type="button" className="bon-bouton" onClick={() => { setErreur(""); setEdition(null); }}>Annuler</button>
+      </div>
+    </form>
+  );
   return (
-    <div id="vehicules" style={{ ...stylePanneau, scrollMarginTop: 90 }}>
-      <TitrePanneau
-        icone="vehicule" teinte={TEINTES.bleu} titre="Véhicules"
-        sousTitre={vehicules.length === 0 ? "Aucun véhicule au dossier." : `${vehicules.length} véhicule${vehicules.length !== 1 ? "s" : ""} au dossier`}
-      />
-
-      {vehicules.map((v, i) =>
-        edition === v.id ? null : (
-          <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-            <TuileVehicule cle={v.id} vr={vr} taille={48} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>{libelleVehicule(v) || "Véhicule sans description"}</div>
-              {aLAtelier[v.id] && (
-                <Link href={`/bons/${aLAtelier[v.id].bonId}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "3px 0 2px", fontSize: 12, fontWeight: 700, color: "var(--text)", textDecoration: "none" }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 999, background: ETATS_VEHICULE[aLAtelier[v.id].etat].couleur }} />
-                  À l&apos;atelier · {ETATS_VEHICULE[aLAtelier[v.id].etat].label.toLowerCase()} →
-                </Link>
-              )}
-              <div style={{ fontSize: 12, color: "var(--text-muted)", overflowWrap: "anywhere" }}>
-                {identifiantsVehicule(v) || "Aucune plaque ni NIV"}
-                {v._count?.bons > 0 && ` · ${v._count.bons} bon${v._count.bons > 1 ? "s" : ""}`}
-              </div>
+    <CarteListe
+      id="vehicules" icone="vehicule" titre="Véhicules" lignes={ranges} vide={edition === null && "Aucun véhicule au dossier."}
+      action={edition === null && <button type="button" className="bon-bouton" onClick={() => ouvrir(null)}><Icone nom="plus" taille={15} />Ajouter</button>}
+      avant={<>{edition === "nouveau" && formulaire}{erreur && edition === null && <p className="erreur" role="alert">{erreur}</p>}</>}
+      ligne={(v) => {
+        if (edition === v.id) return <li key={v.id}>{formulaire}</li>;
+        const bon = c.bons?.find((b) => b.vehiculeId === v.id), attendu = !bon && c.rdv?.vehiculeId === v.id && c.rdv;
+        return (
+          <li key={v.id} className="veh">
+            <i className="im"><ImageVehicule v={c.vehicules?.find((x) => x.id === v.id) || {}} /></i>
+            <span>
+              {libelleVehicule(v) || "Véhicule sans description"}
+              {bon && <Link href={`/bons/${bon.id}`} style={{ "--c": ETATS.CHEZ.couleur }}>Chez nous, {etatTravaux(bon).toLowerCase()}</Link>}
+              {attendu && <small className="attendu" style={{ "--c": ETATS.ATTENDU.couleur }}>Attendu {quandAttendu(attendu.date)}</small>}
+              <small>{[identifiantsVehicule(v) || "Aucune plaque ni NIV", v._count?.bons > 0 && pluriel(v._count.bons, "bon")].filter(Boolean).join(" · ")}</small>
+            </span>
+            <div className="bon-boutons">
+              <button type="button" className="bon-bouton" onClick={() => ouvrir(v)} disabled={enCours} aria-label={`Modifier ${libelleVehicule(v) || "ce véhicule"}`} title="Modifier"><Icone nom="crayon" taille={15} /></button>
+              <button type="button" className="bon-bouton danger" onClick={() => retirer(v)} disabled={enCours} aria-label={`Retirer ${libelleVehicule(v) || "ce véhicule"}`} title="Retirer du dossier"><Icone nom="poubelle" taille={15} /></button>
             </div>
-            <BoutonIcone icone="crayon" titre="Modifier" onClick={() => ouvrir(v)} disabled={enCours} />
-            <BoutonIcone icone="poubelle" titre="Retirer du dossier" couleur="var(--danger)" onClick={() => supprimer(v)} disabled={enCours} />
-          </div>
-        )
-      )}
-
-      {edition !== null ? (
-        <form onSubmit={sauvegarder} style={{ marginTop: 10, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>{edition === "nouveau" ? "Nouveau véhicule" : "Modifier le véhicule"}</div>
-          <ChampsVehicule valeur={valeur} onChange={setValeur} />
-          {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginTop: 6 }}>{erreur}</p>}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
-            <button type="submit" disabled={enCours} className="bouton-3d" style={{ padding: 11, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-              {enCours ? "…" : "Sauvegarder"}
-            </button>
-            <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={() => setEdition(null)}>Annuler</BoutonAction>
-          </div>
-        </form>
-      ) : (
-        <>
-          {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginTop: 6 }}>{erreur}</p>}
-          <button type="button" onClick={() => ouvrir(null)} style={boutonAjout}>+ Ajouter un véhicule</button>
-        </>
-      )}
-    </div>
+          </li>
+        );
+      }}
+    />
   );
 }
-
-function BoutonIcone({ icone, titre, couleur = "var(--text-muted)", onClick, disabled }) {
-  return (
-    <button
-      type="button" onClick={onClick} disabled={disabled} title={titre} aria-label={titre}
-      style={{ flexShrink: 0, width: 34, height: 34, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-    >
-      <Icone nom={icone} taille={16} couleur={couleur} />
-    </button>
-  );
-}
-
-const boutonAjout = {
-  width: "100%", marginTop: 10, padding: "10px 8px", borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer",
-  color: "var(--accent-ombre)", background: "none", border: "1.5px dashed var(--accent)",
-};

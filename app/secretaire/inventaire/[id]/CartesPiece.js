@@ -4,31 +4,13 @@
 // ses achats, ses mouvements, les changements à sa fiche et ses kits. Les
 // longues listes montrent les plus récents ; « Voir tout » ouvre le reste.
 
-import { useState } from "react";
 import Link from "next/link";
 import { dateFacture } from "@/lib/facturesVisuel";
 import { argent } from "@/lib/format";
 import { formaterQte } from "@/lib/quantites";
-import { Icone } from "../../../components/StyleSection";
+import { CarteLignes, CarteListe } from "../../../components/CarteDossier";
 
-const NB = 5; // lignes montrées d'abord
 export const TYPES_MOUVEMENT = { RECEPTION: "Réception", VENTE: "Vente", AJUSTEMENT: "Ajustement du stock", RETOUR: "Retour d'un client" };
-
-export function Tete({ icone, titre, children }) {
-  return <header className="bon-tete"><i><Icone nom={icone} taille={17} /></i><h2>{titre}</h2>{children}</header>;
-}
-
-// lignes : tout ce qu'il y a ; ligne(x) : son <li> ; vide : quand il n'y a rien
-function CarteListe({ icone, titre, lignes, ligne, vide }) {
-  const [tout, setTout] = useState(false);
-  return (
-    <section className="bon-carte">
-      <Tete icone={icone} titre={titre} />
-      {lignes.length ? <ul className={tout ? "tout" : undefined}>{(tout ? lignes : lignes.slice(0, NB)).map(ligne)}</ul> : <p className="rien">{vide}</p>}
-      {lignes.length > NB && <button type="button" className="voir-tout" aria-expanded={tout} onClick={() => setTout((v) => !v)}>{tout ? "Voir moins" : `Voir tout (${lignes.length})`}</button>}
-    </section>
-  );
-}
 
 export function CarteDescription({ piece: p, categories, onModifier }) {
   const lignes = [
@@ -40,16 +22,7 @@ export function CarteDescription({ piece: p, categories, onModifier }) {
     ["Minimum et maximum", p.qteMin > 0 || p.qteMax != null ? `${p.qteMin} et ${p.qteMax ?? "aucun"}` : "", "stock"],
     ["Se vend", p.fraction ? "En fraction, au dixième" : "À l'unité"],
   ];
-  return (
-    <section className="bon-carte">
-      <Tete icone="etiquette" titre="Description"><button type="button" className="bon-bouton" onClick={() => onModifier("description")} aria-label="Modifier : description" title="Modifier"><Icone nom="crayon" taille={15} /></button></Tete>
-      <dl>
-        {lignes.map(([nom, valeur, partie]) => (
-          <div key={nom}><dt>{nom}</dt><dd>{valeur || <button type="button" onClick={() => onModifier(partie)}>Ajouter</button>}</dd></div>
-        ))}
-      </dl>
-    </section>
-  );
+  return <CarteLignes icone="etiquette" titre="Description" partie="description" lignes={lignes} onModifier={onModifier} />;
 }
 
 export function CarteVentes({ utilisee, maintenant }) {

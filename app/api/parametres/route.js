@@ -2,19 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession, estGerantOuDev, estAdministrateur } from "@/lib/auth";
 import { oublierProchainRappelPoincons } from "@/lib/rappelPoincons";
+import { reglagesRefuses } from "@/lib/reglagesPermis";
 
-// Réglages de Twilio et de Stripe : seulement dans Administrateur
-const CLES_ADMINISTRATEUR = ["module_textos", "textos_reglages", "module_paiement_en_ligne", "paiement_depot_pourcent"];
-
-export async function GET() {
-  const session = await obtenirSession();
-  if (!session) return NextResponse.json({ erreur: "Non connecté." }, { status: 401 });
-
-  const parametres = await prisma.parametre.findMany();
-  const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
-  return NextResponse.json(dict);
-}
-
+// Modifier les réglages d'une page. Aucune lecture ici : la table contient des
+// clés secrètes, et chaque page reçoit du serveur ce qu'elle montre.
 export async function PATCH(request) {
   const session = await obtenirSession();
   if (!session || !estGerantOuDev(session)) {
@@ -22,9 +13,9 @@ export async function PATCH(request) {
   }
 
   const body = await request.json().catch(() => null);
-  if (!body || typeof body !== "object") return NextResponse.json({ erreur: "Données invalides." }, { status: 400 });
-  if (CLES_ADMINISTRATEUR.some((cle) => Object.hasOwn(body, cle)) && !(await estAdministrateur(session))) {
-    return NextResponse.json({ erreur: "Ce réglage se change seulement dans Administrateur." }, { status: 403 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erreur: "Données invalides." }, { status: 400 });
+  if (reglagesRefuses(Object.keys(body), await estAdministrateur(session)).length) {
+    return NextResponse.json({ erreur: "Ce réglage ne se change pas ici." }, { status: 403 });
   }
   try {
     // Tout ou rien, en une seule transaction

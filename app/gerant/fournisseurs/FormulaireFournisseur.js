@@ -7,6 +7,7 @@ import { useState } from "react";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { ChampAdresse, ChampCodePostal, ChampVille, remplisseurAdresse } from "../../components/ChampsAdresse";
+import ModifierCoordonnees from "../../components/ModifierCoordonnees";
 import SelectProvince from "../../components/SelectProvince";
 import { TitrePanneau, stylePanneau } from "../../components/StyleSection";
 
@@ -85,8 +86,10 @@ export function FormulaireCreation({ onCree, onAnnuler }) {
 }
 
 // onCorrige(fournisseur) : après l'enregistrement
+const useCorrection = (fournisseur, onCorrige) => useEnvoi(`/api/fournisseurs/${fournisseur.id}`, "PATCH", Object.fromEntries(CHAMPS.map((c) => [c, fournisseur[c] || ""])), onCorrige);
+
 export function FormulaireCorrection({ fournisseur, onCorrige, onAnnuler, children }) {
-  const f = useEnvoi(`/api/fournisseurs/${fournisseur.id}`, "PATCH", Object.fromEntries(CHAMPS.map((c) => [c, fournisseur[c] || ""])), onCorrige);
+  const f = useCorrection(fournisseur, onCorrige);
   return (
     <form onSubmit={f.envoyer} style={{ paddingTop: 14 }}>
       <Champs {...f} />
@@ -98,4 +101,9 @@ export function FormulaireCorrection({ fournisseur, onCorrige, onAnnuler, childr
       </div>
     </form>
   );
+}
+
+// Sur sa fiche complète
+export function ModifierFournisseur({ fournisseur, onCorrige, ...reste }) {
+  return <ModifierCoordonnees titre="Modifier le fournisseur" f={useCorrection(fournisseur, onCorrige)} {...reste} />;
 }

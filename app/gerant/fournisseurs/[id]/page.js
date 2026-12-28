@@ -1,71 +1,41 @@
-import { obtenirSession, aAccesSection } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { redirect, notFound } from "next/navigation";
-import EnTete from "../../../components/EnTete";
-import FournisseurDetailClient from "./FournisseurDetailClient";
+import { notFound, redirect } from "next/navigation";
+import { aAccesSection, obtenirSession } from "@/lib/auth";
+import { achatsParAnnee, genresFournisseurs } from "@/lib/fournisseurVisuel";
 import { voisinsFiche } from "@/lib/navigationFiches";
-import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { prisma } from "@/lib/prisma";
+import { chargerFournisseurs } from "@/lib/tableauFournisseurs";
+import { assurerComptesTresorerie, obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
+import EnTete from "../../../components/EnTete";
 import NavigationFiches from "../../../components/NavigationFiches";
-import { obtenirInfosEntreprise } from "@/lib/config";
-import { momentQuebec } from "@/lib/immobilierVisuel";
-import { STATUTS_EN_ATTENTE } from "@/lib/commandesFournisseurs";
-import { achatsParAnnee } from "@/lib/fournisseurVisuel";
+import FournisseurDetailClient from "./FournisseurDetailClient";
+
+const FACTURES = 40; // les plus récentes, une à une ; les totaux par année les comptent toutes
 
 export default async function FicheFournisseur(props) {
-  const params = await props.params;
+  const { id } = await props.params;
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "fournisseurs"))) redirect("/gerant");
 
-  const fournisseur = await prisma.fournisseur.findUnique({
-    where: { id: params.id },
-    include: { depenses: { orderBy: { dateFacture: "desc" }, take: 20 } },
-  });
-  if (!fournisseur) notFound();
-
-  const ordre = await prisma.fournisseur.findMany({ select: { id: true }, orderBy: { nom: "asc" } });
-
-  // Solde calculé sur toutes les impayées, pas seulement les 20 affichées
-  const impayees = await prisma.depense.aggregate({
-    where: { fournisseurId: fournisseur.id, statut: "IMPAYEE" },
-    _sum: { montant: true }, _count: true,
-  });
-
-  // En retard (échéance avant aujourd'hui, comme etatEcheance — les
-  // échéances sont ancrées à midi UTC) et achats de l'année, sur toutes ses
-  // factures
-  const aujourdhui = dateAujourdhuiQuebec();
-  const maintenant = new Date(`${aujourdhui}T12:00:00Z`);
-  const debutAnnee = new Date(`${aujourdhui.slice(0, 4)}-01-01T00:00:00Z`);
-  const [enRetard, achatsAnnee, toutes, enRoute, entreprise, nbArticles, imports] = await Promise.all([
-    prisma.depense.aggregate({
-      where: { fournisseurId: fournisseur.id, statut: "IMPAYEE", dateEcheance: { lt: maintenant } },
-      _sum: { montant: true }, _count: true,
-    }),
-    prisma.depense.aggregate({
-      where: { fournisseurId: fournisseur.id, dateFacture: { gte: debutAnnee } },
-      _sum: { montant: true }, _count: true,
-    }),
-    // Historique par année : toutes ses factures (date et montant seulement)
-    prisma.depense.findMany({ where: { fournisseurId: fournisseur.id }, select: { dateFacture: true, montant: true } }),
-    // En-tête : son camion en route quand des commandes sont envoyées
-    prisma.commandeFournisseur.count({ where: { fournisseurId: fournisseur.id, statut: { in: STATUTS_EN_ATTENTE } } }),
-    obtenirInfosEntreprise(),
+  await assurerComptesTresorerie();
+  const stock = await aAccesSection(session, "inventaire");
+  const siennes = { fournisseurId: id };
+  const [{ fournisseurs, mois }, comptesTresorerie, factures, toutes, nbArticles, imports] = await Promise.all([
+    chargerFournisseurs({ stock }), obtenirComptesTresoreriePourSelection(),
+    prisma.depense.findMany({ where: siennes, orderBy: { dateFacture: "desc" }, take: FACTURES, select: { id: true, description: true, montant: true, statut: true, dateFacture: true, dateEcheance: true, datePaiement: true } }),
+    prisma.depense.findMany({ where: siennes, select: { dateFacture: true, montant: true } }),
     // Sa liste de prix (lib/catalogueFournisseur.js) et ses derniers imports
-    prisma.articleCatalogue.count({ where: { fournisseurId: fournisseur.id } }),
-    prisma.importCatalogue.findMany({ where: { fournisseurId: fournisseur.id }, orderBy: { creeLe: "desc" }, take: 5 }),
+    prisma.articleCatalogue.count({ where: siennes }), prisma.importCatalogue.findMany({ where: siennes, orderBy: { creeLe: "desc" }, take: 5 }),
   ]);
-
+  const fournisseur = fournisseurs.find((f) => f.id === id);
+  if (!fournisseur) notFound();
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <FournisseurDetailClient
-        fournisseur={fournisseur} soldeDu={impayees._sum.montant || 0} nbImpayees={impayees._count}
-        enRetard={enRetard._sum.montant || 0} nbEnRetard={enRetard._count}
-        achatsAnnee={achatsAnnee._sum.montant || 0} nbAchatsAnnee={achatsAnnee._count}
-        parAnnee={achatsParAnnee(toutes)} enRoute={enRoute} nomEntreprise={entreprise.nomEntreprise} visuel={momentQuebec()}
-        listePrix={{ nbArticles, imports }}
+        key={id} fournisseur={fournisseur} factures={factures} parAnnee={achatsParAnnee(toutes)} listePrix={{ nbArticles, imports }} mois={mois} stock={stock} comptesTresorerie={comptesTresorerie}
+        genre={[...genresFournisseurs(fournisseurs.filter((f) => f.actif)), ...genresFournisseurs(fournisseurs)].find((g) => g.cle === fournisseur.genre)} achats={fournisseurs.reduce((s, f) => s + f.annee, 0)} heure={new Date().toISOString()}
       />
-      <NavigationFiches cle="fournisseurs" idCourant={fournisseur.id} base="/gerant/fournisseurs" voisinsParDefaut={voisinsFiche(ordre.map((f) => f.id), fournisseur.id)} />
+      <NavigationFiches cle="fournisseurs" idCourant={id} base="/gerant/fournisseurs" voisinsParDefaut={voisinsFiche(fournisseurs.map((f) => f.id), id)} />
     </div>
   );
 }

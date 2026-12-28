@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(`
   }
 `));
 const { partsSalaire, retenues, partEmployeur, totaliserPaies, heuresPayees, etatPaie, ordonnerPaies, etatLot, pointsAvantTraiter, periodeSuivante, prochainePeriode, periodeValide, lireNombre, ecrireNombre, cocheeDepart, etatPreparation, anneeParEmploye, phrasePaie, lignePaie, ecartsEnClair } = await import("../lib/paieVisuel.js");
-const { achatsParAnnee, phraseFournisseur, phraseFournisseurs, couleurFournisseur, etatsDe, valeurEtat, fournisseursEtat, premierFournisseur, premiersFournisseurs, delaiHabituel, suiviLivraison, livraisons, porteCamion, quandAttendue, texteLivraison, jaugeLivraison, carteFournisseur, comparaisonAnnee, partAchats, genresFournisseurs } = await import("../lib/fournisseurVisuel.js");
+const { achatsParAnnee, phraseFournisseur, phraseFournisseurs, couleurFournisseur, etatsDe, valeurEtat, fournisseursEtat, premierFournisseur, premiersFournisseurs, delaiHabituel, suiviLivraison, livraisons, porteCamion, camionCompte, camionLivraison, quandAttendue, texteLivraison, jaugeLivraison, carteFournisseur, comparaisonAnnee, partAchats, genresFournisseurs } = await import("../lib/fournisseurVisuel.js");
 const { joursOuvrablesEntre, ajouterJoursOuvrables } = await import("../lib/joursFeries.js");
 const { preparerLogo } = await import("../lib/logoFournisseur.js");
 const { joursAvant, trancheJours, trancheDepense, groupesDepenses, resumeComptesAPayer, phraseComptesAPayer, soldesParFournisseur, prochaineEcheance, texteEcheance, quandDue, resteCourt, etatDepense, delaiPaiement, texteDelai } = await import("../lib/comptesAPayerVisuel.js");
@@ -255,6 +255,15 @@ const fourn = (nom, plus = {}) => ({ id: nom, nom, numero: "FOUR-0001", actif: t
 const pieceAcheter = (reste, qte, cout) => ({ id: "p", nom: "Filtre", numero: "F-1", reste, qte, cout });
 const enRoute = (numero, le, delai, lignes = [{ nom: "Pneu", numero: "PN", reste: 4, cout: 100 }]) => ({ id: numero, numero, le: `${le}T15:00:00Z`, lignes, ...suiviLivraison(le, delai, "2026-12-25") });
 const due = (montant, dateEcheance) => ({ id: `d${montant}`, description: "F-1", montant, dateFacture: "2026-12-01T12:00:00Z", dateEcheance: dateEcheance && `${dateEcheance}T12:00:00Z` });
+
+test("fournisseur : ses camions au bandeau, une livraison ou son compte", () => {
+  const c = camionLivraison(enRoute("CMD-1", "2026-12-01", 3), "NAPA", "2026-12-25");
+  assert.deepEqual([c.genre, c.entete, c.numero, c.nom], ["camion tard", "CMD-1", "4 pièces", "NAPA"]);
+  const doit = fourn("Uni", { payer: [due(100, "2026-12-01"), due(40, "2027-01-10")], annee: 900 });
+  assert.deepEqual(camionCompte(doit, "RETARD", FOURN).pied.map(t), ["100 $", "en retard"]);
+  assert.deepEqual(camionCompte(doit, "PAYER", FOURN).pied.map(t), ["140 $", "à payer"]);
+  assert.deepEqual(camionCompte(doit, "JOUR", FOURN).pied.map(t), ["900 $", "achetés en 2026"]);
+});
 
 test("fournisseurs : une carte par chose à faire, le plus pressant d'abord", () => {
   const tout = fourn("Tout", { commander: [pieceAcheter(2, 3, 10)], route: [enRoute("CMD-1", "2026-12-23", 3)], payer: [due(100, "2027-01-10")] });

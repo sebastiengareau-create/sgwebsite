@@ -16,7 +16,7 @@ import { cielDe, melanger, NEIGE, Arbre } from "../../../../components/RueIllust
 import { graine } from "@/lib/immobilierVisuel";
 import { couleurFournisseur } from "@/lib/fournisseurVisuel";
 import { ETATS_COMMANDE, COULEUR_RELANCE, numeroCourt, piecesCommandees, piecesRecues, aRelancer } from "@/lib/commandesVisuel";
-import { Camion } from "../../../../gerant/fournisseurs/[id]/LivraisonFournisseur";
+import Camion from "../Camion";
 
 function Boite({ x, y, teinte, t = 15 }) {
   return (
