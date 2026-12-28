@@ -140,6 +140,10 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   pièce en B/O (pas encore sortie), celui de la fiche de la pièce. Les
   pièces hors inventaire montraient déjà le leur. Propre à VR Premium (pas
   dans la démo Premium).
+- `cartesSansImage: true` — dans **Bons de commande** et **Soumissions**, les
+  cartes du tableau n'ont **pas la petite image du travail** : le numéro en
+  gros, puis le nom du client et la description du travail en évidence.
+  Propre à VR Premium (pas dans la démo Premium).
 - `stockNegatifBons: true` — sur le bon, une pièce (ou un kit) **s'ajoute
   même si l'inventaire est à 0 ou insuffisant** : pas de refus ni de
   proposition de commande en B/O, le stock de la pièce **tombe en négatif**
