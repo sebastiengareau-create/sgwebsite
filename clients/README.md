@@ -2129,50 +2129,42 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   concordent toujours. Un
   stock à virgule importé d'un fichier coche la case tout seul. Atelier de
   démonstration : l'huile au litre et la graisse au tube (½ tube sur un bon).
-- **Commandes de pièces** (`/secretaire/inventaire/commandes`) : en tête, le
-  **quai de réception** de notre local sous le ciel du moment
-  (`QuaiReception.js`, `lib/commandesVisuel.js`, vérifié par
-  `npm run test:garage`) — sur la route, chaque commande passée roule vers
-  nous dans le camion à la couleur de son fournisseur (`couleurFournisseur`),
-  son numéro sur la caisse, « ! » orange à relancer (passée depuis 7 jours,
-  `JOURS_RELANCE`, pas encore reçue au complet) ; au quai, devant une porte,
-  celle reçue en partie avec ses boîtes et « 4/6 REÇUES » ; au mur, le
-  tableau « À PASSER » des brouillons épinglés, l'affiche des pièces à
-  réapprovisionner et la pile des réceptions du mois (factures du
-  fournisseur venues d'une commande) ; un clic sur un camion ou une fiche
-  ouvre la commande, sur le tableau, la pile ou l'affiche il choisit la
-  liste ou déplie les suggestions (3 camions, 2 portes, 3 fiches au bureau ;
-  1, 1, 2 au téléphone, « +N »). Phrase et puces (en route, pièces
-  attendues, à relancer, brouillons, à réapprovisionner, réceptions du
-  mois), légende. Puis la nouvelle commande, les suggestions de
-  réapprovisionnement, le **choix En cours / Reçues / Annulées / Toutes**
-  (nombre et total avant taxes, gardé dans l'adresse `?vue=`) avec les
-  sous-filtres des en cours (reçue en partie, en route, à relancer, à
-  passer — `filtrerCommandes` : reçues en partie, puis en route la plus
-  ancienne d'abord, puis brouillons), la recherche (signale ce qui est dans
-  les autres vues) et les cartes : bande et fond de la couleur de l'état,
-  entrepôt du fournisseur à sa couleur, depuis quand, pièces et lignes,
-  barre des pièces reçues, total avant taxes ; deux colonnes au bureau.
-  **PDF de la liste** (bouton « 📄 PDF » à côté de la recherche,
-  `/api/commandes-fournisseurs/pdf`, `lib/pdfListeCommandes.js`) : la vue,
-  le sous-filtre et la recherche affichés, groupés par état (reçues en
-  partie, en route, à passer, reçues, annulées) avec fournisseur, date,
-  pièces reçues sur commandées, total avant taxes, « À relancer » et note ;
-  sous-totaux par état, total, numéros de page.
-  **Fiche d'une commande** (`/secretaire/inventaire/commandes/<id>`) : en
-  tête, sous le ciel du moment (`LivraisonCommande.js`), l'entrepôt du
-  fournisseur à sa couleur, notre local et le camion du fournisseur là où
-  en est la commande — au quai du fournisseur (brouillon « À PASSER »), sur
-  la route (passée, « EN ROUTE · À RELANCER » après 7 jours), à notre porte
-  ouverte avec les boîtes reçues (« 4/6 REÇUES »), reparti avec les boîtes
-  chez nous ✓ (reçue), tampon « ANNULÉE » ; un clic sur le camion ouvre la
-  réception (passée ou reçue en partie) ou mène aux boutons (brouillon).
-  Titre « Commande CMD-… », phrase (`phraseCommande`), puces (pièces et
-  unités, total avant taxes, reçues, réceptions, à relancer, depuis quand)
-  et **ruban des étapes** (Brouillon, Passée, Reçue en partie, Reçue — ou
-  Annulée, `etapesCommande`) ; le choix du fournisseur d'un brouillon en
-  panneau ; le reste de la fiche (pièces, note, actions, réception,
-  factures) comme avant.
+- **Commandes de pièces** (`/secretaire/inventaire/commandes`, règles et
+  textes dans `lib/commandesVisuel.js`, vérifiés par `npm run test:garage`,
+  données dans `lib/tableauCommandes.js`) : sur le modèle des Fournisseurs.
+  En tête, le **bandeau photo** — les camions des trois livraisons attendues
+  les plus pressées ; un clic montre la commande —, la phrase et « Nouvelle
+  commande ». Puis **quatre cartes** : à commander (une barre par
+  fournisseur), à envoyer, en route (en rouge, à relancer), reçu ce mois-ci
+  (taxes comprises, sur six mois) ; un clic filtre. La page s'ouvre sur le
+  **tableau** des étapes : *À commander* (les pièces à leur minimum ou
+  bientôt épuisées, par fournisseur, même règle que l'Inventaire), *À
+  envoyer*, *En route* (la plus en retard d'abord), *Reçues* ; et sur la
+  **liste** avec `?vue=` et `?etat=`, gardés dans l'adresse. La recherche
+  passe par toutes les commandes : numéro, fournisseur, note, pièce, numéro
+  de pièce, bon qui attend. « À relancer » suit le délai habituel du
+  fournisseur, en jours ouvrables ; s'il n'est pas connu, 7 jours après la
+  commande (`JOURS_RELANCE`). À côté, l'**aperçu** (`ApercuCommande.js`) :
+  pour des pièces à commander, lesquelles, combien et chez qui (à son prix),
+  puis « Commander », qui les met dans la commande à envoyer de ce
+  fournisseur ; pour une commande, ses étapes, son arrivée prévue, ses
+  pièces, les bons qui l'attendent, et un seul gros bouton selon où elle en
+  est (passée, recevoir, payer sa facture, rouvrir).
+  **PDF de la liste** (« Imprimer la liste », `/api/commandes-fournisseurs/pdf`,
+  `lib/pdfListeCommandes.js`) : ce qui est affiché, groupé par état, avec
+  sous-totaux, total et numéros de page.
+  **Fiche d'une commande** (`/secretaire/inventaire/commandes/<id>`) : le
+  camion et la phrase en tête, quatre cartes (commandé, reçu, facturé,
+  arrivée prévue avec les délais de ses dernières livraisons), des tuiles
+  (PDF, recherche chez les fournisseurs…), puis à droite où elle en est, le
+  fournisseur (à changer tant qu'elle n'est pas envoyée : ses numéros et ses
+  prix sont repris) et la suite à lui donner ; à gauche ses pièces —
+  numéro, quantité, prix, prix ailleurs, ajout par recherche, scan ou liste
+  de prix —, les bons qui l'attendent, ses réceptions et la note. Les
+  changements s'enregistrent d'abord : le gros bouton devient
+  « Enregistrer ». Annuler, supprimer : au bas. **Recevoir** (`?recevoir=1`)
+  prend la place des pièces : ce qui est arrivé, puis la facture du
+  fournisseur, qui crée la dépense à payer.
   **Paniers des sources de pièces** (« punchout »,
   `lib/paniersFournisseurs.js`, forme commune et calculs dans
   `lib/panierFournisseur.js`, vérifiés par `npm run test:comptabilite`) :

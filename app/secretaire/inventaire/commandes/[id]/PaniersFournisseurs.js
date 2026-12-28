@@ -4,7 +4,8 @@
 // (lib/paniersFournisseurs.js) : un bouton « Chercher dans <source> » par
 // source prête, l'attente du panier au retour, puis le panier reçu à
 // ajouter aux commandes — chaque fournisseur du panier associé à un
-// fournisseur de l'appli (lib/panierFournisseur.js).
+// fournisseur de l'appli (lib/panierFournisseur.js). Styles : .cmd-panier et
+// .cmd-source, globals.css.
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,9 +14,9 @@ import { CLIENT } from "@/lib/client";
 import { pieceExistante } from "@/lib/recherchePieces";
 import { associationsProposees, prixVenteProposes, totalPanier } from "@/lib/panierFournisseur";
 import { argent } from "@/lib/format";
-import { stylePanneau } from "../../../../components/StyleSection";
+import { Tete } from "../../../../components/CarteDossier";
+import { Icone } from "../../../../components/StyleSection";
 
-const fmt = (n) => `${argent(n)}`;
 const CREER = "__creer";
 
 // « Chercher dans <source> » : ouvre la session chez la source dans cet
@@ -44,15 +45,13 @@ export function BoutonPanier({ connecteur, commande, avantOuverture, desactive }
   }
 
   return (
-    <form onSubmit={ouvrir} style={{ marginTop: 8 }}>
-      <div style={{ display: "flex", gap: 6 }}>
-        <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="N° de pièce (facultatif)" maxLength={60} aria-label={`Numéro de pièce à chercher dans ${connecteur.nom}`} style={{ ...champ, flex: 1 }} />
-        <button type="submit" disabled={enCours || desactive} className="bouton-3d-sombre" style={{ padding: "0 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
-          {enCours ? "Ouverture…" : `${connecteur.icone} Chercher dans ${connecteur.nom}`}
-        </button>
+    <form onSubmit={ouvrir} className="cmd-source">
+      <div>
+        <input value={numero} onChange={(e) => setNumero(e.target.value)} className="champ" placeholder="N° de pièce (facultatif)" maxLength={60} aria-label={`Numéro de pièce à chercher dans ${connecteur.nom}`} />
+        <button type="submit" disabled={enCours || desactive} className="bon-bouton"><Icone nom="loupe" taille={16} />{enCours ? "Ouverture…" : `Chercher dans ${connecteur.nom}`}</button>
       </div>
-      <p style={{ fontSize: 10.5, color: "var(--text-muted)", margin: "4px 0 0" }}>{connecteur.consigne}</p>
-      {erreur && <p style={{ fontSize: 12, color: "var(--danger)", margin: "4px 0 0" }}>{erreur}</p>}
+      <p>{connecteur.consigne}</p>
+      {erreur && <p className="bon-erreur" role="alert">{erreur}</p>}
     </form>
   );
 }
@@ -60,9 +59,7 @@ export function BoutonPanier({ connecteur, commande, avantOuverture, desactive }
 // Source offerte mais pas encore prête : ce qui manque
 export function SourceAConfigurer({ connecteur }) {
   return (
-    <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>
-      {connecteur.icone} {connecteur.nom} pas encore configuré : {connecteur.aide}.
-    </p>
+    <p className="cmd-source">{connecteur.nom} pas encore configuré : {connecteur.aide}.</p>
   );
 }
 
@@ -77,11 +74,10 @@ export function AttentePanier({ nom }) {
     return () => clearTimeout(t);
   }, [essais, router]);
   return (
-    <div style={{ ...stylePanneau, fontSize: 12.5, color: "var(--text-muted)" }}>
-      {essais < 10
-        ? `🔌 En attente du panier ${nom}…`
-        : `Aucun panier reçu de ${nom}. Retournes-y et envoie le panier pour qu'il arrive ici.`}
-    </div>
+    <p className="bon-avis" role="status">
+      <Icone nom="horloge" taille={17} />
+      <span>{essais < 10 ? `En attente du panier ${nom}…` : `Aucun panier reçu de ${nom}. Retournes-y et envoie le panier pour qu'il arrive ici.`}</span>
+    </p>
   );
 }
 
@@ -125,79 +121,56 @@ export function PanierRecu({ commande, panier, fournisseurs, inventaire }) {
 
   if (resultats) {
     return (
-      <div style={{ ...stylePanneau, border: "1px solid var(--success)" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>✓ Panier {panier.nom} ajouté</div>
-        {resultats.map((r) => (
-          <div key={r.commandeId} style={{ fontSize: 12.5, marginBottom: 4 }}>
-            {r.pieces} pièce{r.pieces > 1 ? "s" : ""} chez {r.fournisseur} →{" "}
-            {r.dansCetteCommande ? "cette commande" : <Link href={`/secretaire/inventaire/commandes/${r.commandeId}`} style={{ color: "var(--accent)", fontWeight: 700 }}>commande {r.numero}</Link>}
-          </div>
-        ))}
-        <button onClick={recharger} className="bouton-3d" style={{ marginTop: 6, padding: "7px 14px", borderRadius: 8, fontSize: 12.5, fontWeight: 700 }}>OK</button>
-      </div>
+      <section className="bon-carte cmd-panier">
+        <Tete icone="crochet" titre={`Panier ${panier.nom} ajouté`} />
+        <ul>
+          {resultats.map((r) => (
+            <li key={r.commandeId}>{r.pieces} pièce{r.pieces > 1 ? "s" : ""} chez {r.fournisseur} : {r.dansCetteCommande ? "dans cette commande" : <Link href={`/secretaire/inventaire/commandes/${r.commandeId}`}>commande {r.numero}</Link>}</li>
+          ))}
+        </ul>
+        <div className="bon-boutons"><button type="button" onClick={recharger} className="bon-bouton plein">OK</button></div>
+      </section>
     );
   }
 
   return (
-    <div style={{ ...stylePanneau, border: "1px solid var(--accent)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>{panier.icone} Panier {panier.nom} reçu</div>
-        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{fmt(total)} avant taxes</div>
-      </div>
+    <section className="bon-carte cmd-panier">
+      <Tete icone="panier" titre={`Panier ${panier.nom} reçu`}><b>{argent(total)}</b></Tete>
       {groupes.map((g, i) => {
         const fournisseurId = choix[i] === CREER ? null : choix[i];
         return (
-          <div key={i} style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: 10, marginBottom: 8 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700 }}>{g.nom}{g.magasin && <span style={{ fontWeight: 400, color: "var(--text-muted)" }}> — {g.magasin}</span>}</div>
-            <label style={{ display: "block", fontSize: 11, color: "var(--text-muted)", margin: "6px 0 3px" }}>Fournisseur dans l&apos;appli</label>
-            <select value={choix[i]} onChange={(e) => setChoix((cs) => cs.map((c, k) => (k === i ? e.target.value : c)))} style={{ ...champ, width: "100%" }}>
-              <option value="">— Choisir —</option>
-              {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}{f.id === commande.fournisseurId ? " (cette commande)" : ""}</option>)}
-              <option value={CREER}>+ Créer « {g.nom} »</option>
-            </select>
-            {choix[i] && (choix[i] !== commande.fournisseurId || commande.statut !== "BROUILLON") && (
-              <p style={{ fontSize: 10.5, color: "var(--text-muted)", margin: "4px 0 0" }}>Ces pièces iront dans le brouillon de commande de ce fournisseur (créé au besoin).</p>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+          <div key={i} className="groupe">
+            <label><span><b>{g.nom}</b>{g.magasin && `, ${g.magasin}`} : fournisseur dans l&apos;appli</span>
+              <select value={choix[i]} onChange={(e) => setChoix((cs) => cs.map((c, k) => (k === i ? e.target.value : c)))} className="champ">
+                <option value="">Choisir…</option>
+                {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}{f.id === commande.fournisseurId ? " (cette commande)" : ""}</option>)}
+                <option value={CREER}>+ Créer « {g.nom} »</option>
+              </select>
+            </label>
+            {choix[i] && (choix[i] !== commande.fournisseurId || commande.statut !== "BROUILLON") && <p>Ces pièces iront dans la commande à envoyer de ce fournisseur (créée au besoin).</p>}
+            <ul>
               {g.pieces.map((p, j) => {
                 const existante = pieceExistante(p.numero, fournisseurId, inventaire);
                 return (
-                  <div key={j} style={{ fontSize: 12, borderTop: "1px solid var(--border)", paddingTop: 6 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <strong>{p.qte} ×</strong> {p.nom || "(sans nom)"} <span style={{ fontFamily: "monospace", color: "var(--text-muted)" }}>{p.numero}</span>
-                      </span>
-                      <span style={{ flexShrink: 0 }}>{p.cout != null ? fmt(p.cout) : "prix ?"}{p.consigne > 0 && <span style={{ color: "var(--text-muted)" }}> + {fmt(p.consigne)} consigne</span>}</span>
-                    </div>
-                    {existante ? (
-                      <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>Fiche d&apos;inventaire : {existante.nom} ({existante.numero}) — vendue {fmt(existante.prix)}</div>
-                    ) : (
-                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, color: "var(--text-muted)", marginTop: 3 }}>
-                        Nouvelle pièce — prix de vente ($)
-                        <input
-                          value={prixVente[`${i}-${j}`] || ""}
-                          onChange={(e) => setPrixVente((pv) => ({ ...pv, [`${i}-${j}`]: e.target.value }))}
-                          inputMode="decimal"
-                          style={{ ...champ, width: 90, padding: "4px 6px", fontSize: 12 }}
-                        />
-                      </label>
-                    )}
-                  </div>
+                  <li key={j}>
+                    <span><b>{p.qte} ×</b> {p.nom || "(sans nom)"} <small>{p.numero}</small>
+                      {existante ? <small>En inventaire : {existante.nom} ({existante.numero}), vendue {argent(existante.prix)}</small> : (
+                        <label className="vente">Nouvelle pièce, prix de vente ($)<input className="champ" value={prixVente[`${i}-${j}`] || ""} onChange={(e) => setPrixVente((pv) => ({ ...pv, [`${i}-${j}`]: e.target.value }))} inputMode="decimal" /></label>
+                      )}
+                    </span>
+                    <span>{p.cout != null ? argent(p.cout) : "prix ?"}{p.consigne > 0 && <small>+ {argent(p.consigne)} consigne</small>}</span>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         );
       })}
-      {erreur && <p style={{ fontSize: 12, color: "var(--danger)", margin: "0 0 8px" }}>{erreur}</p>}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <button onClick={() => envoyer("POST")} disabled={enCours || choix.some((c) => !c)} className="bouton-3d" style={{ padding: "8px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700 }}>
-          {enCours ? "Ajout…" : "🛒 Ajouter aux commandes"}
-        </button>
-        <button onClick={() => envoyer("DELETE")} disabled={enCours} style={{ fontSize: 12, color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}>Ignorer ce panier</button>
+      {erreur && <p className="bon-erreur" role="alert">{erreur}</p>}
+      <div className="bon-boutons">
+        <button type="button" onClick={() => envoyer("POST")} disabled={enCours || choix.some((c) => !c)} className="bon-bouton plein"><Icone nom="panier" taille={16} />{enCours ? "Ajout…" : "Ajouter aux commandes"}</button>
+        <button type="button" onClick={() => envoyer("DELETE")} disabled={enCours} className="bon-bouton">Ignorer ce panier</button>
       </div>
-    </div>
+    </section>
   );
 }
-
-const champ = { padding: "7px 9px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13, boxSizing: "border-box", minWidth: 0 };
