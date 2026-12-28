@@ -308,8 +308,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   l'accès « Paie », le signe se voit sans montant ni lien. Limite : une
   journée sans pointage, payée par les tâches et modifiée depuis un bon,
   n'est pas signalée. Trois
-  vues : **par personne** (à corriger d'abord, la raison en rouge), **par
-  jour** (un tableau, totaux par semaine et pour l'équipe), **corrections**
+  vues : **par jour**, à l'ouverture (un tableau, totaux par semaine et pour
+  l'équipe), **par personne** (à corriger d'abord, la raison en rouge),
+  **corrections**
   (qui a changé quoi, et pourquoi). À côté, la feuille choisie
   (`ApercuFeuille.js`) : une sortie ou un dîner sans fin réglé d'un clic (mêmes
   heures proposées qu'aux Employés), **« C'est correct »** pour une journée à
