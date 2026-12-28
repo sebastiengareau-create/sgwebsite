@@ -10,6 +10,7 @@ import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
 import FormulaireEncaissement from "../components/FormulaireEncaissement";
 import ReglementRetour from "../components/ReglementRetour";
 import SectionDepots from "../components/SectionDepots";
+import { Icone } from "../components/StyleSection";
 import LienPaiementFacture from "./LienPaiementFacture";
 
 export default function SuiteFacture({ bon, actions, droits, encaisse, setEncaisse, nomEntreprise, comptesTresorerie, creditClient, paiementEnLigne }) {
@@ -34,12 +35,13 @@ export default function SuiteFacture({ bon, actions, droits, encaisse, setEncais
         <div className="paiements">
           <h3>Paiements reçus</h3>
           {f.paiements.map((p) => (
-            <div key={p.id}><span>{p.depot ? `Dépôt du ${dateCourteQuebec(p.depot.datePaiement)}` : dateCourteQuebec(p.datePaiement)}<small>{mode(p)}</small></span><b>{argent(p.montant)}</b>{retirer("Retirer ce paiement", () => actions.retirerPaiement(p))}</div>
+            <div key={p.id}><span>{p.depot ? `Dépôt du ${dateCourteQuebec(p.depot.datePaiement)}` : dateCourteQuebec(p.datePaiement)}<small>{mode(p)}</small></span><b>{argent(-p.montant)}</b>{retirer("Retirer ce paiement", () => actions.retirerPaiement(p))}</div>
           ))}
           {tropPayes.map((c) => <div key={c.id}><span>Excédent gardé en crédit au client<small>{mode(c)}</small></span><b>{argent(c.montant)}</b>{retirer("Retirer ce crédit", () => actions.retirerTropPaye(c))}</div>)}
         </div>
       )}
       {impayee && !aRemettre && <p className="solde"><span>Solde à payer</span><b>{argent(solde)}</b></p>}
+      {f.statut === "PAYEE" && !parCoutant && <p className="solde payee"><span>Payée au complet</span><Icone nom="crochet" taille={19} /></p>}
       {depots.length > 0 && !parCoutant && (
         <div className="offre">
           <SectionDepots depots={depots} peutModifier={droits.modifier} />
