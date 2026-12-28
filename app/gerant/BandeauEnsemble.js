@@ -10,9 +10,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { estVr } from "@/lib/client";
+import { CLIENT, estVr } from "@/lib/client";
 import { DECORS, TAILLES_DECOR, imageDecor, surImage } from "@/lib/decorsBandeaux";
-import { VOYANTS, deMois, echelleCadran, milliers, niveauReserve, pourcent } from "@/lib/ensembleVisuel";
+import { deMois, echelleCadran, milliers, niveauReserve, pourcent, voyantsDuBord } from "@/lib/ensembleVisuel";
 import { argent, nombre } from "@/lib/format";
 import { Icone } from "../components/StyleSection";
 
@@ -62,7 +62,7 @@ function Bord({ variante, mois, seuil, compta, atelier, reserve, avis, acces, on
       />
       <Moyeu coins={c.revenusCentre} dessus="Revenus" valeur={compta ? argent(revenus, 0) : "—"} dessous={part === null || !compta ? "" : part >= 100 ? "seuil passé" : `${pourcent(part)} du seuil`} />
       <div className="piece-bord voyants" style={surImage(c.voyants)}>
-        {VOYANTS.map((v) => {
+        {voyantsDuBord(CLIENT.voyantPoinconsActifs).map((v) => {
           const a = avis.find((x) => x.id === v.id), texte = a ? a.titre : v.eteint;
           return <button key={v.id} type="button" className={a?.ton} title={texte} aria-label={texte} disabled={!a} onClick={() => onVoyant(v.id)}><span><Icone nom={v.icone} taille={19} />{a && <b>{a.n > 99 ? "99+" : a.n}</b>}</span><small>{v.nom}</small></button>;
         })}

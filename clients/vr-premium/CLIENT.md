@@ -144,6 +144,11 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   cartes du tableau n'ont **pas la petite image du travail** : le numéro sur
   une étiquette bleue, comme à l'horodateur (« Bon 2026-114 »), puis le nom du client et la description du travail en évidence.
   Propre à VR Premium (pas dans la démo Premium).
+- `voyantPoinconsActifs: true` — Vue d'ensemble : dans le tableau de bord, le
+  voyant « Pièces » (à commander) est remplacé par **« Poinçons actifs »**, le
+  nombre d'employés au chrono. Un clic les montre dans l'aperçu à côté : nom,
+  bon ou tâche interne, temps écoulé. Les pièces à commander restent dans la
+  liste « À prévoir ». Propre à VR Premium.
 - `stockNegatifBons: true` — sur le bon, une pièce (ou un kit) **s'ajoute
   même si l'inventaire est à 0 ou insuffisant** : pas de refus ni de
   proposition de commande en B/O, le stock de la pièce **tombe en négatif**
