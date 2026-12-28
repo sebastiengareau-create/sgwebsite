@@ -1733,14 +1733,15 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   Puis, dans l'ordre : l'**inspection** sur une ligne, un bouton par grille
   (`CarteInspection.js`, `nomCourtGrille`) ; les **pièces**
   (`PiecesBon.js`) et le **hors inventaire** (`PiecesHorsInventaire.js`) côte
-  à côte, chacun son total — chaque pièce dit à quelle tâche elle va, et on
-  choisit la tâche en l'ajoutant (`AjoutPiece.js`, `RetourPiece.js`) ; les
+  à côte, chacun son total — les pièces sont celles du bon, sans tâche à
+  choisir, et la facture les regroupe dans une section « Pièces » après les
+  travaux (`piecesEnHautDuBon`, activé partout ; `AjoutPiece.js`,
+  `RetourPiece.js`) ; les
   **travaux** (`TacheBon.js`) : une ligne par tâche (où elle en est, temps
   fait sur temps prévu), qui s'ouvre sur poinçon, photo, pièce, notes et
   temps, le reste dans « ••• » ; enfin, une rangée chacun (`RangeeBon.js`),
   les pièces à commander, les pneus entreposés et la note interne. Au
-  téléphone, les travaux passent avant les pièces, sauf où elles vont
-  toutes en haut du bon (`piecesEnHautDuBon`). À droite, **Client et
+  téléphone aussi, les pièces sont en haut, avant les travaux. À droite, **Client et
   facturation** (`PanneauBon.js`, `SuiteFacture.js`) : les étapes, le client,
   le véhicule et la date (`FicheBon.js`, un crayon pour corriger), le compte
   (`detailTotalBon`, le même que la facture) — sous-total, taxes, total,

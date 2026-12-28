@@ -1,10 +1,10 @@
 "use client";
 
 // Carte « Pièces » du bon : toutes ses pièces d'inventaire, à modifier ou à
-// retirer, et le champ pour en ajouter (AjoutPiece.js). Au garage, chaque
-// pièce appartient à une tâche, dont le nom est écrit dessous (taches) ; avec
-// le profil piecesEnHautDuBon ou sur une facture comptoir, les nouvelles vont
-// toutes sur problemeId. Styles : .bon-pieces, globals.css.
+// retirer, et le champ pour en ajouter (AjoutPiece.js). Les nouvelles
+// vont toutes sur problemeId (profil piecesEnHautDuBon, facture comptoir) ;
+// sans ce réglage, chaque pièce appartient à une tâche, dont le nom est écrit
+// dessous (taches). Styles : .bon-pieces, globals.css.
 
 import { useEffect, useState } from "react";
 import { CLIENT } from "@/lib/client";
