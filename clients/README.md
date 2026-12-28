@@ -1705,7 +1705,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   bon ouvre son aperçu** (`ApercuBon.js`, `GET /api/bons/<id>`,
   `lib/tableauBons.js`), à droite du tableau dès 1280 px d'écran, en panneau à
   la tablette, plein écran au téléphone : client, véhicule, étapes, temps,
-  travaux et pièces comme sur la facture, dépôts reçus, dernière visite — avec
+  travaux et pièces comme sur la facture, sous-total, taxes, total (prévu
+  tant que les travaux ne sont pas finis, `compteBon`), dépôts en moins et
+  reste à payer, dernière visite — avec
   Marquer prêt, Facturer (bloqué avec la raison si une pièce est à recevoir ou
   si un chrono tourne), Aviser, Imprimer et Ouvrir le bon. **Photo du
   véhicule**, jamais celle d'un autre sans le dire : 1. celle prise à
@@ -1741,8 +1743,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   toutes en haut du bon (`piecesEnHautDuBon`). À droite, **Client et
   facturation** (`PanneauBon.js`, `SuiteFacture.js`) : les étapes, le client,
   le véhicule et la date (`FicheBon.js`, un crayon pour corriger), le compte
-  (`detailTotalBon`, le même que la facture), dépôts, escompte, taux
-  horaire, paiements, rentabilité (`coutsBon`), et la suite logique en un
+  (`detailTotalBon`, le même que la facture) — sous-total, taxes, total,
+  puis dépôts ou paiements en moins jusqu'au reste à payer —, escompte, taux
+  horaire, rentabilité (`coutsBon`), et la suite logique en un
   bouton : Marquer prêt, Facturer, Encaisser (`actionPrincipale`). Sous
   1280 px, ce panneau s'ouvre par-dessus la page, et une barre au bas garde
   le total et ce bouton en vue. **Prêt** avant la facturation

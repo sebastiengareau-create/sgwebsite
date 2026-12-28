@@ -24,7 +24,7 @@ const { separerMarque, typeConnuVr } = await import("../lib/catalogueVr.js");
 const clientsV = await import("../lib/clientsVisuel.js");
 const { clesDuClient, phraseClient } = clientsV;
 const { reglagesRefuses } = await import("../lib/reglagesPermis.js");
-const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon, jourPrevu, phraseFicheBon } = await import("../lib/bonsVisuel.js");
+const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon, jourPrevu, phraseFicheBon, compteBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, etatTache, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
 const { anneesAChercher, adresseRecherche, choisirPhotoModele } = await import("../lib/photoModele.js");
@@ -684,6 +684,18 @@ test("bons : montant à ce jour comme la facture, et montant prévu tant que ce 
   assert.ok(Math.abs(vif.jour - jour) < 1e-9);
   assert.deepEqual([vif.actifs, vif.qui], [["2026-11-29T17:30:00Z"], ["Sophie"]]);
   assert.deepEqual(tempsTache({}), { fait: 0, actifs: [], qui: [] });
+});
+
+test("bons : le compte va du sous-total au total, au cent près", () => {
+  const t = { sousTotal: 100, escompte: null, tps: 5, tvq: 9.975, total: 114.975, estime: null, taxes: true, tauxTps: 5, tauxTvq: 9.975 };
+  assert.deepEqual(compteBon(t, false), { sousTotal: 100, escompte: null, tps: 5, tvq: 9.975, total: 114.975, prevu: false });
+  assert.equal(compteBon({ ...t, estime: 500 }, true).total, 114.975); // bon prêt : sa facture, pas la prévision
+  for (const estime of [229.95, 500, 1234.57, 0.99]) {
+    const c = compteBon({ ...t, estime }, false);
+    assert.ok(c.prevu && Math.abs(c.sousTotal + c.tps + c.tvq - estime) < 1e-9, String(estime));
+    assert.ok(Math.abs(c.tvq - c.sousTotal * 0.09975) < 0.02);
+  }
+  assert.deepEqual(compteBon({ ...t, estime: 300, taxes: false }, false), { sousTotal: 300, escompte: null, tps: 0, tvq: 0, total: 300, prevu: true }); // véhicule à vendre
 });
 
 test("bons : la phrase en tête de la fiche dit où en sont les travaux", () => {

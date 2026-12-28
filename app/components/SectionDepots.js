@@ -14,7 +14,7 @@ const arrondir = (n) => Math.round(n * 100) / 100;
 // de paiement qu'une facture). Dans le panneau du bon (app/bons/PanneauBon.js
 // et SuiteFacture.js).
 // cible : { bonId } ; totalEstime : total taxes incluses (null : pas de solde
-// affiché) ; encaisse : le formulaire d'un nouveau dépôt est ouvert ; onFini :
+// affiché ; sinon les dépôts sont montrés en moins, jusqu'au reste à payer) ; encaisse : le formulaire d'un nouveau dépôt est ouvert ; onFini :
 // dépôt encaissé, ou abandonné
 export default function SectionDepots({ depots = [], totalEstime = null, comptesTresorerie = [], cible, peutModifier = true, encaisse = false, onFini }) {
   const router = useRouter();
@@ -85,14 +85,14 @@ export default function SectionDepots({ depots = [], totalEstime = null, comptes
                   {auCredit > 0.005 && <small className="ok">{argent(auCredit)} au crédit du client</small>}
                   {reste > 0.005 && <small className="manque">{argent(reste)} à rembourser{peutModifier && <> <button type="button" className="bon-lien" onClick={() => crediter(d, reste)} disabled={enCours}>Garder en crédit</button></>}</small>}
                 </span>
-                <b>{argent(d.montant)}</b>
+                <b>{argent(solde == null ? d.montant : -d.montant)}</b>
                 {peutModifier && !applique && !auCredit && <button type="button" className="bon-outil" onClick={() => retirer(d)} disabled={enCours} aria-label="Retirer ce dépôt" title="Retirer ce dépôt">✕</button>}
               </div>
             );
           })}
-          {solde != null && <div className="reste"><span>Solde après dépôt{depots.length > 1 ? "s" : ""}</span><b>{argent(solde)}</b></div>}
         </div>
       )}
+      {depots.length > 0 && solde != null && <p className="solde"><span>{solde < 0 ? "À remettre au client" : "Reste à payer"}</span><b>{argent(Math.abs(solde))}</b></p>}
       {peutModifier && encaisse && <FormulaireEncaissement depot comptesTresorerie={comptesTresorerie} solde={Math.max(0, solde ?? 0)} onConfirmer={encaisser} onAnnuler={onFini} />}
       {erreur && <p role="alert" className="bon-erreur">{erreur}</p>}
       {avertissement && <p role="status" className="bon-erreur">{avertissement}</p>}

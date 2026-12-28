@@ -153,9 +153,10 @@ function TotauxFacture({ f, comptoir, taxes }) {
       <Ligne nom="Pièces" montant={f.totalPieces} />
       {f.totalMaterielAtelier > 0 && <Ligne nom={LIBELLE_MATERIEL_ATELIER} montant={f.totalMaterielAtelier} />}
       {f.escompteApplique > 0 && <Ligne nom="Escompte" montant={`−${argent(f.escompteApplique)}`} />}
-      <Ligne classe="total" nom="Sous-total" montant={f.totalFacture} />
+      <Ligne classe="sous-total" nom="Sous-total" montant={f.totalFacture} />
       <LigneTaxe nom="TPS" numero={taxes.tpsNumero} montant={f.tpsMontant} />
       <LigneTaxe nom="TVQ" numero={taxes.tvqNumero} montant={f.tvqMontant} />
+      <Ligne classe="total" nom="Total" montant={f.totalAvecTaxes} />
     </div>
   );
 }
@@ -195,10 +196,12 @@ function TotauxEstimes({ bon, compte: c, taxes, chrono, modifiable, tauxDefaut, 
         {Math.abs(c.piecesFixes) > 0.005 && <Ligne nom="Pièces hors inventaire" montant={c.piecesFixes} />}
         {TAUX_MATERIEL_ATELIER > 0 && c.fournitures > 0.005 && <Ligne nom={LIBELLE_MATERIEL_ATELIER} montant={c.fournitures} />}
         {c.escompte > 0 && <Ligne nom={libelleEscompte(bon)} montant={`−${argent(c.escompte)}`} />}
-        <Ligne classe="total" nom="Sous-total" montant={c.total} />
+        <Ligne classe="sous-total" nom="Sous-total" montant={c.total} />
         <LigneTaxe nom="TPS" taux={taxes.tps} numero={taxes.tpsNumero} montant={c.tps} />
         <LigneTaxe nom="TVQ" taux={taxes.tvq} numero={taxes.tvqNumero} montant={c.tvq} />
+        <Ligne classe="total" nom="Total" montant={c.totalTaxes} />
       </div>
+      {!bon.vehiculeVente && <SectionDepots depots={bon.depots} totalEstime={c.totalTaxes} peutModifier={modifiable} />}
       {modifiable && (
         <div className="liens">
           {!bon.vehiculeVente && lien("depot", "+ Dépôt")}
@@ -226,7 +229,8 @@ function TotauxEstimes({ bon, compte: c, taxes, chrono, modifiable, tauxDefaut, 
         </form>
       )}
       {erreur && <p role="alert" className="bon-erreur volet">{erreur}</p>}
-      {!bon.vehiculeVente && <SectionDepots depots={bon.depots} totalEstime={c.totalTaxes} comptesTresorerie={comptesTresorerie} cible={{ bonId: bon.id }} peutModifier={modifiable} encaisse={volet === "depot"} onFini={() => setVolet(null)} />}
+      {/* Le formulaire d'un nouveau dépôt, sous son lien */}
+      {!bon.vehiculeVente && <SectionDepots totalEstime={c.totalTaxes - (bon.depots || []).reduce((s, d) => s + d.montant, 0)} comptesTresorerie={comptesTresorerie} cible={{ bonId: bon.id }} peutModifier={modifiable} encaisse={volet === "depot"} onFini={() => setVolet(null)} />}
     </>
   );
 }

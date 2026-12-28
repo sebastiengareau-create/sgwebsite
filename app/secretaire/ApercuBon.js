@@ -11,7 +11,7 @@ import Link from "next/link";
 import { argent } from "@/lib/format";
 import { compresserImage } from "@/lib/images";
 import { POSITIONS_ARRIVEE } from "@/lib/photosArrivee";
-import { ETATS_BON, duree, etapeDe, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
+import { ETATS_BON, compteBon, duree, etapeDe, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
 import { etatFacture, soldeFacture } from "@/lib/facturesVisuel";
 import { BoutonsAvisPret, etatAvisPret } from "../components/AvisPret";
 import { useChoixPhoto } from "../components/ChoixPhoto";
@@ -216,34 +216,33 @@ function Travaux({ d, maintenant }) {
   );
 }
 
+// Sous-total, taxes, total, puis les dépôts en moins jusqu'à ce qui reste à
+// payer. Travaux pas finis : les montants prévus à la fin, s'ils le sont
 function Totaux({ d }) {
   const { totaux: t, facture, depots } = d;
   const Ligne = ({ nom, montant, classe }) => <div className={classe}><span>{nom}</span><span>{argent(montant)}</span></div>;
   const definitif = d.etat === "PRET" || d.etat === "FACTURE" || d.comptoir;
-  const total = !definitif && t.estime !== null ? t.estime : t.total;
-  const reste = total - depots.reduce((s, x) => s + x.montant, 0);
+  const c = compteBon(t, definitif);
+  const precision = definitif ? "" : c.prevu ? " prévu" : " à ce jour";
+  const reste = c.total - depots.reduce((s, x) => s + x.montant, 0);
   return (
     <div className="totaux">
-      {definitif ? (
+      {c.prevu && t.total > 0.005 && <Ligne nom={`À ce jour${t.taxes ? ", avec taxes" : ""}`} montant={t.total} />}
+      {(definitif || Math.abs(c.total) > 0.005) && (
         <>
-          <Ligne nom="Sous-total" montant={t.sousTotal} />
-          {t.escompte && <Ligne nom={t.escompte.libelle} montant={-t.escompte.montant} />}
-          {t.taxes && <><Ligne nom={`TPS (${pourcent(t.tauxTps)} %)`} montant={t.tps} /><Ligne nom={`TVQ (${pourcent(t.tauxTvq)} %)`} montant={t.tvq} /></>}
-          {(depots.length > 0 || facture) && <Ligne nom="Total" montant={t.total} classe="total" />}
-        </>
-      ) : (
-        <>
-          {t.estime !== null && t.total > 0.005 && <Ligne nom={`À ce jour${t.taxes ? ", avec taxes" : ""}`} montant={t.total} />}
-          {depots.length > 0 && <Ligne nom={`${t.estime !== null ? "Total prévu" : "Total à ce jour"}${t.taxes ? ", avec taxes" : ""}`} montant={total} classe="total" />}
+          <Ligne nom={`Sous-total${precision}`} montant={c.sousTotal} />
+          {c.escompte && <Ligne nom={c.escompte.libelle} montant={-c.escompte.montant} />}
+          {t.taxes && <><Ligne nom={`TPS (${pourcent(t.tauxTps)} %)`} montant={c.tps} /><Ligne nom={`TVQ (${pourcent(t.tauxTvq)} %)`} montant={c.tvq} /></>}
         </>
       )}
+      {(depots.length > 0 || facture) && <Ligne nom={`Total${precision}`} montant={c.total} classe="total" />}
       {depots.map((x) => <Ligne key={x.id} nom={`Dépôt reçu · ${jourBon(x.datePaiement)}`} montant={-x.montant} />)}
       {facture ? (
         facture.statut === "PAYEE" ? <div className="solde payee"><span>Payée au complet</span><Icone nom="crochet" taille={19} /></div> : (
-          <>{facture.montantPaye > 0.005 && <Ligne nom="Déjà payé" montant={-facture.montantPaye} />}{facture.statut === "IMPAYEE" && <Ligne nom={soldeFacture(facture) < 0 ? "À remettre au client" : "Solde à payer"} montant={Math.abs(soldeFacture(facture))} classe="solde" />}</>
+          <>{facture.montantPaye > 0.005 && <Ligne nom="Dépôts et paiements reçus" montant={-facture.montantPaye} />}{facture.statut === "IMPAYEE" && <Ligne nom={soldeFacture(facture) < 0 ? "À remettre au client" : "Solde à payer"} montant={Math.abs(soldeFacture(facture))} classe="solde" />}</>
         )
       ) : (
-        <Ligne nom={reste < -0.005 ? "À remettre au client" : definitif ? (depots.length ? "Reste à payer" : "Total à facturer") : depots.length ? "Reste à payer" : t.estime !== null ? `Total prévu${t.taxes ? ", avec taxes" : ""}` : `À ce jour${t.taxes ? ", avec taxes" : ""}`} montant={Math.abs(reste)} classe="solde" />
+        <Ligne nom={reste < -0.005 ? "À remettre au client" : depots.length ? `Reste à payer${precision}` : definitif ? "Total à facturer" : `Total${precision}`} montant={Math.abs(reste)} classe="solde" />
       )}
     </div>
   );
