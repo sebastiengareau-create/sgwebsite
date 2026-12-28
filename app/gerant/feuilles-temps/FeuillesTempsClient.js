@@ -30,7 +30,7 @@ import SignePaie, { lienPaie, lignesFeuilles } from "./SignePaie";
 import { VueCorrections, VueJours, VuePersonnes } from "./VuesFeuilles";
 
 const PAGE = "/gerant/feuilles-temps";
-const VUES = [["PERSONNES", "utilisateurs", "Par personne"], ["JOURS", "calendrier", "Par jour"], ["CORRECTIONS", "crayon", "Corrections"]];
+const VUES = [["JOURS", "calendrier", "Par jour"], ["PERSONNES", "utilisateurs", "Par personne"], ["CORRECTIONS", "crayon", "Corrections"]];
 const VERT = "#2f8f4f", ORANGE = "#c2611f", BLEU = "#3b74c9", MAUVE = "#8a6bbd", ROUGE = "#d64545", AMBRE = "#c98a0c";
 const VIDE = [{ cle: "vide", total: 0 }];
 const RELIRE_MS = 120000; // tant que quelqu'un est au travail
@@ -48,7 +48,7 @@ export default function FeuillesTempsClient({ periode, verrou, signe, reglages, 
   const terminee = periode.fin < aujourdhui, bloquantes = recues.filter((f) => f.nbBloquantes > 0).length;
   const etat = etatPeriode({ verrou, terminee, bloquantes });
   const feuilles = useMemo(() => ordonnerFeuilles(recues, etat), [recues, etat.code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [vue, setVue] = useState("PERSONNES"), [recherche, setRecherche] = useState(""), [chercher, setChercher] = useState(false);
+  const [vue, setVue] = useState("JOURS"), [recherche, setRecherche] = useState(""), [chercher, setChercher] = useState(false);
   const q = useDeferredValue(recherche).trim();
   const depart = feuilles.find((f) => f.employe.id === employeInitial) || feuilles[0];
   const [choix, setChoix] = useState(depart?.employe.id || null), [jour, setJour] = useState(depart ? premierSouci(depart, etat) : null);
@@ -164,9 +164,9 @@ export default function FeuillesTempsClient({ periode, verrou, signe, reglages, 
         {avis && !avis.id && <p className="fdt-avis" role="status"><Icone nom="crochet" taille={17} />{avis.texte}</p>}
         <div className="factures-cartes">
           <div className="grille">
-            <CarteBarres icone="horloge" teinte={VERT} titre="Heures à payer" valeur={texteHeures(t.aPayer)} note={pluriel(feuilles.length, "personne")} aide="Voir les heures de chacun" {...vueCarte("PERSONNES")}
+            <CarteBarres icone="horloge" teinte={VERT} titre="Heures à payer" valeur={texteHeures(t.aPayer)} note={pluriel(feuilles.length, "personne")} aide="Voir les heures jour par jour" {...vueCarte("JOURS")}
               barres={jours.length ? jours.map((j) => { const h = somme(feuilles.map((f) => { const x = f.jours.find((y) => y.dateStr === j); return x ? heuresDuJourAPayer(f, x) : 0; })), ferie = !feuilles.some((f) => f.jours.find((y) => y.dateStr === j)?.payees > 0); return { cle: j, total: h, couleur: ferie ? MAUVE : VERT, titre: `${jourComplet(j)} : ${texteHeures(h)}` }; }) : VIDE} />
-            <CarteBarres icone="tendance" teinte={ORANGE} titre="Heures en plus" valeur={t.sup > 0 ? texteHeures(t.sup) : "Aucune"} note={enPlus.length ? enPlus.slice(0, 2).map((f) => `${prenomDe(f.employe.nom)} ${texteHeures(f.heuresSupplementaires)}`).join(", ") : "personne au-delà de 40 heures"} aide="Au-delà de 40 heures dans la semaine : voir jour par jour" {...vueCarte("JOURS")}
+            <CarteBarres icone="tendance" teinte={ORANGE} titre="Heures en plus" valeur={t.sup > 0 ? texteHeures(t.sup) : "Aucune"} note={enPlus.length ? enPlus.slice(0, 2).map((f) => `${prenomDe(f.employe.nom)} ${texteHeures(f.heuresSupplementaires)}`).join(", ") : "personne au-delà de 40 heures"} aide="Au-delà de 40 heures dans la semaine : voir personne par personne" {...vueCarte("PERSONNES")}
               barres={enPlus.length ? enPlus.map((f) => ({ cle: f.employe.id, total: f.heuresSupplementaires, couleur: ORANGE, titre: `${f.employe.nom} : ${texteHeures(f.heuresSupplementaires)}` })) : VIDE} />
             <CarteBarres icone="outils" teinte={BLEU} titre={`Sur les ${quoi}`} valeur={part === null ? "—" : `${part}\u00a0%`} note={part === null ? "rien de poinçonné" : "de leur temps"} aide={`Part du temps passée sur les ${quoi}, chez ceux qui y travaillent`} {...(acces.productivite && { href: "/gerant/rapports" })}
               barres={siens.length ? siens.map((x) => ({ cle: x.id, total: x.part, couleur: BLEU, titre: `${x.nom} : ${x.part} %` })) : VIDE} />
