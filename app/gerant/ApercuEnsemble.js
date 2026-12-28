@@ -15,7 +15,7 @@ import { estVr } from "@/lib/client";
 import { trancheDepense } from "@/lib/comptesAPayerVisuel";
 import { jourDePaie } from "@/lib/employesVisuel";
 import {
-  NIVEAUX, TONS, aPayerBientot, attenduA, benefice, echeanceLisible, facturesEnRetard, libelleRetard, majuscule, nomDuMois, textePaie, texteRetard, textePoincon, totalSoldes,
+  NIVEAUX, TONS, aPayerBientot, attenduA, benefice, echeanceLisible, facturesEnRetard, libelleRetard, chronoLong, majuscule, nomDuMois, textePaie, texteRetard, textePoincon, totalSoldes,
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { dateFacture, soldeFacture } from "@/lib/facturesVisuel";
@@ -73,10 +73,10 @@ function Cadre({ titre, sous, statut, message, ouvert, fermer: onFermer, princip
 
 // Une ligne : { id, ini (initiales), image, photo (élément), titre, sous, pire,
 // montant, suite (texte du bout), href, telephone (bouton pour appeler) }
-function Lignes({ lignes, reste }) {
+function Lignes({ lignes, reste, max = MAX_LIGNES }) {
   return (
     <div className="lignes-ens">
-      {lignes.slice(0, MAX_LIGNES).map((l) => {
+      {lignes.slice(0, max).map((l) => {
         const dit = <><b>{l.titre}</b><small className={l.pire ? "pire" : undefined}>{l.sous}</small></>, tel = lienTel(l.telephone);
         return (
           <div key={l.id} className="l">
@@ -90,7 +90,7 @@ function Lignes({ lignes, reste }) {
           </div>
         );
       })}
-      {lignes.length > MAX_LIGNES && <p className="reste">et {lignes.length - MAX_LIGNES} autre{lignes.length > MAX_LIGNES + 1 ? "s" : ""}{reste ? `, ${reste(lignes.slice(MAX_LIGNES))}` : ""}</p>}
+      {lignes.length > max && <p className="reste">et {lignes.length - max} autre{lignes.length > max + 1 ? "s" : ""}{reste ? `, ${reste(lignes.slice(max))}` : ""}</p>}
     </div>
   );
 }
@@ -125,6 +125,25 @@ export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCor
   const cadre = { titre: avis.titre, statut: { classe: ton.classe, icone: ton.icone, texte: ton.mot }, message, ouvert, fermer };
 
   if (avis.id === "poincon") return <Poincon key={d.equipe[0].oublis[0].id} {...{ equipe: d.equipe, aujourdhui, acces, onCorrige, message, cadre }} />;
+
+  // Les employés au chrono, tous, du plus ancien chrono au plus récent (profil
+  // voyantPoinconsActifs) ; un clic ouvre le bon, sinon sa fiche
+  if (avis.id === "actifs") return (
+    <Cadre {...cadre} sous="Sur les bons et les tâches internes" statut={{ classe: "retour", icone: "horloge", texte: "En ce moment" }}
+      principal={acces.horodateur ? { href: "/mecanicien", icone: "horloge", texte: "Ouvrir l'Horodateur" } : acces.employes && { href: "/gerant/employes", icone: "utilisateurs", texte: "Ouvrir les Employés" }}
+      autres={[acces.horodateur && acces.employes && { href: "/gerant/employes", icone: "utilisateurs", texte: "Employés" }, acces.feuilles && { href: "/gerant/feuilles-temps", icone: "horloge", texte: "Feuilles de temps" }]}
+    >
+      <Lignes max={Infinity} lignes={[...d.chronos].sort((a, b) => new Date(a.debut) - new Date(b.debut)).map((t) => {
+        const c = d.cartes.find((x) => x.id === t.bonId), long = chronoLong(t.debut, maintenant);
+        return {
+          id: t.id, ini: initiales(t.nom), titre: t.nom, pire: !!long, suite: duree((new Date(maintenant) - new Date(t.debut)) / 3600000),
+          sous: `${c ? `Bon ${numeroCourt(c.numero)}, ` : t.bonId ? "Bon déjà facturé, " : "Tâche interne, "}${t.travail}`,
+          href: t.bonId && acces.bons ? `/bons/${t.bonId}` : acces.employes ? `/gerant/employes?voir=${t.employeId}` : null,
+        };
+      })} />
+      {d.chronos.some((t) => chronoLong(t.debut, maintenant)) && <Faits faits={[["alerte", "En rouge : un chrono en marche depuis plus de 8 h"]]} />}
+    </Cadre>
+  );
 
   if (avis.id === "retards") {
     const retards = facturesEnRetard(d.factures, maintenant), premier = retards[0], du = totalSoldes(d.factures), jeune = Math.max(0, du - avis.montant);

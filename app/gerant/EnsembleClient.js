@@ -14,7 +14,7 @@ import { etatRdv, jourLong } from "@/lib/calendrierVisuel";
 import { CLIENT, estVr } from "@/lib/client";
 import { totalDepenses } from "@/lib/comptesAPayerVisuel";
 import {
-  NIVEAUX, avisDuJour, aPayerBientot, benefice, decalerMois, deMois, dernierMontre, facturesEnRetard, majuscule, mesuresSante, moisDemande, nomDuMois, noteBenefice, noteRevenus, paieSuivante, phraseEnsemble, resumeTravaux, rythmeDuMois, seuilDuMois, seuilRentabilite,
+  NIVEAUX, avisDuJour, aPayerBientot, benefice, decalerMois, deMois, dernierMontre, facturesEnRetard, majuscule, mesuresSante, moisDemande, nomDuMois, noteBenefice, noteRevenus, paieSuivante, phraseEnsemble, poinconsActifs, resumeTravaux, rythmeDuMois, seuilDuMois, seuilRentabilite,
   totalSoldes, travauxEnCours,
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
@@ -67,6 +67,7 @@ export default function EnsembleClient({ d }) {
     () => avisDuJour({ factures: d.factures, equipe: d.equipe, rdvs: d.rdvs, prets, payer: d.depenses, pieces: d.pieces, taxes: compta ? { tps: d.taxes.tps.nette, tvq: d.taxes.tvq.nette, mois: d.taxes.mois } : null, paie }, { aujourdhui, maintenant }),
     [d, prets, paie, compta, aujourdhui, maintenant],
   );
+  const actifs = useMemo(() => (CLIENT.voyantPoinconsActifs ? poinconsActifs(d.chronos) : null), [d.chronos]);
   const travaux = useMemo(() => travauxEnCours(d.cartes, d.chronos, maintenant), [d.cartes, d.chronos, maintenant]);
   const resume = useMemo(() => d.depots && resumeTravaux(d.cartes, d.depots), [d.cartes, d.depots]);
   const du = useMemo(() => totalSoldes(d.factures), [d.factures]), aPayer = useMemo(() => totalDepenses(d.depenses), [d.depenses]);
@@ -74,7 +75,7 @@ export default function EnsembleClient({ d }) {
   const complet = { ...d, prets, paie, aPayer, absents };
 
   const montree = compta ? vue : "JOUR";
-  const objet = montree === "JOUR" ? avis.find((a) => a.id === choix) || travaux.find((t) => t.id === choix) || avis[0] || travaux[0] || null : null;
+  const objet = montree === "JOUR" ? avis.find((a) => a.id === choix) || (choix === "actifs" && actifs) || travaux.find((t) => t.id === choix) || avis[0] || travaux[0] || null : null;
 
   // Au-delà des douze mois montrés, la page se recharge sur ce mois-là
   function aller({ vue: v = vue, cle: k = cle, annuel: an = annuel }) {
@@ -116,7 +117,7 @@ export default function EnsembleClient({ d }) {
   const bandeau = (bouton) => (
     <BandeauEnsemble
       titre={`${d.salutation} ${prenomDe(d.nom)}`} phrase={phraseEnsemble({ cartes: d.cartes, rythme, mois: ceMois, avis, vr: estVr })}
-      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, atelier: d.atelier, reserve: ceMois.reserve, avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })}
+      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, atelier: d.atelier, reserve: ceMois.reserve, avis: actifs ? [...avis, actifs] : avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })}
     >
       {bouton && <div className="rangee">{bouton}</div>}
     </BandeauEnsemble>

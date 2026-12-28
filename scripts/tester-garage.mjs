@@ -1010,7 +1010,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 // ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------
 {
   const { moisDemande, dernierMontre, decalerMois, seuilRentabilite, seuilDuMois, rythmeDuMois, calculerSanteFinanciere, niveauScore, niveauReserve, mesuresSante, echelleCadran, echelleGraphique, milliers, surCent, visuelPoste, noteRevenus,
-    noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, resumeTravaux, phraseEnsemble, TONS, VOYANTS } = await import("../lib/ensembleVisuel.js");
+    noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, resumeTravaux, phraseEnsemble, TONS, VOYANTS, voyantsDuBord, poinconsActifs } = await import("../lib/ensembleVisuel.js");
   const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
   const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"); // mardi, 10 h 20 au Québec
   const ilYA = (n) => new Date(MAINTENANT.getTime() - n * 86400000).toISOString();
@@ -1111,6 +1111,15 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.equal(noteRevenus([mois("2026-01", 0, 0), mois("2026-02", 0, 0)], 1), "rien ce mois-là");
     assert.equal(t(noteBenefice(liste[3])), "24 % des revenus");
     assert.equal(noteBenefice(liste[2]), "un mois en perte");
+  });
+
+  test("Vue d'ensemble : les poinçons actifs prennent la place des pièces (profil)", () => {
+    assert.deepEqual(voyantsDuBord(false), VOYANTS);
+    assert.deepEqual(voyantsDuBord(true).map((v) => v.id), VOYANTS.map((v) => (v.id === "pieces" ? "actifs" : v.id)));
+    assert.equal(poinconsActifs([]), null);
+    const deux = poinconsActifs([{ employeId: "a" }, { employeId: "b" }, { employeId: "a" }]);
+    assert.deepEqual([deux.n, t(deux.titre)], [2, "2 employés au chrono"]);
+    assert.ok(TONS[deux.ton]);
   });
 
   test("Vue d'ensemble : la liste du jour — l'urgent d'abord, rien quand tout va", () => {
