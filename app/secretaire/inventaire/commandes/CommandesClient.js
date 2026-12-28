@@ -1,346 +1,249 @@
 "use client";
 
-// Commandes de pièces : en tête, le quai de réception illustré
-// (QuaiReception.js) — camions en route et au quai, brouillons à passer,
-// pièces à réapprovisionner, réceptions du mois ; phrase et puces
-// (lib/commandesVisuel.js). Puis la nouvelle commande, les suggestions de
-// réapprovisionnement, le choix En cours / Reçues / Annulées / Toutes (gardé
-// dans l'adresse ?vue=) avec ses sous-filtres, et les cartes des commandes.
+// Commandes de pièces, sur le modèle des Fournisseurs et de l'Inventaire : en
+// tête, les camions des livraisons attendues (BandeauPhoto.js), puis les quatre
+// chiffres (ChiffresCommandes.js), le tableau — à commander, à envoyer, en
+// route, reçues —, la liste de toutes les commandes et, à côté, l'aperçu de ce
+// qui est choisi (ApercuCommande.js), d'où tout se fait. Styles : .cmd-*,
+// globals.css ; règles et textes : lib/commandesVisuel.js.
 
-import { useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import HeroRue from "../../../components/HeroRue";
-import { useOrdreFiches } from "../../../components/NavigationFiches";
-import { BoutonPlein, TitrePanneau, TEINTES, FOND_MARQUE, stylePanneau } from "../../../components/StyleSection";
-import TuileEntrepot from "../../../gerant/fournisseurs/TuileEntrepot";
-import QuaiReception from "./QuaiReception";
-import { argent, nombre } from "@/lib/format";
-import { JOURS_ALERTE, JOURS_COUVERTURE } from "@/lib/reapprovisionnement";
+import { pluriel } from "@/lib/bonsVisuel";
 import {
-  ETATS_COMMANDE, VUES_COMMANDES, ORDRE_VUES, FILTRES_EN_COURS, ORDRE_FILTRES_EN_COURS, COULEUR_RELANCE, JOURS_RELANCE,
-  filtrerCommandes, resumeCommandes, phraseCommandes, quaiReception, totalCommande, piecesCommandees, piecesRecues, aRelancer, texteDepuis,
+  CHOIX_LISTE, COLONNES_COMMANDES as COLONNES, MAX_COLONNE, MAX_RECUES, ORDRE_COLONNES as ORDRE, colonneCommande, filtrerCommandes, groupesACommander, motsCommande, nombreChoix, phraseCommandes, resumeCommandes, totalCommande,
 } from "@/lib/commandesVisuel";
+import { argent } from "@/lib/format";
+import { camionLivraison, nbPieces, trierLivraisons } from "@/lib/fournisseurVisuel";
+import { correspondRecherche } from "@/lib/recherche";
+import { cleJourQuebec } from "@/lib/regroupementDates";
+import { appeler } from "../../../bons/outilsBon";
+import BandeauPhoto from "../../../components/BandeauPhoto";
+import { ChampRecherche } from "../../../components/BarreListe";
+import { useOrdreFiches } from "../../../components/NavigationFiches";
+import RecherchePieces from "../../../components/RecherchePieces";
+import { BoutonPlein, Icone } from "../../../components/StyleSection";
+import ApercuCommande from "./ApercuCommande";
+import ChiffresCommandes from "./ChiffresCommandes";
+import NouvelleCommande from "./NouvelleCommande";
+import { CarteCommande, CarteGroupe, RangeesCommandes } from "./VisuelCommande";
 
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const PAGE = "/secretaire/inventaire/commandes";
+const VUES = [["TABLEAU", "grille", "Tableau"], ["LISTE", "listePlate", "Liste"]];
+const EN_COURS = CHOIX_LISTE[0], TOUTES = CHOIX_LISTE[CHOIX_LISTE.length - 1];
+const trouverChoix = (vue, etat = "") => CHOIX_LISTE.find((x) => x.vue === vue && x.etat === etat) || CHOIX_LISTE.find((x) => x.vue === vue) || EN_COURS;
+const choixDe = { BROUILLON: trouverChoix("encours", "BROUILLON"), ROUTE: trouverChoix("encours", "ROUTE"), RECUE: trouverChoix("recues") };
 
-// visuel : ciel du moment et prénom ; recuesMois : { n, total } des
-// réceptions de ce mois-ci ; vueInitiale : ?vue= de l'adresse
-export default function CommandesClient({ commandes, fournisseurs, suggestions, joursVentes, fournisseurInitial, visuel = null, nomEntreprise = "", recuesMois = { n: 0, total: 0 }, vueInitiale = "encours" }) {
+// commandes, fournisseurs, suggestions, receptions : chargerCommandes ;
+// choixInitial : { vue, etat } de l'adresse ; fournisseurInitial : une nouvelle
+// commande chez lui ; voirFournisseurs, voirBons : accès à ces pages ; heure :
+// celle du serveur
+export default function CommandesClient({ commandes, fournisseurs, suggestions, receptions, choixInitial = null, fournisseurInitial = "", sitesPieces = null, voirFournisseurs, voirBons, heure }) {
   const router = useRouter();
-  const [fournisseurId, setFournisseurId] = useState(fournisseurInitial || "");
-  const [vue, setVue] = useState(VUES_COMMANDES[vueInitiale] ? vueInitiale : "encours");
-  const [etat, setEtat] = useState("");
+  const [vue, setVue] = useState(choixInitial ? "LISTE" : "TABLEAU");
+  const [choixListe, setChoixListe] = useState(choixInitial ? trouverChoix(choixInitial.vue, choixInitial.etat) : EN_COURS);
   const [recherche, setRecherche] = useState("");
-  const [reapproOuvert, setReapproOuvert] = useState(false);
+  const q = useDeferredValue(recherche).trim();
+  const [maintenant, setMaintenant] = useState(() => new Date(heure));
+  useEffect(() => setMaintenant(new Date()), [commandes]);
+  const [chez, setChez] = useState({}); // pièces à commander chez un autre : { pieceId: fournisseurId }
+  const [choix, setChoix] = useState(null); // une commande ou un groupe ; sinon le plus pressant
+  const [ouvert, setOuvert] = useState(false); // aperçu par-dessus la page (petit écran)
+  const [message, setMessage] = useState(null); // après une action : { id, texte, alerte, lien }
+  const [formulaire, setFormulaire] = useState(!!fournisseurInitial);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
-  const refReappro = useRef(null);
-  const refListe = useRef(null);
+  const [rechercheOuverte, setRechercheOuverte] = useState(false); // chez les fournisseurs
+  const haut = useRef(null), grille = useRef(null);
 
-  const maintenant = new Date();
-  const resume = resumeCommandes(commandes, { recuesMois, aReappro: suggestions.length, maintenant });
-  const quai = quaiReception(commandes, maintenant);
-  const cherche = (liste) => {
-    const q = sansAccents(recherche.trim());
-    return q ? liste.filter((c) => sansAccents(`${c.numero} ${c.fournisseur?.nom} ${c.note || ""}`).includes(q)) : liste;
-  };
-  const affichees = cherche(filtrerCommandes(commandes, { vue, etat: vue === "encours" ? etat : "" }, maintenant));
-  const dansAutresVues = recherche.trim() ? cherche(commandes).length - affichees.length : 0;
-  useOrdreFiches("commandes", affichees.map((c) => c.id));
+  const parId = useMemo(() => new Map(fournisseurs.map((f) => [f.id, f])), [fournisseurs]);
+  const noms = useMemo(() => Object.fromEntries(fournisseurs.map((f) => [f.id, f.nom])), [fournisseurs]);
+  const actifs = useMemo(() => fournisseurs.filter((f) => f.actif), [fournisseurs]);
+  const groupes = useMemo(() => groupesACommander(suggestions, chez, noms), [suggestions, chez, noms]);
+  const resume = useMemo(() => resumeCommandes(commandes, { aCommander: suggestions.length, maintenant }), [commandes, suggestions, maintenant]);
+  const colonnes = useMemo(() => {
+    const de = (cle) => commandes.filter((c) => colonneCommande(c) === cle);
+    const recents = (a, b) => new Date(b.recueLe || b.le) - new Date(a.recueLe || a.le);
+    return { COMMANDER: groupes, BROUILLON: de("BROUILLON").sort(recents), ROUTE: trierLivraisons(de("ROUTE")), RECUE: de("RECUE").sort(recents) };
+  }, [commandes, groupes]);
 
-  function choisirVue(v) {
+  // À montrer : le choix, sinon le plus pressant — en retard, à commander, à
+  // envoyer, en route
+  const enTeteRoute = colonnes.ROUTE[0], enRetard = enTeteRoute && (enTeteRoute.retard > 0 || enTeteRoute.relance);
+  const premier = (enRetard && enTeteRoute) || groupes.find((g) => g.fournisseurId) || groupes[0] || colonnes.BROUILLON[0] || enTeteRoute || colonnes.RECUE[0] || commandes[0];
+  const id = choix || premier?.id;
+  const groupe = groupes.find((g) => g.id === id), commande = !groupe && commandes.find((c) => c.id === id);
+  const affiche = groupe || commande || premier;
+  const montreGroupe = !!affiche?.pieces;
+  const colonneChoisie = affiche ? (montreGroupe ? "COMMANDER" : colonneCommande(affiche)) : null;
+  const [colonne, setColonne] = useState(colonneChoisie || "COMMANDER"); // téléphone : une colonne à la fois
+  const colonneVue = colonnes[colonne].length ? colonne : ORDRE.find((e) => colonnes[e].length) || colonne;
+
+  // Une recherche passe par toutes les commandes
+  const vueMontree = q ? "LISTE" : vue, montre = q ? TOUTES : choixListe;
+  const liste = useMemo(() => {
+    const base = filtrerCommandes(commandes, { vue: montre.vue, etat: montre.etat }, maintenant);
+    return q ? base.filter((c) => correspondRecherche(q, ...motsCommande(c))) : base;
+  }, [commandes, montre, q, maintenant]);
+  useOrdreFiches("commandes", (vueMontree === "LISTE" ? liste : [...colonnes.BROUILLON, ...colonnes.ROUTE, ...colonnes.RECUE]).map((c) => c.id));
+
+  function ouvrir(x) {
+    setChoix(x.id);
+    setMessage(null);
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    document.getElementById(`commande-${affiche?.id}`)?.focus({ preventScroll: true });
+  }
+  const montrer = (ref) => requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  // La vue et le choix restent dans l'adresse
+  function voir(v, x = choixListe) {
     setVue(v);
-    setEtat("");
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("vue", v);
-      window.history.replaceState(null, "", url);
-    } catch {}
+    setChoixListe(x);
+    setRecherche("");
+    const adresse = new URL(window.location.href);
+    for (const cle of ["vue", "etat", "fournisseur"]) adresse.searchParams.delete(cle);
+    if (v === "LISTE") { adresse.searchParams.set("vue", x.vue); if (x.etat) adresse.searchParams.set("etat", x.etat); }
+    window.history.replaceState(null, "", adresse);
   }
-  function choisirEtat(e) {
-    if (vue !== "encours") choisirVue("encours");
-    setEtat((x) => (x === e ? "" : e));
-    refListe.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-  function montrerVue(v) {
-    choisirVue(v);
-    refListe.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-  function montrerReappro() {
-    setReapproOuvert(true);
-    setTimeout(() => refReappro.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  // Cartes du haut : la même une deuxième fois ramène à toutes celles en cours
+  const choixCarte = vueMontree !== "LISTE" || q ? null : Object.keys(choixDe).find((e) => choixDe[e] === choixListe) || null;
+  function choisirCarte(e) {
+    if (e !== "COMMANDER") return voir("LISTE", choixCarte === e ? EN_COURS : choixDe[e]);
+    voir("TABLEAU");
+    setColonne("COMMANDER");
+    if (groupes.length) { setChoix(groupes[0].id); setMessage(null); }
+    montrer(grille);
   }
 
-  async function creer(fournisseur, lignes = []) {
+  function change(avis) {
+    setChoix(affiche.id);
+    setMessage({ id: affiche.id, ...avis });
+    router.refresh();
+  }
+  // Une pièce passe chez un autre fournisseur : on reste où on est, tant qu'il
+  // y reste quelque chose
+  function deplacer(piece, fournisseurId) {
+    const reste = affiche.pieces.length > 1 ? affiche.id : `chez-${fournisseurId}`;
+    setChez({ ...chez, [piece.id]: fournisseurId });
+    setChoix(reste);
+    setMessage({ id: reste, texte: `${piece.nom} : à commander chez ${noms[fournisseurId]}.` });
+  }
+  function commandee(c, n) {
+    setChoix(c.id);
+    setColonne("BROUILLON");
+    setMessage({ id: c.id, texte: `${n > 1 ? `${n} pièces mises` : "Pièce mise"} dans ${c.numero}. À vérifier, puis à commander chez le fournisseur.` });
+    router.refresh();
+  }
+  async function creer(fournisseurId, lignes) {
     setErreur("");
     setEnCours(true);
-    const res = await fetch("/api/commandes-fournisseurs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fournisseurId: fournisseur, lignes, ajouterAuBrouillon: lignes.length > 0 }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setEnCours(false);
-    if (!res.ok) return setErreur(data.erreur || "Erreur.");
-    router.push(`/secretaire/inventaire/commandes/${data.id}`);
+    const res = await appeler("/api/commandes-fournisseurs", "POST", { fournisseurId, lignes, ajouterAuBrouillon: lignes.length > 0 });
+    if (!res.ok) { setEnCours(false); return setErreur(res.erreur); }
+    router.push(`${PAGE}/${res.data.id}`);
+  }
+  function nouvelle() {
+    setErreur("");
+    setFormulaire(true);
+    montrer(haut);
   }
 
-  const enRoute = resume.etats.ENVOYEE.n + resume.etats.RECUE_PARTIELLE.n;
-  const puces = [
-    enRoute ? `🚚 ${pluriel(enRoute, "commande")} en route` : "✅ Rien en route",
-    resume.piecesEnRoute > 0 && `📦 ${pluriel(resume.piecesEnRoute, "pièce")} attendue${resume.piecesEnRoute > 1 ? "s" : ""}`,
-    resume.relancer.n > 0 && `⏰ ${resume.relancer.n} à relancer`,
-    resume.etats.BROUILLON.n > 0 && `📝 ${pluriel(resume.etats.BROUILLON.n, "brouillon")}`,
-    suggestions.length > 0 && `⚠️ ${suggestions.length} à réapprovisionner`,
-    resume.recuesMois.n > 0 && `✅ ${pluriel(resume.recuesMois.n, "réception")} ce mois-ci (${argent(resume.recuesMois.total, 0)})`,
-  ].filter(Boolean);
+  // Bandeau : les livraisons, la plus en retard d'abord
+  const papiers = colonnes.ROUTE.slice(0, 3).map((c) => ({
+    ...camionLivraison(c, c.fournisseur.nom, cleJourQuebec(maintenant)), href: `${PAGE}/${c.id}`,
+    onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); ouvrir(c); },
+  }));
+  const pdf = `/api/commandes-fournisseurs/pdf?${new URLSearchParams(vueMontree === "LISTE" ? { vue: montre.vue, etat: montre.etat, q } : { vue: "encours" })}`;
+  const vide = !commandes.length && !groupes.length;
 
   return (
-    <div className="conteneur-page">
-      <Link href="/secretaire/inventaire" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à l'inventaire</Link>
-      {visuel && (
-        <div style={{ marginTop: 8 }}>
-          <HeroRue
-            visuel={visuel} badge="🛒 COMMANDES DE PIÈCES" phrase={phraseCommandes(resume, maintenant)} puces={puces}
-            scene={<QuaiReception quai={quai} resume={resume} visuel={visuel} nomEntreprise={nomEntreprise} vue={vue} etat={etat}
-              onVue={montrerVue} onEtat={choisirEtat} onReappro={montrerReappro} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", marginTop: 12, fontSize: 12.5, fontWeight: 600, textShadow: "none" }}>
-              {["BROUILLON", "ENVOYEE", "RECUE_PARTIELLE"].map((e) => (
-                <span key={e} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ width: 14, height: 9, borderRadius: 2, background: ETATS_COMMANDE[e].couleur, border: "1px solid #fff" }} />{ETATS_COMMANDE[e].court}
-                </span>
-              ))}
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: 12, height: 12, borderRadius: "50%", background: COULEUR_RELANCE, border: "1px solid #fff", fontSize: 9, fontWeight: 900, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>!</span>
-                À relancer ({JOURS_RELANCE} jours et plus)
-              </span>
+    <>
+      <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor="fournisseurs" titre="Commandes de pièces" phrase={phraseCommandes(resume)} papiers={papiers}>
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" onClick={nouvelle}><Icone nom="plus" taille={17} />Nouvelle<span className="long">commande</span></button>
+            <Link className="bouton-bandeau second" href="/secretaire/inventaire"><Icone nom="boite" taille={16} />Inventaire</Link>
+          </div>
+        </BandeauPhoto>
+      </div>
+      {rechercheOuverte && <RecherchePieces sites={sitesPieces} onFermer={() => setRechercheOuverte(false)} />}
+      <div ref={haut} className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
+        {formulaire && <NouvelleCommande fournisseurs={actifs} initial={fournisseurInitial} groupes={groupes} brouillons={colonnes.BROUILLON} voirFournisseurs={voirFournisseurs} enCours={enCours} erreur={erreur} onCreer={creer} onAnnuler={() => setFormulaire(false)} />}
+        <ChiffresCommandes commandes={commandes} groupes={groupes} noms={noms} receptions={receptions} maintenant={maintenant} choix={choixCarte} onChoix={choisirCarte} />
+        <nav className="gestion" aria-label="Liste, recherche et comptes">
+          <a href={pdf} target="_blank" rel="noopener" title="Les commandes affichées"><Icone nom="imprimante" taille={16} />Imprimer la liste</a>
+          {sitesPieces && <button type="button" onClick={() => setRechercheOuverte(true)}><Icone nom="loupe" taille={16} />Chercher une pièce chez tous</button>}
+          {voirFournisseurs && <Link href="/gerant/fournisseurs"><Icone nom="immeuble" taille={16} />Fournisseurs</Link>}
+          {voirFournisseurs && <Link href="/gerant/comptabilite/comptes-a-payer"><Icone nom="banque" taille={16} />Comptes à payer</Link>}
+          {resume.etats.ANNULEE.n > 0 && <button type="button" onClick={() => { voir("LISTE", trouverChoix("annulees")); montrer(grille); }}><Icone nom="bloque" taille={16} />{pluriel(resume.etats.ANNULEE.n, "annulée")}</button>}
+        </nav>
+
+        <div ref={grille} className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`} style={{ scrollMarginTop: 64 }}>
+          <section className="factures-liste bons-liste" aria-label="Commandes de pièces">
+            <div className="barre-liste">
+              <div className="vues-bons" role="group" aria-label="Affichage">
+                {VUES.map(([cle, icone, nom]) => <button key={cle} type="button" aria-pressed={vueMontree === cle} onClick={() => voir(cle)}><Icone nom={icone} taille={15} />{nom}{cle === "LISTE" && <span>{resume.vues.encours.n}</span>}</button>)}
+              </div>
+              <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Numéro, fournisseur, pièce, bon…" label="Chercher une commande" />
             </div>
-          </HeroRue>
-        </div>
-      )}
 
-      {/* Nouvelle commande */}
-      <div style={{ ...stylePanneau, marginTop: 14, marginBottom: 12 }}>
-        <TitrePanneau icone="panier" teinte={TEINTES.bleu} titre="Nouvelle commande" sousTitre="Choisis le fournisseur, puis ajoute les pièces dans le brouillon." />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <select value={fournisseurId} onChange={(e) => setFournisseurId(e.target.value)} aria-label="Fournisseur de la nouvelle commande" style={{ ...champStyle, marginBottom: 0, flex: "1 1 220px", padding: "11px 12px" }}>
-            <option value="">Choisir un fournisseur…</option>
-            {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
-          </select>
-          {fournisseurId && !enCours
-            ? <BoutonPlein onClick={() => creer(fournisseurId)}>Créer la commande</BoutonPlein>
-            : <button type="button" disabled style={{ padding: "11px 18px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700 }}>{enCours ? "Création…" : "Créer la commande"}</button>}
-        </div>
-        {fournisseurs.length === 0 && (
-          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>Aucun fournisseur actif — ajoute-en dans la section Fournisseurs.</p>
-        )}
-        {erreur && <p role="alert" style={{ color: "var(--danger)", fontSize: 12.5, margin: "8px 0 0" }}>{erreur}</p>}
-      </div>
-
-      {suggestions.length > 0 && (
-        <div ref={refReappro} style={{ scrollMarginTop: 80 }}>
-          <Reapprovisionnement suggestions={suggestions} joursVentes={joursVentes} fournisseurs={fournisseurs} enCours={enCours} onCommander={creer}
-            ouvert={reapproOuvert} onBasculer={() => setReapproOuvert((v) => !v)} />
-        </div>
-      )}
-
-      {/* Choix de la vue : En cours, Reçues, Annulées, Toutes */}
-      <div ref={refListe} role="tablist" aria-label="Commandes à afficher" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, marginBottom: 10, scrollMarginTop: 80 }}>
-        {ORDRE_VUES.map((v) => {
-          const V = VUES_COMMANDES[v];
-          const actif = vue === v;
-          const couleur = V.couleur || "var(--marque, var(--accent))";
-          return (
-            <button key={v} type="button" role="tab" aria-selected={actif} onClick={() => choisirVue(v)} className="carte-chiffre-lien" style={{
-              position: "relative", overflow: "hidden", textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "11px 12px 11px 16px", borderRadius: 14, minWidth: 0,
-              border: `1.5px solid ${actif ? "transparent" : "var(--border)"}`,
-              background: actif ? (V.couleur ? `linear-gradient(135deg, ${V.couleur}, color-mix(in srgb, ${V.couleur} 70%, #000))` : FOND_MARQUE) : `linear-gradient(150deg, color-mix(in srgb, ${couleur} 10%, var(--surface)) 0%, var(--surface) 75%)`,
-              color: actif ? "#fff" : "var(--text)", boxShadow: actif ? `0 8px 18px color-mix(in srgb, ${couleur} 35%, transparent)` : "none",
-            }}>
-              {!actif && <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: couleur }} />}
-              <span style={{ display: "block", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{V.libelle}</span>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 24, fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: "tabular-nums", color: actif ? "#fff" : couleur }}>
-                {resume.vues[v].n}<span aria-hidden="true" style={{ fontSize: 15 }}>{V.icone}</span>
-              </span>
-              <span style={{ display: "block", fontSize: 12, fontWeight: 600, opacity: actif ? 0.92 : 1, color: actif ? "#fff" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{argent(resume.vues[v].total, 0)} avant taxes</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Sous-filtres des commandes en cours */}
-      {vue === "encours" && resume.vues.encours.n > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-          {["", ...ORDRE_FILTRES_EN_COURS].map((e) => {
-            const n = e === "" ? resume.vues.encours.n : e === "RELANCER" ? resume.relancer.n : resume.etats[e].n;
-            if (e && n === 0 && etat !== e) return null;
-            const info = e ? FILTRES_EN_COURS[e] : null;
-            const actif = etat === e;
-            const couleur = info?.couleur || VUES_COMMANDES.encours.couleur;
-            return (
-              <button key={e || "tout"} type="button" onClick={() => setEtat(e)} aria-pressed={actif} title={info?.libelle} style={{
-                display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                border: `1px solid ${actif ? couleur : "var(--border)"}`, background: actif ? couleur : "var(--surface)", color: actif ? "#fff" : "var(--text)",
-              }}>
-                {info ? `${info.icone} ${info.court}` : "Toutes"}
-                <span style={{ fontSize: 11.5, fontWeight: 800, padding: "0 6px", borderRadius: 999, background: actif ? "rgba(255,255,255,0.25)" : `color-mix(in srgb, ${couleur} 16%, var(--surface))`, color: actif ? "#fff" : couleur }}>{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-        <input
-          type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un numéro ou un fournisseur…"
-          aria-label="Rechercher une commande" style={{ ...champStyle, padding: "11px 12px", borderRadius: 12, marginBottom: 0, flex: 1, minWidth: 0 }}
-        />
-        {/* PDF de la liste affichée : même vue, sous-filtre et recherche (lib/pdfListeCommandes.js) */}
-        <a href={`/api/commandes-fournisseurs/pdf?${new URLSearchParams({ vue, etat: vue === "encours" ? etat : "", q: recherche.trim() })}`} target="_blank" rel="noopener"
-          title="PDF de la liste affichée" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>📄 PDF</a>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 10 }}>
-        {affichees.map((c) => <CarteCommande key={c.id} c={c} maintenant={maintenant} />)}
-      </div>
-      {affichees.length === 0 && (
-        <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
-          {recherche.trim() ? "Aucune commande ne correspond dans cette liste." : vue === "encours" ? "Aucune commande en cours : tout est reçu." : "Aucune commande dans cette liste."}
-        </p>
-      )}
-      {dansAutresVues > 0 && (
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 8 }}>
-          {dansAutresVues} autre{dansAutresVues > 1 ? "s" : ""} commande{dansAutresVues > 1 ? "s" : ""} correspond{dansAutresVues > 1 ? "ent" : ""} dans les autres vues —{" "}
-          <button type="button" onClick={() => choisirVue("toutes")} style={{ background: "none", border: "none", padding: 0, color: "var(--marque, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5 }}>voir Toutes</button>
-        </p>
-      )}
-    </div>
-  );
-}
-
-// Carte d'une commande : bande et fond de la couleur de son état (orange à
-// relancer), entrepôt du fournisseur à sa couleur, depuis quand, pièces
-// reçues sur commandées, total prévu avant taxes
-function CarteCommande({ c, maintenant }) {
-  const E = ETATS_COMMANDE[c.statut] || { court: c.statut, couleur: "var(--text-muted)", icone: "" };
-  const relancer = aRelancer(c, maintenant);
-  const couleur = relancer ? COULEUR_RELANCE : E.couleur;
-  const pieces = piecesCommandees(c);
-  const recues = piecesRecues(c);
-  const nbLignes = c.lignes.length;
-  return (
-    <Link href={`/secretaire/inventaire/commandes/${c.id}`} className="carte-chiffre-lien" style={{
-      position: "relative", overflow: "hidden", display: "block", textDecoration: "none", color: "inherit", borderRadius: 16, padding: "14px 14px 14px 18px",
-      border: "1px solid var(--border)", background: `linear-gradient(150deg, color-mix(in srgb, ${couleur} 9%, var(--surface)) 0%, var(--surface) 70%)`,
-    }}>
-      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleur }} />
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-        <TuileEntrepot id={c.fournisseurId} taille={44} alerte={relancer ? COULEUR_RELANCE : null} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 15.5, fontWeight: 800, fontFamily: "ui-monospace, monospace" }}>{c.numero}</span>
-            <span style={{ fontSize: 14, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.fournisseur?.nom}</span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 5 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, color: "#fff", background: E.couleur }}>{E.icone} {E.court}</span>
-            {relancer && <span style={{ fontSize: 11.5, fontWeight: 800, padding: "2px 8px", borderRadius: 999, color: "#fff", background: COULEUR_RELANCE }}>⏰ À relancer</span>}
-            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{texteDepuis(c, maintenant)}</span>
-          </div>
-        </div>
-        <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(totalCommande(c))}</div>
-          <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>avant taxes</div>
-        </div>
-      </div>
-      <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 10 }}>
-        {pluriel(pieces, "pièce")} · {pluriel(nbLignes, "ligne")}
-        {(c.statut === "RECUE_PARTIELLE" || c.statut === "RECUE") && ` · ${recues} reçue${recues > 1 ? "s" : ""}`}
-        {c.note && ` · ${c.note}`}
-      </div>
-      {c.statut === "RECUE_PARTIELLE" && pieces > 0 && (
-        <div role="meter" aria-valuemin={0} aria-valuemax={pieces} aria-valuenow={recues} aria-label="Pièces reçues" style={{ height: 6, borderRadius: 999, background: `color-mix(in srgb, ${E.couleur} 18%, var(--bg))`, marginTop: 6, overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${Math.round((recues / pieces) * 100)}%`, background: E.couleur, borderRadius: 999 }} />
-        </div>
-      )}
-    </Link>
-  );
-}
-
-// Pièces sous le seuil minimum, regroupées par fournisseur proposé : une
-// commande par fournisseur en un clic (le fournisseur reste modifiable
-// pièce par pièce). ouvert / onBasculer : déplié depuis l'affiche du quai.
-function Reapprovisionnement({ suggestions, joursVentes, fournisseurs, enCours, onCommander, ouvert, onBasculer }) {
-  const [choix, setChoix] = useState(() => Object.fromEntries(suggestions.map((s) => [s.pieceId, { fournisseurId: s.fournisseurId || "", qte: String(s.qte), coche: true }])));
-
-  const maj = (pieceId, champ, valeur) => setChoix((c) => ({ ...c, [pieceId]: { ...c[pieceId], [champ]: valeur } }));
-  const parFournisseur = {};
-  for (const s of suggestions) {
-    const c = choix[s.pieceId];
-    if (!c.coche || !c.fournisseurId || !(parseInt(c.qte) > 0)) continue;
-    (parFournisseur[c.fournisseurId] ||= []).push({ pieceId: s.pieceId, qte: parseInt(c.qte) });
-  }
-  const nomFournisseur = (id) => fournisseurs.find((f) => f.id === id)?.nom || "?";
-  const pressantes = suggestions.filter((s) => s.joursRestants !== null && s.joursRestants < 7).length;
-
-  return (
-    <div style={{ ...stylePanneau, marginBottom: 12, border: "1px solid color-mix(in srgb, #d64545 35%, var(--border))", background: "linear-gradient(150deg, color-mix(in srgb, #d64545 6%, var(--surface)) 0%, var(--surface) 60%)" }}>
-      <button type="button" onClick={onBasculer} aria-expanded={ouvert} style={{ display: "block", width: "100%", background: "none", border: "none", color: "var(--text)", cursor: "pointer", padding: 0, textAlign: "left", fontFamily: "inherit" }}>
-        <TitrePanneau
-          icone="alerte" teinte={TEINTES.rouge}
-          titre={`${pluriel(suggestions.length, "pièce")} à réapprovisionner`}
-          sousTitre={pressantes ? `${pressantes} bientôt épuisée${pressantes > 1 ? "s" : ""} (moins de 7 jours de stock) — touche pour voir et commander.` : "Touche pour voir les suggestions et commander en un clic."}
-          droite={<span style={{ fontSize: 18, color: "var(--text-muted)", paddingTop: 8 }}>{ouvert ? "▴" : "▾"}</span>}
-        />
-      </button>
-      {ouvert && (
-        <>
-          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 10px" }}>
-            Pièces au seuil minimum ou sous lui, ou qui seront épuisées d&apos;ici {JOURS_ALERTE} jours au rythme des ventes des {joursVentes} derniers jours (stock plus ce qui est déjà commandé, brouillons compris). Quantité proposée : de quoi couvrir {JOURS_COUVERTURE} jours de ventes, ou jusqu&apos;au seuil maximum. Les plus pressantes en premier ; les pièces s&apos;ajoutent au brouillon déjà ouvert chez le fournisseur, s&apos;il y en a un.
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {suggestions.map((s) => {
-              const c = choix[s.pieceId];
-              return (
-                <div key={s.pieceId} style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 8, opacity: c.coche ? 1 : 0.5 }}>
-                  <input type="checkbox" checked={c.coche} onChange={(e) => maj(s.pieceId, "coche", e.target.checked)} aria-label={`Commander ${s.nom}`} style={{ width: 18, height: 18 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{s.nom}</div>
-                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                      {s.numero} · stock {s.stock} / min {s.qteMin}{s.enCommande > 0 ? ` · ${s.enCommande} déjà commandée${s.enCommande > 1 ? "s" : ""}` : ""}
-                    </div>
-                    {s.joursRestants !== null && (
-                      <div style={{ fontSize: 11.5, color: s.joursRestants < 7 ? "var(--danger)" : "var(--text-muted)", fontWeight: s.joursRestants < 7 ? 700 : 400 }}>
-                        {s.vendu} vendue{s.vendu > 1 ? "s" : ""} en {joursVentes} jours (≈ {nombre(s.parMois, 1)} par mois) · {s.joursRestants === 0 ? "plus de stock" : `stock pour environ ${s.joursRestants} jour${s.joursRestants > 1 ? "s" : ""}`}
-                        {s.raison === "VENTES" && " · proposée selon les ventes"}
-                      </div>
-                    )}
-                    <select value={c.fournisseurId} onChange={(e) => maj(s.pieceId, "fournisseurId", e.target.value)} aria-label={`Fournisseur pour ${s.nom}`} style={{ ...champStyle, marginBottom: 0, marginTop: 4, padding: "6px 8px", fontSize: 12.5 }}>
-                      <option value="">Choisir le fournisseur…</option>
-                      {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
-                    </select>
-                  </div>
-                  <input type="number" min={1} value={c.qte} onChange={(e) => maj(s.pieceId, "qte", e.target.value)} aria-label={`Quantité de ${s.nom}`} style={{ ...champStyle, width: 64, marginBottom: 0, textAlign: "center" }} />
+            {vueMontree === "TABLEAU" && !vide && (
+              <>
+                <div className="etats-bons" role="group" aria-label="Colonne à afficher">
+                  {ORDRE.map((e) => <button key={e} type="button" aria-pressed={colonneVue === e} onClick={() => setColonne(e)} style={{ "--c": COLONNES[e].couleur }}>{COLONNES[e].bref || COLONNES[e].nom}<b>{colonnes[e].length}</b></button>)}
                 </div>
-              );
-            })}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-            {Object.entries(parFournisseur).map(([id, lignes]) => (
-              <button key={id} type="button" onClick={() => onCommander(id, lignes)} disabled={enCours} className="bouton-3d" style={{ padding: 10, borderRadius: 10, fontSize: 13, fontWeight: 700 }}>
-                🛒 Commander {pluriel(lignes.length, "pièce")} chez {nomFournisseur(id)}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+                <div className="tableau-bons">
+                  {ORDRE.map((e) => {
+                    const { nom, icone, couleur, aide, somme, vide: rien } = COLONNES[e];
+                    const siennes = colonnes[e], max = e === "RECUE" ? MAX_RECUES : e === "COMMANDER" ? siennes.length : MAX_COLONNE, reste = siennes.length - max;
+                    return (
+                      <section key={e} className={`colonne${colonneVue === e ? " montre" : ""}`} style={{ "--c": couleur }} aria-label={nom}>
+                        <h2 title={aide}><Icone nom={icone} taille={17} couleur={couleur} />{nom}<b>{siennes.length}</b></h2>
+                        <div className="somme">{argent(siennes.reduce((s, x) => s + (x.pieces ? x.total : totalCommande(x)), 0), 0)} {somme}</div>
+                        {siennes.slice(0, max).map((x) => (e === "COMMANDER"
+                          ? <CarteGroupe key={x.id} g={x} fournisseur={parId.get(x.fournisseurId)} choisie={x.id === affiche?.id} onClick={() => ouvrir(x)} />
+                          : <CarteCommande key={x.id} c={x} fournisseur={parId.get(x.fournisseurId)} maintenant={maintenant} choisie={x.id === affiche?.id} onClick={() => ouvrir(x)} />))}
+                        {siennes.length === 0 && <p>{rien}</p>}
+                        {reste > 0 && <button type="button" className="suite" onClick={() => voir("LISTE", choixDe[e])}>{pluriel(reste, "autre")} dans la liste</button>}
+                      </section>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {vueMontree === "LISTE" && (
+              <>
+                {q ? <p className="note">{pluriel(liste.length, "commande")} parmi toutes, reçues et annulées comprises</p> : (
+                  <div className="puces dus" role="group" aria-label="Commandes à afficher">
+                    {CHOIX_LISTE.filter((x) => x === choixListe || x === EN_COURS || nombreChoix(resume, x) > 0).map((x) => (
+                      <button key={x.vue + x.etat} type="button" aria-pressed={choixListe === x} onClick={() => voir("LISTE", x)}><i style={{ background: x.couleur }} /><span>{x.nom}</span><b>{nombreChoix(resume, x)}</b></button>
+                    ))}
+                  </div>
+                )}
+                {liste.length > 0 && <RangeesCommandes commandes={liste} fournisseurs={parId} maintenant={maintenant} choisie={affiche?.id} onOuvrir={ouvrir} />}
+                {!q && choixListe === EN_COURS && suggestions.length > 0 && <p className="note"><button type="button" onClick={() => choisirCarte("COMMANDER")}>{nbPieces(suggestions.length)} à commander</button>, pas encore dans une commande</p>}
+              </>
+            )}
+
+            {(vueMontree === "TABLEAU" ? vide : !liste.length) && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={q ? "loupe" : vide ? "panier" : "crochet"} taille={26} couleur="var(--success)" /></span>
+                <p>{q ? `Aucune commande ne correspond à « ${recherche.trim()} ».` : vide ? "Aucune commande encore : prépare la première." : choixListe === EN_COURS ? "Aucune commande en cours : tout est reçu." : "Aucune commande dans cette liste."}</p>
+                {vide && !formulaire && <div style={{ marginTop: 14 }}><BoutonPlein icone="plus" onClick={nouvelle}>Nouvelle commande</BoutonPlein></div>}
+              </div>
+            )}
+          </section>
+          {affiche && (
+            <ApercuCommande
+              commande={montreGroupe ? null : affiche} groupe={montreGroupe ? affiche : null} fournisseur={parId.get(affiche.fournisseurId)} fournisseurs={actifs} voirFournisseurs={voirFournisseurs} voirBons={voirBons}
+              ouvert={ouvert} maintenant={maintenant} message={message?.id === affiche.id ? message : null} onChange={change} onChez={deplacer} onCommandee={commandee} onFermer={fermer}
+            />
+          )}
+        </div>
+      </div>
+    </>
   );
 }
-
-const champStyle = {
-  width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
