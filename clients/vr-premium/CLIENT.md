@@ -87,7 +87,7 @@ et roulottes). Profil `vr-premium` dans `lib/client.js` ; sur Railway,
   passe à la fiche gardée si celle-ci n'en a pas. Comme les autres photos,
   hors de la sauvegarde quotidienne par courriel (`lib/photoPiece.js`,
   `/api/inventaire/[id]/photo`).
-- `piecesEnHautDuBon: true` — sur le bon, les **pièces** en haut des
+- `piecesEnHautDuBon: true` (maintenant la valeur de tous) — sur le bon, les **pièces** en haut des
   tâches, à côté du hors inventaire, au téléphone aussi ; la tâche ne se
   choisit pas. Les pièces ajoutées sont rattachées à la première tâche
   du bon ; sur la facture (page imprimée et PDF), elles sont dans une
