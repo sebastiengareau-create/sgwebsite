@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { CLIENT } from "@/lib/client";
 import { argent } from "@/lib/format";
 import { jourBon } from "@/lib/bonsVisuel";
 import { cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
@@ -241,9 +242,9 @@ function CarteSoumission({ c, choisie, maintenant, onClick }) {
   const pied = suiviSoumission(c, maintenant);
   const attente = c.etat === "ENVOYEE" ? joursAttente(c, maintenant) : null;
   return (
-    <button type="button" id={`soumission-${c.id}`} className="carte-atelier" aria-current={choisie || undefined} onClick={onClick}>
-      <span className="photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(c.vignette)} alt="" width={96} height={96} loading="lazy" decoding="async" /></span>
-      <span className="qui"><small>{c.numero}</small><b>{c.client}</b></span>
+    <button type="button" id={`soumission-${c.id}`} className={`carte-atelier${CLIENT.cartesSansImage ? " sans-image" : ""}`} aria-current={choisie || undefined} onClick={onClick}>
+      {!CLIENT.cartesSansImage && <span className="photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(c.vignette)} alt="" width={96} height={96} loading="lazy" decoding="async" /></span>}
+      <span className="qui"><small>{CLIENT.cartesSansImage ? <strong className="no">{c.numero}</strong> : c.numero}</small><b>{c.client}</b></span>
       <span className="travail">{c.travail || "Aucun travail inscrit"}{c.autres > 0 && <small> +{c.autres}</small>}<span>{c.vehicule || "Sans véhicule"}</span></span>
       {attente !== null && <span className="temps jours" title={`${attente} jour${attente > 1 ? "s" : ""} d'attente sur ${RELANCE_JOURS}`}><i>{Array.from({ length: RELANCE_JOURS }, (_, i) => <u key={i} className={i < attente ? "passe" : undefined} />)}</i></span>}
       {c.depot > 0.005 && <span className="pret">Dépôt {argent(c.depot, 0)} reçu</span>}

@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { argent } from "@/lib/format";
-import { estVr } from "@/lib/client";
+import { CLIENT, estVr } from "@/lib/client";
 import { nomClientBon } from "@/lib/nomClient";
 import { cleJourQuebec, cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
 import { correspondRecherche } from "@/lib/recherche";
@@ -239,9 +239,9 @@ function CarteAtelier({ c, choisie, maintenant, onClick }) {
   const pied = piedCarte(c, maintenant);
   const fait = heuresFaites(c, maintenant);
   return (
-    <button type="button" id={`bon-${c.id}`} className="carte-atelier" style={c.etat === "PRET" ? { "--c": ETATS_BON.PRET.couleur } : undefined} aria-current={choisie || undefined} onClick={onClick}>
-      <span className="photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(c.vignette)} alt="" width={96} height={96} loading="lazy" decoding="async" /></span>
-      <span className="qui"><small>{c.numero}{c.etat === "TRAVAIL" && <em><i />au travail</em>}</small><b>{c.client}</b></span>
+    <button type="button" id={`bon-${c.id}`} className={`carte-atelier${CLIENT.cartesSansImage ? " sans-image" : ""}`} style={c.etat === "PRET" ? { "--c": ETATS_BON.PRET.couleur } : undefined} aria-current={choisie || undefined} onClick={onClick}>
+      {!CLIENT.cartesSansImage && <span className="photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(c.vignette)} alt="" width={96} height={96} loading="lazy" decoding="async" /></span>}
+      <span className="qui"><small>{CLIENT.cartesSansImage ? <strong className="no">Bon {c.numero}</strong> : c.numero}{c.etat === "TRAVAIL" && <em><i />au travail</em>}</small><b>{c.client}</b></span>
       <span className="travail">{c.travail || "Aucun travail inscrit"}{c.autres > 0 && <small> +{c.autres}</small>}<span>{c.vehicule || (c.comptoir ? "Facture comptoir" : "Sans véhicule")}</span></span>
       {etapeDe(c.etat) === "COURS" && c.prevu > 0 && <span className="temps"><i><u style={{ width: `${Math.min(100, (fait / c.prevu) * 100)}%`, background: fait > c.prevu ? "var(--danger)" : undefined }} /></i></span>}
       {c.etat === "PRET" && <span className="pret">{c.bo > 0 ? "Prêt" : "Prêt à facturer"}</span>}

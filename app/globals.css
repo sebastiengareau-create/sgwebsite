@@ -1283,6 +1283,12 @@ a { color: inherit; }
 .etats-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 690px) { .tableau-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .carte-atelier.pareil { box-shadow: 0 0 0 1px color-mix(in srgb, var(--marque) 45%, transparent); }
+/* Cartes sans image (profil cartesSansImage) : numéro, client et description en évidence */
+.carte-atelier.sans-image { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 11px; }
+.carte-atelier.sans-image .qui { gap: 5px; }
+.carte-atelier.sans-image .no { padding: 2px 8px; border-radius: 6px; background: #1f3a68; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.45; } /* comme .hor-no em, à l'horodateur */
+.carte-atelier.sans-image .qui > b { font-size: 15.5px; white-space: normal; overflow-wrap: anywhere; }
+.carte-atelier.sans-image .travail { font-size: 14px; }
 .carte-atelier .photo img.logo, .inv-rangs .im img.logo { width: 100%; height: 100%; box-sizing: border-box; padding: 4px; object-fit: contain; background: #fff; }
 .carte-piece .bas > .attention { font-weight: 700; color: color-mix(in srgb, #b87503 80%, var(--text)); }
 .jauge.parts { display: flex; gap: 2px; background: none; }
