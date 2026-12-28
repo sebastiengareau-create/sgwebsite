@@ -131,9 +131,9 @@ function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
         {refus && <p className="refus" role="alert">{refus}</p>}
         {aide && <p className="aide">{aide}</p>}
         {aFacturer ? (
-          <button type="button" className="principal" onClick={facturer} disabled={!!enCours || d.bo.length > 0}><Icone nom="document" taille={18} />{enCours === "facturer" ? "Facture en préparation…" : `Facturer ${argent(d.totaux.total)}`}</button>
+          <button type="button" className="principal" onClick={facturer} disabled={!!enCours || d.bo.length > 0}><Icone nom="document" taille={18} />{enCours === "facturer" ? "Facture en préparation…" : <span>Facturer {argent(d.totaux.total)}</span>}</button>
         ) : etat === "FACTURE" ? (
-          d.facture && etatFacture(d.facture) !== "PAYEE" && solde > 0.005 && <Link href={`/bons/${d.id}`} className="principal"><Icone nom="banque" taille={18} />Encaisser {argent(solde)}</Link>
+          d.facture && etatFacture(d.facture) !== "PAYEE" && solde > 0.005 && <Link href={`/bons/${d.id}`} className="principal"><Icone nom="banque" taille={18} /><span>Encaisser {argent(solde)}</span></Link>
         ) : (
           <button type="button" className="principal" onClick={() => pret({ action: "marquer" }, "marquer")} disabled={!!enCours || etat === "TRAVAIL"}><Icone nom="crochet" taille={18} />{enCours === "marquer" ? "Un instant…" : "Marquer prêt"}</button>
         )}

@@ -1019,13 +1019,12 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   });
 }
 
-test("l'œil : aucun montant ne reste lisible, ni dans une phrase ; ouvert, rien ne change", async () => {
-  const { montants } = await import("../lib/montantsCaches.js"), { argent } = await import("../lib/format.js");
-  const ferme = montants(true), ouvert = montants(false), t = (x) => x.replace(/\u00a0/g, " ");
-  assert.equal(t(ferme.argent(1240.5)), "••• $"); assert.equal(ouvert.argent(1240.5), argent(1240.5));
+test("l'œil : chaque montant d'une phrase est trouvé, rien d'autre", async () => {
+  const { cacherMontants, couperMontants } = await import("../lib/montantsCaches.js"), { argent } = await import("../lib/format.js");
   const phrase = `2 bons prêts à facturer : Roy et Côté, ${argent(12304.36)} · il manquerait ${argent(-850, 0)}, soit 4,3\u00a0k$. 3 jours, 24 %.`;
-  assert.equal(t(ferme.texte(phrase)), "2 bons prêts à facturer : Roy et Côté, ••• $ · il manquerait ••• $, soit ••• $. 3 jours, 24 %.");
-  assert.equal(ouvert.texte(phrase), phrase); assert.equal(ferme.texte("Aucune"), "Aucune"); assert.equal(ferme.texte(null), null);
+  assert.equal(cacherMontants(phrase).replace(/\u00a0/g, " "), "2 bons prêts à facturer : Roy et Côté, ••• $ · il manquerait ••• $, soit ••• $. 3 jours, 24 %.");
+  assert.deepEqual(couperMontants(phrase).filter((x, i) => i % 2), [argent(12304.36), argent(-850, 0), "4,3\u00a0k$"]);
+  assert.equal(couperMontants(phrase).join(""), phrase); assert.equal(cacherMontants("Aucune"), "Aucune");
 });
 
 // ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------

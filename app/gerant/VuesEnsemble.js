@@ -13,7 +13,7 @@ import { libelleDuree as duree } from "@/lib/calendrierVisuel";
 import { MOIS_COURTS } from "@/lib/comptaVisuel";
 import { NIVEAUX, TONS, benefice, chronoLong, echelleGraphique, majuscule, milliers, niveauScore, nomDuMois, pourcent, surCent, visuelPoste } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
-import { nombre } from "@/lib/format";
+import { argent as vraiMontant, nombre } from "@/lib/format";
 import { estVr } from "@/lib/client";
 import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
 import { useMontants } from "../components/Montants";
@@ -121,7 +121,7 @@ export function VueJour({ d, avis, travaux, choix, choisir, maintenant }) {
 const HAUTEUR = 172, ZONE = 190; // px : la plus haute barre, et la place qu'elle a
 // mois : les douze montrés ; i : celui choisi
 export function VueArgent({ d, mois, i, onMois, mesures }) {
-  const { argent, cache } = useMontants();
+  const { bulle, flou } = useMontants();
   // Rien ces douze mois-là : ni graphique vide, ni santé tirée de rien
   if (!mois.some((m) => m.totalRevenus || m.totalDepenses)) return <p className="ens-rien">Aucun revenu ni dépense de {nomDuMois(mois[0])} {mois[0].annee} à {nomDuMois(mois[11])} {mois[11].annee}.</p>;
   const { max, pas } = echelleGraphique(mois), dernier = mois[mois.length - 1], lignes = Array.from({ length: Math.round(max / pas) + 1 }, (_, k) => k * pas), k = pas < 1000 ? 1 : 0;
@@ -130,19 +130,19 @@ export function VueArgent({ d, mois, i, onMois, mesures }) {
       <div className="ens-bloc">
         <p className="tb">Douze derniers mois<span className="ens-legende"><span><i style={{ background: BLEU }} />Revenus</span><span><i style={{ background: ORANGE }} />Dépenses</span></span></p>
         <div className="ens-graph" role="group" aria-label="Revenus et dépenses de chaque mois">
-          {lignes.map((v) => <span key={v} className="ligne" aria-hidden="true" style={{ top: ZONE - (v / max) * HAUTEUR }}><span>{v && !cache ? `${milliers(v, k)}${N}k$` : ""}</span></span>)}
+          {lignes.map((v) => <span key={v} className="ligne" aria-hidden="true" style={{ top: ZONE - (v / max) * HAUTEUR }}><span>{v ? flou(`${milliers(v, k)}${N}k$`) : ""}</span></span>)}
           {mois.map((m, j) => {
-            const b = benefice(m), choisi = j === i, titre = `${majuscule(nomDuMois(m))} ${m.annee} : revenus ${argent(m.totalRevenus, 0)}, dépenses ${argent(m.totalDepenses, 0)}, ${b < 0 ? "perte" : "bénéfice"} ${argent(Math.abs(b), 0)}`;
+            const b = benefice(m), choisi = j === i, titre = bulle(`${majuscule(nomDuMois(m))} ${m.annee} : revenus ${vraiMontant(m.totalRevenus, 0)}, dépenses ${vraiMontant(m.totalDepenses, 0)}, ${b < 0 ? "perte" : "bénéfice"} ${vraiMontant(Math.abs(b), 0)}`);
             return (
               <button key={m.cle} type="button" aria-pressed={choisi} title={titre} aria-label={titre} onClick={() => onMois(j)}>
-                <span className="col">{[[m.totalRevenus, BLEU, -4], [m.totalDepenses, ORANGE, 5]].map(([v, c, x]) => <i key={c} style={{ height: Math.max(v > 0 ? 2 : 0, (v / max) * HAUTEUR), background: c, opacity: choisi ? 1 : 0.72 }}>{choisi && v > 0 && !cache && <em style={{ marginLeft: x }}>{milliers(v)}</em>}</i>)}</span>
+                <span className="col">{[[m.totalRevenus, BLEU, -4], [m.totalDepenses, ORANGE, 5]].map(([v, c, x]) => <i key={c} style={{ height: Math.max(v > 0 ? 2 : 0, (v / max) * HAUTEUR), background: c, opacity: choisi ? 1 : 0.72 }}>{choisi && v > 0 && <em style={{ marginLeft: x }}>{flou(milliers(v))}</em>}</i>)}</span>
                 <small>{MOIS_COURTS[m.mois - 1]}</small>
-                <b className={b < -0.5 ? "moins" : undefined}>{Math.abs(b) < 50 ? "0" : `${b < 0 ? "−" : "+"}${cache ? "" : milliers(Math.abs(b))}`}</b>
+                <b className={b < -0.5 ? "moins" : undefined}>{Math.abs(b) < 50 ? "0" : <>{b < 0 ? "−" : "+"}{flou(milliers(Math.abs(b)))}</>}</b>
               </button>
             );
           })}
         </div>
-        <p className="ens-axe">Sous chaque mois : {cache ? "un profit (+) ou une perte (−)." : "le bénéfice, en milliers de dollars."}{dernier.courant && ` ${majuscule(nomDuMois(dernier))} s'arrête au ${Number(d.aujourdhui.slice(8))}.`}</p>
+        <p className="ens-axe">Sous chaque mois : le bénéfice, en milliers de dollars.{dernier.courant && ` ${majuscule(nomDuMois(dernier))} s'arrête au ${Number(d.aujourdhui.slice(8))}.`}</p>
       </div>
       <Sante sante={d.sante} mesures={mesures} dernier={dernier} />
     </>

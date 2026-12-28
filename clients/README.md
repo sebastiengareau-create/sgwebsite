@@ -1614,8 +1614,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   accès. Le **seuil de rentabilité du mois en cours est une estimation** : ses
   frais ne sont pas tous entrés, alors la moyenne des trois derniers mois
   actifs sert de repère (`seuilDuMois`) ; un mois fini prend ses vrais
-  chiffres. **L'œil** du bandeau cache tous les montants (« ••• $ », cadrans
-  au repos, bulles comprises), et l'appareil s'en souvient ; les textos au
+  chiffres. **L'œil** du bandeau rend tous les montants flous, comme dans la
+  Comptabilité (« ••• $ » dans les bulles), et l'appareil s'en souvient ; les textos au
   client gardent le vrai montant. Même œil aux Bons de commande, retenu à
   part (`app/components/Montants.js`, `lib/montantsCaches.js`).
 - **Bandeau des sections communes** (`BandeauSection`) : la couleur et la
@@ -1685,14 +1685,16 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   une auto, ou un motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de
   chaque étape d'abord (`choisirPlanchettes`) ; la phrase dit quoi facturer et
   qui attend depuis le plus longtemps, et « **Nouveau bon** » offre aussi la
-  soumission et la facture comptoir. L'**œil**, à côté, cache les montants de
-  la page (cartes, tableau, listes, aperçu), pas celui que demande la
+  soumission et la facture comptoir. L'**œil**, à côté, rend flous les montants
+  de la page (cartes, tableau, listes, aperçu), pas celui que demande la
   confirmation d'une facture ; l'appareil s'en souvient. **Quatre chiffres** (`ChiffresBons.js`,
   avec taxes) : soumissions en attente ou approuvées, travaux ouverts, bons
   prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
   derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**
   (`BonsClient.js`) : quatre colonnes — Planifié, En attente, En cours,
-  Facturé —, une à la fois au téléphone. Un bon prêt reste en tête de « En
+  Facturé —, une à la fois au téléphone. Une couleur franche par étape
+  (violet, orange, bleu, vert ; vert lime pour un bon prêt), les mêmes au
+  Calendrier (`ETATS_BON`, `ETATS_RDV`). Un bon prêt reste en tête de « En
   cours », en vert, marqué « Prêt à facturer », jusqu'à sa facture ; Facturé
   montre les bons des sept derniers jours (huit au plus), avec leur paiement,
   mais descend toujours au moins aussi bas que la plus longue des trois autres

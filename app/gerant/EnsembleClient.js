@@ -19,7 +19,7 @@ import {
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { estRetour, etatFacture, soldeFacture } from "@/lib/facturesVisuel";
-import { nombre } from "@/lib/format";
+import { argent as vraiMontant, nombre } from "@/lib/format";
 import { nomClientBon } from "@/lib/nomClient";
 import CarteBarres from "../components/CarteBarres";
 import MenuBandeau from "../components/MenuBandeau";
@@ -38,7 +38,7 @@ const pale = (couleur, part = 45) => `color-mix(in srgb, ${couleur} ${part}%, va
 
 // d : chargerEnsemble, avec nom et nomEntreprise ; cacheDepart : l'œil fermé
 export default function EnsembleClient({ d, cacheDepart = false }) {
-  const [montants, basculerCache] = useOeil("ensemble_cache", cacheDepart), { argent, texte } = montants;
+  const [montants, basculerCache] = useOeil("ensemble_cache", cacheDepart), { argent, texte, bulle } = montants;
   const { acces, compta, aujourdhui, mois: treize, ceMois } = d, router = useRouter(), adresse = useSearchParams();
   const demande = moisDemande(adresse.get("annee"), adresse.get("mois"), ceMois.cle), cle = demande || ceMois.cle;
   const vue = VUES[adresse.get("vue")] || (demande ? "ARGENT" : "JOUR"), annuel = adresse.get("periode") === "annee";
@@ -141,19 +141,19 @@ export default function EnsembleClient({ d, cacheDepart = false }) {
             {compta && (
               <>
                 <CarteBarres icone="tendance" teinte={BLEU} titre={`Revenus ${deMois(m)}`} valeur={argent(m.totalRevenus, 0)} note={noteRevenus(treize, i + 1, d.pareille)} aide="Douze mois de revenus et de dépenses" actif={montree === "ARGENT"} onClick={() => voirVue("ARGENT")}
-                  barres={huit.map((x) => ({ cle: x.cle, total: x.totalRevenus, couleur: x === m ? BLEU : pale(BLEU), titre: `${dit(x)} : ${argent(x.totalRevenus, 0)}` }))} />
+                  barres={huit.map((x) => ({ cle: x.cle, total: x.totalRevenus, couleur: x === m ? BLEU : pale(BLEU), titre: bulle(`${dit(x)} : ${vraiMontant(x.totalRevenus, 0)}`) }))} />
                 <CarteBarres icone="graphique" teinte={VERT} titre={`${benefice(m) < -0.5 ? "Perte" : "Bénéfice"} ${deMois(m)}`} valeur={argent(Math.abs(benefice(m)), 0)} note={noteBenefice(m)} aide="D'où vient l'argent, et où il va" actif={montree === "RENTABILITE"} onClick={() => voirVue("RENTABILITE")}
-                  barres={huit.map((x) => ({ cle: x.cle, total: Math.abs(benefice(x)), couleur: benefice(x) < 0 ? NIVEAUX.danger : x === m ? VERT : pale(VERT), titre: `${dit(x)} : ${argent(benefice(x), 0)}` }))} />
+                  barres={huit.map((x) => ({ cle: x.cle, total: Math.abs(benefice(x)), couleur: benefice(x) < 0 ? NIVEAUX.danger : x === m ? VERT : pale(VERT), titre: bulle(`${dit(x)} : ${vraiMontant(benefice(x), 0)}`) }))} />
               </>
             )}
             <CarteBarres icone="document" teinte={BRIQUE} titre="À recevoir" valeur={argent(du, 0)} note={retards.length ? `dont ${retards.length} en retard` : dues.length ? `${dues.length} facture${dues.length > 1 ? "s" : ""}, aucune en retard` : "tout est payé"} aide="Les factures que tes clients doivent" href={acces.bons ? "/secretaire/factures?vue=impayees" : undefined}
-              barres={[...dues.slice(0, BARRES), ...Array(Math.max(0, BARRES - dues.length)).fill(null)].map((f, j) => (f ? { cle: f.id, total: soldeFacture(f), couleur: etatFacture(f, maintenant) === "RETARD" ? NIVEAUX.danger : pale(BRIQUE, 60), titre: `${nomClientBon(f.bon)} : ${argent(soldeFacture(f))}` } : { cle: j, total: 0 }))} />
+              barres={[...dues.slice(0, BARRES), ...Array(Math.max(0, BARRES - dues.length)).fill(null)].map((f, j) => (f ? { cle: f.id, total: soldeFacture(f), couleur: etatFacture(f, maintenant) === "RETARD" ? NIVEAUX.danger : pale(BRIQUE, 60), titre: bulle(`${nomClientBon(f.bon)} : ${vraiMontant(soldeFacture(f))}`) } : { cle: j, total: 0 }))} />
             {compta ? (
               <CarteBarres icone="banque" teinte={MAUVE} titre="En banque" valeur={argent(m.banque, 0)} note={!m.courant ? `fin ${nomDuMois(m)}` : ceMois.reserve === null ? "selon tes livres" : ceMois.reserve > 0 ? `${nombre(ceMois.reserve, 1)} mois de réserve` : "aucune réserve"} aide="Le solde du compte Banque, dans tes livres" href={acces.comptabilite ? "/gerant/comptabilite/transactions-bancaires" : undefined}
-                barres={huit.map((x) => ({ cle: x.cle, total: x.banque, couleur: x === m ? MAUVE : pale(MAUVE), titre: `Fin ${dit(x).toLowerCase()} : ${argent(x.banque, 0)}` }))} />
+                barres={huit.map((x) => ({ cle: x.cle, total: x.banque, couleur: x === m ? MAUVE : pale(MAUVE), titre: bulle(`Fin ${dit(x).toLowerCase()} : ${vraiMontant(x.banque, 0)}`) }))} />
             ) : (
               <CarteBarres icone="camion" teinte="#c98a0c" titre="À payer" valeur={argent(aPayer, 0)} note={d.depenses.length ? `${d.depenses.length} facture${d.depenses.length > 1 ? "s" : ""}` : "rien à payer"} href={acces.fournisseurs ? "/gerant/comptabilite/comptes-a-payer" : undefined}
-                barres={[...d.depenses.slice(0, BARRES), ...Array(Math.max(0, BARRES - d.depenses.length)).fill(null)].map((x, j) => (x ? { cle: x.id, total: x.montant, couleur: pale("#c98a0c", 60), titre: `${x.fournisseur.nom} : ${argent(x.montant)}` } : { cle: j, total: 0 }))} />
+                barres={[...d.depenses.slice(0, BARRES), ...Array(Math.max(0, BARRES - d.depenses.length)).fill(null)].map((x, j) => (x ? { cle: x.id, total: x.montant, couleur: pale("#c98a0c", 60), titre: bulle(`${x.fournisseur.nom} : ${vraiMontant(x.montant)}`) } : { cle: j, total: 0 }))} />
             )}
           </div>
         </div>
