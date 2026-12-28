@@ -3,13 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { aviserPaieARevoir } from "@/lib/paieDesFeuilles";
 import { accesFeuillesTemps, journaliser, chargerFeuillesTemps } from "@/lib/quarts";
+import { nombrePointages } from "@/lib/quartsCalculs";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 
 const FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 const montant = (n) => `${(Number(n) || 0).toFixed(2)} $`;
 
-// Période de feuille de temps : approuver et verrouiller, rouvrir, ou
-// inscrire la prime d'un employé. Tout est consigné au journal.
+// Période de feuille de temps : approuver et verrouiller, rouvrir, inscrire
+// la prime d'un employé, ou retirer sa feuille à 0 h du calcul (et la remettre). Tout est consigné au journal.
 export async function POST(request) {
   const session = await obtenirSession();
   if (!(await accesFeuillesTemps(session))) return NextResponse.json({ erreur: "Accès refusé." }, { status: 403 });
@@ -66,6 +67,23 @@ export async function POST(request) {
       await journaliser(session, { employe, jour: debut, action: "PRIME", ancienne: montant(avant), nouvelle: montant(valeur) }, tx);
     });
     after(() => aviserPaieARevoir(session, employe.id, debut));
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "retirer" || action === "remettre") {
+    if (verrouillee) return NextResponse.json({ erreur: "Cette période est verrouillée." }, { status: 409 });
+    const { feuilles, retirees } = await chargerFeuillesTemps(debut, fin), retirer = action === "retirer";
+    const celle = (l) => l.find((f) => f.employe.id === employeId);
+    if (celle(retirer ? retirees : feuilles)) return NextResponse.json({ ok: true }); // déjà fait
+    const f = celle(retirer ? feuilles : retirees);
+    if (!f) return NextResponse.json({ erreur: "Feuille introuvable dans cette période." }, { status: 404 });
+    if (retirer && !f.retirable) return NextResponse.json({ erreur: "Cette feuille a des heures ou une prime : recharge la page." }, { status: 409 });
+    const retires = { ...(periode?.retires || {}) };
+    if (retirer) retires[employeId] = nombrePointages(f.jours); else delete retires[employeId];
+    await prisma.$transaction(async (tx) => {
+      await tx.periodeTemps.upsert({ where: cle, update: { retires }, create: { debut, fin, retires } });
+      await journaliser(session, { employe: f.employe, jour: debut, action: retirer ? "RETRAIT" : "REMISE" }, tx);
+    });
     return NextResponse.json({ ok: true });
   }
 

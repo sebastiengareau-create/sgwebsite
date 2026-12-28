@@ -278,6 +278,13 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   barre de la période — employé, date, type, début et fin — ou « Ajouter »
   sous un jour), corrigé ou supprimé dans la fenêtre de l'appli, la raison
   toujours demandée (« Supprimer » dans la fenêtre de correction).
+  **Employé à 0 h retiré du calcul** (« Retirer du calcul » dans sa feuille,
+  sans heure ni prime, période ouverte ; `PeriodeTemps.retires`,
+  `feuilleVide` et `estRetiree`, `lib/quartsCalculs.js`, vérifié par
+  `npm run test:quarts`) : il ne paraît plus dans la période, son
+  approbation, les PDF ni les exports ; ses pointages restent. Il revient
+  tout seul dès qu'il a des heures, une prime ou un autre poinçon, ou avec
+  « Remettre » au bas de la liste — tout au journal.
   **Temps payé ajusté** (« Ajuster le temps payé » sur un quart terminé) :
   payé de … à …, à la minute près, sans toucher au pointage
   (`Quart.payeDebut`, `payeFin`, `payeAjustePar` ; PATCH `/api/quarts/<id>`

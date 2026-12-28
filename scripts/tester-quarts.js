@@ -5,7 +5,7 @@
 //
 // Aucune base de données n'est lue.
 const assert = require("node:assert/strict");
-const { calculerJours, arrondirInstant, totaliser, traceAcceptation, marquerVerifiees } = require("../lib/quartsCalculs");
+const { calculerJours, arrondirInstant, totaliser, traceAcceptation, marquerVerifiees, feuilleVide, nombrePointages, estRetiree } = require("../lib/quartsCalculs");
 const { calculerHeuresPeriode } = require("../lib/heuresPaie");
 const { dateHeureQuebecVersUTC } = require("../lib/temps");
 
@@ -241,6 +241,24 @@ test("« C'est correct » : vérifié tant que la journée ne change pas, jamais
   assert.equal(marquerVerifiees(change, [trace])[0].verifie, undefined);
   const oublie = calculerJours({ quarts: [quart("08:00", null)], reglages: sansArrondi, maintenant }).get(J);
   assert.equal(marquerVerifiees(oublie, [{ ...traceAcceptation(oublie, oublie.anomalies[0]), parNom: "N" }])[0].verifie, undefined);
+});
+
+test("Feuille à 0 h retirée du calcul : revient avec des heures, une prime ou un autre poinçon", () => {
+  const feuille = (donnees, plus = {}) => { const jours = [...calculerJours({ reglages: sansArrondi, maintenant, ...donnees }).values()]; return { employe: { id: "a" }, jours, total: totaliser(jours), heuresFeries: 0, heuresSupplementaires: 0, prime: 0, ...plus }; };
+  const oubli = { quarts: [quart("08:00", null)] }, f = feuille(oubli), retires = { a: nombrePointages(f.jours) };
+  assert.ok(feuilleVide(f));
+  assert.equal(estRetiree(f, null), false);
+  assert.equal(estRetiree(f, { b: 1 }), false);
+  assert.equal(estRetiree(f, retires), true);
+  // Des heures (un pointage corrigé), un congé férié payé, une prime
+  assert.equal(estRetiree(feuille({ quarts: [quart("08:00", "12:00")] }), retires), false);
+  assert.equal(estRetiree(feuille(oubli, { heuresFeries: 8 }), retires), false);
+  assert.equal(estRetiree(feuille(oubli, { prime: 50 }), retires), false);
+  // Un autre poinçon, même à 0 h : un quart, ou un travail
+  assert.equal(estRetiree(feuille({ quarts: [quart("08:00", null), quart("13:00", "13:00")] }), retires), false);
+  assert.equal(estRetiree(feuille({ ...oubli, entreesBons: [{ debut: h(J, "09:00"), fin: h(J, "09:00") }] }), retires), false);
+  // Au travail en ce moment : rien à retirer
+  assert.equal(feuilleVide(feuille({ ...oubli, maintenant: h(J, "08:00") })), false);
 });
 
 console.log(`\n${reussis} tests réussis.`);
