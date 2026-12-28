@@ -1591,8 +1591,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   auto, ou d'un motorisé en VR (`BandeauEnsemble.js`, image `ensemble`) : le
   cadran des revenus du mois (zone verte après le seuil de rentabilité), six
   voyants qui s'allument quand il y a quelque chose à voir — un clic l'ouvre —,
-  le cadran des heures prises à l'atelier aujourd'hui et la réserve en banque,
-  en mois de dépenses. Il montre toujours le mois en cours. À gauche, la
+  le cadran de l'argent en banque (rouge sous un mois de dépenses, vert dès
+  trois : `echelleBanque`) et le petit cadran du bénéfice du mois, zéro en
+  haut et la perte à gauche (`echelleBenefice`). Il montre toujours le mois en cours. À gauche, la
   phrase du jour et le menu « Nouveau ». Quatre chiffres : revenus, bénéfice,
   à recevoir, en banque ; sans comptabilité (module inactif et aucune
   écriture), à recevoir et à payer seulement. Dessous, avec

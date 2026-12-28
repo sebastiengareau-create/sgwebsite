@@ -117,7 +117,7 @@ export default function EnsembleClient({ d }) {
   const bandeau = (bouton) => (
     <BandeauEnsemble
       titre={`${d.salutation} ${prenomDe(d.nom)}`} phrase={phraseEnsemble({ cartes: d.cartes, rythme, mois: ceMois, avis, vr: estVr })}
-      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, atelier: d.atelier, reserve: ceMois.reserve, avis: actifs ? [...avis, actifs] : avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })}
+      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, avis: actifs ? [...avis, actifs] : avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })} onBenefice={() => aller({ vue: "RENTABILITE", cle: ceMois.cle, annuel: false })}
     >
       {bouton && <div className="rangee">{bouton}</div>}
     </BandeauEnsemble>

@@ -1021,7 +1021,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
 
 // ---------- Vue d'ensemble (lib/ensembleVisuel.js) ----------
 {
-  const { moisDemande, dernierMontre, decalerMois, seuilRentabilite, seuilDuMois, rythmeDuMois, calculerSanteFinanciere, niveauScore, niveauReserve, mesuresSante, echelleCadran, echelleGraphique, milliers, surCent, visuelPoste, noteRevenus,
+  const { moisDemande, dernierMontre, decalerMois, seuilRentabilite, seuilDuMois, rythmeDuMois, calculerSanteFinanciere, niveauScore, niveauReserve, mesuresSante, echelleCadran, echelleBanque, echelleBenefice, argentCourt, echelleGraphique, milliers, surCent, visuelPoste, noteRevenus,
     noteBenefice, facturesEnRetard, aPayerBientot, totalSoldes, dansPeu, echeanceLisible, paieSuivante, avisDuJour, chronoLong, bonsAuTravail, travauxEnCours, resumeTravaux, phraseEnsemble, TONS, VOYANTS, voyantsDuBord, poinconsActifs } = await import("../lib/ensembleVisuel.js");
   const t = (x) => (typeof x === "string" ? x.replace(/[\u00a0\u202f]/g, " ") : x);
   const JOUR = "2027-01-12", MAINTENANT = new Date("2027-01-12T15:20:00Z"); // mardi, 10 h 20 au Québec
@@ -1073,7 +1073,7 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
   test("Vue d'ensemble : santé financière sur 100, et ses cinq mesures avec leur mot", () => {
     const historique = Array.from({ length: 12 }, () => ({ revenus: 10000, depenses: 7500 }));
     const forte = calculerSanteFinanciere({ historique, soldeBancaire: 22500, clientsARecevoir: 0, fournisseursAPayer: 0 });
-    assert.deepEqual([forte.score, forte.label, forte.moisReserve, forte.margePct], [100, "Excellente", 3, 25]);
+    assert.deepEqual([forte.score, forte.label, forte.moisReserve, forte.depenseMensuelle, forte.margePct], [100, "Excellente", 3, 7500, 25]);
     const vide = calculerSanteFinanciere({ historique: [], soldeBancaire: 0, clientsARecevoir: 0, fournisseursAPayer: 0 });
     assert.ok(vide.aucuneDonnee && vide.moisReserve === null);
     const faible = calculerSanteFinanciere({ historique: [{ revenus: 5000, depenses: 6000 }], soldeBancaire: -1000, clientsARecevoir: 0, fournisseursAPayer: 4000 });
@@ -1092,6 +1092,9 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
       const { pas, max } = echelleCadran(revenus, seuil);
       assert.ok(max >= revenus && max >= (seuil || 0) && max / pas <= 5 + 1e-9, `${revenus} ${seuil}`);
     }
+    for (const [banque, depense] of [[22500, 7500], [-1200, 7500], [980000, 1000], [0, null]]) { const { pas, max } = echelleBanque(banque, depense); assert.ok(max >= banque && max >= (depense || 0) * 3 && max / pas <= 5 + 1e-9, `${banque} ${depense}`); }
+    for (const v of [0, 850, -4310, 98000]) { const { pas, max } = echelleBenefice(v); assert.ok(max >= Math.abs(v) && max / pas <= 2 + 1e-9, String(v)); }
+    assert.deepEqual([0, 850, -4310, 9960, 12400, 1250000].map((v) => t(argentCourt(v))), ["0 $", "850 $", "4,3 k$", "10 k$", "12 k$", "1,3 M$"]);
     assert.deepEqual(echelleCadran(18240, 27059), { pas: 10000, max: 40000 });
     assert.deepEqual(echelleGraphique([mois("2026-11", 46280, 32810)]), { pas: 10000, max: 50000 });
     assert.deepEqual(echelleGraphique([mois("2026-11", 0, 0)]), { pas: 500, max: 2000 });
