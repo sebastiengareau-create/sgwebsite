@@ -1016,6 +1016,7 @@ a { color: inherit; }
 .bandeau-photo a.bouton-bandeau { text-decoration: none; }
 .bandeau-photo .bouton-bandeau.second { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
 /* L'œil qui cache les montants (Montants.js) */
+.montant-flou { filter: blur(clamp(4.5px, 0.32em, 8px)); user-select: none; -webkit-user-select: none; }
 .bandeau-photo .bouton-bandeau.oeil { justify-content: center; width: 44px; padding: 0; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
 .bandeau-photo .bouton-bandeau.oeil[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1d1a17; }
 .bandeau-photo .second .long { margin-left: -4px; }
@@ -3330,6 +3331,8 @@ html:not([data-theme="light"]) .bon-lien:not(.danger), html:not([data-theme="lig
 /* Le fond du cadran, dans l'anneau de l'image */
 .ens-bord .cadran::before { content: ""; position: absolute; inset: 2.5%; border-radius: 50%; background: radial-gradient(circle, #1d2129 52%, #12151b 78%, #0a0c10 100%); }
 .ens-bord .cadran-svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.ens-bord .cadran-svg.chiffres { position: absolute; inset: 0; pointer-events: none; }
+.ens-bord .cadran-svg.chiffres.montant-flou { filter: blur(3.5px); }
 .ens-bord .cadran-svg text { fill: #dfe4ea; font-weight: 600; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
 .ens-bord .cadran-svg .aig { transform-origin: 0 0; transform: rotate(var(--a)); transition: transform 1.1s cubic-bezier(.3, 1.25, .5, 1); filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, .75)); }
 .ens-bord .moyeu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; line-height: 1.1; pointer-events: none; }

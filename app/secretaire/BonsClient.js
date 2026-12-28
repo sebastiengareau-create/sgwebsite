@@ -15,6 +15,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { argent as vraiMontant } from "@/lib/format";
 import { CLIENT, estVr } from "@/lib/client";
 import { nomClientBon } from "@/lib/nomClient";
 import { cleJourQuebec, cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
@@ -52,7 +53,7 @@ function bonFacture(b) {
 // colonneInitiale : étape demandée (?statut=) ; heure : celle du serveur ;
 // cacheDepart : l'œil fermé
 export default function BonsClient({ cartes, factures, moisAnciens, chiffres, apercuInitial, colonneInitiale = null, vueInitiale = "TABLEAU", nomEntreprise, heure, cacheDepart = false }) {
-  const [montants, basculerCache] = useOeil("bons_cache", cacheDepart), { argent } = montants;
+  const [montants, basculerCache] = useOeil("bons_cache", cacheDepart), { argent, bulle } = montants;
   const router = useRouter();
   const [vue, setVue] = useState(vueInitiale);
   const [filtre, setFiltre] = useState(""); // liste : une étape, TRAVAUX (pas encore prêts) ou tout
@@ -128,17 +129,17 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 
   function rang(c) {
     const pied = c.etat === "FACTURE" ? { texte: jourBon(c.date) } : piedCarte(c, maintenant); // le paiement a sa colonne
-    const montant = c.montant === null || (c.etat !== "FACTURE" && Math.abs(c.montant) < 0.005) ? "—" : argent(c.montant); // rien d'inscrit encore
+    const montant = c.montant === null || (c.etat !== "FACTURE" && Math.abs(c.montant) < 0.005) ? null : c.montant; // rien d'inscrit encore
     return (
       <div key={c.id} className="rang" aria-current={c.id === affiche?.id || undefined}>
         <span className="num">{c.numero}<i> · {pied.texte}</i></span>
         <span className="qui">
-          <button type="button" id={`bon-${c.id}`} onClick={() => ouvrir(c)} aria-label={`Bon ${c.numero}, ${c.client}, ${montant === "—" ? "" : `${montant}, `}${ETATS_BON[c.etat].libelle}`}>{c.client}</button>
+          <button type="button" id={`bon-${c.id}`} onClick={() => ouvrir(c)} aria-label={`Bon ${c.numero}, ${c.client}, ${montant === null ? "" : `${bulle(vraiMontant(montant))}, `}${ETATS_BON[c.etat].libelle}`}>{c.client}</button>
           <small>{c.vehicule || (c.comptoir ? "Facture comptoir" : "Sans véhicule")}</small>
         </span>
         <span className="travail">{c.travail}{c.autres > 0 && <small> +{c.autres}</small>}</span>
         <span className={`date${pied.alerte ? ` ${pied.alerte}` : ""}`}>{pied.texte}</span>
-        <span className="montant"><b>{montant}</b></span>
+        <span className="montant"><b>{montant === null ? "—" : argent(montant)}</b></span>
         <span className="etat">{c.facture ? <StatutFacture facture={c.facture} /> : <StatutBon etat={c.etat} />}</span>
       </div>
     );

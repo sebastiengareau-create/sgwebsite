@@ -92,7 +92,7 @@ function Lignes({ lignes, reste, max = MAX_LIGNES }) {
           </div>
         );
       })}
-      {lignes.length > max && <p className="reste">et {lignes.length - max} autre{lignes.length > max + 1 ? "s" : ""}{reste ? `, ${reste(lignes.slice(max))}` : ""}</p>}
+      {lignes.length > max && <p className="reste">et {lignes.length - max} autre{lignes.length > max + 1 ? "s" : ""}{reste && <>, {reste(lignes.slice(max))}</>}</p>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ function Poincon({ equipe, aujourdhui, acces, onCorrige, message, cadre }) {
 // avis : celui choisi (avisDuJour) ; d : ce que la page a chargé ; onCorrige :
 // une sortie oubliée vient d'être corrigée
 export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCorrige }) {
-  const { argent } = useMontants(), sommeDe = (lignes) => argent(lignes.reduce((t, l) => t + l.montant, 0));
+  const { argent, texte } = useMontants(), sommeDe = (lignes) => argent(lignes.reduce((t, l) => t + l.montant, 0));
   const { acces, aujourdhui, nomEntreprise } = d, ton = TONS[avis.ton];
   const cadre = { titre: avis.titre, statut: { classe: ton.classe, icone: ton.icone, texte: ton.mot }, message, ouvert, fermer };
 
@@ -224,7 +224,7 @@ export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCor
   );
 
   if (avis.id === "taxes") {
-    const { tps, tvq, mois } = d.taxes, dit = (x) => `${argent(x.percue, 0)} perçus, ${argent(x.payee, 0)} payés`;
+    const { tps, tvq, mois } = d.taxes, dit = (x) => texte(`${vraiMontant(x.percue, 0)} perçus, ${vraiMontant(x.payee, 0)} payés`);
     return (
       <Cadre {...cadre} sous={`Depuis le 1er ${nomDuMois({ mois })}`}
         principal={acces.comptabilite && { href: `${RAPPORTS}/tps-tvq`, icone: "calculatrice", texte: "Ouvrir TPS et TVQ", nouvelle: true }}
@@ -247,7 +247,7 @@ export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCor
       <Faits faits={[
         ["utilisateurs", majuscule(textePaie(paie))],
         equipe.length > 0 && ["horloge", `${equipe.length > 1 ? "Des sorties" : "Une sortie"} à vérifier avant : ${equipe.map((e) => prenomDe(e.nom)).slice(0, 3).join(", ")}`],
-        versee && ["calendrier", `Dernière paie : ${dateFacture(`${versee.prevue || versee.periodeFin}T12:00:00Z`, maintenant)}, ${argent(versee.net, 0)} net`],
+        versee && ["calendrier", <>Dernière paie : {dateFacture(`${versee.prevue || versee.periodeFin}T12:00:00Z`, maintenant)}, {argent(versee.net, 0)} net</>],
       ]} />
     </Cadre>
   );
@@ -282,7 +282,7 @@ export function ApercuTravail({ t, d, maintenant, ouvert, fermer }) {
         autres.length > 3 && ["plus", autres.length > 4 ? `${autres.length - 3} autres travaux` : "1 autre travail"],
         ["personne", `${c.client}${c.telephone ? `, ${c.telephone}` : ", pas de téléphone à sa fiche"}`],
         ["horloge", `Ouvert ${depuisLisible(c.creeLe, maintenant)}`],
-        ["document", `${argent(c.montant)} ${c.estEstime ? "prévus" : "jusqu'ici"}, taxes comprises`],
+        ["document", <>{argent(c.montant)} {c.estEstime ? "prévus" : "jusqu'ici"}, taxes comprises</>],
         c.bo > 0 && ["camion", `${c.bo} pièce${c.bo > 1 ? "s" : ""} en attente du fournisseur`],
       ]} />
     </Cadre>
@@ -306,7 +306,7 @@ export function ApercuPeriode({ p, d, rentabilite, ouvert, fermer }) {
     >
       <div className="trois"><span><small>Revenus</small><b>{argent(r, 0)}</b></span><span><small>Dépenses</small><b>{argent(dep, 0)}</b></span><span><small>{b < 0 ? "Perte" : "Bénéfice"}</small><b className={b < 0 ? "moins" : b > 0 ? "plus" : undefined}>{argent(Math.abs(b), 0)}</b></span></div>
       <div className="bloc ens-seuil">
-        <p className="t">Seuil de rentabilité<span>{seuil === null ? "" : `${p.seuil.estime ? "environ " : ""}${argent(seuil, 0)}`}</span></p>
+        <p className="t">Seuil de rentabilité<span>{seuil !== null && <>{p.seuil.estime && "environ "}{argent(seuil, 0)}</>}</span></p>
         {seuil === null ? <p className="dit">{p.raison}</p> : (
           <>
             <span className="piste" aria-hidden="true" style={{ "--g": manque > 0 ? "#2f6fbf" : NIVEAUX.bon }}><u style={{ width: `${(Math.max(0, r) / max) * 100}%` }} /><s style={{ left: `${(seuil / max) * 100}%` }} /></span>
@@ -323,7 +323,7 @@ export function ApercuPeriode({ p, d, rentabilite, ouvert, fermer }) {
         <div className="bloc">
           <p className="t">{p.compare.titre}</p>
           <div className="ens-ecarts">
-            {[ligneDe("Revenus", r, p.compare.revenus), ligneDe("Dépenses", dep, p.compare.depenses, true), ligneDe("Bénéfice", b, p.compare.revenus - p.compare.depenses)].map((l) => <p key={l.nom}>{l.nom}<b className={Math.abs(l.ecart) < 0.5 ? undefined : l.bon ? "plus" : "moins"}>{Math.abs(l.ecart) < 0.5 ? "pareil" : `${l.ecart > 0 ? "+" : "−"}${argent(Math.abs(l.ecart), 0)}`}</b></p>)}
+            {[ligneDe("Revenus", r, p.compare.revenus), ligneDe("Dépenses", dep, p.compare.depenses, true), ligneDe("Bénéfice", b, p.compare.revenus - p.compare.depenses)].map((l) => <p key={l.nom}>{l.nom}<b className={Math.abs(l.ecart) < 0.5 ? undefined : l.bon ? "plus" : "moins"}>{Math.abs(l.ecart) < 0.5 ? "pareil" : <>{l.ecart > 0 ? "+" : "−"}{argent(Math.abs(l.ecart), 0)}</>}</b></p>)}
           </div>
         </div>
       )}

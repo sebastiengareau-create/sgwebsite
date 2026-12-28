@@ -74,7 +74,7 @@ export default function BandeauPhoto({ decor, titre, phrase, papiers = [], papie
       <div className="voile" aria-hidden="true" />
       <div className="texte">
         <h1>{titre}</h1>
-        <p title={phrase}>{phrase}</p>
+        <p title={typeof phrase === "string" ? phrase : undefined}>{phrase}</p>
         {children}
       </div>
     </section>
