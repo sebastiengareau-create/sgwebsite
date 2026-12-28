@@ -72,7 +72,23 @@ export default function ApercuClient({ c, etat, onEtat, initial, version, acces,
   );
 }
 
-function Contenu({ c, d, erreur, reessayer, etat, onEtat, acces, comptesTresorerie, nomEntreprise, maintenant, message, onChange }) {
+// À côté de sa fiche complète : le même, sans ce que la fiche montre déjà.
+// detail : apercuDuClient, relu avec la page ; onModifier : ouvrir le
+// formulaire de la fiche
+export function CoteClient({ c, detail, onModifier, ...reste }) {
+  const { etat, maintenant } = reste, pastille = etatApercu(c, etat, maintenant);
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu piece-apercu fourn-apercu cli-apercu nbon-apercu" aria-label="Sa situation" style={{ "--c": pastille.couleur }}>
+      <header>
+        <div><h2>Sa situation</h2><span>Client depuis {detail.depuis}</span></div>
+        <span className={`facture-statut ${pastille.classe}`}><Icone nom={pastille.icone} taille={13} />{pastille.pastille}</span>
+      </header>
+      <Contenu key={[etat, c.rdv?.id, ...(c.du || []).map((f) => f.id)].join(" ")} {...{ c, d: detail, ...reste }} surFiche={{ onModifier }} />
+    </aside>
+  );
+}
+
+function Contenu({ c, d, erreur, reessayer, etat, onEtat, acces, comptesTresorerie, nomEntreprise, maintenant, message, onChange, surFiche }) {
   const router = useRouter();
   const du = c.du || [], tard = facturesEnRetard(c, maintenant);
   const concerne = vehiculeEtat(c, etat);
@@ -158,7 +174,7 @@ function Contenu({ c, d, erreur, reessayer, etat, onEtat, acces, comptesTresorer
       <div className="corps">
         {message && <p className={`message${message.alerte ? " alerte" : ""}`} role="status"><Icone nom={message.alerte ? "alerte" : "crochet"} taille={16} /><span>{message.texte}</span></p>}
         <Vehicule c={c} v={vehicule} fiche={d?.vehicules[vehicule?.id]} />
-        {c.vehicules?.length > 1 && (
+        {!surFiche && c.vehicules?.length > 1 && (
           <div className="cli-vehs" role="group" aria-label="Ses véhicules">
             {c.vehicules.map((v) => <button key={v.id} type="button" aria-pressed={v.id === vehicule?.id} onClick={() => setChoisi(v.id)} title={[v.annee, nomVehicule(v), v.plaque].filter(Boolean).join(" ")}><ImageVehicule v={{ genre: v.genre }} />{nomCourtVehicule(v, estVr) || "Véhicule"}</button>)}
           </div>
@@ -181,7 +197,7 @@ function Contenu({ c, d, erreur, reessayer, etat, onEtat, acces, comptesTresorer
         {etat === "RELANCER" && c.loin.slice(0, MAX_RELANCES).map((l) => <Relance key={l.id} l={l} v={c.loin.length > 1 && c.vehicules?.find((v) => v.id === l.id)} maintenant={maintenant} />)}
         {etat === "RELANCER" && d && <p className="cli-mot">{d.rappel ? <>Le rappel part par courriel, <b>une seule fois par visite</b>. Tu le relis avant l&apos;envoi.</> : d.desabonne ? "Ce client ne veut plus de courriels de promotion ni de rappel." : c.courriel ? "L'envoi de courriels n'est pas configuré : un appel fera l'affaire." : "Pas de courriel au dossier : un appel fera l'affaire."}</p>}
         {etat === "JOUR" && d && <DerniereVisite derniere={d.derniere} maintenant={maintenant} />}
-        {d ? <Habitudes c={c} d={d} /> : <p className="attente">{erreur ? <>Le reste du dossier n&apos;a pas pu être chargé. <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement du dossier…"}</p>}
+        {d ? <Habitudes c={c} d={d} sansAnnees={!!surFiche} /> : <p className="attente">{erreur ? <>Le reste du dossier n&apos;a pas pu être chargé. <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement du dossier…"}</p>}
       </div>
       <div className="pied">
         {refus && <p className="refus" role="alert">{refus}</p>}
@@ -202,12 +218,14 @@ function Contenu({ c, d, erreur, reessayer, etat, onEtat, acces, comptesTresorer
                 {tel ? <a href={`tel:${tel}`}><Icone nom="telephone" taille={16} />Appeler</a> : <button type="button" disabled title="Aucun téléphone à sa fiche"><Icone nom="telephone" taille={16} />Appeler</button>}
                 {numeroTexto(c.telephone) ? <BoutonTexto key={etat} telephone={c.telephone} message={texto[1]} type={texto[0]} clientId={c.id} bonId={etat === "CHEZ" ? c.bons[0].id : undefined} rendezVousId={etat === "ATTENDU" ? rdv.id : undefined} libelle={<><Icone nom="bulle" taille={16} />Écrire</>} />
                   : c.courriel ? <a href={`mailto:${c.courriel}`}><Icone nom="courriel" taille={16} />Écrire</a> : <button type="button" disabled title="Ni téléphone ni courriel à sa fiche"><Icone nom="bulle" taille={16} />Écrire</button>}
-                <button type="button" onClick={() => ouvrirPanneau("corriger")}><Icone nom="crayon" taille={16} />Corriger</button>
+                <button type="button" onClick={() => (surFiche ? surFiche.onModifier("coordonnees") : ouvrirPanneau("corriger"))}><Icone nom="crayon" taille={16} />Corriger</button>
               </div>
-              <div className="liens">
-                <Link href={fiche}>Voir la fiche complète</Link>
-                {!rdv && acces.calendrier ? <Link href={`/secretaire/calendrier/nouveau?client=${c.id}`}>Donner un rendez-vous</Link> : etat !== "JOUR" && acces.bons && <Link href={`/secretaire/nouveau?client=${c.id}`}>Nouveau bon</Link>}
-              </div>
+              {!surFiche && (
+                <div className="liens">
+                  <Link href={fiche}>Voir la fiche complète</Link>
+                  {!rdv && acces.calendrier ? <Link href={`/secretaire/calendrier/nouveau?client=${c.id}`}>Donner un rendez-vous</Link> : etat !== "JOUR" && acces.bons && <Link href={`/secretaire/nouveau?client=${c.id}`}>Nouveau bon</Link>}
+                </div>
+              )}
             </>
           )}
       </div>
@@ -309,14 +327,15 @@ function DerniereVisite({ derniere: v, maintenant }) {
   );
 }
 
-// Ce qu'il a payé, année par année, et ses habitudes
-function Habitudes({ c, d }) {
+// Ce qu'il a payé, année par année (sansAnnees : la fiche les montre déjà), et
+// ses habitudes
+function Habitudes({ c, d, sansAnnees }) {
   const haut = Math.max(...d.annees.map((a) => a.total), 1);
   const paie = d.paie === null ? null : d.paie < 1 ? "le jour même" : `${pluriel(d.paie, "jour")} après la facture`;
   return (
     <div className="annee">
       <p><b>{argent(d.total, 0)}</b><span>payés depuis {d.depuis}</span></p>
-      {d.annees.length > 1 && (
+      {!sansAnnees && d.annees.length > 1 && (
         <div className="mois ans" style={{ "--n": d.annees.length }} aria-hidden="true">
           {d.annees.map(({ an, total }) => <span key={an} title={`${an} : ${argent(total, 0)}`}><u style={{ height: Math.max(2, (total / haut) * HAUTEUR) }} />{an}</span>)}
         </div>

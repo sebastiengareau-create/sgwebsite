@@ -64,7 +64,22 @@ export default function ApercuFournisseur({ f, etat, onEtat, genre, stock, mois,
   );
 }
 
-function Contenu({ f, etat, onEtat, genre, stock, mois, achats, comptesTresorerie, maintenant, message, onChange }) {
+// À côté de sa fiche complète : le même, sans ce que la fiche montre déjà.
+// onModifier : ouvrir le formulaire de la fiche
+export function CoteFournisseur({ f, etat, onModifier, ...reste }) {
+  const pastille = etatApercu(f, etat, reste.maintenant);
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu piece-apercu fourn-apercu nbon-apercu" aria-label="À faire chez lui" style={{ "--c": pastille.couleur }}>
+      <header>
+        <div><h2>À faire chez lui</h2><span>{`Fournisseur ${f.numero || ""}`.trim()}</span></div>
+        <span className={`facture-statut ${pastille.classe}`}><Icone nom={pastille.icone} taille={13} />{pastille.texte}</span>
+      </header>
+      <Contenu key={[etat, ...f.commander.map((l) => l.id), ...f.payer.map((d) => d.id)].join(" ")} {...{ f, etat, ...reste }} surFiche={{ onModifier }} />
+    </aside>
+  );
+}
+
+function Contenu({ f, etat, onEtat, genre, stock, mois, achats, comptesTresorerie, maintenant, message, onChange, surFiche }) {
   const aPayer = etat === "PAYER" || etat === "RETARD";
   const echues = facturesEchues(f, maintenant);
   // Cochées d'avance : toutes les pièces, ou les factures en retard s'il y en a
@@ -167,7 +182,7 @@ function Contenu({ f, etat, onEtat, genre, stock, mois, achats, comptesTresoreri
         )}
         {etat === "COMMANDER" && f.brouillons.map((b) => <p key={b.id} className="derniere"><Icone nom="panier" taille={14} /><span>La <Link href={`${COMMANDES}/${b.id}`}>commande {b.numero}</Link> ({argent(b.total)}) n&apos;est pas encore envoyée</span></p>)}
         {etat === "ROUTE" && f.route.map((c, i) => <Livraison key={c.id} c={c} delai={f.delai} detail={i === 0} aujourdhui={cleJourQuebec(maintenant)} />)}
-        <Annee f={f} mois={mois} achats={achats} maintenant={maintenant} />
+        <Annee f={f} sansMois={!!surFiche} mois={mois} achats={achats} maintenant={maintenant} />
       </div>
       <div className="pied">
         {refus && <p className="refus" role="alert">{refus}</p>}
@@ -177,12 +192,14 @@ function Contenu({ f, etat, onEtat, genre, stock, mois, achats, comptesTresoreri
             <div className="autres">
               {tel ? <a href={`tel:${tel}`}><Icone nom="telephone" taille={16} />Appeler</a> : <button type="button" disabled title="Aucun téléphone à sa fiche"><Icone nom="telephone" taille={16} />Appeler</button>}
               {f.courriel ? <a href={`mailto:${f.courriel}`}><Icone nom="courriel" taille={16} />Écrire</a> : <button type="button" disabled title="Aucun courriel à sa fiche"><Icone nom="courriel" taille={16} />Écrire</button>}
-              <button type="button" onClick={() => { setRefus(null); setPanneau("corriger"); }}><Icone nom="crayon" taille={16} />Corriger</button>
+              <button type="button" onClick={() => { setRefus(null); if (surFiche) surFiche.onModifier("coordonnees"); else setPanneau("corriger"); }}><Icone nom="crayon" taille={16} />Corriger</button>
             </div>
-            <div className="liens">
-              <Link href={`/gerant/fournisseurs/${f.id}`}>Voir la fiche complète</Link>
-              {f.prix && <Link href={`/gerant/fournisseurs/${f.id}#liste-prix`}>Sa liste de prix</Link>}
-            </div>
+            {!surFiche && (
+              <div className="liens">
+                <Link href={`/gerant/fournisseurs/${f.id}`}>Voir la fiche complète</Link>
+                {f.prix && <Link href={`/gerant/fournisseurs/${f.id}#liste-prix`}>Sa liste de prix</Link>}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -223,8 +240,9 @@ function Livraison({ c, delai, detail, aujourdhui }) {
   );
 }
 
-// Ses achats depuis le 1er janvier, et mois par mois (l'an dernier, en gris)
-function Annee({ f, mois, achats, maintenant }) {
+// Ses achats depuis le 1er janvier, et mois par mois (l'an dernier, en gris ;
+// sansMois : la fiche les montre déjà)
+function Annee({ f, sansMois, mois, achats, maintenant }) {
   const annee = mois[mois.length - 1].slice(0, 4);
   const haut = Math.max(...f.mois, 1);
   const compare = comparaisonAnnee(f.annee, f.avant);
@@ -232,7 +250,7 @@ function Annee({ f, mois, achats, maintenant }) {
   return (
     <div className="annee">
       <p><b>{argent(f.annee, 0)}</b><span>achetés en {annee}</span></p>
-      {f.mois.some((n) => n > 0) ? (
+      {f.mois.some((n) => n > 0) ? !sansMois && (
         <div className="mois" aria-hidden="true">
           {mois.map((cle, i) => <span key={cle} className={cle.startsWith(annee) ? undefined : "avant"} title={`${libelleMois(cle)} : ${argent(f.mois[i], 0)}`}><u style={{ height: Math.max(2, (f.mois[i] / haut) * HAUTEUR) }} />{INITIALES[Number(cle.slice(5)) - 1]}</span>)}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 // Formulaires d'un client : « Nouveau client » (avec son véhicule, facultatif),
-// et « Corriger » dans son aperçu. Mêmes champs. Un homonyme ou le même
+// « Corriger » dans son aperçu et « Modifier » sur sa fiche. Mêmes champs. Un homonyme ou le même
 // téléphone : on demande avant de continuer.
 
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
 import { ChampAdresse, ChampCodePostal, ChampVille, remplisseurAdresse } from "../../components/ChampsAdresse";
 import ChampsVehicule, { VEHICULE_VIDE } from "../../components/ChampsVehicule";
+import ModifierCoordonnees from "../../components/ModifierCoordonnees";
 import SelectProvince from "../../components/SelectProvince";
 import { TEINTES, TitrePanneau, stylePanneau } from "../../components/StyleSection";
 
@@ -96,8 +97,10 @@ export function FormulaireCreation({ onCree, onAnnuler }) {
 }
 
 // client : ses coordonnées au complet ; onCorrige(client) : après l'enregistrement
+const useCorrection = (client, onCorrige) => useEnvoi(`/api/clients/${client.id}`, "PATCH", Object.fromEntries(CHAMPS.map((c) => [c, client[c] || ""])), "Enregistrer quand même ?", onCorrige);
+
 export function FormulaireCorrection({ client, onCorrige, onAnnuler }) {
-  const f = useEnvoi(`/api/clients/${client.id}`, "PATCH", Object.fromEntries(CHAMPS.map((c) => [c, client[c] || ""])), "Enregistrer quand même ?", onCorrige);
+  const f = useCorrection(client, onCorrige);
   return (
     <form onSubmit={f.envoyer} style={{ paddingTop: 14 }}>
       <Champs {...f} />
@@ -109,4 +112,9 @@ export function FormulaireCorrection({ client, onCorrige, onAnnuler }) {
       </div>
     </form>
   );
+}
+
+// Sur sa fiche complète
+export function ModifierClient({ client, onCorrige, ...reste }) {
+  return <ModifierCoordonnees titre="Modifier le client" garantie f={useCorrection(client, onCorrige)} {...reste} />;
 }

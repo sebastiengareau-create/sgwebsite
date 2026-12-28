@@ -17,7 +17,7 @@ import { cielDe, melanger, NEIGE, Arbre } from "../../../components/RueIllustree
 import { graine } from "@/lib/immobilierVisuel";
 import { couleurFournisseur } from "@/lib/fournisseurVisuel";
 import { ETATS_COMMANDE, COULEUR_RELANCE } from "@/lib/commandesVisuel";
-import { Camion } from "../../../gerant/fournisseurs/[id]/LivraisonFournisseur";
+import Camion from "./Camion";
 
 const ECHELLE = 0.78; // camion réduit
 const PAS_ROUTE = 132;

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Icone, TEINTES, TitrePanneau, BoutonAction, stylePanneau } from "../../../components/StyleSection";
-import SelecteurCompteMode, { compteParDefaut } from "../../../components/SelecteurCompteMode";
-import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
+import { dateFacture } from "@/lib/facturesVisuel";
 import { argent } from "@/lib/format";
+import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
+import { CarteListe } from "../../../components/CarteDossier";
+import SelecteurCompteMode, { compteParDefaut } from "../../../components/SelecteurCompteMode";
+import { Icone } from "../../../components/StyleSection";
 
 const LABEL_TYPE = {
   TROP_PAYE: "Trop-payé",
@@ -16,175 +18,98 @@ const LABEL_TYPE = {
   RETOUR: "Retour de pièce",
   GESTE: "Geste commercial",
 };
-const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 
 // Crédit client (lib/creditClient.js) : solde, historique des mouvements et
 // remboursement. Le crédit se garde à l'encaissement d'une facture (trop-payé)
 // ou depuis un dépôt plus grand que sa facture, et s'applique sur la facture
 // d'un bon (« Appliquer … sur la facture »). Le gérant peut aussi accorder
 // un geste commercial (peutAccorderGeste).
-export default function SectionCreditClient({ clientId, credits, comptesTresorerie, peutModifier, peutAccorderGeste = false }) {
+export default function SectionCreditClient({ clientId, credits, comptesTresorerie, peutModifier, peutAccorderGeste = false, maintenant }) {
   const router = useRouter();
   const solde = Math.round(credits.reduce((s, c) => s + c.montant, 0) * 100) / 100;
-  const [ouvert, setOuvert] = useState(false);
+  const [panneau, setPanneau] = useState(null); // "rembourser" ou "geste"
   const [montant, setMontant] = useState("");
+  const [texte, setTexte] = useState(""); // la référence, ou la raison du geste
   const [modePaiement, setModePaiement] = useState("COMPTANT");
   const [compteTresorerieId, setCompteTresorerieId] = useState(() => compteParDefaut(comptesTresorerie));
-  const [reference, setReference] = useState("");
   const [erreur, setErreur] = useState("");
   const [avertissement, setAvertissement] = useState("");
   const [enCours, setEnCours] = useState(false);
-  const [gesteOuvert, setGesteOuvert] = useState(false);
-  const [gesteMontant, setGesteMontant] = useState("");
-  const [gesteRaison, setGesteRaison] = useState("");
 
   if (credits.length === 0 && !peutAccorderGeste) return null;
 
-  async function accorderGeste() {
-    if (!(Number(gesteMontant) > 0)) { setErreur("Entre le montant du geste."); return; }
-    if (!gesteRaison.trim()) { setErreur("Indique la raison du geste."); return; }
-    const ok = await appel(`/api/clients/${clientId}/geste`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ montant: Number(gesteMontant), note: gesteRaison }),
-    });
-    if (ok) { setGesteOuvert(false); setGesteMontant(""); setGesteRaison(""); }
+  function ouvrir(quoi) {
+    setErreur("");
+    setMontant(quoi === "rembourser" ? solde.toFixed(2) : "");
+    setTexte("");
+    setPanneau(quoi);
   }
-
-  async function appel(url, options) {
+  async function appel(url, method, corps) {
     setErreur("");
     setAvertissement("");
     setEnCours(true);
-    const res = await fetch(url, options);
-    const data = await res.json().catch(() => ({}));
+    const res = await fetch(url, { method, ...(corps && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }) }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
     setEnCours(false);
-    if (!res.ok) { setErreur(data.erreur || "Erreur."); return false; }
+    if (!res?.ok) return setErreur(data?.erreur || "Pas de réponse du serveur. Réessaie.");
     if (data.avertissementComptable) setAvertissement(`Enregistré, mais aucune écriture comptable créée : ${data.avertissementComptable}.`);
+    setPanneau(null);
     router.refresh();
-    return true;
   }
-
-  async function rembourser() {
+  function valider(e) {
+    e.preventDefault();
     const m = Number(montant);
-    if (!(m > 0)) { setErreur("Entre le montant remboursé."); return; }
-    if (m > solde + 0.005) { setErreur(`Le client n'a que ${argent(solde)} de crédit.`); return; }
-    const ok = await appel(`/api/clients/${clientId}/credit`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ montant: m, modePaiement, compteTresorerieId, reference }),
-    });
-    if (ok) { setOuvert(false); setMontant(""); setReference(""); }
+    if (panneau === "geste") {
+      if (!(m > 0)) return setErreur("Entre le montant du geste.");
+      if (!texte.trim()) return setErreur("Indique la raison du geste.");
+      return appel(`/api/clients/${clientId}/geste`, "POST", { montant: m, note: texte });
+    }
+    if (!(m > 0)) return setErreur("Entre le montant remboursé.");
+    if (m > solde + 0.005) return setErreur(`Le client n'a que ${argent(solde)} de crédit.`);
+    appel(`/api/clients/${clientId}/credit`, "POST", { montant: m, modePaiement, compteTresorerieId, reference: texte });
   }
+  const retirer = (c) => window.confirm(`Retirer ce mouvement de ${argent(Math.abs(c.montant))} ? Son écriture comptable sera supprimée (entré par erreur).`) && appel(`/api/credits/${c.id}`, "DELETE");
 
-  async function retirer(c) {
-    if (!window.confirm(`Retirer ce mouvement de ${argent(Math.abs(c.montant))} ? Son écriture comptable sera supprimée (entré par erreur).`)) return;
-    await appel(`/api/credits/${c.id}`, { method: "DELETE" });
-  }
-
+  const geste = panneau === "geste", peutRembourser = peutModifier && solde > 0.005;
   return (
-    <div style={stylePanneau}>
-      <TitrePanneau
-        icone="etiquette" teinte={TEINTES.bleu} titre="Crédit client"
-        sousTitre={solde > 0.005 ? "À appliquer sur une prochaine facture (bouton sur la facture du bon), ou à rembourser." : "Aucun crédit disponible."}
-        droite={<span style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: solde > 0.005 ? "var(--bleu)" : "var(--text-muted)", paddingTop: 2 }}>{argent(solde)}</span>}
-      />
-
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {credits.map((c, i) => {
-          const factureNumero = c.facture?.numero || c.paiementFacture?.facture?.numero;
-          const bonId = c.facture?.bonId || c.paiementFacture?.facture?.bonId;
-          return (
-            <div key={c.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-              <span style={{ fontSize: 12.5, color: "var(--text-muted)", minWidth: 0 }}>
-                <strong style={{ display: "block", fontSize: 14, color: "var(--text)" }}>{LABEL_TYPE[c.type] || c.type}</strong>
-                {dateCourte(c.date)}
-                {factureNumero && bonId && <> · <Link href={`/bons/${bonId}`} style={{ color: "inherit" }}>#{factureNumero}</Link></>}
-                {c.modePaiement && LABEL_MODE_PAIEMENT[c.modePaiement] ? ` · ${LABEL_MODE_PAIEMENT[c.modePaiement]}` : ""}
-                {c.compteTresorerie ? ` · ${c.compteTresorerie.nom}` : ""}{c.reference ? ` · réf. ${c.reference}` : ""}
-                {c.note && <> · <em>{c.note}</em></>}
-              </span>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
-                <strong style={{ fontSize: 14, fontVariantNumeric: "tabular-nums", color: c.montant >= 0 ? "var(--success)" : "var(--text)" }}>{c.montant >= 0 ? "+" : "−"}{argent(Math.abs(c.montant))}</strong>
-                {peutModifier && !c.paiementFactureId && ( // un crédit lié à un paiement se retire sur la facture
-                  <button onClick={() => retirer(c)} disabled={enCours} aria-label="Retirer ce mouvement" title="Retirer ce mouvement" style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid var(--border)", background: "var(--surface)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                    <Icone nom="poubelle" taille={14} couleur="var(--danger)" />
-                  </button>
-                )}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      {(() => {
-        const peutRembourser = peutModifier && solde > 0.005;
-        const boutons = [
-          peutRembourser && { cle: "rembourser", icone: "banque", label: "Rembourser", onClick: () => { setGesteOuvert(false); setMontant(solde.toFixed(2)); setOuvert(true); } },
-          peutAccorderGeste && { cle: "geste", icone: "cadeau", label: "Geste commercial", onClick: () => { setOuvert(false); setGesteOuvert(true); } },
-        ].filter(Boolean);
-        if (boutons.length === 0 || ouvert || gesteOuvert) return null;
+    <CarteListe
+      icone="cadeau" titre="Crédit" lignes={credits} vide="Aucun crédit à son compte."
+      ligne={(c) => {
+        const facture = c.facture || c.paiementFacture?.facture;
         return (
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${boutons.length}, 1fr)`, gap: 8, marginTop: 12 }}>
-            {boutons.map((b) => <BoutonAction key={b.cle} icone={b.icone} couleur="var(--bleu)" onClick={b.onClick}>{b.label}</BoutonAction>)}
-          </div>
+          <li key={c.id}>
+            <span>{LABEL_TYPE[c.type] || c.type}{facture?.bonId && <>, <Link href={`/bons/${facture.bonId}`}>{facture.numero}</Link></>}
+              <small>{[dateFacture(c.date, maintenant), LABEL_MODE_PAIEMENT[c.modePaiement], c.compteTresorerie?.nom, c.reference && `réf. ${c.reference}`, c.note].filter(Boolean).join(", ")}</small></span>
+            <b className={c.montant >= 0 ? "plus" : undefined}>{c.montant >= 0 ? "+ " : "− "}{argent(Math.abs(c.montant))}</b>
+            {/* un crédit lié à un paiement se retire sur la facture */}
+            {peutModifier && !c.paiementFactureId && <button type="button" className="bon-bouton danger" onClick={() => retirer(c)} disabled={enCours} aria-label="Retirer ce mouvement" title="Retirer ce mouvement"><Icone nom="poubelle" taille={14} /></button>}
+          </li>
         );
-      })()}
-
-      {peutModifier && solde > 0.005 && ouvert && (
-        <div style={boiteFormulaire}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>Rembourser le client</div>
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <input
-              type="number" inputMode="decimal" min={0} step="0.01" placeholder="Montant" value={montant}
-              onChange={(e) => setMontant(e.target.value)} style={{ ...champStyle, width: 120, fontWeight: 700 }}
-            />
-            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>$</span>
-            <input placeholder="Réf. / no de chèque (opt.)" value={reference} onChange={(e) => setReference(e.target.value)} style={{ ...champStyle, flex: 1, minWidth: 0 }} />
+      }}
+    >
+      {solde > 0.005 && <p className="rien"><b>{argent(solde)} disponibles</b>, à appliquer sur la facture d&apos;un prochain bon ou à rembourser.</p>}
+      {panneau ? (
+        <form className="fiche-form" onSubmit={valider}>
+          <b>{geste ? "Geste commercial" : "Rembourser le client"}</b>
+          <div className="deux">
+            <input type="number" inputMode="decimal" min={0} step="0.01" placeholder="Montant ($)" aria-label="Montant" value={montant} onChange={(e) => setMontant(e.target.value)} className="champ" autoFocus />
+            <input placeholder={geste ? "Raison (ex. retard de livraison)" : "Référence ou no de chèque"} aria-label={geste ? "Raison" : "Référence"} maxLength={geste ? 300 : undefined} value={texte} onChange={(e) => setTexte(e.target.value)} className="champ" />
           </div>
-          <SelecteurCompteMode
-            comptes={comptesTresorerie}
-            compteTresorerieId={compteTresorerieId} setCompteTresorerieId={setCompteTresorerieId}
-            modePaiement={modePaiement} setModePaiement={setModePaiement}
-          />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <button onClick={rembourser} disabled={enCours} className="bouton-3d" style={{ padding: 10, borderRadius: 12, fontSize: 13.5, fontWeight: 700 }}>
-              {enCours ? "…" : `✓ Rembourser ${argent((Number(montant) || 0))}`}
-            </button>
-            <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={() => setOuvert(false)}>Annuler</BoutonAction>
+          {geste ? <p>Crédit offert, à utiliser sur une prochaine facture (dépense « Gestes commerciaux »). Les taxes de cette facture restent normales. Pour réduire le prix d&apos;un travail précis, utilise plutôt l&apos;escompte du bon.</p>
+            : <SelecteurCompteMode {...{ comptes: comptesTresorerie, compteTresorerieId, setCompteTresorerieId, modePaiement, setModePaiement }} />}
+          <div className="bon-boutons">
+            <button type="submit" className="bon-bouton plein" disabled={enCours}>{enCours ? "Un instant…" : `${geste ? "Accorder" : "Rembourser"} ${argent(Number(montant) || 0)}`}</button>
+            <button type="button" className="bon-bouton" onClick={() => setPanneau(null)}>Annuler</button>
           </div>
+        </form>
+      ) : (peutRembourser || peutAccorderGeste) && (
+        <div className="bon-boutons">
+          {peutRembourser && <button type="button" className="bon-bouton" onClick={() => ouvrir("rembourser")}><Icone nom="banque" taille={15} />Rembourser</button>}
+          {peutAccorderGeste && <button type="button" className="bon-bouton" onClick={() => ouvrir("geste")}><Icone nom="cadeau" taille={15} />Geste commercial</button>}
         </div>
       )}
-      {peutAccorderGeste && gesteOuvert && (
-        <div style={boiteFormulaire}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>Geste commercial</div>
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <input
-              type="number" inputMode="decimal" min={0} step="0.01" placeholder="Montant" value={gesteMontant}
-              onChange={(e) => setGesteMontant(e.target.value)} style={{ ...champStyle, width: 120, fontWeight: 700 }}
-            />
-            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>$</span>
-            <input
-              placeholder="Raison (ex. retard de livraison)" value={gesteRaison} maxLength={300}
-              onChange={(e) => setGesteRaison(e.target.value)} style={{ ...champStyle, flex: 1, minWidth: 0 }}
-            />
-          </div>
-          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0 }}>
-            Crédit offert, à utiliser sur une prochaine facture (dépense « Gestes commerciaux »). Les taxes de cette facture restent normales — pour réduire le prix d'un travail précis, utilise plutôt l'escompte du bon.
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <button onClick={accorderGeste} disabled={enCours} className="bouton-3d" style={{ padding: 10, borderRadius: 12, fontSize: 13.5, fontWeight: 700 }}>
-              {enCours ? "…" : `✓ Accorder ${argent((Number(gesteMontant) || 0))}`}
-            </button>
-            <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={() => setGesteOuvert(false)}>Annuler</BoutonAction>
-          </div>
-        </div>
-      )}
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12.5, fontWeight: 700, margin: "8px 0 0" }}>{erreur}</p>}
-      {avertissement && <p style={{ color: "var(--accent-ombre)", fontSize: 12, margin: "8px 0 0" }}>⚠️ {avertissement}</p>}
-    </div>
+      {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      {avertissement && <p className="rien">{avertissement}</p>}
+    </CarteListe>
   );
 }
-
-const boiteFormulaire = { background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 };
-const champStyle = {
-  padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--surface)", color: "var(--text)", fontSize: 12.5, boxSizing: "border-box",
-};

@@ -13,7 +13,7 @@ import { formaterQte } from "@/lib/quantites";
 import { texteCommandee } from "@/lib/inventaireVisuel";
 import { Icone } from "../../../components/StyleSection";
 import { envoyer } from "../ApercuPiece";
-import { Tete } from "./CartesPiece";
+import { Tete } from "../../../components/CarteDossier";
 
 export default function FournisseursPiece({ piece, fournisseurs, lienFournisseurs, maintenant, onChange }) {
   const [ouvert, setOuvert] = useState(null); // { id, quoi : « commander » ou « corriger » } ou { quoi : « ajouter » }

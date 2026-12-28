@@ -1959,31 +1959,35 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   inventaire d'un bon** (toutes les listes, `GET /api/catalogue` : un choix
   remplit description et numéro, coûtant et prix de vente). Numéros
   comparés sans tirets ni espaces (`cleNumero` : « LF-3973 » = « lf3973 »).
-- **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : en tête, sous le
-  ciel du moment (`LivraisonFournisseur.js`), son **entrepôt** (toit en dents
-  de scie, enseigne à son nom dans une couleur tirée de son identifiant,
-  `couleurFournisseur`), notre local à la couleur de la déclinaison et, entre
-  les deux, **son camion** : sur la route avec le nombre de commandes
-  envoyées pas encore reçues, sinon garé à son quai ; un clic ouvre ses
-  commandes. Nom, phrase (à payer, dont en retard, sinon achats de l'année ;
-  commandes en route — `phraseFournisseur`, `lib/fournisseurVisuel.js`,
-  vérifié par `npm run test:comptabilite`), puces et boutons Appeler,
-  Écrire, Commander, Modifier ; **historique des achats** par année (nombre
-  de factures et total de l'année sur toutes ses factures, `achatsParAnnee`),
-  chaque facture bordée de la couleur de son état (payée, due, en retard).
-- **Fiche d'un client** (`/secretaire/clients/<id>`) : en tête, **chez le
-  client** sous le ciel du moment (`ChezLeClient.js`) — sa maison, sa boîte
-  aux lettres et ses véhicules dans l'entrée, même dessin et même couleur que
-  dans l'atelier (4 au bureau, 2 au téléphone, « +N » au-delà) ; un véhicule
-  à l'atelier laisse sa place vide (silhouette pâle, « À L'ATELIER », pastille
-  de son bon, qu'il ouvre d'un clic). Nom, phrase (le véhicule à l'atelier et
-  où en est son bon, sinon client depuis… et dernière visite —
-  `vehiculesDuClient`, `phraseClient`, `lib/garageVisuel.js`, vérifié par
-  `npm run test:garage`), puces (solde, à l'atelier, prochain rendez-vous,
-  crédit, garantie prolongée) et boutons Appeler, Texto, Écrire, Lettre,
-  Modifier. Véhicules du dossier en vignette dessinée (`TuileVehicule`) avec
-  leur passage à l'atelier, historique des bons par année (nombre et total
-  facturé), chaque bon bordé de la couleur de son état.
+- **Fiche d'un fournisseur** (`/gerant/fournisseurs/<id>`) : même mise en
+  page que celle d'une pièce. En tête, le bandeau photo avec **ses camions**
+  (une livraison en route chacun ; sinon le sien, avec ce qu'on lui doit ou
+  les achats de l'année — `camionLivraison`, `camionCompte`,
+  `phraseFournisseur`, `lib/fournisseurVisuel.js`, vérifiés par
+  `npm run test:comptabilite`), « Modifier » et le retour à la liste. Quatre
+  chiffres (`ChiffresFournisseur.js`) : à payer, en route (sans
+  l'Inventaire : sa dernière facture), achats de l'année mois par mois,
+  achats depuis le début ; puis Comptes à payer, Entrer une facture,
+  Commander et « Ses pièces en stock » (PDF). À droite, ce qu'il y a à faire
+  chez lui (`CoteFournisseur` : commander, recevoir, payer, son logo) ; à
+  gauche, ses factures par année (totaux sur toutes ses factures,
+  `achatsParAnnee`), ses coordonnées et sa **liste de prix**
+  (`#liste-prix`). Au bas : retirer son logo, désactiver, supprimer.
+- **Fiche d'un client** (`/secretaire/clients/<id>`) : même mise en page. En
+  tête, le tableau des clés avec **une clé par véhicule**, celui dont il est
+  question d'abord (chez nous, attendu, ou vu il y a tant de mois —
+  `clesDuClient`), et la phrase (où il en est, ce qu'il doit, client depuis
+  — `phraseClient`, `lib/clientsVisuel.js`, vérifiées par
+  `npm run test:garage`). Quatre chiffres (`ChiffresClient.js`) : à
+  recevoir, payé et bons de travail année par année, crédit (sinon, en
+  combien de jours il paie) ; puis Nouveau bon, Rendez-vous, Soumission et
+  Lettre, selon les accès. À droite, sa situation (`CoteClient`, le même
+  aperçu que dans les Clients : encaisser, relancer, appeler, écrire) ; à
+  gauche, ses véhicules, ses bons par année, ses coordonnées (garantie
+  prolongée comprise), ses soumissions, son crédit (rembourser, geste
+  commercial) et son portail. Un seul panneau « Modifier »
+  (`components/ModifierCoordonnees.js`, commun aux deux fiches) ; les cartes
+  sont dans `components/CarteDossier.js`.
 - **Employés** (`/gerant/employes`, `lib/employesVisuel.js`, vérifié par
   `npm run test:garage`) : sur le modèle des Clients. En tête, le **bandeau
   photo** (`BandeauPhoto.js`) — un vrai vestiaire et une fiche par casier :

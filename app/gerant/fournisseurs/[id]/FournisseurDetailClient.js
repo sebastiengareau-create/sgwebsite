@@ -1,184 +1,154 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+// La fiche complète d'un fournisseur : en tête, ses camions en route (sinon le
+// sien, avec son compte) ; ses quatre chiffres ; à droite, ce qu'il y a à faire
+// chez lui (le même aperçu que dans les Fournisseurs, ApercuFournisseur.js) ; à
+// gauche, son dossier en cartes. Modifier ouvre un seul panneau. Styles :
+// .emp-fiche et .fiche-cartes, globals.css.
+
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import ListePrix from "./ListePrix";
-import { Icone, TEINTES, CarteChiffre, CarteLien, TitreGroupe, Pastille, TitrePanneau, BoutonAction, LigneDetail, stylePanneau } from "../../../components/StyleSection";
+import { useRouter } from "next/navigation";
 import { ligneVille } from "@/lib/adresse";
-import { etatEcheance } from "@/lib/echeance";
+import { pluriel } from "@/lib/bonsVisuel";
+import { texteDelai, trancheDepense } from "@/lib/comptesAPayerVisuel";
+import { dateFacture } from "@/lib/facturesVisuel";
 import { argent } from "@/lib/format";
-import HeroRue from "../../../components/HeroRue";
-import { FormulaireCorrection } from "../FormulaireFournisseur";
-import LivraisonFournisseur from "./LivraisonFournisseur";
-import { anneeFacture, phraseFournisseur } from "@/lib/fournisseurVisuel";
+import { anneeFacture, camionCompte, camionLivraison, etatsDe, facturesEchues, phraseFournisseur, totalFactures } from "@/lib/fournisseurVisuel";
+import { cleJourQuebec } from "@/lib/regroupementDates";
+import BandeauPhoto from "../../../components/BandeauPhoto";
+import { CarteLignes, CarteListe } from "../../../components/CarteDossier";
+import { Icone } from "../../../components/StyleSection";
+import { CoteFournisseur } from "../ApercuFournisseur";
+import { ModifierFournisseur } from "../FormulaireFournisseur";
+import ChiffresFournisseur from "./ChiffresFournisseur";
+import ListePrix from "./ListePrix";
 
-const dateCourte = (d) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
+const PAGE = "/gerant/fournisseurs", FORMULAIRE = "fiche-fournisseur", COMPTES = "/gerant/comptabilite/comptes-a-payer";
 
-export default function FournisseurDetailClient({ fournisseur, soldeDu, nbImpayees, enRetard = 0, nbEnRetard = 0, achatsAnnee = 0, nbAchatsAnnee = 0, parAnnee = [], enRoute = 0, nomEntreprise = "", visuel = null, listePrix = null }) {
+// fournisseur, mois, genre, achats : comme dans l'aperçu ; factures : les plus
+// récentes ; parAnnee : achatsParAnnee ; heure : celle du serveur
+export default function FournisseurDetailClient({ fournisseur: f, factures, parAnnee, listePrix, mois, stock, genre, achats, comptesTresorerie, heure }) {
   const router = useRouter();
-  const [modeEdition, setModeEdition] = useState(false);
+  const [partie, setPartie] = useState(null); // le formulaire ouvert, et où
+  const [choix, setChoix] = useState(null); // ce qui est montré à droite
+  const [message, setMessage] = useState(null);
   const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
+  const [refus, setRefus] = useState("");
+  const [maintenant, setMaintenant] = useState(() => new Date(heure));
+  const haut = useRef(null);
+  useEffect(() => setMaintenant(new Date()), [heure]);
 
-  async function toggleActif() {
-    setEnCours(true);
-    await fetch(`/api/fournisseurs/${fournisseur.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actif: !fournisseur.actif }),
-    });
-    setEnCours(false);
+  const etats = etatsDe(f, stock, maintenant), etat = etats.includes(choix) ? choix : etats[0] || "JOUR";
+  const montrer = () => requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function modifier(ou = "coordonnees") {
+    setMessage(null);
+    setPartie(ou);
+    montrer();
+  }
+  function change(avis) {
+    setMessage(avis);
     router.refresh();
   }
-
-  async function supprimer() {
-    if (!window.confirm(`Supprimer définitivement le fournisseur "${fournisseur.nom}" ? Irréversible.`)) return;
+  // → true quand c'est fait
+  async function envoyer(adresse, method, corps) {
+    setRefus("");
     setEnCours(true);
-    const res = await fetch(`/api/fournisseurs/${fournisseur.id}`, { method: "DELETE" });
+    const res = await fetch(adresse, { method, ...(corps && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
     setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
-    router.push("/gerant/fournisseurs");
+    if (!res?.ok) setRefus(data?.erreur || "Pas de réponse du serveur. Réessaie.");
+    return !!res?.ok;
   }
+  const adresse = `/api/fournisseurs/${f.id}`;
+  const basculer = async () => { if (await envoyer(adresse, "PATCH", { actif: !f.actif })) change({ texte: f.actif ? "Fournisseur désactivé." : "Fournisseur réactivé." }); };
+  const retirerLogo = async () => { if (await envoyer(`${adresse}/logo`, "DELETE")) change({ texte: "Logo retiré." }); };
+  const supprimer = async () => { if (window.confirm(`Supprimer définitivement le fournisseur « ${f.nom} » ? Irréversible.`) && await envoyer(adresse, "DELETE")) router.push(PAGE); };
 
-  const contacts = [
-    fournisseur.telephone && { href: `tel:${fournisseur.telephone.replace(/[^\d+]/g, "")}`, icone: "telephone", label: "Appeler" },
-    fournisseur.courriel && { href: `mailto:${fournisseur.courriel}`, icone: "courriel", label: "Écrire" },
-  ].filter(Boolean);
-  // Historique : ses factures récentes, regroupées par année (totaux de
-  // l'année sur toutes ses factures)
-  const annees = [];
-  for (const d of fournisseur.depenses) {
-    const a = anneeFacture(d.dateFacture);
-    if (annees.at(-1)?.annee !== a) annees.push({ annee: a, factures: [], totaux: parAnnee.find((x) => x.annee === a) });
-    annees.at(-1).factures.push(d);
-  }
+  const echues = facturesEchues(f, maintenant), jour = cleJourQuebec(maintenant);
+  const papiers = f.route.length
+    ? f.route.slice(0, 3).map((c) => ({ ...camionLivraison(c, f.nom, jour), href: `/secretaire/inventaire/commandes/${c.id}` }))
+    : [{ ...camionCompte(f, echues.length ? "RETARD" : f.payer.length ? "PAYER" : "JOUR", maintenant), href: `${COMPTES}?fournisseur=${f.id}` }];
+  const tel = f.telephone?.replace(/[^\d+]/g, "");
+  const coordonnees = [
+    ...(f.numero ? [["Numéro", f.numero]] : []),
+    ["Téléphone", tel && <a href={`tel:${tel}`}>{f.telephone}</a>, "coordonnees"],
+    ["Courriel", f.courriel && <a href={`mailto:${f.courriel}`}>{f.courriel}</a>, "coordonnees"],
+    ["Adresse", f.adresse, "adresse"],
+    ["Ville", ligneVille(f), "adresse"],
+    ["Au dossier depuis", dateFacture(f.creeLe, maintenant)],
+  ];
+  const phrase = phraseFournisseur({ soldeDu: totalFactures(f.payer), nbImpayees: f.payer.length, enRetard: totalFactures(echues), nbEnRetard: echues.length, achatsAnnee: f.annee, enRoute: f.route.length });
 
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/fournisseurs" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux fournisseurs</Link>
-
-      {/* En-tête : son entrepôt, son camion et notre local, sous le ciel du moment */}
-      <div style={{ marginTop: 10, marginBottom: 14 }}>
-        {visuel ? (
-          <HeroRue
-            visuel={visuel} titre={fournisseur.nom}
-            badge={`🚚 FOURNISSEUR${fournisseur.numero ? ` · #${fournisseur.numero}` : ""}`}
-            phrase={phraseFournisseur({ soldeDu, nbImpayees, enRetard, nbEnRetard, achatsAnnee, enRoute })}
-            puces={[
-              soldeDu > 0.005 ? `💳 ${argent(soldeDu)} à payer` : "✅ Compte à jour",
-              nbEnRetard > 0 && `⏰ ${nbEnRetard} en retard`,
-              `🧾 ${argent(achatsAnnee)} cette année`,
-              enRoute > 0 && `🚚 ${enRoute} commande${enRoute > 1 ? "s" : ""} en route`,
-              !fournisseur.actif && "⛔ Désactivé",
-              `📅 Fournisseur depuis le ${dateCourte(fournisseur.creeLe)}`,
-            ].filter(Boolean)}
-            scene={<LivraisonFournisseur fournisseur={fournisseur} enRoute={enRoute} visuel={visuel} nomEntreprise={nomEntreprise} />}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
-              {contacts.map((c, i) => <a key={c.label} href={c.href} className={`contact-ciel${i === 0 ? " plein" : ""}`}><Icone nom={c.icone} taille={16} /> {c.label}</a>)}
-              <Link href={`/secretaire/inventaire/commandes?fournisseur=${fournisseur.id}`} className="contact-ciel"><Icone nom="panier" taille={16} /> Commander</Link>
-              {!modeEdition && <button type="button" className="contact-ciel" onClick={() => setModeEdition(true)}><Icone nom="crayon" taille={16} /> Modifier</button>}
-            </div>
-          </HeroRue>
-        ) : (
-          <div style={{ ...stylePanneau, fontSize: 21, fontWeight: 800 }}>{fournisseur.nom}</div>
-        )}
-      </div>
-
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginBottom: 10 }}>{erreur}</p>}
-
-      {modeEdition ? (
-        <div style={stylePanneau}>
-          <TitrePanneau icone="crayon" titre="Modifier les coordonnées" />
-          <FormulaireCorrection fournisseur={fournisseur} onCorrige={() => { setModeEdition(false); router.refresh(); }} onAnnuler={() => setModeEdition(false)} />
+    <div className="conteneur-page-large emp-fiche fiche-cartes">
+      <BandeauPhoto decor={stock ? "fournisseurs" : "fournisseurs-boites"} titre={f.nom} phrase={`${f.actif ? "" : "Désactivé. "}${phrase}`} papiers={papiers}>
+        <div className="rangee">
+          {/* key : deux boutons distincts, sinon le clic sur Modifier enverrait aussitôt le formulaire */}
+          {partie ? <button key="enregistrer" type="submit" form={FORMULAIRE} className="bouton-bandeau" disabled={enCours}><Icone nom="crochet" taille={17} />{enCours ? "Un instant…" : "Enregistrer"}</button>
+            : <button key="modifier" type="button" className="bouton-bandeau" onClick={() => modifier()}><Icone nom="crayon" taille={16} />Modifier<span className="long">la fiche</span></button>}
+          <Link className="bouton-bandeau second" href={PAGE}><Icone nom="chevronGauche" taille={18} />Fournisseurs</Link>
         </div>
-      ) : (
-        <>
-          <div className="grille-trois" style={{ marginBottom: 24 }}>
-            <CarteChiffre
-              titre="Solde dû" montant={argent(soldeDu)}
-              couleur={soldeDu > 0.005 ? "var(--danger)" : "var(--success)"} teinte={soldeDu > 0.005 ? "var(--danger)" : "var(--success)"}
-              href={`/gerant/comptabilite/comptes-a-payer?fournisseur=${fournisseur.id}`}
-              note={nbImpayees > 0 ? `${nbImpayees} facture${nbImpayees > 1 ? "s" : ""} impayée${nbImpayees > 1 ? "s" : ""}` : "À jour — aucune facture impayée"}
-            />
-            <CarteChiffre
-              titre="En retard" montant={argent(enRetard)}
-              couleur={nbEnRetard > 0 ? "var(--danger)" : "var(--text)"} teinte={nbEnRetard > 0 ? "var(--danger)" : "var(--avertissement)"}
-              note={nbEnRetard > 0 ? `${nbEnRetard} facture${nbEnRetard > 1 ? "s" : ""} passée${nbEnRetard > 1 ? "s" : ""} d'échéance` : "Aucune facture en retard"}
-            />
-            <CarteChiffre
-              titre="Achats cette année" montant={argent(achatsAnnee)} teinte="var(--bleu)"
-              note={`${nbAchatsAnnee} facture${nbAchatsAnnee !== 1 ? "s" : ""} depuis le 1er janvier`}
-            />
-          </div>
-
-          <section style={{ marginBottom: 24 }}>
-            <TitreGroupe couleur={TEINTES.ambre.couleur}>Actions</TitreGroupe>
-            <div className="grille-trois" style={{ gap: 10 }}>
-              <CarteLien href={`/gerant/comptabilite/comptes-a-payer?fournisseur=${fournisseur.id}`} icone="presse" label="Comptes à payer" detail="Saisir et payer ses factures" />
-              <CarteLien href={`/secretaire/inventaire/commandes?fournisseur=${fournisseur.id}`} icone="panier" label="Commander" detail="Commander des pièces" />
-              <CarteLien href={`/gerant/comptabilite/rapports/inventaire-fournisseurs?fournisseur=${fournisseur.id}`} target="_blank" icone="imprimante" label="Inventaire" detail="Ses pièces en stock (PDF)" />
-            </div>
-          </section>
-
-          <div style={stylePanneau}>
-            <TitrePanneau icone="immeuble" teinte={TEINTES.bleu} titre="Coordonnées" />
-            <LigneDetail label="Numéro" valeur={fournisseur.numero} premiere />
-            <LigneDetail label="Téléphone" valeur={fournisseur.telephone && <a href={`tel:${fournisseur.telephone.replace(/[^\d+]/g, "")}`} style={{ color: "inherit" }}>{fournisseur.telephone}</a>} />
-            <LigneDetail label="Courriel" valeur={fournisseur.courriel && <a href={`mailto:${fournisseur.courriel}`} style={{ color: "inherit" }}>{fournisseur.courriel}</a>} />
-            <LigneDetail label="Adresse" valeur={fournisseur.adresse} />
-            <LigneDetail label="Ville" valeur={ligneVille(fournisseur) || null} />
-          </div>
-
-          <div style={stylePanneau}>
-            <TitrePanneau
-              icone="presse" teinte={TEINTES.ambre} titre="Historique des achats"
-              sousTitre={fournisseur.depenses.length === 0 ? "Aucune facture encore." : `Ses ${fournisseur.depenses.length} factures les plus récentes, par année`}
-            />
-            {annees.map(({ annee, factures, totaux }) => (
-              <div key={annee} style={{ marginTop: 14 }}>
-                <TitreGroupe couleur="var(--marque, var(--accent))" droite={totaux && <span style={{ fontSize: 12.5, color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{totaux.nb} facture{totaux.nb > 1 ? "s" : ""} · {argent(totaux.total)}</span>}>{annee}</TitreGroupe>
-                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
-                  {factures.map((d) => {
-                    const payee = d.statut === "PAYEE";
-                    const etat = etatEcheance(d);
-                    const couleur = payee ? "var(--success)" : etat?.enRetard ? "var(--danger)" : "var(--avertissement)";
-                    const fond = payee ? "var(--success-fond)" : etat?.enRetard ? "var(--danger-fond)" : "var(--avertissement-fond)";
-                    return (
-                      <Link key={d.id} href={`/gerant/comptabilite/comptes-a-payer/${d.id}`} className="ligne-bon-client" style={{ "--teinte": couleur }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.description}</div>
-                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 3 }}>
-                            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Facture du {dateCourte(d.dateFacture)}</span>
-                            <Pastille couleur={couleur} fond={fond}>{payee ? "Payée" : (etat?.texte || "Impayée")}</Pastille>
-                          </div>
-                        </div>
-                        <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(d.montant)}</span>
-                        <Icone nom="chevron" taille={18} couleur="var(--text-muted)" />
-                      </Link>
-                    );
-                  })}
+      </BandeauPhoto>
+      <div ref={haut} className="suite">
+        {partie ? (
+          <ModifierFournisseur
+            {...{ id: FORMULAIRE, fournisseur: f, partie }} onEnCours={setEnCours} onAnnuler={() => setPartie(null)}
+            onCorrige={() => { setPartie(null); change({ texte: "Fiche enregistrée." }); montrer(); }}
+          />
+        ) : (
+          <>
+            <ChiffresFournisseur {...{ f, factures, parAnnee, mois, stock, maintenant }} />
+            <nav className="gestion" aria-label="Pour ce fournisseur">
+              <Link href={`${COMPTES}?fournisseur=${f.id}`}><Icone nom="banque" taille={16} />Comptes à payer</Link>
+              <Link href={`${COMPTES}?nouvelle=1&fournisseur=${f.id}`}><Icone nom="document" taille={16} />Entrer une facture</Link>
+              {stock && <Link href={`/secretaire/inventaire/commandes?fournisseur=${f.id}`}><Icone nom="panier" taille={16} />Commander</Link>}
+              {stock && <Link href={`/gerant/comptabilite/rapports/inventaire-fournisseurs?fournisseur=${f.id}`} target="_blank"><Icone nom="imprimante" taille={16} />Ses pièces en stock</Link>}
+            </nav>
+            <div className="nbon-grille">
+              <CoteFournisseur {...{ f, etat, onEtat: setChoix, genre, stock, mois, achats, comptesTresorerie, maintenant, message }} onChange={(avis) => { setChoix(etat); change(avis); }} onModifier={modifier} />
+              <div>
+                <div className="paires">
+                  <div><CarteFactures {...{ factures, parAnnee, maintenant }} /></div>
+                  <div>
+                    <CarteLignes icone="immeuble" titre="Coordonnées" partie="coordonnees" lignes={coordonnees} onModifier={modifier} />
+                    <ListePrix fournisseur={f} nbArticles={listePrix.nbArticles} imports={listePrix.imports} />
+                  </div>
+                </div>
+                <div className="compte">
+                  <p>{f.actif ? "Tu n'achètes plus chez lui ? Désactive-le : son historique reste." : "Fournisseur désactivé : son historique est gardé."}</p>
+                  {f.logoLe && <button type="button" className="bon-bouton" onClick={retirerLogo} disabled={enCours}><Icone nom="camera" taille={16} />Retirer son logo</button>}
+                  <button type="button" className="bon-bouton" onClick={basculer} disabled={enCours}><Icone nom={f.actif ? "bloque" : "crochet"} taille={16} />{f.actif ? "Désactiver" : "Réactiver"}</button>
+                  <button type="button" className="bon-bouton danger" onClick={supprimer} disabled={enCours}><Icone nom="poubelle" taille={16} />Supprimer</button>
+                  {refus && <p className="erreur" role="alert">{refus}</p>}
                 </div>
               </div>
-            ))}
-          </div>
-
-          {listePrix && <div id="liste-prix" style={{ scrollMarginTop: 72 }}><ListePrix fournisseur={fournisseur} nbArticles={listePrix.nbArticles} imports={listePrix.imports} /></div>}
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 16 }}>
-            <BoutonAction icone="crayon" onClick={() => setModeEdition(true)}>Modifier</BoutonAction>
-            <BoutonAction icone={fournisseur.actif ? "bloque" : "crochet"} couleur={fournisseur.actif ? "var(--avertissement)" : "var(--success)"} onClick={toggleActif} disabled={enCours}>
-              {fournisseur.actif ? "Désactiver" : "Réactiver"}
-            </BoutonAction>
-            <BoutonAction icone="poubelle" couleur="var(--danger)" onClick={supprimer} disabled={enCours}>Supprimer</BoutonAction>
-          </div>
-        </>
-      )}
+            </div>
+          </>
+        )}
+      </div>
     </div>
+  );
+}
+
+// Ses factures, les plus récentes d'abord ; les totaux de chaque année
+// comptent toutes ses factures
+function CarteFactures({ factures, parAnnee, maintenant }) {
+  return (
+    <CarteListe
+      icone="document" titre="Factures et achats" lignes={factures} vide="Aucune facture de lui encore."
+      ligne={(d, i, montrees) => {
+        const an = anneeFacture(d.dateFacture), totaux = parAnnee.find((a) => a.annee === an), tard = trancheDepense(d, maintenant) === "RETARD";
+        return (
+          <Fragment key={d.id}>
+            {(i === 0 || anneeFacture(montrees[i - 1].dateFacture) !== an) && <li className="annee"><b>{an}</b><span>{totaux && `${pluriel(totaux.nb, "facture")}, ${argent(totaux.total)}`}</span></li>}
+            <li><Link href={`${COMPTES}/${d.id}`}>
+              <span>{d.description || "Facture"}{d.statut !== "IMPAYEE" ? <em className="vert">Payée</em> : <em className={tard ? "danger" : "ambre"}>{tard ? "En retard" : "À payer"}</em>}<small>{dateFacture(d.dateFacture, maintenant)}{d.statut === "IMPAYEE" && `, ${texteDelai(d, maintenant).toLowerCase()}`}</small></span>
+              <b>{argent(d.montant)}</b>
+            </Link></li>
+          </Fragment>
+        );
+      }}
+    />
   );
 }

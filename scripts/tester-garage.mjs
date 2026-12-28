@@ -22,6 +22,8 @@ register("data:text/javascript," + encodeURIComponent(`
 const { SECTIONS_EMPRUNTABLES, moduleActif, choisirAccueil } = await import("../lib/sectionsMenu.js");
 const { separerMarque, typeConnuVr } = await import("../lib/catalogueVr.js");
 const clientsV = await import("../lib/clientsVisuel.js");
+const { clesDuClient, phraseClient } = clientsV;
+const { reglagesRefuses } = await import("../lib/reglagesPermis.js");
 const { ETATS_BON, COLONNES, ETAPES, colonneDe, etapeDe, etatBon, trierBons, choisirPlanchettes, phraseBons, nbFacturesMontrees, nbCartesManquantes, piedCarte, heuresFaites, resumeBons, numeroCourt, heureBon, duree, depuisLisible: depuisBon, jourPrevu, phraseFicheBon } = await import("../lib/bonsVisuel.js");
 const { chiffrerBon, etatTache, tempsPrevus, tempsTache } = await import("../lib/suiviBon.js");
 const { vignetteTravail, vignetteDepense, vignettePiece, vignetteFournisseur, imageTravail, genreVehicule, imageGenre, GENRES_VEHICULE } = await import("../lib/visuelBon.js");
@@ -32,7 +34,7 @@ const { anciennete, enCours, etatEmploye, fenetreJournee, ficheCasier, finChoisi
 const { preparerPhoto } = await import("../lib/photoEmploye.js");
 const { situationPiece, quantiteACommander, piecesEtat, totalEtat, premierePiece, phraseInventaire, basCarte, etatApercu, jaugeStock, texteStock, texteRythme, phrasePiece, voisinesPiece, margePiece, couleurCategorie, COULEUR_AUTRE } = await import("../lib/inventaireVisuel.js");
 const cal = await import("../lib/calendrierVisuel.js");
-const { vehiculesDuClient, phraseClient, CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
+const { CONSEILS_MOIS_GARAGE, CONSEILS_MOIS_VR } = await import("../lib/garageVisuel.js");
 const { nivDepuisCode, nivDepuisTexte } = await import("../lib/vehicules.js");
 const { resumeRentabilite, niveauRentabilite, ordonnerRentabilite, montresPeriode, periodesRapides, periodeVoisine, periodeDite, tranchesPeriode, phraseRentabilite } = await import("../lib/rentabiliteVisuel.js");
 const { statsEmploye, resumeEquipe, repartitionJour, phraseJour, niveauRatio, heuresMinutes, finComptee, heuresAVenir, lireHeures, etatJour, nomEtat, ordonnerJour, fenetreJour, segmentsJour, travauxDuJour, colorerJour, COULEURS_TRAVAUX, montresJour, trouLibre } = await import("../lib/productiviteVisuel.js");
@@ -72,38 +74,34 @@ test("conseil du mois : un par mois, au garage et en VR", () => {
   assert.match(CONSEILS_MOIS_VR[9].texte, /Hivernisation/, "octobre : hivernisation");
 });
 
-test("fiche client : ses véhicules, ceux à l'atelier d'abord avec l'état de leur bon", () => {
-  const vehicules = [
-    { id: "v1", marque: "Honda", modele: "Civic", annee: 2019 },
-    { id: "v2", marque: "Ford", modele: "F-150", annee: 2021 },
-    { id: "v3", plaque: "ABC 123" },
-    { id: "v4", marque: "Kia", modele: "Soul", annee: 2016 },
-  ];
-  const bons = [
-    { id: "b1", numero: "2026-010", statut: "EN_COURS", vehiculeId: "v2", facture: null },
-    { id: "b2", numero: "2026-011", statut: "EN_ATTENTE", vehiculeId: "v4", facture: null },
-    { id: "b3", numero: "2026-001", statut: "TERMINE", vehiculeId: "v1", facture: { statut: "PAYEE" } },
-    { id: "b4", numero: "2026-012", statut: "EN_COURS", vehiculeId: "v3", pretLe: new Date(), facture: null },
-  ];
-  const liste = vehiculesDuClient(vehicules, bons, { b1: ["Marc"] });
-  assert.deepEqual(liste.map((v) => [v.id, v.etat]), [["v2", "TRAVAIL"], ["v3", "PRET"], ["v4", "ATTENTE"], ["v1", null]]);
-  assert.equal(liste[0].bonId, "b1");
-  assert.equal(liste[1].nom, "ABC 123");
-  assert.equal(liste[3].bonId, null);
-  assert.equal(liste[0].texte, "Ford F-150 2021 · en réparation, chrono en marche · bon 2026-010");
+test("réglages : la route des pages ne touche ni aux clés, ni aux modules, ni aux accès", () => {
+  assert.deepEqual(reglagesRefuses(["tps_taux", "ouverture_lun", "heures_dim", "paie_fss_taux", "remise_taxes_frequence"], false), []);
+  const reserves = ["module_paie", "google_places_cle", "partstech_cle", "vapid_cle_privee", "calendrier_flux_cle", "role_defaut_SECRETAIRE", "compte_verrouille", "textos_reglages", "paiement_depot_pourcent"];
+  assert.deepEqual(reglagesRefuses(["tps_taux", ...reserves], true), reserves);
+  assert.deepEqual(reglagesRefuses(["theme_developpeur"], false), ["theme_developpeur"]);
+  assert.deepEqual(reglagesRefuses(["theme_developpeur"], true), []);
 });
 
-test("fiche client : un bon facturé ne met pas le véhicule à l'atelier", () => {
-  const liste = vehiculesDuClient([{ id: "v1", marque: "Mazda" }], [{ id: "b", statut: "EN_COURS", vehiculeId: "v1", facture: { statut: "IMPAYEE" } }]);
-  assert.equal(liste[0].etat, null);
+const lisible = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+test("fiche client : les clés de ses véhicules, celui dont on parle d'abord", () => {
+  const maintenant = new Date("2026-12-10T15:00:00Z");
+  const c = {
+    vehicules: [{ id: "v1", modele: "Civic" }, { id: "v2", modele: "F-150" }, { id: "v3", modele: "Soul" }, { id: "v4", modele: "CX-5" }],
+    bons: [{ id: "b", vehiculeId: "v3", etat: "PRET", arrivee: "2026-12-08T15:00:00Z" }], rdv: { vehiculeId: "v4", date: "2026-12-11T13:00:00Z" },
+  };
+  const cles = clesDuClient(c, { v2: "2026-08-03T15:00:00Z" }, maintenant);
+  assert.deepEqual(cles.map((k) => [k.v.id, k.bon?.id, k.pied.map(lisible)]), [
+    ["v3", "b", ["2 jours", "depuis le 8 déc."]], ["v4", undefined, ["Demain 8 h", "attendu"]], ["v2", undefined, ["4 mois", "vu le 3 août"]], ["v1", undefined, ["Au dossier", "aucune visite"]],
+  ]);
 });
 
 test("fiche client : phrase de l'en-tête", () => {
-  const v = (etat, nom = "Honda Civic 2019") => ({ id: nom, nom, etat });
-  assert.equal(phraseClient({ vehicules: [v("COURS"), v(null, "Kia")], depuis: new Date("2024-03-10T15:00:00Z") }), "Honda Civic 2019 : à l'atelier, bon en cours.");
-  assert.equal(phraseClient({ vehicules: [v("TRAVAIL"), v("ATTENTE", "Kia"), v("PRET", "Ford")] }), "Honda Civic 2019 : sur le pont, les travaux avancent (et 2 autres à l'atelier).");
-  assert.equal(phraseClient({ vehicules: [v(null)], depuis: new Date("2024-03-10T15:00:00Z"), derniereVisite: new Date("2026-11-12T15:00:00Z") }), "Client depuis mars 2024 · dernière visite le 12 novembre 2026.");
-  assert.equal(phraseClient({ vehicules: [], depuis: new Date("2026-11-02T15:00:00Z"), derniereVisite: null }), "Client depuis novembre 2026 · aucune visite encore.");
+  const maintenant = new Date("2026-12-10T15:00:00Z"), v = [{ id: "v1", marque: "Honda", modele: "Civic" }];
+  const dire = (c, plus) => lisible(phraseClient({ vehicules: v, ...c }, { depuis: 2019, maintenant, ...plus }));
+  assert.equal(dire({ bons: [{ vehiculeId: "v1", etat: "PRET", arrivee: "2026-12-07T15:00:00Z" }] }), "Honda Civic chez nous depuis 3 jours : prêt. Compte à jour. Client depuis 2019.");
+  assert.equal(dire({ rdv: { date: "2026-12-11T13:00:00Z" } }), "Attendu demain 8 h. Compte à jour. Client depuis 2019.");
+  assert.equal(dire({}, { derniere: "2026-08-03T15:00:00Z" }), "Dernière visite le 3 août. Compte à jour. Client depuis 2019.");
+  assert.match(dire({ du: [{ solde: 100, dateEmission: "2026-12-09T15:00:00Z" }, { solde: 50, dateEmission: "2026-08-01T15:00:00Z" }] }), /^Aucune visite encore\. 150,00 \$ à recevoir, dont 50,00 \$ en retard\./);
 });
 
 test("NIV scanné : code-barres de la porte, préfixe I, code 2D", () => {
