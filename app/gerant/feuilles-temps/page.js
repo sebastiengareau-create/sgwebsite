@@ -39,7 +39,7 @@ export default async function FeuillesTemps(props) {
 
   const aujourdhui = dateAujourdhuiQuebec(), charge = new Date();
   const productivite = (await aAccesSection(session, "jobs-temps-reel")) && (await productiviteActif()) && !sectionRetiree("jobs-temps-reel");
-  const [{ periode: enregistree, reglages, feuilles }, journal, employes, { heures, diner }, paie, noms, chronos] = await Promise.all([
+  const [{ periode: enregistree, reglages, feuilles, retirees }, journal, employes, { heures, diner }, paie, noms, chronos] = await Promise.all([
     chargerFeuillesTemps(periode.debut, periode.fin),
     prisma.correctionQuart.findMany({ where: { jour: { gte: periode.debut, lte: periode.fin } }, orderBy: { creeLe: "desc" }, take: 300 }),
     prisma.user.findMany({ select: { id: true, nom: true, role: true, actif: true, photo: { select: { ajouteLe: true } } }, orderBy: { nom: "asc" } }),
@@ -67,6 +67,7 @@ export default async function FeuillesTemps(props) {
       <FeuillesTempsClient
         key={`${periode.debut} ${periode.fin} ${recherche?.employe || ""}`} {...donnees} periode={periode} reglages={reglages} signe={signe}
         verrou={enregistree?.statut === "VERROUILLEE" ? { par: enregistree.approuvePar, le: enregistree.approuveLe?.toISOString() } : null}
+        retirees={retirees.map((f) => ({ id: f.employe.id, nom: f.employe.nom }))}
         regles={{ heures, diner, minutes: reglages.dureeDinerMinutes, dinerPaye: reglages.dinerPaye }}
         acces={{ paie, productivite, bons: !sectionRetiree("operations") }} nomsRoles={Object.fromEntries(noms)}
         aujourdhui={aujourdhui} charge={charge.toISOString()} moi={session.nom}

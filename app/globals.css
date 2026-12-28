@@ -4007,6 +4007,9 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .fdt-legende { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0; padding: 9px 14px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
 .fdt-legende span { display: inline-flex; align-items: center; gap: 6px; }
 .fdt-legende b { font-size: 11.5px; color: var(--avertissement); }
+.fdt-retirees { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); }
+.fdt-retirees b { color: var(--text); font-weight: 600; }
+.fdt-retirees button { margin-left: 4px; padding: 4px 6px; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
 .fdt-legende i { width: 18px; height: 11px; border-radius: 3px; }
 .fdt-legende .h { background: color-mix(in srgb, #2f8f4f 30%, var(--surface)); }
 .fdt-legende .ferie { background: repeating-linear-gradient(135deg, #8a6bbd 0 3px, #b9a4dc 3px 6px); }
@@ -4036,6 +4039,9 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .fdt-apercu .voir.doux :is(b, button:not(.plein)) { color: var(--avertissement); }
 .fdt-apercu .voir.doux button:not(.plein) { border-color: color-mix(in srgb, var(--avertissement) 45%, var(--surface)); }
 .fdt-apercu .voir.doux .plein { border-color: #8a5f0a; background: #8a5f0a; }
+.fdt-apercu .voir.neutre { background: var(--surface-2, var(--surface)); border-color: var(--border); }
+.fdt-apercu .voir.neutre :is(b, button) { color: var(--text); }
+.fdt-apercu .voir.neutre button { border-color: var(--border); }
 .fdt-apercu .voir a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 40px; padding: 0 12px; border: 1px solid #8a5f0a; border-radius: 9px; background: #8a5f0a; color: #fff; font-size: 13.5px; font-weight: 700; text-decoration: none; }
 .fdt-payer { padding: 11px 12px 12px; }
 .fdt-payer .gros { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

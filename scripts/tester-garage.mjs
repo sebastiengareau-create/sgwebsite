@@ -1536,6 +1536,8 @@ test("bandeaux photo : une image par nombre de papiers, le texte couché sur les
     assert.deepEqual(dite({ action: "PRIME", ancienne: "150.50 $", nouvelle: "0.00 $" }), ["Prime", "150,50 $", "retirée"]);
     assert.deepEqual(dite({ action: "ACCEPTATION", ancienne: "Quart de plus de 12 h. À vérifier.", nouvelle: "8,00 h payées" }), ["Journée de jeudi 7 janvier", null, "vérifiée, rien de changé"]);
     assert.deepEqual(dite({ action: "ACCEPTATION", quartId: "x", nouvelle: q("08:00", "17:00") }), ["Sortie de jeudi 7 janvier", null, "17 h, confirmée"]);
+    assert.deepEqual(dite({ action: "RETRAIT" }), ["Sa feuille à 0 h", null, "retirée du calcul"]);
+    assert.deepEqual(dite({ action: "REMISE" }), ["Sa feuille à 0 h", "retirée du calcul", "remise"]);
     assert.deepEqual(dite({ action: "REOUVERTURE" }), ["Période", "approuvée", "rouverte"]);
   });
 }

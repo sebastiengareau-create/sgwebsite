@@ -30,16 +30,16 @@ const minutes = (n) => texteHeures(n / 60);
 
 // f : la feuille ; onglet : { semaines, etat, options, acces, regles } ; jour :
 // celui déplié ; formulaire : { ajouter, corriger, ajuster } (FormulairePointage) ;
-// onFait(texte) : après un changement ; avis : ce qu'on vient de faire
-export default function ApercuFeuille({ f, chronos, semaines, etat, options, acces, regles, nomsRoles, periode, signe, jour, onJour, formulaire, ouvert, onFermer, onFait, avis }) {
+// onFait(texte) : après un changement ; onRetiree(texte) : sa feuille à 0 h est retirée ; avis : ce qu'on vient de faire
+export default function ApercuFeuille({ f, chronos, semaines, etat, options, acces, regles, nomsRoles, periode, signe, jour, onJour, formulaire, ouvert, onFermer, onFait, onRetiree, avis }) {
   const { cadre, fermer, superpose } = usePanneauApercu(ouvert, onFermer);
   const e = f.employe, fige = etat.code === "VERROUILLEE", statut = ETATS[etatFeuille(f, etat)], prenom = prenomDe(e.nom);
   const problemes = fige ? [] : problemesFeuille(f), souci = problemes[0] || null;
   const [occupe, setOccupe] = useState(""), [refus, setRefus] = useState("");
-  async function agir(quoi, geste, texte) {
+  async function agir(quoi, geste, texte, suite = onFait) {
     if (occupe) return false;
     setOccupe(quoi); setRefus("");
-    try { await geste(); onFait(texte); return true; } catch (err) { setRefus(err.message); return false; } finally { setOccupe(""); }
+    try { await geste(); suite(texte); return true; } catch (err) { setRefus(err.message); return false; } finally { setOccupe(""); }
   }
   const oubli = souci?.geste === "SORTIE" ? oubliDeSortie(souci, regles.heures, chronos) : null;
   const sortie = useSortieOubliee(oubli, (geste, texte) => agir("sortie", geste, texte));
@@ -85,6 +85,12 @@ export default function ApercuFeuille({ f, chronos, semaines, etat, options, acc
           {bloc}
           {signe && <SaPaie {...{ f, signe, acces, occupe: !!occupe }} onReglee={() => agir("reglee", () => envoyer(`/api/paie/${f.paie.paieId}/ecart`, "POST"), "Écart réglé, c'est noté au journal.")}
             onAjouter={() => agir("ajouter", () => envoyer(`/api/paie/lots/${signe.lotId}/paies`, "POST", { employeId: e.id }), `${prenom} est dans la paie en préparation.`)} />}
+          {f.retirable && !fige && (
+            <div className="bloc voir neutre">
+              <b>Aucune heure à payer</b>Retiré du calcul, {prenom} ne paraît plus dans la période ni dans ses rapports. Sa feuille revient toute seule si on lui met des heures ou s&apos;il y a un autre poinçon.
+              <div><button type="button" disabled={!!occupe} onClick={() => agir("retirer", () => envoyer("/api/feuilles-temps/periode", "POST", { debut: periode.debut, fin: periode.fin, action: "retirer", employeId: e.id }), `${e.nom} est hors du calcul de cette période.`, onRetiree)}>{occupe === "retirer" ? "Un instant…" : "Retirer du calcul"}</button></div>
+            </div>
+          )}
           <APayer {...{ f, fige, occupe, periode, agir }} />
           <Jours {...{ f, semaines, options, periode, regles, jour, onJour, fige, formulaire, occupe: !!occupe, soucis: problemes.slice(1) }} />
           <OuVaSonTemps f={f} bons={acces.bons} />

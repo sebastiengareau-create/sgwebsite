@@ -22,6 +22,7 @@ import { correspondRecherche } from "@/lib/recherche";
 import { ChampRecherche } from "../../components/BarreListe";
 import CarteBarres from "../../components/CarteBarres";
 import { Icone } from "../../components/StyleSection";
+import { envoyer } from "../employes/SortieOubliee";
 import ApercuFeuille from "./ApercuFeuille";
 import BandeauFeuilles from "./BandeauFeuilles";
 import FormulairePointage, { ajustement, correction, nouvelAjout } from "./FormulairePointage";
@@ -42,8 +43,8 @@ const premierSouci = (f, etat) => (etat.code === "VERROUILLEE" ? null : probleme
 // verrou : { par, le } si la période est approuvée ; chronos : les travaux restés
 // en marche un autre jour ; regles : { heures, diner (dîner du commerce), minutes
 // (dîner déduit), dinerPaye } ; acces : { paie, productivite, bons } ; moi : le nom de
-// la personne connectée ; charge : l'heure de la page
-export default function FeuillesTempsClient({ periode, verrou, signe, reglages, feuilles: lues, chronos, journal, employes, regles, acces, nomsRoles, aujourdhui, charge, moi, employeInitial = null }) {
+// la personne connectée ; retirees : [{ id, nom }], les feuilles à 0 h hors du calcul ; charge : l'heure de la page
+export default function FeuillesTempsClient({ periode, verrou, signe, reglages, feuilles: lues, retirees = [], chronos, journal, employes, regles, acces, nomsRoles, aujourdhui, charge, moi, employeInitial = null }) {
   const router = useRouter(), recues = useMemo(() => signerFeuilles(lues, signe), [lues, signe]);
   const terminee = periode.fin < aujourdhui, bloquantes = recues.filter((f) => f.nbBloquantes > 0).length;
   const etat = etatPeriode({ verrou, terminee, bloquantes });
@@ -98,6 +99,16 @@ export default function FeuillesTempsClient({ periode, verrou, signe, reglages, 
     setBoite(null);
     setAvis({ id, texte });
     router.refresh();
+  }
+  // Une feuille à 0 h retirée du calcul : la remettre
+  const [remise, setRemise] = useState(null);
+  async function remettre({ id, nom }) {
+    setRemise(id);
+    try {
+      await envoyer("/api/feuilles-temps/periode", "POST", { debut: periode.debut, fin: periode.fin, action: "remettre", employeId: id });
+      setChoix(id); setJour(null);
+      fait(`${nom} est de retour dans la période.`);
+    } catch (err) { setAvis({ id: null, texte: err.message, refus: true }); } finally { setRemise(null); }
   }
   const pointages = {
     ajouter: (f, cle, tranches) => { const j = cle || premierSouci(f, etat) || jour || (aujourdhui < periode.fin ? aujourdhui : periode.fin); setBoite({ genre: "pointage", depart: nouvelAjout({ employe: f.employe, jour: j > aujourdhui ? aujourdhui : j, tranches, heures: regles.heures }) }); },
@@ -161,7 +172,7 @@ export default function FeuillesTempsClient({ periode, verrou, signe, reglages, 
         </BandeauFeuilles>
       </div>
       <div ref={liste} className="conteneur-page-large fdt" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box", scrollMarginTop: 64 }}>
-        {avis && !avis.id && <p className="fdt-avis" role="status"><Icone nom="crochet" taille={17} />{avis.texte}</p>}
+        {avis && !avis.id && <p className={`fdt-avis${avis.refus ? " refus" : ""}`} role={avis.refus ? "alert" : "status"}><Icone nom={avis.refus ? "alerte" : "crochet"} taille={17} />{avis.texte}</p>}
         <div className="factures-cartes">
           <div className="grille">
             <CarteBarres icone="horloge" teinte={VERT} titre="Heures à payer" valeur={texteHeures(t.aPayer)} note={pluriel(feuilles.length, "personne")} aide="Voir les heures jour par jour" {...vueCarte("JOURS")}
@@ -189,14 +200,21 @@ export default function FeuillesTempsClient({ periode, verrou, signe, reglages, 
               : trouvees.length ? (vue === "PERSONNES" ? <VuePersonnes {...commun} bons={acces.bons} nomsRoles={nomsRoles} /> : <VueJours {...commun} jourChoisi={jour} />) : (
                 <div className="vide">
                   <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={q ? "loupe" : "horloge"} taille={26} couleur="var(--success)" /></span>
-                  <p>{q ? `Aucune feuille ne correspond à « ${recherche.trim()} ».` : `Personne n'a poinçonné ${periode.debut > aujourdhui ? "encore : cette période n'est pas commencée." : "dans cette période."}`}</p>
+                  <p>{q ? `Aucune feuille ne correspond à « ${recherche.trim()} ».` : retirees.length ? "Il n'y a aucune heure à payer dans cette période." : `Personne n'a poinçonné ${periode.debut > aujourdhui ? "encore : cette période n'est pas commencée." : "dans cette période."}`}</p>
                 </div>
               )}
+            {vue !== "CORRECTIONS" && retirees.length > 0 && (
+              <p className="fdt-retirees">
+                <span>Hors du calcul, à 0 h :</span>
+                {retirees.map((r) => <span key={r.id}><b>{r.nom}</b>{!verrou && <button type="button" disabled={!!remise} onClick={() => remettre(r)} aria-label={`Remettre ${r.nom}`}>{remise === r.id ? "Un instant…" : "Remettre"}</button>}</span>)}
+              </p>
+            )}
           </section>
           {affichee && (
             <ApercuFeuille
               key={`${affichee.employe.id}${periode.debut}`} f={affichee} chronos={chronos.filter((c) => c.employeId === affichee.employe.id)} {...{ semaines, etat, options, acces, regles, nomsRoles, periode, jour, ouvert, signe }}
               onJour={setJour} formulaire={pointages} onFermer={fermer} avis={avis?.id === affichee.employe.id ? avis.texte : null} onFait={(texte) => { setChoix(affichee.employe.id); fait(texte, affichee.employe.id); }}
+              onRetiree={(texte) => { setOuvert(false); setChoix(null); setJour(null); fait(texte); }}
             />
           )}
         </div>
