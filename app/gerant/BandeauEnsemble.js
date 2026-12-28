@@ -13,7 +13,8 @@ import Link from "next/link";
 import { CLIENT, estVr } from "@/lib/client";
 import { DECORS, TAILLES_DECOR, imageDecor, surImage } from "@/lib/decorsBandeaux";
 import { argentCourt, benefice, deMois, echelleBanque, echelleBenefice, echelleCadran, milliers, pourcent, voyantsDuBord } from "@/lib/ensembleVisuel";
-import { argent, nombre } from "@/lib/format";
+import { nombre } from "@/lib/format";
+import { useMontants } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 
 const N = "\u00a0", DEBUT = 135, TOUR = 270; // les graduations, en degrés
@@ -48,7 +49,9 @@ function Cadran({ coins, min = 0, max, pas, sous, valeur, zones, repere = null, 
 // Le chiffre au milieu du cadran
 const Moyeu = ({ coins, dessus, valeur, dessous, petit }) => <div className={`piece-bord moyeu${petit ? " petit" : ""}`} style={surImage(coins)} aria-hidden="true">{dessus && <small>{dessus}</small>}<b className={valeur.length > 8 ? "long" : undefined}>{valeur}</b>{dessous && <em>{dessous}</em>}</div>;
 
-function Bord({ variante, mois, seuil, compta, avis, acces, onVoyant, onRevenus, onBenefice }) {
+// L'œil fermé : cadrans au repos, sans échelle, « ••• » au milieu
+function Bord({ variante, mois, seuil, compta: ouverte, avis, acces, onVoyant, onRevenus, onBenefice }) {
+  const { argent, cache } = useMontants(), compta = ouverte && !cache, rien = cache && ouverte ? "•••" : "—", inactif = (nom) => `${nom} : ${cache && ouverte ? "montant caché" : "le module Comptabilité est inactif"}`;
   const c = DECORS.ensemble[variante], { l, h } = TAILLES_DECOR[variante], revenus = mois.totalRevenus, { max, pas } = echelleCadran(revenus, seuil);
   const { banque, reserve, depenseMensuelle: depense } = mois, eb = echelleBanque(banque, depense), bankK = eb.pas >= 1000, gain = benefice(mois), perte = gain < -0.5, eg = echelleBenefice(gain);
   const echelleK = pas >= 1000, part = seuil ? Math.round((revenus / seuil) * 100) : null;
@@ -57,11 +60,11 @@ function Bord({ variante, mois, seuil, compta, avis, acces, onVoyant, onRevenus,
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={imageDecor("ensemble", variante, 0, estVr)} alt="" width={l} height={h} decoding="async" />
       <Cadran
-        coins={c.revenus} max={max} pas={pas} sous={5} valeur={compta ? revenus : null} repere={compta && seuil ? seuil : null} unite={echelleK ? `${N}k$` : "$"} ecrire={(v) => (echelleK ? milliers(v, 0) : v)}
-        zones={compta && seuil ? [[0, seuil, ECLAIRE.eteint], [seuil, max, ECLAIRE.bon]] : [[0, max, ECLAIRE.eteint]]} onClick={compta ? onRevenus : undefined}
-        texte={compta ? `Revenus ${deMois(mois)} : ${argent(revenus, 0)}${seuil ? `, sur un seuil de rentabilité de ${argent(seuil, 0)}` : ""}` : "Revenus : le module Comptabilité est inactif"}
+        coins={c.revenus} max={max} pas={pas} sous={5} valeur={compta ? revenus : null} repere={compta && seuil ? seuil : null} unite={echelleK ? `${N}k$` : "$"} ecrire={(v) => (!compta ? "" : echelleK ? milliers(v, 0) : v)}
+        zones={compta && seuil ? [[0, seuil, ECLAIRE.eteint], [seuil, max, ECLAIRE.bon]] : [[0, max, ECLAIRE.eteint]]} onClick={ouverte ? onRevenus : undefined}
+        texte={compta ? `Revenus ${deMois(mois)} : ${argent(revenus, 0)}${seuil ? `, sur un seuil de rentabilité de ${argent(seuil, 0)}` : ""}` : inactif("Revenus")}
       />
-      <Moyeu coins={c.revenusCentre} dessus="Revenus" valeur={compta ? argent(revenus, 0) : "—"} dessous={part === null || !compta ? "" : part >= 100 ? "seuil passé" : `${pourcent(part)} du seuil`} />
+      <Moyeu coins={c.revenusCentre} dessus="Revenus" valeur={compta ? argent(revenus, 0) : rien} dessous={part === null || !compta ? "" : part >= 100 ? "seuil passé" : `${pourcent(part)} du seuil`} />
       <div className="piece-bord voyants" style={surImage(c.voyants)}>
         {voyantsDuBord(CLIENT.voyantPoinconsActifs).map((v) => {
           const a = avis.find((x) => x.id === v.id), texte = a ? a.titre : v.eteint;
@@ -71,17 +74,17 @@ function Bord({ variante, mois, seuil, compta, avis, acces, onVoyant, onRevenus,
       {c.banque && (
         <>
           <Cadran
-            coins={c.banque} max={eb.max} pas={eb.pas} sous={5} valeur={compta ? banque : null} repere={compta && depense ? depense * 3 : null} unite={bankK ? `${N}k$` : "$"} ecrire={(v) => (bankK ? milliers(v, 0) : v)}
+            coins={c.banque} max={eb.max} pas={eb.pas} sous={5} valeur={compta ? banque : null} repere={compta && depense ? depense * 3 : null} unite={bankK ? `${N}k$` : "$"} ecrire={(v) => (!compta ? "" : bankK ? milliers(v, 0) : v)}
             zones={compta && depense ? [[0, depense, ECLAIRE.danger], [depense, depense * 3, ECLAIRE.moyen], [depense * 3, eb.max, ECLAIRE.bon]] : [[0, eb.max, ECLAIRE.eteint]]}
-            {...(!compta ? {} : acces.comptabilite ? { href: "/gerant/comptabilite/transactions-bancaires" } : { onClick: onRevenus })}
-            texte={compta ? `En banque : ${argent(banque, 0)}${reserve === null ? "" : `, soit ${nombre(reserve, 1)} mois de dépenses${reserve >= 3 ? "" : " (vise 3)"}`}` : "En banque : le module Comptabilité est inactif"}
+            {...(!ouverte ? {} : acces.comptabilite ? { href: "/gerant/comptabilite/transactions-bancaires" } : { onClick: onRevenus })}
+            texte={compta ? `En banque : ${argent(banque, 0)}${reserve === null ? "" : `, soit ${nombre(reserve, 1)} mois de dépenses${reserve >= 3 ? "" : " (vise 3)"}`}` : inactif("En banque")}
           />
-          <Moyeu coins={c.banqueCentre} dessus="En banque" valeur={compta ? argent(banque, 0) : "—"} dessous={compta && reserve !== null && reserve > 0 ? `${nombre(reserve, 1)} mois` : ""} />
+          <Moyeu coins={c.banqueCentre} dessus="En banque" valeur={compta ? argent(banque, 0) : rien} dessous={compta && reserve !== null && reserve > 0 ? `${nombre(reserve, 1)} mois` : ""} />
           <Cadran
-            petit coins={c.benefice} min={-eg.max} max={eg.max} pas={eg.pas} sous={2} valeur={compta ? gain : null} zones={compta ? [[-eg.max, 0, ECLAIRE.danger], [0, eg.max, ECLAIRE.bon]] : [[-eg.max, eg.max, ECLAIRE.eteint]]} onClick={compta ? onBenefice : undefined}
-            texte={compta ? `${perte ? "Perte" : "Bénéfice"} ${deMois(mois)} : ${argent(Math.abs(gain), 0)}` : "Bénéfice : le module Comptabilité est inactif"}
+            petit coins={c.benefice} min={-eg.max} max={eg.max} pas={eg.pas} sous={2} valeur={compta ? gain : null} zones={compta ? [[-eg.max, 0, ECLAIRE.danger], [0, eg.max, ECLAIRE.bon]] : [[-eg.max, eg.max, ECLAIRE.eteint]]} onClick={ouverte ? onBenefice : undefined}
+            texte={compta ? `${perte ? "Perte" : "Bénéfice"} ${deMois(mois)} : ${argent(Math.abs(gain), 0)}` : inactif("Bénéfice")}
           />
-          <Moyeu petit coins={c.beneficeCentre} valeur={compta ? argentCourt(gain) : "—"} />
+          <Moyeu petit coins={c.beneficeCentre} valeur={compta ? argentCourt(gain) : rien} />
           <div className="piece-bord nom-jauge" style={{ transform: `translate(${(c.benefice[0][0] + c.benefice[1][0]) / 2}px, 153px)` }} aria-hidden="true"><span>{perte && compta ? "Perte" : "Bénéfice"}</span></div>
         </>
       )}

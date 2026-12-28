@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { argent } from "@/lib/format";
+import { argent as vraiMontant } from "@/lib/format";
 import { compresserImage } from "@/lib/images";
 import { POSITIONS_ARRIVEE } from "@/lib/photosArrivee";
 import { ETATS_BON, compteBon, duree, etapeDe, heuresFaites, jourBon, quandLisible } from "@/lib/bonsVisuel";
@@ -16,6 +16,7 @@ import { etatFacture, soldeFacture } from "@/lib/facturesVisuel";
 import { BoutonsAvisPret, etatAvisPret } from "../components/AvisPret";
 import { useChoixPhoto } from "../components/ChoixPhoto";
 import { useDetailApercu, usePanneauApercu } from "../components/usePanneauApercu";
+import { useMontants } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 import FicheVehicule, { DerniereVisite } from "./FicheVehicule";
 
@@ -61,6 +62,7 @@ export default function ApercuBon({ bon, initial, ouvert, version, maintenant, n
 }
 
 function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
+  const { argent } = useMontants();
   const [enCours, setEnCours] = useState(null); // action demandée au serveur
   const [refus, setRefus] = useState(null);
   const [aviser, setAviser] = useState(false);
@@ -88,7 +90,7 @@ function Contenu({ d, message, maintenant, nomEntreprise, onChange }) {
     return true;
   }
   async function facturer() {
-    if (!window.confirm(`Émettre la facture de ${argent(d.totaux.total)} pour ${d.client.nom} ? Le bon ne sera plus modifiable ensuite (tu pourras toujours annuler la facture pour le débloquer).`)) return;
+    if (!window.confirm(`Émettre la facture de ${vraiMontant(d.totaux.total)} pour ${d.client.nom} ? Le bon ne sera plus modifiable ensuite (tu pourras toujours annuler la facture pour le débloquer).`)) return;
     const data = await envoyer("facturer", null, "facturer");
     if (data) onChange(data.avertissementComptable ? `Facture ${data.numero} émise, mais aucune écriture comptable créée : ${data.avertissementComptable}.` : `Facture ${data.numero} émise.`, !!data.avertissementComptable);
   }
@@ -193,6 +195,7 @@ function Vehicule({ d, onChange }) {
 // Les travaux et leurs pièces, comme sur la facture. Un travail est coché
 // quand le bon est prêt ; avant, son point dit s'il est commencé ou en marche
 function Travaux({ d, maintenant }) {
+  const { argent } = useMontants();
   const fini = d.etat === "PRET" || d.etat === "FACTURE";
   return (
     <div className="lignes">
@@ -219,6 +222,7 @@ function Travaux({ d, maintenant }) {
 // Sous-total, taxes, total, puis les dépôts en moins jusqu'à ce qui reste à
 // payer. Travaux pas finis : les montants prévus à la fin, s'ils le sont
 function Totaux({ d }) {
+  const { argent } = useMontants();
   const { totaux: t, facture, depots } = d;
   const Ligne = ({ nom, montant, classe }) => <div className={classe}><span>{nom}</span><span>{argent(montant)}</span></div>;
   const definitif = d.etat === "PRET" || d.etat === "FACTURE" || d.comptoir;

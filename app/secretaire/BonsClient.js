@@ -15,7 +15,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { argent } from "@/lib/format";
 import { CLIENT, estVr } from "@/lib/client";
 import { nomClientBon } from "@/lib/nomClient";
 import { cleJourQuebec, cleMoisQuebec, libelleMois } from "@/lib/regroupementDates";
@@ -28,6 +27,7 @@ import OperationsTabs from "../components/OperationsTabs";
 import { DossiersParMoisACharger } from "../components/DossiersParMois";
 import { ChampRecherche } from "../components/BarreListe";
 import { useMoisCharges, useRechercheServeur } from "../components/useHistorique";
+import { MontantsCaches, useMontants, useOeil } from "../components/Montants";
 import { BoutonPlein, Icone } from "../components/StyleSection";
 import { StatutFacture } from "./factures/ApercuFacture";
 import BandeauBons from "./BandeauBons";
@@ -49,8 +49,10 @@ function bonFacture(b) {
 
 // cartes : bonsOuverts ; factures : bonsFacturesCourants ; chiffres :
 // chiffresBons ; apercuInitial : aperçu du premier bon, chargé avec la page ;
-// colonneInitiale : étape demandée (?statut=) ; heure : celle du serveur
-export default function BonsClient({ cartes, factures, moisAnciens, chiffres, apercuInitial, colonneInitiale = null, vueInitiale = "TABLEAU", nomEntreprise, heure }) {
+// colonneInitiale : étape demandée (?statut=) ; heure : celle du serveur ;
+// cacheDepart : l'œil fermé
+export default function BonsClient({ cartes, factures, moisAnciens, chiffres, apercuInitial, colonneInitiale = null, vueInitiale = "TABLEAU", nomEntreprise, heure, cacheDepart = false }) {
+  const [montants, basculerCache] = useOeil("bons_cache", cacheDepart), { argent } = montants;
   const router = useRouter();
   const [vue, setVue] = useState(vueInitiale);
   const [filtre, setFiltre] = useState(""); // liste : une étape, TRAVAUX (pas encore prêts) ou tout
@@ -148,9 +150,9 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
   const etapeVue = q && !nombre(colonne) ? COLONNES.find((c) => nombre(c) > 0) || colonne : colonne;
 
   return (
-    <>
+    <MontantsCaches value={montants}>
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
-        <BandeauBons cartes={cartes} maintenant={maintenant} />
+        <BandeauBons cartes={cartes} maintenant={maintenant} onCache={basculerCache} />
       </div>
       <OperationsTabs bandeau={false} />
       <div className="conteneur-page-large" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
@@ -228,7 +230,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
           )}
         </div>
       </div>
-    </>
+    </MontantsCaches>
   );
 }
 
@@ -236,6 +238,7 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 // véhicule, le temps fait sur le temps prévu, et le montant avec taxes. Un bon
 // prêt est en tête de « En cours », en vert, jusqu'à sa facture
 function CarteAtelier({ c, choisie, maintenant, onClick }) {
+  const { argent } = useMontants();
   const pied = piedCarte(c, maintenant);
   const fait = heuresFaites(c, maintenant);
   return (

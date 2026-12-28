@@ -1614,7 +1614,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   accès. Le **seuil de rentabilité du mois en cours est une estimation** : ses
   frais ne sont pas tous entrés, alors la moyenne des trois derniers mois
   actifs sert de repère (`seuilDuMois`) ; un mois fini prend ses vrais
-  chiffres.
+  chiffres. **L'œil** du bandeau cache tous les montants (« ••• $ », cadrans
+  au repos, bulles comprises), et l'appareil s'en souvient ; les textos au
+  client gardent le vrai montant. Même œil aux Bons de commande, retenu à
+  part (`app/components/Montants.js`, `lib/montantsCaches.js`).
 - **Bandeau des sections communes** (`BandeauSection`) : la couleur et la
   silhouette de la déclinaison (`secteurMarque` : atelier orange du garage,
   VR dorés du Premium, grange de la Ferme, plex de l'Immobilier, tours de la
@@ -1682,7 +1685,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   une auto, ou un motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de
   chaque étape d'abord (`choisirPlanchettes`) ; la phrase dit quoi facturer et
   qui attend depuis le plus longtemps, et « **Nouveau bon** » offre aussi la
-  soumission et la facture comptoir. **Quatre chiffres** (`ChiffresBons.js`,
+  soumission et la facture comptoir. L'**œil**, à côté, cache les montants de
+  la page (cartes, tableau, listes, aperçu), pas celui que demande la
+  confirmation d'une facture ; l'appareil s'en souvient. **Quatre chiffres** (`ChiffresBons.js`,
   avec taxes) : soumissions en attente ou approuvées, travaux ouverts, bons
   prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
   derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**

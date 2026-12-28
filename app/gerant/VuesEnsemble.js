@@ -13,9 +13,10 @@ import { libelleDuree as duree } from "@/lib/calendrierVisuel";
 import { MOIS_COURTS } from "@/lib/comptaVisuel";
 import { NIVEAUX, TONS, benefice, chronoLong, echelleGraphique, majuscule, milliers, niveauScore, nomDuMois, pourcent, surCent, visuelPoste } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
-import { argent, nombre } from "@/lib/format";
+import { nombre } from "@/lib/format";
 import { estVr } from "@/lib/client";
 import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
+import { useMontants } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 import { arc } from "./BandeauEnsemble";
 import { Jauge } from "./ApercuEnsemble";
@@ -34,6 +35,7 @@ const Vignette = ({ nom }) => <span className="ens-im"><img src={imageTravail(no
 
 // ---------- Aujourd'hui ----------
 export function VueJour({ d, avis, travaux, choix, choisir, maintenant }) {
+  const { argent } = useMontants();
   const { acces, cartes, chronos, depots, ventes, conseil } = d, resume = resumeBons(cartes), montres = new Set(travaux.map((t) => t.c.id));
   const ailleurs = chronos.filter((t) => !t.bonId || !montres.has(t.bonId)), n = cartes.length, total = resume.ouverts.total + resume.prets.total;
   const dit = <>{n ? `${pluriel(n, "bon")} ouvert${n > 1 ? "s" : ""}` : "Aucun bon ouvert"}{n > 0 && !depots && <>, <b>{argent(total, 0)}</b></>}</>; // avec la carte des travaux en cours, un seul total
@@ -119,6 +121,7 @@ export function VueJour({ d, avis, travaux, choix, choisir, maintenant }) {
 const HAUTEUR = 172, ZONE = 190; // px : la plus haute barre, et la place qu'elle a
 // mois : les douze montrés ; i : celui choisi
 export function VueArgent({ d, mois, i, onMois, mesures }) {
+  const { argent, cache } = useMontants();
   // Rien ces douze mois-là : ni graphique vide, ni santé tirée de rien
   if (!mois.some((m) => m.totalRevenus || m.totalDepenses)) return <p className="ens-rien">Aucun revenu ni dépense de {nomDuMois(mois[0])} {mois[0].annee} à {nomDuMois(mois[11])} {mois[11].annee}.</p>;
   const { max, pas } = echelleGraphique(mois), dernier = mois[mois.length - 1], lignes = Array.from({ length: Math.round(max / pas) + 1 }, (_, k) => k * pas), k = pas < 1000 ? 1 : 0;
@@ -127,19 +130,19 @@ export function VueArgent({ d, mois, i, onMois, mesures }) {
       <div className="ens-bloc">
         <p className="tb">Douze derniers mois<span className="ens-legende"><span><i style={{ background: BLEU }} />Revenus</span><span><i style={{ background: ORANGE }} />Dépenses</span></span></p>
         <div className="ens-graph" role="group" aria-label="Revenus et dépenses de chaque mois">
-          {lignes.map((v) => <span key={v} className="ligne" aria-hidden="true" style={{ top: ZONE - (v / max) * HAUTEUR }}><span>{v ? `${milliers(v, k)}${N}k$` : ""}</span></span>)}
+          {lignes.map((v) => <span key={v} className="ligne" aria-hidden="true" style={{ top: ZONE - (v / max) * HAUTEUR }}><span>{v && !cache ? `${milliers(v, k)}${N}k$` : ""}</span></span>)}
           {mois.map((m, j) => {
             const b = benefice(m), choisi = j === i, titre = `${majuscule(nomDuMois(m))} ${m.annee} : revenus ${argent(m.totalRevenus, 0)}, dépenses ${argent(m.totalDepenses, 0)}, ${b < 0 ? "perte" : "bénéfice"} ${argent(Math.abs(b), 0)}`;
             return (
               <button key={m.cle} type="button" aria-pressed={choisi} title={titre} aria-label={titre} onClick={() => onMois(j)}>
-                <span className="col">{[[m.totalRevenus, BLEU, -4], [m.totalDepenses, ORANGE, 5]].map(([v, c, x]) => <i key={c} style={{ height: Math.max(v > 0 ? 2 : 0, (v / max) * HAUTEUR), background: c, opacity: choisi ? 1 : 0.72 }}>{choisi && v > 0 && <em style={{ marginLeft: x }}>{milliers(v)}</em>}</i>)}</span>
+                <span className="col">{[[m.totalRevenus, BLEU, -4], [m.totalDepenses, ORANGE, 5]].map(([v, c, x]) => <i key={c} style={{ height: Math.max(v > 0 ? 2 : 0, (v / max) * HAUTEUR), background: c, opacity: choisi ? 1 : 0.72 }}>{choisi && v > 0 && !cache && <em style={{ marginLeft: x }}>{milliers(v)}</em>}</i>)}</span>
                 <small>{MOIS_COURTS[m.mois - 1]}</small>
-                <b className={b < -0.5 ? "moins" : undefined}>{Math.abs(b) < 50 ? "0" : `${b < 0 ? "−" : "+"}${milliers(Math.abs(b))}`}</b>
+                <b className={b < -0.5 ? "moins" : undefined}>{Math.abs(b) < 50 ? "0" : `${b < 0 ? "−" : "+"}${cache ? "" : milliers(Math.abs(b))}`}</b>
               </button>
             );
           })}
         </div>
-        <p className="ens-axe">Sous chaque mois : le bénéfice, en milliers de dollars.{dernier.courant && ` ${majuscule(nomDuMois(dernier))} s'arrête au ${Number(d.aujourdhui.slice(8))}.`}</p>
+        <p className="ens-axe">Sous chaque mois : {cache ? "un profit (+) ou une perte (−)." : "le bénéfice, en milliers de dollars."}{dernier.courant && ` ${majuscule(nomDuMois(dernier))} s'arrête au ${Number(d.aujourdhui.slice(8))}.`}</p>
       </div>
       <Sante sante={d.sante} mesures={mesures} dernier={dernier} />
     </>
@@ -147,6 +150,7 @@ export function VueArgent({ d, mois, i, onMois, mesures }) {
 }
 
 function Sante({ sante, mesures, dernier }) {
+  const { texte } = useMontants();
   const r = 70, a = (v) => 180 + v * 180, { score } = sante, zones = [[0, 40, NIVEAUX.danger], [40, 60, NIVEAUX.moyen], [60, 100, NIVEAUX.bon]];
   return (
     <div className="ens-bloc">
@@ -166,7 +170,7 @@ function Sante({ sante, mesures, dernier }) {
             <div key={m.cle} className="ens-mesure">
               <span>{m.nom}<small>{m.cible}</small></span>
               <span className="piste" aria-hidden="true" style={{ "--g": NIVEAUX[m.niveau] }}><u style={{ width: `${m.part}%` }} />{m.but && <s style={{ left: `${m.but}%` }} />}</span>
-              <b>{m.dit}<small style={{ color: m.niveau ? `var(--ens-${m.niveau})` : undefined }}>{m.etat}</small></b>
+              <b>{texte(m.dit)}<small style={{ color: m.niveau ? `var(--ens-${m.niveau})` : undefined }}>{m.etat}</small></b>
             </div>
           ))}
         </div>
@@ -178,7 +182,7 @@ function Sante({ sante, mesures, dernier }) {
 // ---------- Rentabilité ----------
 const TEINTES_CENT = { pieces: ORANGE, paie: "#7c5cb0", frais: "#5b6675", reste: NIVEAUX.bon };
 const Poste = ({ p, max, total, couleur }) => {
-  const { image, icone } = visuelPoste(p, estVr);
+  const { argent } = useMontants(), { image, icone } = visuelPoste(p, estVr);
   return (
     <div className="ens-poste">
       {image ? <Vignette nom={image} /> : <span className="ens-im"><Icone nom={icone} taille={18} /></span>}
@@ -190,6 +194,7 @@ const Poste = ({ p, max, total, couleur }) => {
 
 // p : la période montrée (voir ApercuPeriode) ; onAnnuel(bool)
 export function VueRentabilite({ p, d, onAnnuel }) {
+  const { argent } = useMontants();
   const { detail, annuel, mois } = p, cent = surCent(detail), { revenus, depenses, totalRevenus, totalDepenses } = detail;
   const quand = annuel ? `en ${mois.annee}` : `en ${nomDuMois(mois)}`;
   return (

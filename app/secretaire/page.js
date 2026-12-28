@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { pageAccueil } from "@/lib/accueil";
@@ -32,6 +33,7 @@ export default async function EspaceSecretaire(props) {
       <BonsClient
         cartes={cartes} factures={factures} moisAnciens={moisAnciens} chiffres={chiffres} apercuInitial={premier ? await apercuDuBon(premier.id) : null}
         colonneInitiale={etape && colonneDe(etape)} vueInitiale={statut === "TERMINE" ? "FACTURES" : "TABLEAU"} nomEntreprise={nomEntreprise} heure={new Date().toISOString()}
+        cacheDepart={(await cookies()).get("bons_cache")?.value === "1"}
       />
     </div>
   );

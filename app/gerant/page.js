@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { pageAccueil } from "@/lib/accueil";
@@ -22,7 +23,7 @@ export default async function VueEnsemble(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       {/* Dates en texte, comme les reçoit une page qui se relit */}
-      <EnsembleClient d={JSON.parse(JSON.stringify({ ...donnees, nom: session.nom, nomEntreprise }))} />
+      <EnsembleClient d={JSON.parse(JSON.stringify({ ...donnees, nom: session.nom, nomEntreprise }))} cacheDepart={(await cookies()).get("ensemble_cache")?.value === "1"} />
     </div>
   );
 }
