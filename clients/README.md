@@ -1591,8 +1591,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   auto, ou d'un motorisé en VR (`BandeauEnsemble.js`, image `ensemble`) : le
   cadran des revenus du mois (zone verte après le seuil de rentabilité), six
   voyants qui s'allument quand il y a quelque chose à voir — un clic l'ouvre —,
-  le cadran des heures prises à l'atelier aujourd'hui et la réserve en banque,
-  en mois de dépenses. Il montre toujours le mois en cours. À gauche, la
+  le cadran de l'argent en banque (rouge sous un mois de dépenses, vert dès
+  trois : `echelleBanque`) et le petit cadran du bénéfice du mois, zéro en
+  haut et la perte à gauche (`echelleBenefice`). Il montre toujours le mois en cours. À gauche, la
   phrase du jour et le menu « Nouveau ». Quatre chiffres : revenus, bénéfice,
   à recevoir, en banque ; sans comptabilité (module inactif et aucune
   écriture), à recevoir et à payer seulement. Dessous, avec
@@ -1613,7 +1614,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   accès. Le **seuil de rentabilité du mois en cours est une estimation** : ses
   frais ne sont pas tous entrés, alors la moyenne des trois derniers mois
   actifs sert de repère (`seuilDuMois`) ; un mois fini prend ses vrais
-  chiffres.
+  chiffres. **L'œil** du bandeau cache tous les montants (« ••• $ », cadrans
+  au repos, bulles comprises), et l'appareil s'en souvient ; les textos au
+  client gardent le vrai montant. Même œil aux Bons de commande, retenu à
+  part (`app/components/Montants.js`, `lib/montantsCaches.js`).
 - **Bandeau des sections communes** (`BandeauSection`) : la couleur et la
   silhouette de la déclinaison (`secteurMarque` : atelier orange du garage,
   VR dorés du Premium, grange de la Ferme, plex de l'Immobilier, tours de la
@@ -1681,7 +1685,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   une auto, ou un motorisé pour un profil VR (`typeVehicules: "vr"`) —, un de
   chaque étape d'abord (`choisirPlanchettes`) ; la phrase dit quoi facturer et
   qui attend depuis le plus longtemps, et « **Nouveau bon** » offre aussi la
-  soumission et la facture comptoir. **Quatre chiffres** (`ChiffresBons.js`,
+  soumission et la facture comptoir. L'**œil**, à côté, cache les montants de
+  la page (cartes, tableau, listes, aperçu), pas celui que demande la
+  confirmation d'une facture ; l'appareil s'en souvient. **Quatre chiffres** (`ChiffresBons.js`,
   avec taxes) : soumissions en attente ou approuvées, travaux ouverts, bons
   prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
   derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**

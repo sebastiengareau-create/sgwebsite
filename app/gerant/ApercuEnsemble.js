@@ -19,12 +19,13 @@ import {
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { dateFacture, soldeFacture } from "@/lib/facturesVisuel";
-import { argent, nombre } from "@/lib/format";
+import { argent as vraiMontant, nombre } from "@/lib/format";
 import { nomClientBon } from "@/lib/nomClient";
 import { MESSAGES_TEXTO, numeroTexto } from "@/lib/textos";
 import { formaterQte } from "@/lib/quantites";
 import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
 import BoutonTexto from "../components/BoutonTexto";
+import { useMontants } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 import { usePanneauApercu } from "../components/usePanneauApercu";
 import SortieOubliee, { useSortieOubliee } from "./employes/SortieOubliee";
@@ -74,6 +75,7 @@ function Cadre({ titre, sous, statut, message, ouvert, fermer: onFermer, princip
 // Une ligne : { id, ini (initiales), image, photo (élément), titre, sous, pire,
 // montant, suite (texte du bout), href, telephone (bouton pour appeler) }
 function Lignes({ lignes, reste, max = MAX_LIGNES }) {
+  const { argent } = useMontants();
   return (
     <div className="lignes-ens">
       {lignes.slice(0, max).map((l) => {
@@ -94,9 +96,8 @@ function Lignes({ lignes, reste, max = MAX_LIGNES }) {
     </div>
   );
 }
-const Gros = ({ montant, children }) => <div className="gros"><b>{argent(montant)}</b><span>{children}</span></div>;
+function Gros({ montant, children }) { return <div className="gros"><b>{useMontants().argent(montant)}</b><span>{children}</span></div>; }
 const Faits = ({ faits }) => <ul className="faits">{faits.filter(Boolean).map(([icone, texte], i) => <li key={i}><Icone nom={icone} taille={16} /><span>{texte}</span></li>)}</ul>;
-const sommeDe = (lignes) => argent(lignes.reduce((t, l) => t + l.montant, 0));
 export function Jauge({ part, couleur }) { return <span className="jauge" aria-hidden="true" style={{ "--g": couleur }}><u style={{ width: `${Math.min(100, Math.max(0, part * 100))}%` }} /></span>; }
 
 // Le poinçon à vérifier : la correction se fait ici
@@ -121,6 +122,7 @@ function Poincon({ equipe, aujourdhui, acces, onCorrige, message, cadre }) {
 // avis : celui choisi (avisDuJour) ; d : ce que la page a chargé ; onCorrige :
 // une sortie oubliée vient d'être corrigée
 export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCorrige }) {
+  const { argent } = useMontants(), sommeDe = (lignes) => argent(lignes.reduce((t, l) => t + l.montant, 0));
   const { acces, aujourdhui, nomEntreprise } = d, ton = TONS[avis.ton];
   const cadre = { titre: avis.titre, statut: { classe: ton.classe, icone: ton.icone, texte: ton.mot }, message, ouvert, fermer };
 
@@ -151,7 +153,7 @@ export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCor
       <Cadre {...cadre} sous="Impayées depuis plus de 30 jours"
         principal={acces.bons && { href: "/secretaire/factures?vue=impayees", icone: "document", texte: "Ouvrir les factures" }}
         autres={[
-          ecrire(premier.telephone, { message: MESSAGES_TEXTO.factureEnRetard({ nom: nomClientBon(premier.bon), numero: numeroCourt(premier.numero), solde: argent(soldeFacture(premier)), nomEntreprise }), clientId: premier.bon.clientId, bonId: premier.bon.id, title: `Texto à ${nomClientBon(premier.bon)}` }),
+          ecrire(premier.telephone, { message: MESSAGES_TEXTO.factureEnRetard({ nom: nomClientBon(premier.bon), numero: numeroCourt(premier.numero), solde: vraiMontant(soldeFacture(premier)), nomEntreprise }), clientId: premier.bon.clientId, bonId: premier.bon.id, title: `Texto à ${nomClientBon(premier.bon)}` }),
           acces.comptabilite && { href: `${RAPPORTS}/comptes-clients`, icone: "imprimante", texte: "Par client", nouvelle: true },
         ]}
       >
@@ -253,6 +255,7 @@ export function ApercuAvis({ avis, d, maintenant, message, ouvert, fermer, onCor
 
 // Un travail en cours (travauxEnCours)
 export function ApercuTravail({ t, d, maintenant, ouvert, fermer }) {
+  const { argent } = useMontants();
   const { c, chronos } = t, { acces } = d, trop = t.reste !== null && t.reste < 0, autres = c.travaux.filter((x) => x.nom !== t.travail);
   const etats = { FAIT: "fait", VIF: "en cours", COMMENCE: "commencé", FAIRE: "à faire" };
   return (
@@ -291,6 +294,7 @@ const ligneDe = (nom, v, avant, moinsMieux) => ({ nom, ecart: v - avant, bon: mo
 // p : { titre, sous, detail, seuil : { montant, estime }, rythme, compare :
 // { titre, revenus, depenses } | null, raison (pas de seuil), courant, annuel }
 export function ApercuPeriode({ p, d, rentabilite, ouvert, fermer }) {
+  const { argent } = useMontants();
   const { acces } = d, { totalRevenus: r, totalDepenses: dep } = p.detail, b = benefice(p.detail), { montant: seuil } = p.seuil, manque = seuil === null ? 0 : seuil - r, max = Math.max(seuil * 1.35, r * 1.05, 1);
   const bornes = p.mois && { debut: `${p.mois.cle}-01`, fin: p.courant ? d.aujourdhui : `${p.mois.cle}-${new Date(Date.UTC(p.mois.annee, p.mois.mois, 0)).getUTCDate()}` };
   const vide = !r && !dep, frais = p.annuel ? "les frais de l'année" : "les frais du mois";

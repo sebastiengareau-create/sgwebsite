@@ -4,9 +4,9 @@
 // travaux ouverts, les bons prêts à facturer et le facturé du jour
 // (resumeBons, lib/bonsVisuel.js ; chiffresBons, lib/tableauBons.js).
 
-import { argent } from "@/lib/format";
 import { ETAPES, ETATS_BON } from "@/lib/bonsVisuel";
 import CarteBarres from "../components/CarteBarres";
+import { useMontants } from "../components/Montants";
 
 const JOUR = new Intl.DateTimeFormat("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
@@ -14,6 +14,7 @@ const VIDE = [{ cle: "vide", total: 0 }];
 
 // choix : TRAVAUX, PRET, FACTURES ou null ; onChoix : filtre la liste
 export default function ChiffresBons({ resume: r, prets, chiffres, choix, onChoix }) {
+  const { argent } = useMontants();
   const { soumissions, facture, semaine } = chiffres;
   const approuvees = soumissions.filter((s) => s.approuvee).length;
   const enAttente = soumissions.length - approuvees;

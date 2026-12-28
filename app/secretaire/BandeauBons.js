@@ -7,6 +7,7 @@
 import { ETATS_BON, choisirPlanchettes, jourBon, numeroCourt, phraseBons } from "@/lib/bonsVisuel";
 import BandeauPhoto from "../components/BandeauPhoto";
 import MenuBandeau from "../components/MenuBandeau";
+import { BoutonOeil, useMontants } from "../components/Montants";
 
 const CHOIX = [
   { href: "/secretaire/nouveau", icone: "outils", titre: "Bon de commande", detail: "Un véhicule et ses travaux" },
@@ -24,14 +25,16 @@ export function planchetteBon(c) {
   };
 }
 
-// cartes : bonsOuverts (lib/tableauBons.js), dans l'ordre de travail
-export default function BandeauBons({ cartes, maintenant }) {
+// cartes : bonsOuverts (lib/tableauBons.js), dans l'ordre de travail ;
+// onCache : l'œil
+export default function BandeauBons({ cartes, maintenant, onCache }) {
+  const { cache, texte } = useMontants();
   const planchettes = (max) => choisirPlanchettes(cartes, max).map(planchetteBon);
   return (
     <MenuBandeau id="nouveau-bon" libelle="Nouveau bon" choix={CHOIX}>
       {(bouton) => (
-        <BandeauPhoto decor="bons" titre="Bons de commande" phrase={phraseBons(cartes, maintenant)} papiers={planchettes(4)} papiersEtroit={planchettes(2)}>
-          {bouton}
+        <BandeauPhoto decor="bons" titre="Bons de commande" phrase={texte(phraseBons(cartes, maintenant))} papiers={planchettes(4)} papiersEtroit={planchettes(2)}>
+          <div className="rangee">{bouton}<BoutonOeil cache={cache} onClick={onCache} /></div>
         </BandeauPhoto>
       )}
     </MenuBandeau>

@@ -19,10 +19,11 @@ import {
 } from "@/lib/ensembleVisuel";
 import { prenomDe } from "@/lib/equipeVisuel";
 import { estRetour, etatFacture, soldeFacture } from "@/lib/facturesVisuel";
-import { argent, nombre } from "@/lib/format";
+import { nombre } from "@/lib/format";
 import { nomClientBon } from "@/lib/nomClient";
 import CarteBarres from "../components/CarteBarres";
 import MenuBandeau from "../components/MenuBandeau";
+import { BoutonOeil, MontantsCaches, useOeil } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 import { ApercuAvis, ApercuPeriode, ApercuTravail } from "./ApercuEnsemble";
 import BandeauEnsemble from "./BandeauEnsemble";
@@ -35,8 +36,9 @@ const BARRES = 8;
 const VUES = { jour: "JOUR", argent: "ARGENT", rentabilite: "RENTABILITE" };
 const pale = (couleur, part = 45) => `color-mix(in srgb, ${couleur} ${part}%, var(--surface))`;
 
-// d : chargerEnsemble, avec nom et nomEntreprise
-export default function EnsembleClient({ d }) {
+// d : chargerEnsemble, avec nom et nomEntreprise ; cacheDepart : l'œil fermé
+export default function EnsembleClient({ d, cacheDepart = false }) {
+  const [montants, basculerCache] = useOeil("ensemble_cache", cacheDepart), { argent, texte } = montants;
   const { acces, compta, aujourdhui, mois: treize, ceMois } = d, router = useRouter(), adresse = useSearchParams();
   const demande = moisDemande(adresse.get("annee"), adresse.get("mois"), ceMois.cle), cle = demande || ceMois.cle;
   const vue = VUES[adresse.get("vue")] || (demande ? "ARGENT" : "JOUR"), annuel = adresse.get("periode") === "annee";
@@ -116,10 +118,10 @@ export default function EnsembleClient({ d }) {
   ].filter(Boolean);
   const bandeau = (bouton) => (
     <BandeauEnsemble
-      titre={`${d.salutation} ${prenomDe(d.nom)}`} phrase={phraseEnsemble({ cartes: d.cartes, rythme, mois: ceMois, avis, vr: estVr })}
-      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, atelier: d.atelier, reserve: ceMois.reserve, avis: actifs ? [...avis, actifs] : avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })}
+      titre={`${d.salutation} ${prenomDe(d.nom)}`} phrase={texte(phraseEnsemble({ cartes: d.cartes, rythme, mois: ceMois, avis, vr: estVr }))}
+      {...{ mois: ceMois, seuil: ceMois.seuil.montant, compta, avis: actifs ? [...avis, actifs] : avis, acces }} onVoyant={choisir} onRevenus={() => aller({ vue: "ARGENT", cle: ceMois.cle, annuel: false })} onBenefice={() => aller({ vue: "RENTABILITE", cle: ceMois.cle, annuel: false })}
     >
-      {bouton && <div className="rangee">{bouton}</div>}
+      <div className="rangee">{bouton}<BoutonOeil cache={montants.cache} onClick={basculerCache} /></div>
     </BandeauEnsemble>
   );
 
@@ -129,7 +131,7 @@ export default function EnsembleClient({ d }) {
   const mesures = mesuresSante({ sante: d.sante, retards: { n: retards.length, total: totalSoldes(retards) }, aRecevoir: Math.max(du, totalSoldes(retards)), bientot: (({ length: n }, l) => ({ n, total: totalDepenses(l) }))(aPayerBientot(d.depenses, maintenant), aPayerBientot(d.depenses, maintenant)), aPayer });
   const apercuMois = compta && (montree !== "JOUR" || !objet);
   return (
-    <>
+    <MontantsCaches value={montants}>
       <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
         {choixNouveau.length ? <MenuBandeau id="menu-nouveau" libelle="Nouveau" choix={choixNouveau}>{bandeau}</MenuBandeau> : bandeau(null)}
       </div>
@@ -179,6 +181,6 @@ export default function EnsembleClient({ d }) {
           {apercuMois && <ApercuPeriode p={periode} d={complet} rentabilite={montree === "RENTABILITE"} {...{ ouvert, fermer }} />}
         </div>
       </div>
-    </>
+    </MontantsCaches>
   );
 }

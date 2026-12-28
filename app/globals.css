@@ -1015,6 +1015,9 @@ a { color: inherit; }
 .bandeau-photo .rangee { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .bandeau-photo a.bouton-bandeau { text-decoration: none; }
 .bandeau-photo .bouton-bandeau.second { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+/* L'œil qui cache les montants (Montants.js) */
+.bandeau-photo .bouton-bandeau.oeil { justify-content: center; width: 44px; padding: 0; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+.bandeau-photo .bouton-bandeau.oeil[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1d1a17; }
 .bandeau-photo .second .long { margin-left: -4px; }
 @media (max-width: 480px) { .bandeau-photo .second .long { display: none; } }
 /* Jours d'attente avant de relancer */
@@ -3324,16 +3327,18 @@ html:not([data-theme="light"]) .bon-lien:not(.danger), html:not([data-theme="lig
 .ens-bord :is(a, button).cadran { cursor: pointer; }
 .ens-bord :is(a, button).cadran:hover .aig { filter: brightness(1.18); }
 .ens-bord .cadran:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }
-.ens-bord .cadran-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Le fond du cadran, dans l'anneau de l'image */
+.ens-bord .cadran::before { content: ""; position: absolute; inset: 2.5%; border-radius: 50%; background: radial-gradient(circle, #1d2129 52%, #12151b 78%, #0a0c10 100%); }
+.ens-bord .cadran-svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
 .ens-bord .cadran-svg text { fill: #dfe4ea; font-weight: 600; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
 .ens-bord .cadran-svg .aig { transform-origin: 0 0; transform: rotate(var(--a)); transition: transform 1.1s cubic-bezier(.3, 1.25, .5, 1); filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, .75)); }
 .ens-bord .moyeu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; line-height: 1.1; pointer-events: none; }
-.ens-bord .moyeu::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: radial-gradient(circle, rgba(10, 12, 17, .82) 54%, rgba(10, 12, 17, 0) 69%); }
+.ens-bord .moyeu::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: linear-gradient(160deg, #262b35, #0d1016 65%); box-shadow: 0 2px 5px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .09); }
 .ens-bord .moyeu small { font-size: 10.5px; font-weight: 600; color: #aeb7c3; white-space: nowrap; }
 .ens-bord .moyeu b { font-size: 19px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ens-bord .moyeu em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--t, #aeb7c3); white-space: nowrap; }
 .ens-bord .moyeu b.long { font-size: 16.5px; }
-.ens-bord .petit b { font-size: 17px; } .ens-bord .petit small { font-size: 9.5px; }
+.ens-bord .petit b { font-size: 14.5px; }
 .ens-bord .nom-jauge { left: 0; width: 1px; height: 1px; font-size: 11.5px; font-weight: 600; color: #cfd6de; white-space: nowrap; pointer-events: none; }
 .ens-bord .nom-jauge span { position: absolute; transform: translateX(-50%); }
 .ens-bord .voyants { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; padding: 3px; }

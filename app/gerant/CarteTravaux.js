@@ -8,12 +8,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { pluriel } from "@/lib/bonsVisuel";
-import { argent } from "@/lib/format";
+import { useMontants } from "../components/Montants";
 import { Icone } from "../components/StyleSection";
 
 const MAX = 3; // dépôts nommés d'abord ; les autres au clic
 
 export default function CarteTravaux({ r, liens }) {
+  const { argent } = useMontants();
   const [tous, setTous] = useState(false);
   const { attente, cours, depots } = r, reste = depots.bons.length - MAX;
   const montres = tous || reste <= 1 ? depots.bons : depots.bons.slice(0, MAX); // jamais « et 1 autre » pour un seul de caché
