@@ -1284,6 +1284,18 @@ a { color: inherit; }
 /* Fournisseurs (app/gerant/fournisseurs) : dans le tableau, le même peut être
    dans plusieurs colonnes ; dans l'aperçu, ce qu'il y a à faire chez lui */
 @media (max-width: 480px) { .bandeau-photo .bouton-bandeau .long { display: none; } }
+/* Bons de commande : une couleur franche par étape */
+.etats-bons.vives button { border-bottom-width: 4px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--text); }
+.etats-bons.vives button[aria-pressed="true"] { background: var(--c); color: #fff; }
+.etats-bons.vives button[aria-pressed="true"] b { color: #fff; }
+.vives .carte-atelier { border-left-width: 6px; }
+.vives .carte-atelier .temps i { background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
+.vives .carte-atelier .temps u { background: var(--c); }
+@container (min-width: 690px) {
+  .vives .colonne { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+  .vives .colonne h2 { margin: -6px -6px 0; padding: 9px 10px 8px; border-radius: 12px 12px 0 0; background: var(--c); color: #fff; }
+  .vives .colonne h2 b { background: rgba(255, 255, 255, 0.92); color: #1d1a17; }
+}
 .etats-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 690px) { .tableau-bons.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .carte-atelier.pareil { box-shadow: 0 0 0 1px color-mix(in srgb, var(--marque) 45%, transparent); }

@@ -174,13 +174,13 @@ export default function BonsClient({ cartes, factures, moisAnciens, chiffres, ap
 
             {vue === "TABLEAU" && (cartes.length > 0 || recents.length > 0 || q) && (
               <>
-                <div className="etats-bons" role="group" aria-label="Étape à afficher">
+                <div className="etats-bons vives" role="group" aria-label="Étape à afficher">
                   {COLONNES.map((c) => <button key={c} type="button" aria-pressed={etapeVue === c} onClick={() => setColonne(c)} style={{ "--c": ETATS_BON[c].couleur }}>{ETATS_BON[c].libelle}<b>{nombre(c)}</b></button>)}
                 </div>
-                <div className="tableau-bons" ref={tableau}>
+                <div className="tableau-bons vives" ref={tableau}>
                   {COLONNES.map((c) => (
                     <section key={c} className={`colonne${etapeVue === c ? " montre" : ""}`} style={{ "--c": ETATS_BON[c].couleur }} aria-label={ETATS_BON[c].libelle}>
-                      <h2><Icone nom={ETATS_BON[c].icone} taille={17} couleur={ETATS_BON[c].couleur} />{ETATS_BON[c].libelle}<b>{nombre(c)}</b></h2>
+                      <h2><Icone nom={ETATS_BON[c].icone} taille={17} couleur="#fff" />{ETATS_BON[c].libelle}<b>{nombre(c)}</b></h2>
                       {deColonne(c).map((x) => <CarteAtelier key={x.id} c={x} choisie={x.id === affiche?.id} maintenant={maintenant} onClick={() => ouvrir(x)} />)}
                       {nombre(c) === 0 && <p>{q ? "Rien ici pour cette recherche" : c === "FACTURE" ? "Aucun depuis 7 jours" : "Aucun bon"}</p>}
                       {c === "FACTURE" && nbFactures > 0 && <button type="button" className="suite" onClick={() => voir("FACTURES")}>{nbFactures > 1 ? `Voir les ${nbFactures} facturés` : "Voir le bon facturé"}</button>}

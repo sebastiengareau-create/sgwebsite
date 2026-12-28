@@ -1692,7 +1692,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   prêts à facturer, facturé du jour et de la semaine — un clic sur les trois
   derniers filtre la liste, sur le premier ouvre les Soumissions. **Tableau**
   (`BonsClient.js`) : quatre colonnes — Planifié, En attente, En cours,
-  Facturé —, une à la fois au téléphone. Un bon prêt reste en tête de « En
+  Facturé —, une à la fois au téléphone. Une couleur franche par étape
+  (violet, orange, bleu, vert ; vert lime pour un bon prêt), les mêmes au
+  Calendrier (`ETATS_BON`, `ETATS_RDV`). Un bon prêt reste en tête de « En
   cours », en vert, marqué « Prêt à facturer », jusqu'à sa facture ; Facturé
   montre les bons des sept derniers jours (huit au plus), avec leur paiement,
   mais descend toujours au moins aussi bas que la plus longue des trois autres
