@@ -52,7 +52,7 @@ export default function ApercuBon({ bon, initial, ouvert, version, maintenant, n
         {d ? <Contenu key={d.id} d={d} message={message} maintenant={maintenant} nomEntreprise={nomEntreprise} onChange={onChange} /> : (
           <div className="corps">
             <p className="attente" role="status">
-              {erreur ? <>Le bon n&apos;a pas pu être chargé. <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement du bon…"}
+              {erreur ? <>{erreur === "CONNEXION" ? "Ta connexion est terminée. Reconnecte-toi dans un autre onglet, puis réessaie ici." : "Le bon n'a pas pu être chargé."} <button type="button" onClick={reessayer}>Réessayer</button></> : "Chargement du bon…"}
             </p>
           </div>
         )}

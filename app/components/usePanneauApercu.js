@@ -30,7 +30,8 @@ export function usePanneauApercu(ouvert, onFermer) {
 
 // Le détail à montrer, relu à chaque choix : celui déjà vu paraît tout de
 // suite, puis est mis à jour. adresse : l'API du détail ; initial : celui
-// chargé avec la page ; version : augmente après un changement
+// chargé avec la page ; version : augmente après un changement. erreur : false,
+// true, ou "CONNEXION" quand la connexion est terminée (401, proxy.js)
 export function useDetailApercu(id, adresse, initial, version) {
   const charges = useRef(new Map(initial ? [[initial.id, initial]] : []));
   const [detail, setDetail] = useState(initial);
@@ -44,9 +45,9 @@ export function useDetailApercu(id, adresse, initial, version) {
     setErreur(false);
     if (charges.current.has(id)) setDetail(charges.current.get(id));
     fetch(adresse, { signal: controleur.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 401 ? "CONNEXION" : ""))))
       .then((d) => { charges.current.set(d.id, d); setDetail(d); })
-      .catch((e) => { if (e.name !== "AbortError") setErreur(true); });
+      .catch((e) => { if (e.name !== "AbortError") setErreur(e.message === "CONNEXION" ? "CONNEXION" : true); });
     return () => controleur.abort();
   }, [id, version, essai]); // eslint-disable-line react-hooks/exhaustive-deps
   return { detail: detail?.id === id ? detail : null, erreur, reessayer: () => setEssai((n) => n + 1) };

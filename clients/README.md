@@ -1193,6 +1193,11 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   **Double vérification à la connexion** (inactive par défaut : gérants et
   niveau 4 reçoivent un code par courriel après leur mot de passe,
   `lib/protectionConnexion.js` — exige l'envoi de courriel configuré).
+- **Connexion terminée** (12 heures, `lib/sessionConnexion.js`) : un bon
+  ou le tableau des bons resté ouvert à l'écran le dit quand on
+  enregistre ou qu'on ouvre un aperçu (`proxy.js`, réponse
+  401 de `/api/bons`), au lieu de « Accès refusé. » ; on se reconnecte dans
+  un autre onglet, puis on réessaie sans rien réécrire.
 - **Clés d'accès** (passkeys, pour tous, `lib/clesAcces.js`,
   `@simplewebauthn/server` et `/browser`, table `CleAcces`) : connexion
   sans mot de passe par Face ID, l'empreinte ou le NIP de l'appareil.

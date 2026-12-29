@@ -10,8 +10,18 @@ import { verifierJeton, COOKIE_NAME } from "./lib/auth";
 // double, par sécurité.
 const SECTIONS_PROTEGEES = ["/gerant", "/secretaire", "/mecanicien", "/bons", "/mes-taches", "/notifications", "/elevage", "/copropriete", "/immobilier", "/pneus", "/textos", "/abonnements", "/mon-compte"];
 
+// Fiche d'un bon restée ouverte après la fin de la connexion (12 heures,
+// lib/sessionConnexion.js) : le dire, plutôt que « Accès refusé. », qui fait
+// croire à un problème de rôle. La page garde ce qui y est écrit.
+const API_BONS = "/api/bons";
+const MESSAGE_CONNEXION_EXPIREE = "Ta connexion est terminée. Reconnecte-toi dans un autre onglet, puis réessaie ici : ce que tu as écrit est gardé.";
+
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith(API_BONS)) {
+    if (await verifierJeton(request.cookies.get(COOKIE_NAME)?.value)) return NextResponse.next();
+    return NextResponse.json({ erreur: MESSAGE_CONNEXION_EXPIREE }, { status: 401 });
+  }
   const protegee = SECTIONS_PROTEGEES.some((prefixe) => pathname.startsWith(prefixe));
   if (!protegee) return NextResponse.next();
 
@@ -27,5 +37,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ["/gerant/:path*", "/secretaire/:path*", "/mecanicien/:path*", "/bons/:path*", "/mes-taches/:path*", "/notifications/:path*", "/elevage/:path*", "/copropriete/:path*", "/immobilier/:path*", "/pneus/:path*", "/textos/:path*", "/abonnements/:path*", "/mon-compte/:path*"],
+  matcher: ["/api/bons/:path*", "/gerant/:path*", "/secretaire/:path*", "/mecanicien/:path*", "/bons/:path*", "/mes-taches/:path*", "/notifications/:path*", "/elevage/:path*", "/copropriete/:path*", "/immobilier/:path*", "/pneus/:path*", "/textos/:path*", "/abonnements/:path*", "/mon-compte/:path*"],
 };
