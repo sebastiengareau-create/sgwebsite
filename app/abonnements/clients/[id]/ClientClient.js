@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ETATS_FACTURE, argent, etatFacture, etatRentabilite, jourISO, joursRetard, libellePeriode, montantPeriode, noteFacturation, pourcent, rentabilite, soldeFacture, trouver } from "@/lib/abonnementsCalculs";
-import { C, courte, etatClientAbo, etatEntente, fournisseurDe, papierClient, phraseClientAbo, signe } from "@/lib/abonnementsVisuel";
+import { C, courte, etatClientAbo, etatEntente, tamponEntente, fournisseurDe, papierClient, phraseClientAbo, signe } from "@/lib/abonnementsVisuel";
 import { pluriel } from "@/lib/bonsVisuel";
 import CarteBarres from "../../../components/CarteBarres";
 import { CarteLignes, CarteListe } from "../../../components/CarteDossier";
@@ -45,7 +45,7 @@ export default function ClientClient({ client, depenses, contexte, auto, aujourd
   // Un abonnement par chemise ; sans abonnement, la sienne
   const papiers = c.abonnements.length ? [...c.abonnements].sort((a, b) => (a.statut !== "ACTIF") - (b.statut !== "ACTIF")).slice(0, 3).map((a) => ({
     id: a.id, href: `/abonnements/${a.id}`, genre: "dossier", nom: a.titre, detail: c.nom, montant: `${argent(montantPeriode(a.lignes)).replace(/,00/, "")} / ${a.frequence === "ANNUEL" ? "an" : "mois"}`,
-    tampon: a.statut === "ACTIF" ? (etatEntente(a).code === "SIGNEE" ? "Entente signée" : "À signer") : a.statut === "SUSPENDU" ? "Suspendu" : "Terminé", couleur: a.statut !== "ACTIF" ? "#6b7280" : etatEntente(a).code === "SIGNEE" ? "#24713c" : "#8a5a06", texte: `Abonnement ${a.titre}`,
+    tampon: a.statut === "ACTIF" ? `Entente ${tamponEntente(a).toLowerCase()}` : a.statut === "SUSPENDU" ? "Suspendu" : "Terminé", couleur: a.statut !== "ACTIF" ? "#6b7280" : etatEntente(a).code === "SIGNEE" ? "#24713c" : "#8a5a06", texte: `Abonnement ${a.titre}`,
   })) : [{ ...papierClient(c), href: "#coordonnees" }];
 
   // Ce qui part avec lui, dit avant de confirmer
