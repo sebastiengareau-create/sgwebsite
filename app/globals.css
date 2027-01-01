@@ -636,7 +636,7 @@ a { color: inherit; }
 .facture-apercu .totaux > .total { margin-top: 5px; padding-top: 7px; border-top: 1px solid var(--border); font-size: 15px; font-weight: 700; }
 .facture-apercu .totaux > .solde { align-items: center; margin: 7px -6px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--marque) 13%, var(--surface)); font-size: 16px; font-weight: 800; }
 .facture-apercu .totaux > .solde.payee { background: var(--success-fond); font-size: 14px; }
-.facture-apercu > .pied { flex-shrink: 0; max-height: 62%; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.facture-apercu > .pied { flex-shrink: 0; max-height: 62%; overflow-y: auto; display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .facture-apercu .principal { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fond-marque); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .facture-apercu .principal:hover { filter: brightness(1.06); }
 .facture-apercu .autres { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; }
@@ -1900,7 +1900,7 @@ a { color: inherit; }
 @media (max-width: 700px) { .emp-sem .qui .av { display: none; } .emp-sem td:first-child { position: sticky; left: 0; background: var(--surface); } }
 
 /* Changer un rendez-vous, bloquer des heures */
-.cal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.cal-form { display: grid; grid-auto-rows: max-content; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
 .cal-form.corps { padding: 14px 16px; }
 .cal-form .large { grid-column: 1 / -1; }
 .cal-form label { display: grid; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--text-muted); }
@@ -4924,7 +4924,7 @@ button.fdt-rang:hover { background: var(--surface-alt); }
 .ntf-apercu section { padding: 12px 16px; border-top: 1px solid var(--border); } .ntf-apercu h3 { margin: 0 0 4px; font-size: 13px; } .ntf-apercu section p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); } .ntf-apercu section .coupe { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 600; color: var(--text); }
 .ntf-apercu section .ntf-liens { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; } .ntf-liens button { padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .ntf-second { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
-.ntf-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; } .ntf-form .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 13px; padding: 15px 16px; }
+.ntf-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; } .ntf-form .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 13px; padding: 15px 16px; }
 .ntf-form label, .ntf-form legend { font-size: 13px; font-weight: 700; } .ntf-form label i { font-style: normal; font-weight: 400; color: var(--text-muted); } .ntf-form legend { padding: 0; margin-bottom: 7px; } .ntf-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ntf-form .champ { display: block; margin-top: 5px; min-height: 42px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 400; resize: vertical; } .ntf-form .deux { display: grid; grid-template-columns: 134px minmax(0, 1fr); gap: 10px; } .ntf-form small { margin-top: -8px; font-size: 12.5px; color: var(--text-muted); }
 .ntf-form .pied { flex-shrink: 0; display: grid; gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); } .ntf-form .pied > p:not(.refus, .ntf-fait) { margin: 0; font-size: 13.5px; font-weight: 600; } .ntf-apercu .ntf-form .autres { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .ntf-form .danger { border: 0 !important; background: var(--danger) !important; color: #fff !important; }
