@@ -1385,7 +1385,20 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   abonnements **actifs** ou **arrêtés**, et la recherche. À côté
   (`ApercuAbo.js`), la facture choisie — l'envoyer, la rappeler, son PDF — ou
   l'abonnement : son forfait, sa facturation, son entente, ses dernières
-  factures, « Facturer la période ». **Lien avec la
+  factures, « Facturer la période ». **Les autres pages** suivent le même
+  modèle (phrases et papiers du bandeau : `lib/abonnementsVisuel.js`) : bandeau
+  photo, quatre cartes — un clic sur une carte filtre la liste quand il y a
+  lieu —, les tuiles, puis la liste et, à côté, l'aperçu avec le bouton du
+  moment. **Factures** (à recevoir, payées, toutes ; en retard, pas envoyées),
+  **Clients** (abonnés, à recevoir, en retard, tous), **Dépenses** (toutes, à
+  payer, frais généraux ; par genre et par client), **Rentabilité** (deux barres
+  par client, facturé et dépensé, puis « Où va l'argent »), **Documents** (à qui
+  chacun est parti), **Parc** (à voir, version en retard, à jour) et
+  **Réglages**. Une **fiche** de client, d'abonnement ou de facture
+  (`PageAbo.js`) a ses cartes à gauche — coordonnées, factures, entente, lettre
+  de bienvenue, son appli… — et son résumé à droite ; « Modifier » ouvre ses
+  champs au même endroit. Un nouvel abonnement et une facture ponctuelle se
+  remplissent à gauche, leur total se calcule à droite. **Lien avec la
   comptabilité** (`/abonnements/comptabilite`, `lib/abonnementsCompta.js`,
   moteur commun `lib/lienCompta.js`) : option du forfait
   (`module_abonnements_comptabilite`, réglage `abo_comptabilite`) —
@@ -1544,7 +1557,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   cours » quand sa branche a avancé et que l'ancienne version roule encore
   (bloqué passé 50 minutes). Vérifié chaque heure par le planificateur ou
   d'un clic (une installation ou tout le parc) ; page en cartes avec filtres
-  (À voir, Version en retard, À jour), bloc « 🛰️ État de son appli » sur la
+  (À voir, Version en retard, À jour), carte « Son appli » sur la
   fiche du client. Alertes dans la cloche (type `PARC_INSTALLATIONS`, une fois
   par situation, et « de retour en ligne ») : hors ligne depuis 50 minutes,
   base qui ne répond pas, jeton refusé, migration échouée, sauvegarde en

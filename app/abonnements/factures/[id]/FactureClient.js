@@ -1,258 +1,183 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import BandeauSection from "../../../components/BandeauSection";
-import DeclarationsInterac from "../../../components/DeclarationsInterac";
+// La fiche d'une facture : elle-même en tête, ses chiffres ; à droite, ses lignes
+// et la suite logique (l'envoyer, la rappeler, la prélever) ; à gauche, les
+// paiements reçus, l'envoi au client et ses renseignements. Textes :
+// lib/abonnementsVisuel.js.
+
+import { useEffect, useRef, useState } from "react";
+import CarteBarres from "../../../components/CarteBarres";
 import ChampArgent from "../../../components/ChampArgent";
-import { MODES_PAIEMENT, trouver, argent, soldeFacture, joursRetard, jourISO, libellePeriode, libellePaiementEnLigne } from "@/lib/abonnementsCalculs";
-import { NavAbo, Section, Champ, champStyle, Erreur, Succes, Details, PastilleEtat, BoutonTexte, dateCourte, bouton, boutonContour, lien, Link } from "../../ui";
+import DeclarationsInterac from "../../../components/DeclarationsInterac";
+import { ETATS_FACTURE, MODES_PAIEMENT, argent, etatFacture, jourISO, joursRetard, libellePaiementEnLigne, libellePeriode, soldeFacture, trouver } from "@/lib/abonnementsCalculs";
+import { C, courte, papierFacture, phraseFacture } from "@/lib/abonnementsVisuel";
+import { pluriel } from "@/lib/bonsVisuel";
+import { BadgeFacture, Composer, Lignes } from "../../ApercuAbo";
+import { Cote, FicheAbo } from "../../PageAbo";
+import { Case, Champ, Details, Icone, Link, Section, copier, dateCourte, dateHeure, envoyer, useAgir } from "../../ui";
 
-const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
+const taux = (n) => String(n).replace(".", ",");
 
-export default function FactureClient({ facture: f, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac, prelevement, texto }) {
+export default function FactureClient({ facture: f, autres, comptes, derniere, a, aujourdhui, courriel, lienCarte, modes = {}, interac, prelevement, texto }) {
   const enLigne = libellePaiementEnLigne(modes);
-  const router = useRouter();
-  const [erreur, setErreur] = useState("");
-  const [message, setMessage] = useState("");
-  const [enCours, setEnCours] = useState("");
-  const solde = soldeFacture(f);
-  const retard = joursRetard(f, aujourdhui);
-  const ouverte = f.statut === "IMPAYEE";
-
+  const { agir, occupe, message, setMessage } = useAgir();
+  const solde = soldeFacture(f), retard = joursRetard(f, aujourdhui), ouverte = f.statut === "IMPAYEE", annulee = f.statut === "ANNULEE", api = `/api/abonnements/factures/${f.id}`;
   const [p, setP] = useState({ date: aujourdhui, montant: "", mode: "VIREMENT", reference: "", note: "", compteTresorerieId: "" });
   const [annuler, setAnnuler] = useState(null); // { motif, reculer }
+  const haut = useRef(null), paiements = useRef(null);
+  const montrer = () => requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const faire = async (...x) => { const d = await agir(...x); montrer(); return d; };
+  const encaisser = () => { paiements.current?.scrollIntoView({ behavior: "smooth", block: "center" }); paiements.current?.querySelector(".champ")?.focus({ preventScroll: true }); };
+  // « Paiement » de l'aperçu d'une liste mène droit au formulaire
+  useEffect(() => { if (window.location.hash === "#paiements" && ouverte) setTimeout(encaisser, 250); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function appeler(cle, url, options, succes) {
-    setErreur("");
-    setMessage("");
-    setEnCours(cle);
-    const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...options });
-    const data = await res.json().catch(() => ({}));
-    setEnCours("");
-    if (!res.ok) { setErreur(data.erreur || "Erreur."); return null; }
-    setMessage(typeof succes === "function" ? succes(data) : succes);
-    if (data.avertissement) setErreur(data.avertissement);
-    router.refresh();
-    return data;
+  const partir = (rappel) => faire(rappel ? "rappel" : "envoi", () => envoyer(`${api}/envoyer`, "POST", { rappel }), (d) => `${rappel ? "Rappel envoyé" : "Facture envoyée"} à ${d.a}.`);
+  const texter = (rappel) => faire("texto", () => envoyer(`${api}/texto`, "POST", { rappel }), (d) => `${rappel ? "Rappel texté" : "Facture textée"} au ${d.a}.`);
+  async function payer(e) {
+    e.preventDefault();
+    if (await faire("paiement", () => envoyer(`${api}/paiements`, "POST", p), "Paiement inscrit.")) setP({ ...p, montant: "", reference: "", note: "" });
+  }
+  const retirer = (x) => window.confirm(`Retirer ce paiement de ${argent(x.montant)} ? La facture redeviendra à recevoir.`) && faire(`retrait-${x.id}`, () => envoyer(`/api/abonnements/paiements/${x.id}`, "DELETE"), "Paiement retiré.");
+  const prelever = () => window.confirm(`Prélever ${argent(solde)} maintenant dans le compte de banque de ${f.client.nom} (prélèvement automatique de l'abonnement) ?`)
+    && faire("prelever", () => envoyer(`${api}/prelever`), (d) => `Prélèvement de ${argent(d.montant)} lancé : la banque le confirme dans quelques jours ouvrables, puis le paiement s'inscrit tout seul.`);
+  const confirmerAnnulation = async () => { if (await faire("annuler", () => envoyer(api, "PATCH", { action: "annuler", ...annuler }), "Facture annulée.")) setAnnuler(null); };
+  async function copierLien() {
+    if (await copier(lienCarte)) { setMessage({ texte: `Lien de paiement ${enLigne} copié : colle-le dans un courriel ou un texto au client.` }); montrer(); }
   }
 
-  const texter = (rappel) => appeler(rappel ? "texto-rappel" : "texto", `/api/abonnements/factures/${f.id}/texto`, { method: "POST", body: JSON.stringify({ rappel }) }, (d) => `${rappel ? "Rappel texté" : "Facture textée"} au ${d.a}.`);
-  const envoyer = (rappel) => appeler(rappel ? "rappel" : "envoi", `/api/abonnements/factures/${f.id}/envoyer`, { method: "POST", body: JSON.stringify({ rappel }) }, (d) => `${rappel ? "Rappel envoyé" : "Facture envoyée"} à ${d.a}.`);
-
-  async function ajouterPaiement() {
-    const d = await appeler("paiement", `/api/abonnements/factures/${f.id}/paiements`, { method: "POST", body: JSON.stringify(p) }, "Paiement inscrit.");
-    if (d) setP({ ...p, montant: "", reference: "", note: "" });
-  }
-
-  function retirerPaiement(id) {
-    if (!window.confirm("Retirer ce paiement ? La facture redeviendra à recevoir.")) return;
-    appeler(`suppr-${id}`, `/api/abonnements/paiements/${id}`, { method: "DELETE" }, "Paiement retiré.");
-  }
-
-  function prelever() {
-    if (!window.confirm(`Prélever ${argent(solde)} maintenant dans le compte de banque de ${f.client.nom} (prélèvement automatique de l'abonnement) ?`)) return;
-    appeler("prelever", `/api/abonnements/factures/${f.id}/prelever`, { method: "POST" }, (d) => `Prélèvement de ${argent(d.montant)} lancé : la banque le confirme dans quelques jours ouvrables, puis le paiement s'inscrit tout seul.`);
-  }
-
-  async function confirmerAnnulation() {
-    const d = await appeler("annuler", `/api/abonnements/factures/${f.id}`, { method: "PATCH", body: JSON.stringify({ action: "annuler", ...annuler }) }, "Facture annulée.");
-    if (d) setAnnuler(null);
-  }
-
-  const sousTitre = [
-    f.periodeDebut ? `Période : ${libellePeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin))}` : "Facture ponctuelle",
-    f.abonnement && f.abonnement.titre,
-  ].filter(Boolean).join(" · ");
+  const peutEnvoyer = courriel && a && !annulee, rappeler = ouverte && retard > 0 && !!f.envoyeeLe, etat = trouver(ETATS_FACTURE, etatFacture(f, aujourdhui));
+  const pdf = <a href={`${api}/pdf`} target="_blank" rel="noreferrer"><Icone nom="document" taille={16} />PDF</a>;
+  const telephone = f.abonnement?.contactTelephone || f.client.telephone, taxes = f.tpsMontant || f.tvqMontant;
 
   return (
-    <div className="conteneur-page">
-      <BandeauSection icone="🧾" titre={`Facture ${f.numero}`} sousTitre={`${f.client.nom} — ${sousTitre}`} />
-      <NavAbo actif="/abonnements/factures" />
-      <Erreur texte={erreur} />
-      <Succes texte={message} />
-
+    <FicheAbo haut={haut} message={message} retour={["/abonnements/factures", "Factures"]}
+      bandeau={{ decor: "factures", titre: `Facture ${f.numero}`, phrase: phraseFacture(f, aujourdhui), papiers: [papierFacture(f, aujourdhui), ...autres.map((x) => papierFacture(x, aujourdhui))], ecrans: { ecran: <><span>{ouverte ? "À recevoir" : annulee ? "Annulée" : "Reçu"}</span><b>{argent(ouverte ? solde : f.total).replace(/,00/, "")}</b><span>{f.numero}</span></> } }}
+      boutons={ouverte ? <button type="button" className="bouton-bandeau" onClick={encaisser}><Icone nom="crochet" taille={17} />Inscrire un paiement</button> : <a className="bouton-bandeau" href={`${api}/pdf`} target="_blank" rel="noreferrer"><Icone nom="document" taille={17} />Ouvrir le PDF</a>}
+      cartes={<>
+        <CarteBarres icone="document" teinte={etat.couleur} titre={ouverte ? "À recevoir" : annulee ? "Annulée" : "Payée"} valeur={argent(ouverte ? solde : f.total)} note={`sur ${argent(f.total)}`} barres={[{ cle: "total", total: f.total, couleur: C.BLEU, titre: `Total : ${argent(f.total)}` }, { cle: "solde", total: solde, couleur: etat.couleur, titre: `Solde : ${argent(solde)}` }]} />
+        <CarteBarres icone="crochet" teinte={C.VERT} titre="Reçu" valeur={argent(f.montantPaye)} note={f.paiements.length ? pluriel(f.paiements.length, "paiement") : "aucun paiement"} barres={f.paiements.map((x) => ({ cle: x.id, total: x.montant, couleur: C.VERT, titre: `${courte(x.date)} : ${argent(x.montant)}` }))} />
+        <CarteBarres icone="calendrier" teinte={retard > 0 ? C.ROUGE : C.VIOLET} titre={retard > 0 ? "En retard" : "Échéance"} valeur={retard > 0 ? pluriel(retard, "jour") : courte(f.dateEcheance)} note={retard > 0 ? `échue le ${courte(f.dateEcheance)}` : `émise le ${courte(f.dateEmission)}`} barres={[]} />
+        <CarteBarres icone="courriel" teinte={f.envoyeeLe ? C.BLEU : C.AMBRE} titre="Envoyée" valeur={f.envoyeeLe ? courte(f.envoyeeLe) : "Pas encore"} note={f.rappelEnvoyeLe ? `rappel le ${courte(f.rappelEnvoyeLe)}` : f.envoyeeA || a || "aucun courriel"} barres={[]} />
+      </>}
+      cote={(
+        <Cote titre={f.client.nom} sous={f.periodeDebut ? libellePeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin)) : "Facture ponctuelle"} couleur={etat.couleur} badge={<BadgeFacture f={f} aujourdhui={aujourdhui} />}>
+          <div className="corps">
+            <section>
+              <Lignes lignes={f.lignes} montant={(l) => l.montant} total={taxes ? f.sousTotal : f.total} libelle={taxes ? "Sous-total" : "Total"} />
+              {taxes ? <dl className="veh-compte"><div><dt>TPS ({taux(f.tpsTaux)} %)</dt><dd>{argent(f.tpsMontant)}</dd></div><div><dt>TVQ ({taux(f.tvqTaux)} %)</dt><dd>{argent(f.tvqMontant)}</dd></div><div className="total"><dt>Total</dt><dd>{argent(f.total)}</dd></div></dl> : null}
+              {f.montantPaye > 0 && <dl className="veh-compte"><div><dt>Payé</dt><dd>{argent(f.montantPaye)}</dd></div><div className="total"><dt>Solde</dt><dd>{argent(solde)}</dd></div></dl>}
+              {!taxes && <p>Aucune taxe facturée (petit fournisseur).</p>}
+            </section>
+            {f.note && <section><h3>Note imprimée</h3><p>{f.note}</p></section>}
+          </div>
+          <div className="pied">
+            {peutEnvoyer && ouverte ? <button type="button" className="principal" disabled={!!occupe} onClick={() => partir(rappeler)}><Icone nom="courriel" taille={18} />{occupe === "envoi" || occupe === "rappel" ? "Envoi…" : rappeler ? (f.rappelEnvoyeLe ? "Envoyer un autre rappel" : "Envoyer un rappel") : f.envoyeeLe ? "Renvoyer la facture" : "Envoyer la facture"}</button>
+              : <a className="principal" href={`${api}/pdf`} target="_blank" rel="noreferrer"><Icone nom="document" taille={18} />Ouvrir le PDF</a>}
+            {peutEnvoyer && ouverte && <p className="ntf-mot-pied">À {a}</p>}
+            <div className="autres">
+              {peutEnvoyer && ouverte && pdf}
+              {texto?.telephone && ouverte && <button type="button" disabled={!!occupe} onClick={() => texter(retard > 0 && !!f.envoyeeLe)} title={`Au ${texto.telephone}`}><Icone nom="bulle" taille={16} />Texter</button>}
+              {telephone && <a href={Composer(telephone)}><Icone nom="telephone" taille={16} />Appeler</a>}
+              {peutEnvoyer && !ouverte && <button type="button" disabled={!!occupe} onClick={() => partir(false)}><Icone nom="courriel" taille={16} />Renvoyer</button>}
+            </div>
+          </div>
+        </Cote>
+      )}
+      compte={!annulee && !f.paiements.length && !annuler && <><p>Une erreur ? Annulée, la facture garde son numéro mais sort des comptes à recevoir et de la comptabilité.</p><button type="button" className="bon-bouton danger" onClick={() => setAnnuler({ motif: "", reculer: derniere })}><Icone nom="bloque" taille={16} />Annuler la facture</button></>}>
       {(interac?.attente?.length > 0 || interac?.traitees?.length > 0) && <DeclarationsInterac donnees={interac} actif lienReglages="/abonnements/reglages#interac" />}
-
-      <Section titre="Résumé" droite={<PastilleEtat facture={f} />}>
-        <div style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: "tabular-nums", marginBottom: 6, color: retard ? "var(--danger)" : undefined }}>
-          {f.statut === "ANNULEE" ? <s>{argent(f.total)}</s> : ouverte ? argent(solde) : argent(f.total)}
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)", marginLeft: 8 }}>
-            {f.statut === "ANNULEE" ? "annulée" : ouverte ? (solde < f.total - 0.005 ? `à recevoir sur ${argent(f.total)}` : "à recevoir") : "payée"}
-          </span>
+      {prelevement && <EtatPrelevement etat={prelevement} ouverte={ouverte} onPrelever={prelever} enCours={occupe === "prelever"} />}
+      <div className="paires">
+        <div ref={paiements}>
+          <Section id="paiements" icone="monnaie" titre="Paiements reçus">
+            {f.paiements.length ? (
+              <ul className="abo-paiements">
+                {f.paiements.map((x) => (
+                  <li key={x.id}>
+                    <span><b>{argent(x.montant)}</b><small>{[trouver(MODES_PAIEMENT, x.mode)?.label || x.mode, `le ${courte(x.date)}`, x.reference && `réf. ${x.reference}`, x.note].filter(Boolean).join(", ")}</small></span>
+                    <a className="bon-bouton" href={`/api/abonnements/paiements/${x.id}/recu`} target="_blank" rel="noreferrer"><Icone nom="document" taille={15} />Reçu</a>
+                    <button type="button" className="bon-bouton danger" onClick={() => retirer(x)} disabled={!!occupe} aria-label={`Retirer le paiement de ${argent(x.montant)}`} title="Retirer"><Icone nom="poubelle" taille={15} /></button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="doux">{annulee ? "Aucun paiement." : "Aucun paiement encore."}</p>}
+            {ouverte && (
+              <form className="abo-encadre" onSubmit={payer}>
+                <h3>Inscrire un paiement</h3>
+                <div className="abo-champs">
+                  <Champ label={`Montant (vide : ${argent(solde)})`}><ChampArgent className="champ" value={p.montant} onChange={(e) => setP({ ...p, montant: e.target.value })} placeholder={argent(solde)} /></Champ>
+                  <Champ label="Mode"><select className="champ" value={p.mode} onChange={(e) => setP({ ...p, mode: e.target.value })}>{MODES_PAIEMENT.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</select></Champ>
+                  <Champ label="Date"><input className="champ" type="date" value={p.date} max={aujourdhui} onChange={(e) => setP({ ...p, date: e.target.value })} /></Champ>
+                  <Champ label="Référence"><input className="champ" value={p.reference} onChange={(e) => setP({ ...p, reference: e.target.value })} placeholder="No de virement…" /></Champ>
+                  {comptes.length > 0 && <Champ label="Déposé dans"><select className="champ" value={p.compteTresorerieId} onChange={(e) => setP({ ...p, compteTresorerieId: e.target.value })}><option value="">Le compte par défaut</option>{comptes.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></Champ>}
+                  <Champ label="Note" large><input className="champ" value={p.note} onChange={(e) => setP({ ...p, note: e.target.value })} placeholder="Facultatif" /></Champ>
+                </div>
+                <div className="bon-boutons"><button type="submit" className="bon-bouton plein grand" disabled={!!occupe}><Icone nom="crochet" taille={16} />{occupe === "paiement" ? "Un instant…" : "Inscrire le paiement"}</button></div>
+              </form>
+            )}
+          </Section>
         </div>
-        <Details paires={[
-          ["Client", <Link key="c" href={`/abonnements/clients/${f.client.id}`} style={lien}>{f.client.nom}</Link>],
-          ["Abonnement", f.abonnement && <Link key="a" href={`/abonnements/${f.abonnement.id}`} style={lien}>{f.abonnement.titre}</Link>],
-          ["Date de la facture", dateCourte(jourISO(f.dateEmission))],
-          ["Échéance", `${dateCourte(jourISO(f.dateEcheance))}${ouverte && retard ? ` — ${retard} jour${retard > 1 ? "s" : ""} de retard` : ""}`],
-          ["Envoyée", f.envoyeeLe ? `${quand(f.envoyeeLe)} à ${f.envoyeeA}` : "Pas encore"],
-          ["Rappel de retard", f.rappelEnvoyeLe && quand(f.rappelEnvoyeLe)],
-          ["Textos", texto?.envoyes?.length > 0 && texto.envoyes.map((t) => `${t.type === "RAPPEL_ABO" ? "rappel" : "facture"} le ${quand(t.creeLe)}${t.statut === "ECHEC" ? ` — échec${t.erreur ? ` : ${t.erreur}` : ""}` : t.statut === "LIVRE" ? " — livré" : ""}`).join(" · ")],
-          ["Annulée", f.annuleeLe && `${quand(f.annuleeLe)}${f.motifAnnulation ? ` — ${f.motifAnnulation}` : ""}`],
-          ["Créée par", f.creePar],
-        ]} />
-        {prelevement && <EtatPrelevement etat={prelevement} ouverte={ouverte} onPrelever={prelever} enCours={enCours === "prelever"} />}
-        {lienCarte && (
-          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0" }}>
-            💳 Payable en ligne {enLigne} : le lien est dans le courriel et le PDF de la facture.
-            {modes.carte && " Un paiement par carte s'inscrit tout seul, avec son reçu."}
-            {modes.interac && " Un virement Interac déclaré par le client se confirme ici quand l'argent est déposé."}
-          </p>
-        )}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-          <a href={`/api/abonnements/factures/${f.id}/pdf`} target="_blank" rel="noreferrer" style={boutonContour}>📄 PDF</a>
-          {courriel && f.statut !== "ANNULEE" && (
-            a ? (
+        <div>
+          <Section icone="courriel" titre="L'envoi au client">
+            <Details paires={[
+              ["Courriel", f.envoyeeLe ? <>{dateHeure(f.envoyeeLe)}<small>à {f.envoyeeA}</small></> : "Pas encore envoyée"],
+              ["Rappel de retard", f.rappelEnvoyeLe && dateHeure(f.rappelEnvoyeLe)],
+              ...(texto?.envoyes || []).map((t) => [t.type === "RAPPEL_ABO" ? "Rappel texté" : "Texto", <span key={t.id || t.creeLe}>{dateHeure(t.creeLe)}{t.statut === "ECHEC" ? <small>échec{t.erreur ? ` : ${t.erreur}` : ""}</small> : t.statut === "LIVRE" ? <small>livré</small> : null}</span>]),
+              ["Payable en ligne", lienCarte && enLigne.replace(/^par /, "")],
+            ]} />
+            {lienCarte && <p className="doux">Le lien est dans le courriel et le PDF.{modes.carte && " Un paiement par carte s'inscrit tout seul, avec son reçu."}{modes.interac && " Un virement Interac déclaré par le client se confirme ici, une fois l'argent déposé."}</p>}
+            {ouverte && (
               <>
-                <button type="button" onClick={() => envoyer(false)} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>
-                  {enCours === "envoi" ? "…" : f.envoyeeLe ? "📧 Renvoyer" : "📧 Envoyer"} à {a}
-                </button>
-                {ouverte && retard > 0 && (
-                  <button type="button" onClick={() => envoyer(true)} disabled={Boolean(enCours)} style={boutonContour}>{enCours === "rappel" ? "…" : "⏰ Envoyer un rappel"}</button>
-                )}
+                <div className="bon-boutons">
+                  {lienCarte && <button type="button" className="bon-bouton" onClick={copierLien}><Icone nom="carte" taille={15} />Copier le lien de paiement</button>}
+                  {peutEnvoyer && rappeler && <button type="button" className="bon-bouton" disabled={!!occupe} onClick={() => partir(false)}><Icone nom="courriel" taille={15} />Renvoyer la facture</button>}
+                  {peutEnvoyer && retard > 0 && !f.envoyeeLe && <button type="button" className="bon-bouton" disabled={!!occupe} onClick={() => partir(true)}><Icone nom="horloge" taille={15} />Envoyer un rappel</button>}
+                  {texto?.telephone && <button type="button" className="bon-bouton" disabled={!!occupe} onClick={() => texter(false)}><Icone nom="bulle" taille={15} />Texter au {texto.telephone}</button>}
+                  {texto?.telephone && retard > 0 && <button type="button" className="bon-bouton" disabled={!!occupe} onClick={() => texter(true)}><Icone nom="bulle" taille={15} />Texter un rappel</button>}
+                </div>
+                {!courriel && <p className="doux">L&apos;envoi de courriel n&apos;est pas configuré : ouvre le PDF pour l&apos;envoyer toi-même.</p>}
+                {courriel && !a && <p className="doux">Aucun courriel : ajoute-le à la <Link href={`/abonnements/clients/${f.client.id}`}>fiche du client</Link> pour lui envoyer la facture.</p>}
+                {texto && !texto.telephone && <p className="doux">Aucun cellulaire à l&apos;abonnement ni au client pour lui texter la facture.</p>}
               </>
-            ) : (
-              <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>Ajoutez un courriel au client pour lui envoyer la facture.</span>
-            )
-          )}
-          {texto && ouverte && (
-            texto.telephone ? (
-              <>
-                <button type="button" onClick={() => texter(false)} disabled={Boolean(enCours)} style={boutonContour}>
-                  {enCours === "texto" ? "…" : "💬 Texter"} au {texto.telephone}
-                </button>
-                {retard > 0 && (
-                  <button type="button" onClick={() => texter(true)} disabled={Boolean(enCours)} style={boutonContour}>{enCours === "texto-rappel" ? "…" : "💬 Texter un rappel"}</button>
-                )}
-              </>
-            ) : (
-              <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>Ajoutez un cellulaire à l&apos;abonnement ou au client pour lui texter la facture.</span>
-            )
-          )}
-          {lienCarte && (
-            <button type="button" onClick={async () => { await navigator.clipboard?.writeText(lienCarte).catch(() => null); setErreur(""); setMessage(`Lien de paiement ${enLigne} copié : collez-le dans un courriel ou un texto au client.`); }} style={boutonContour}>
-              💳 Copier le lien de paiement {modes.carte && !modes.interac ? "par carte" : "en ligne"}
-            </button>
-          )}
-          {!courriel && <span style={{ fontSize: 12.5, color: "var(--text-muted)", alignSelf: "center" }}>L&apos;envoi de courriel n&apos;est pas configuré : téléchargez le PDF pour l&apos;envoyer vous-même.</span>}
+            )}
+          </Section>
+          <Section icone="liste" titre="Renseignements">
+            <Details paires={[
+              ["Client", <Link key="c" href={`/abonnements/clients/${f.client.id}`}>{f.client.nom}</Link>],
+              ["Abonnement", f.abonnement && <Link key="a" href={`/abonnements/${f.abonnement.id}`}>{f.abonnement.titre}</Link>],
+              ["Date de la facture", dateCourte(jourISO(f.dateEmission))], ["Échéance", dateCourte(jourISO(f.dateEcheance))],
+              ["Annulée", f.annuleeLe && <>{dateHeure(f.annuleeLe)}{f.motifAnnulation && <small>{f.motifAnnulation}</small>}</>], ["Créée par", f.creePar],
+            ]} />
+          </Section>
         </div>
-      </Section>
-
-      <Section titre="Lignes">
-        <div style={{ display: "grid", gap: 6 }}>
-          {f.lignes.map((l) => (
-            <div key={l.id} className="ligne-info" style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13.5 }}>
-              <span>{l.description}{l.quantite !== 1 && <span style={{ color: "var(--text-muted)" }}> — {String(l.quantite).replace(".", ",")} × {argent(l.prixUnitaire)}</span>}</span>
-              <strong style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(l.montant)}</strong>
-            </div>
-          ))}
-        </div>
-        <div style={{ borderTop: "1px solid var(--border)", marginTop: 10, paddingTop: 8 }}>
-          <Details paires={[
-            ...(f.tpsMontant || f.tvqMontant ? [["Sous-total", argent(f.sousTotal)], [`TPS (${String(f.tpsTaux).replace(".", ",")} %)`, argent(f.tpsMontant)], [`TVQ (${String(f.tvqTaux).replace(".", ",")} %)`, argent(f.tvqMontant)]] : []),
-            ["Total", argent(f.total)],
-            ...(f.montantPaye > 0 ? [["Payé", argent(f.montantPaye)], ["Solde", argent(solde)]] : []),
-          ]} />
-          {!f.tpsMontant && !f.tvqMontant && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Aucune taxe facturée (petit fournisseur).</p>}
-        </div>
-        {f.note && <p style={{ fontSize: 13, margin: "10px 0 0" }}>📝 {f.note}</p>}
-      </Section>
-
-      <Section titre="Paiements reçus" sousTitre={f.paiements.length ? `${argent(f.montantPaye)} reçus` : "Aucun paiement encore."}>
-        {f.paiements.length > 0 && (
-          <div style={{ display: "grid", gap: 8, marginBottom: ouverte ? 14 : 0 }}>
-            {f.paiements.map((x) => (
-              <div key={x.id} className="ligne-info" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, fontSize: 13.5, flexWrap: "wrap" }}>
-                <span>
-                  <strong>{argent(x.montant)}</strong> — {trouver(MODES_PAIEMENT, x.mode)?.label || x.mode}, le {dateCourte(jourISO(x.date))}
-                  {x.reference && <span style={{ color: "var(--text-muted)" }}> · réf. {x.reference}</span>}
-                  {x.note && <span style={{ color: "var(--text-muted)" }}> · {x.note}</span>}
-                </span>
-                <span style={{ display: "flex", gap: 12 }}>
-                  <a href={`/api/abonnements/paiements/${x.id}/recu`} target="_blank" rel="noreferrer" style={lien}>Reçu</a>
-                  <BoutonTexte onClick={() => retirerPaiement(x.id)} couleur="var(--danger)">{enCours === `suppr-${x.id}` ? "…" : "Retirer"}</BoutonTexte>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        {ouverte && (
-          <div style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Inscrire un paiement</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
-              <Champ label="Mode">
-                <select value={p.mode} onChange={(e) => setP({ ...p, mode: e.target.value })} style={champStyle}>
-                  {MODES_PAIEMENT.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
-                </select>
-              </Champ>
-              <Champ label="Date"><input type="date" value={p.date} max={aujourdhui} onChange={(e) => setP({ ...p, date: e.target.value })} style={champStyle} /></Champ>
-              <Champ label={`Montant (vide : ${argent(solde)})`}><ChampArgent value={p.montant} onChange={(e) => setP({ ...p, montant: e.target.value })} placeholder={argent(solde)} style={champStyle} /></Champ>
-              <Champ label="Référence (no de virement…)"><input value={p.reference} onChange={(e) => setP({ ...p, reference: e.target.value })} style={champStyle} /></Champ>
-              {comptes.length > 0 && (
-                <Champ label="Déposé dans">
-                  <select value={p.compteTresorerieId} onChange={(e) => setP({ ...p, compteTresorerieId: e.target.value })} style={champStyle}>
-                    <option value="">Compte de la comptabilité par défaut</option>
-                    {comptes.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-                  </select>
-                </Champ>
-              )}
-            </div>
-            <Champ label="Note (facultatif)"><input value={p.note} onChange={(e) => setP({ ...p, note: e.target.value })} style={champStyle} /></Champ>
-            <button type="button" onClick={ajouterPaiement} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "paiement" ? "…" : "💵 Inscrire le paiement"}</button>
-          </div>
-        )}
-      </Section>
-
-      {f.statut !== "ANNULEE" && f.paiements.length === 0 && (
-        <Section titre="Annuler la facture">
-          {!annuler ? (
-            <>
-              <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 8px" }}>La facture garde son numéro et reste dans la liste, marquée annulée ; elle sort des comptes à recevoir et de la comptabilité.</p>
-              <BoutonTexte onClick={() => setAnnuler({ motif: "", reculer: derniere })} couleur="var(--danger)">Annuler cette facture…</BoutonTexte>
-            </>
-          ) : (
-            <>
-              <Champ label="Motif (facultatif)"><input value={annuler.motif} onChange={(e) => setAnnuler({ ...annuler, motif: e.target.value })} placeholder="Erreur de montant, entente modifiée…" style={champStyle} /></Champ>
-              {derniere && (
-                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginBottom: 10, cursor: "pointer" }}>
-                  <input type="checkbox" checked={annuler.reculer} onChange={(e) => setAnnuler({ ...annuler, reculer: e.target.checked })} />
-                  Refacturer cette période (la prochaine facture de l&apos;abonnement repartira du {dateCourte(jourISO(f.periodeDebut))})
-                </label>
-              )}
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <button type="button" onClick={confirmerAnnulation} disabled={Boolean(enCours)} className="bouton-3d" style={{ ...bouton, background: "var(--danger)", color: "#fff", border: "none" }}>{enCours === "annuler" ? "…" : "Confirmer l'annulation"}</button>
-                <BoutonTexte onClick={() => setAnnuler(null)} couleur="var(--text-muted)">Garder la facture</BoutonTexte>
-              </div>
-            </>
-          )}
+      </div>
+      {annuler && (
+        <Section icone="bloque" titre="Annuler la facture">
+          <Champ label="Pourquoi (facultatif)"><input className="champ" autoFocus value={annuler.motif} onChange={(e) => setAnnuler({ ...annuler, motif: e.target.value })} placeholder="Erreur de montant, entente modifiée…" /></Champ>
+          {derniere && <Case coche={annuler.reculer} onChange={(reculer) => setAnnuler({ ...annuler, reculer })} aide={`La prochaine facture de l'abonnement repartira du ${dateCourte(jourISO(f.periodeDebut))}.`}>Refacturer cette période</Case>}
+          <div className="bon-boutons"><button type="button" className="bon-bouton arret grand" onClick={confirmerAnnulation} disabled={!!occupe}>{occupe === "annuler" ? "Un instant…" : "Confirmer l'annulation"}</button><button type="button" className="bon-bouton grand" onClick={() => setAnnuler(null)}>Garder la facture</button></div>
         </Section>
       )}
-
-      <p style={{ fontSize: 12.5 }}><Link href="/abonnements/factures" style={lien}>← Toutes les factures</Link></p>
-    </div>
+    </FicheAbo>
   );
 }
 
-// Prélèvement automatique de la facture (lib/prelevements.js,
-// etatPrelevementFacture) : prévu à l'échéance, en cours, reçu, refusé ou
-// échue avant l'adhésion — « Prélever maintenant » pour les deux derniers
+// Le prélèvement automatique de la facture (lib/prelevements.js) : prévu à
+// l'échéance, en cours, reçu, refusé, ou échue avant l'adhésion — à lancer
+// soi-même dans les deux derniers cas
 function EtatPrelevement({ etat, ouverte, onPrelever, enCours }) {
-  const compte = etat.banque ? ` (${etat.banque})` : "";
-  const textes = {
-    PREVU: ["#2F6FB0", `🏦 Sera prélevée automatiquement le ${dateCourte(etat.date)}${compte}.`],
-    EN_COURS: ["#2F6FB0", `🏦 Prélèvement de ${argent(etat.debit?.montant || 0)} en cours depuis le ${dateCourte(etat.date)}${compte} : le paiement s'inscrira tout seul quand la banque l'aura confirmé (quelques jours ouvrables).`],
-    REUSSI: ["var(--success)", `🏦 Prélevée le ${dateCourte(etat.date)}${compte} : ${argent(etat.debit?.montant || 0)} reçus.`],
-    ECHOUE: ["var(--danger)", `🏦 Prélèvement du ${dateCourte(etat.date)} refusé par la banque${etat.debit?.erreur ? ` : ${etat.debit.erreur}` : ""}.`],
-    HORS: ["var(--text-muted)", `🏦 Échue avant l'adhésion au prélèvement automatique : pas prélevée toute seule.`],
-  };
-  const [couleur, texte] = textes[etat.code] || [];
+  const compte = etat.banque ? ` (${etat.banque})` : "", montant = argent(etat.debit?.montant || 0);
+  const [couleur, texte] = {
+    PREVU: [C.BLEU, `Sera prélevée automatiquement le ${dateCourte(etat.date)}${compte}.`],
+    EN_COURS: [C.BLEU, `Prélèvement de ${montant} en cours depuis le ${dateCourte(etat.date)}${compte} : le paiement s'inscrira tout seul quand la banque l'aura confirmé (quelques jours ouvrables).`],
+    REUSSI: [C.VERT, `Prélevée le ${dateCourte(etat.date)}${compte} : ${montant} reçus.`],
+    ECHOUE: [C.ROUGE, `Prélèvement du ${dateCourte(etat.date)} refusé par la banque${etat.debit?.erreur ? ` : ${etat.debit.erreur}` : ""}.`],
+    HORS: [C.GRIS, "Échue avant l'adhésion au prélèvement automatique : elle ne se prélève pas toute seule."],
+  }[etat.code] || [];
   if (!texte) return null;
-  const reprendre = ouverte && (etat.code === "ECHOUE" || etat.code === "HORS");
   return (
-    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", margin: "10px 0 0", padding: "8px 10px", borderRadius: 10, border: `1px solid color-mix(in srgb, ${couleur} 40%, var(--border))`, borderLeft: `4px solid ${couleur}`, fontSize: 13 }}>
-      <span style={{ flex: "1 1 260px" }}>{texte}</span>
-      {reprendre && <button type="button" onClick={onPrelever} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Prélever maintenant"}</button>}
+    <div className="abo-avis" style={{ "--c": couleur }}>
+      <Icone nom="banque" taille={18} /><span>{texte}</span>
+      {ouverte && (etat.code === "ECHOUE" || etat.code === "HORS") && <button type="button" className="bon-bouton plein" onClick={onPrelever} disabled={enCours}>{enCours ? "Un instant…" : "Prélever maintenant"}</button>}
     </div>
   );
 }

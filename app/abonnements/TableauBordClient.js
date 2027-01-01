@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FREQUENCES, argent, etatFacture, joursRetard, montantPeriode, revenuMensuel, soldeFacture, trouver } from "@/lib/abonnementsCalculs";
-import { C, VUES_ABO, aFaireAbo, agesAbo, courte, encaisseParMois, etatEntente, phraseAbo, rond } from "@/lib/abonnementsVisuel";
+import { C, VUES_ABO, aFaireAbo, agesAbo, courte, encaisseParMois, etatEntente, papierFacture, phraseAbo, rond } from "@/lib/abonnementsVisuel";
 import { pluriel } from "@/lib/bonsVisuel";
 import { correspondRecherche, motsRecherche } from "@/lib/recherche";
 import BandeauPhoto from "../components/BandeauPhoto";
@@ -19,10 +19,11 @@ import DeclarationsInterac from "../components/DeclarationsInterac";
 import { envoyer } from "../components/PanneauApercu";
 import { Avatar, Icone } from "../components/StyleSection";
 import { ApercuAbonnement, ApercuFactureAbo } from "./ApercuAbo";
+import { MenuAbo, clic } from "./PageAbo";
 
 const MOIS = new Intl.DateTimeFormat("fr-CA", { month: "long", timeZone: "UTC" });
 
-export default function TableauBordClient({ abonnements, factures, paiements, chiffres, auto, dernierAuto, aujourdhui, taxes, modalites, interac, alertesParc = [], courriel, parc }) {
+export default function TableauBordClient({ abonnements, factures, paiements, chiffres, auto, dernierAuto, aujourdhui, taxes, modalites, interac, alertesParc = [], courriel }) {
   const router = useRouter();
   const actifs = abonnements.filter((a) => a.statut === "ACTIF"), autres = abonnements.filter((a) => a.statut !== "ACTIF");
   const aFaire = aFaireAbo({ abonnements, factures, alertesParc, modalites, auto, aujourdhui });
@@ -79,27 +80,15 @@ export default function TableauBordClient({ abonnements, factures, paiements, ch
   const facturer = (a) => agir(() => envoyer(`/api/abonnements/${a.id}/facturer`, "POST", {}), (d) => `Facture ${d.numero} émise pour ${a.client.nom}.`);
   const envoyerFacture = (f, rappel) => agir(() => envoyer(`/api/abonnements/factures/${f.id}/envoyer`, "POST", { rappel }), (d) => `${rappel ? "Rappel envoyé" : `Facture ${f.numero} envoyée`} à ${d.a}.`);
 
-  const clic = (action) => (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); action(); };
-  const papiers = [...factures].sort((a, b) => joursRetard(b, aujourdhui) - joursRetard(a, aujourdhui)).slice(0, 3).map((f) => {
-    const retard = joursRetard(f, aujourdhui);
-    return {
-      id: f.id, href: `/abonnements/factures/${f.id}`, entete: "Facture", numero: f.numero, nom: f.client.nom, montant: argent(soldeFacture(f)), detail: f.abonnement?.titre || "Ponctuelle",
-      tampon: retard > 0 ? `En retard · ${retard} j` : null, couleur: "#c02f2f", note: retard > 0 ? null : `Échéance le ${courte(f.dateEcheance)}`,
-      texte: `Facture ${f.numero}, ${f.client.nom}, ${argent(soldeFacture(f))} à recevoir`, onClick: clic(() => ouvrir("facture", f.id)),
-    };
-  });
+  const papiers = [...factures].sort((a, b) => joursRetard(b, aujourdhui) - joursRetard(a, aujourdhui)).slice(0, 3).map((f) => ({ ...papierFacture(f, aujourdhui), onClick: clic(() => ouvrir("facture", f.id)) }));
   const ecran = <><span>Encaissé</span><b>{argent(encaisse.at(-1).total).replace(/,\d\d/, "")}</b><span>en {MOIS.format(new Date(`${aujourdhui}T12:00:00Z`))}</span></>;
   const parClient = [...actifs].sort((a, b) => revenuMensuel(b) - revenuMensuel(a)).slice(0, 7).map((a) => ({ cle: a.id, total: revenuMensuel(a), couleur: C.VIOLET, titre: `${a.client.nom} : ${rond(revenuMensuel(a))} par mois` }));
-  const menu = [
-    ["clients", "utilisateurs", "Clients"], parc && ["parc", "globe", "Parc"], ["factures", "document", "Factures"], ["documents", "livre", "Documents"], ["depenses", "etiquette", "Dépenses"],
-    ["rentabilite", "tendance", "Rentabilité"], ["comptabilite", "balance", "Comptabilité"], ["reglages", "reglages", "Réglages"],
-  ].filter(Boolean);
   const nbVues = { FAIRE: aFaire.length, ACTIF: actifs.length, AUTRES: autres.length };
   const choisi = (genre, id) => (affiche && courant.genre === genre && courant.id === id) || undefined;
 
   return (
     <>
-      <div className="conteneur-page-large abo-tete" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+      <div className="conteneur-page-large abo-tete">
         <BandeauPhoto decor="factures" titre="Abonnements" phrase={phraseAbo({ actifs, liste: aFaire, factures, aujourdhui })} papiers={papiers} ecrans={{ ecran }}>
           <div className="rangee">
             {dus.length > 0 && <button type="button" className="bouton-bandeau" disabled={occupe} onClick={facturerTout}><Icone nom="document" taille={17} />{occupe ? "Un instant…" : `Facturer ${dus.length > 1 ? `les ${dus.length} périodes` : "la période"}`}</button>}
@@ -108,16 +97,14 @@ export default function TableauBordClient({ abonnements, factures, paiements, ch
           </div>
         </BandeauPhoto>
       </div>
-      <div className="conteneur-page-large abo" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div className="conteneur-page-large abo">
         <div className="factures-cartes"><div className="grille">
           <CarteBarres icone="echange" teinte={C.VIOLET} titre="Revenu par mois" valeur={argent(chiffres.revenuMensuel)} note={`${pluriel(chiffres.actifs, "abonnement")}${taxes ? ", avant taxes" : ""}`} onClick={() => changerVue("ACTIF", true)} barres={parClient} />
           <CarteBarres icone="document" teinte={C.BLEU} titre="À recevoir" valeur={argent(chiffres.aRecevoir)} note={chiffres.nbOuvertes ? pluriel(chiffres.nbOuvertes, "facture") : "rien"} href="/abonnements/factures" barres={agesAbo(factures, aujourdhui)} />
           <CarteBarres icone="horloge" teinte={chiffres.nbEnRetard ? C.ROUGE : C.GRIS} titre="En retard" valeur={argent(chiffres.enRetard)} note={chiffres.nbEnRetard ? pluriel(chiffres.nbEnRetard, "facture") : "aucune"} href="/abonnements/factures?vue=retard" barres={factures.filter((f) => etatFacture(f, aujourdhui) === "EN_RETARD").slice(0, 7).map((f) => ({ cle: f.id, total: soldeFacture(f), couleur: C.ROUGE, titre: `${f.client.nom} : ${argent(soldeFacture(f))}` }))} />
           <CarteBarres icone="crochet" teinte={C.VERT} titre="Encaissé ce mois-ci" valeur={argent(encaisse.at(-1).total)} note={`facturé : ${argent(chiffres.factureMois)}`} href="/abonnements/factures" barres={encaisse} />
         </div></div>
-        <nav className="gestion" aria-label="Abonnements">
-          {menu.map(([page, icone, nom]) => <Link key={page} href={`/abonnements/${page}`}><Icone nom={icone} taille={16} />{nom}</Link>)}
-        </nav>
+        <MenuAbo actif="" />
         {message && !(ouvert && message.alerte) && <p className={`rap-message${message.alerte ? " alerte" : ""}`} role="status"><Icone nom={message.alerte ? "alerte" : "crochet"} taille={16} /><span>{message.texte}</span></p>}
         {interac?.donnees?.attente?.length > 0 && <DeclarationsInterac donnees={interac.donnees} actif={interac.actif} lienReglages="/abonnements/reglages#interac" />}
 

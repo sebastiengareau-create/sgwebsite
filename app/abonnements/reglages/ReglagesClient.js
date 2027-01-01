@@ -1,191 +1,121 @@
 "use client";
 
+// Les réglages des abonnements : taxes, paiement, Interac, prélèvement, les deux
+// lettres types et ce qui se fait tout seul. Les papiers du bandeau et les
+// cartes mènent chacun à sa section.
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import BandeauSection from "../../components/BandeauSection";
-import { CHAMPS_ENTENTE, MODELE_ENTENTE, CHAMPS_BIENVENUE, MODELE_BIENVENUE } from "@/lib/ententeAbonnement";
+import { CHAMPS_BIENVENUE, CHAMPS_ENTENTE, MODELE_BIENVENUE, MODELE_ENTENTE } from "@/lib/ententeAbonnement";
+import { C, phraseReglages } from "@/lib/abonnementsVisuel";
+import { pluriel } from "@/lib/bonsVisuel";
+import CarteBarres from "../../components/CarteBarres";
+import PrelevementsGestion from "../../components/PrelevementsGestion";
 import ReglagesInterac from "../../components/ReglagesInterac";
 import ReglagesPrelevement from "../../components/ReglagesPrelevement";
-import PrelevementsGestion from "../../components/PrelevementsGestion";
-import { NavAbo, Section, Champ, champStyle, Erreur, Succes, BoutonTexte, bouton, boutonContour, lien, Link } from "../ui";
+import { PageAbo } from "../PageAbo";
+import { Case, Champ, Icone, Link, Message, Section, dateHeure, envoyer, useAgir } from "../ui";
 
-const quand = (d) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(d));
+const JOURS = Array.from({ length: 28 }, (_, i) => i + 1);
+const POINTS_PRELEVEMENT = [
+  "Le client adhère depuis la page de paiement d'une facture, ou par le lien d'adhésion de son abonnement, copié ou envoyé par courriel depuis sa fiche. La page de Stripe vérifie son compte de banque et lui fait signer l'accord de débit préautorisé (DPA, accord d'entreprise) ; Stripe le confirme et avise de chaque débit.",
+  "Ensuite, chaque facture de l'abonnement est prélevée à son échéance : son solde, une seule fois. Le courriel et le PDF de la facture disent qu'elle sera prélevée, et à quelle date. Une facture échue avant l'adhésion, ou dont le débit est refusé, se prélève d'un clic sur sa fiche.",
+  "Reçu : le paiement s'inscrit sur la facture, aux livres si les Abonnements y sont reliés, avec le reçu par courriel. Refusé par la banque : avis dans la cloche, la facture reste à recevoir. Pas de rappel de retard pendant qu'un débit est en cours.",
+  "Les frais de Stripe de chaque débit sont inscrits en frais bancaires. Dans Stripe, active « Prélèvement automatique canadien » et les événements du guide.",
+];
 
-function Case({ coche, onChange, children, aide }) {
+export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, textos, interac, prelevement }) {
+  const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
+  const { agir, occupe, message } = useAgir();
+  const [ou, setOu] = useState(""); // la section qui montre le message
+  const maj = (cle, x) => setR((avant) => ({ ...avant, [cle]: x }));
+  const geste = (section, adresse, corps, suite) => { setOu(section); return agir(section, () => envoyer(adresse, "POST", corps), suite); };
+  const enregistrer = (section, champs) => geste(section, "/api/abonnements/reglages", Object.fromEntries(champs.map((c) => [c, c === "delaiPaiement" ? Number(r[c]) : r[c]])), "Enregistré.");
+  const mot = (section) => ou === section && <Message m={message} />;
+  const pied = (section, champs, libelle = "Enregistrer") => <div className="bon-boutons"><button type="button" className="bon-bouton plein grand" disabled={!!occupe} onClick={() => enregistrer(section, champs)}>{occupe === section ? "Un instant…" : libelle}</button>{section.startsWith("modele") && r[section] !== (section === "modeleEntente" ? MODELE_ENTENTE : MODELE_BIENVENUE) && <button type="button" className="bon-bouton grand" onClick={() => window.confirm("Revenir au texte d'origine ?") && maj(section, section === "modeleEntente" ? MODELE_ENTENTE : MODELE_BIENVENUE)}>Texte d&apos;origine</button>}</div>;
+
+  const a = autoInitial, actives = ["factureAuto", "envoiAuto", "texteFacture", "rappelRetard", "texteRappel", "aviser"].filter((c) => a[c]).length;
+  const modes = [interac?.actif && "Interac", prelevement?.stripe && "carte", prelevement?.actif && "prélèvement"].filter(Boolean);
+  const papier = (id, href, entete, nom, detail, tampon, oui) => ({ id, href, entete, numero: "", nom, detail, tampon, couleur: oui ? "#24713c" : "#9a6208", texte: `${entete} : ${nom}, ${tampon.toLowerCase()}` });
+  const papiers = [
+    papier("entente", "#entente", "Entente", "Le texte type", "signé en ligne par le client", reglages.modeleEntente ? "Le tien" : "D'origine", true),
+    papier("bienvenue", "#bienvenue", "Bienvenue", "La lettre type", "avec ses accès à l'appli", reglages.modeleBienvenue ? "La tienne" : "D'origine", true),
+    papier("paiement", "#facturation", "Paiement", "Comment te payer", modes.join(", ") || "sur chaque facture", reglages.modalites || modes.length ? "Réglé" : "À régler", reglages.modalites || modes.length),
+  ];
+
   return (
-    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, padding: "8px 0", cursor: "pointer" }} className="ligne-info">
-      <input type="checkbox" checked={coche} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 3 }} />
-      <span><strong>{children}</strong>{aide && <span style={{ display: "block", color: "var(--text-muted)", fontSize: 12.5, marginTop: 2 }}>{aide}</span>}</span>
-    </label>
+    <PageAbo actif="reglages"
+      bandeau={{ decor: "ententes", titre: "Réglages", phrase: phraseReglages({ reglages, auto: a, interac, prelevement }), papiers }}
+      boutons={<button type="button" className="bouton-bandeau" disabled={!!occupe} onClick={() => { geste("verifier", "/api/abonnements/automatisations", { verifier: true }, (d) => (d.resultat?.lignes?.length ? d.resultat.lignes.join(", ") : "Rien à faire aujourd'hui.")); document.getElementById("automatisations").scrollIntoView({ behavior: "smooth", block: "start" }); }}><Icone nom="echange" taille={17} />{occupe === "verifier" ? "Vérification…" : "Vérifier maintenant"}</button>}
+      cartes={<>
+        <CarteBarres icone="monnaie" teinte={reglages.taxes ? C.VERT : C.GRIS} titre="Taxes" valeur={reglages.taxes ? "TPS et TVQ" : "Sans taxes"} note={reglages.taxes ? (numeros ? "numéros inscrits" : "numéros à inscrire") : "petit fournisseur"} href="#taxes" barres={[]} />
+        <CarteBarres icone="calendrier" teinte={C.BLEU} titre="Facturation" valeur={reglages.jourFacturation === 1 ? "Le 1er" : `Le ${reglages.jourFacturation}`} note={`payable en ${pluriel(reglages.delaiPaiement, "jour")}`} href="#facturation" barres={[]} />
+        <CarteBarres icone="banque" teinte={modes.length ? C.VIOLET : C.GRIS} titre="Payer en ligne" valeur={modes.length ? pluriel(modes.length, "mode") : "Aucun"} note={modes.join(", ") || "à activer"} href={interac ? "#interac" : "#prelevement"} barres={[]} />
+        <CarteBarres icone="reglages" teinte={actives ? C.VERT : C.AMBRE} titre="Automatisations" valeur={`${actives} sur 6`} note={dernier ? `vérifié le ${dateHeure(dernier.le).replace(/ \d{4},.*/, "")}` : "une vérification par jour"} href="#automatisations" barres={[]} />
+      </>}>
+      <div className="abo-colonnes">
+        <div>
+          <Section id="taxes" icone="monnaie" titre="Taxes">
+            <Case coche={r.taxes} onChange={(x) => maj("taxes", x)} aide={r.taxes ? "Ajoutées aux nouvelles factures, aux taux des Paramètres. Les factures déjà émises ne changent pas." : "Petit fournisseur : sous 30 000 $ de ventes taxables sur quatre trimestres de suite, l'inscription est facultative. Les factures disent « Aucune taxe facturée »."}>Facturer la TPS et la TVQ</Case>
+            {r.taxes && !numeros && <p className="abo-avis" style={{ "--c": C.AMBRE }}><Icone nom="alerte" taille={17} /><span>Inscris tes numéros de TPS et de TVQ dans <Link href="/gerant/parametres">Paramètres</Link> : ils sont obligatoires sur la facture.</span></p>}
+            <p className="doux">Passé 30 000 $ de ventes taxables sur quatre trimestres de suite, il faut s&apos;inscrire et percevoir les taxes dès la vente qui fait dépasser le seuil.</p>
+            {mot("taxes")}{pied("taxes", ["taxes"])}
+          </Section>
+          <Section id="facturation" icone="calendrier" titre="Facturation et paiement">
+            <div className="abo-champs">
+              <Champ label="Jour proposé"><select className="champ" value={r.jourFacturation} onChange={(e) => maj("jourFacturation", Number(e.target.value))}>{JOURS.map((j) => <option key={j} value={j}>{j === 1 ? "Le 1er du mois" : `Le ${j} du mois`}</option>)}</select></Champ>
+              <Champ label="Délai de paiement proposé (jours)"><input className="champ" inputMode="numeric" value={r.delaiPaiement} onChange={(e) => maj("delaiPaiement", e.target.value)} /></Champ>
+              <Champ label="Comment te payer (sur la facture et dans les courriels)" large><textarea className="champ" value={r.modalites} onChange={(e) => maj("modalites", e.target.value)} rows={3} placeholder={"Virement Interac à paiement@exemple.com (dépôt automatique), ou comptant à notre bureau.\nIndiquez le numéro de la facture dans le message du virement."} /></Champ>
+              <Champ label="Mot au bas de la facture" large><input className="champ" value={r.piedFacture} onChange={(e) => maj("piedFacture", e.target.value)} /></Champ>
+            </div>
+            {mot("facturation")}{pied("facturation", ["jourFacturation", "delaiPaiement", "modalites", "piedFacture"])}
+          </Section>
+          {interac && <div id="interac"><ReglagesInterac module="ABO" reglages={interac} qui="clients" ou="la fiche de la facture (ou le tableau de bord)" lieu="Sur la page de paiement de leur facture (lien du courriel et du PDF)" inactif="Inactif : la page de paiement des factures n'offre pas Interac" /></div>}
+          {prelevement && <div id="prelevement"><ReglagesPrelevement module="ABO" actif={prelevement.actif} stripe={prelevement.stripe} qui="clients" lieu="sur la page de paiement de leurs factures et par le lien d'adhésion de leur abonnement" points={POINTS_PRELEVEMENT} /><PrelevementsGestion donnees={prelevement.gestion} actif={prelevement.actif} vide="Aucune adhésion pour l'instant : invite un client depuis la fiche de son abonnement." /></div>}
+        </div>
+        <div>
+          <Automatisations depart={autoInitial} {...{ geste, occupe, dernier, courriel, textos }} mot={mot("automatisations") || mot("verifier")} />
+          <Modele id="entente" cle="modeleEntente" titre="Lettre d'entente type" sous="Le texte de départ de chaque entente, rempli d'après l'abonnement. Il peut encore être retouché avant l'envoi." champs={CHAMPS_ENTENTE} valeur={r.modeleEntente} onChange={(x) => maj("modeleEntente", x)} note="Un point de départ, pas un avis juridique : fais-le relire au besoin.">{mot("modeleEntente")}{pied("modeleEntente", ["modeleEntente"])}</Modele>
+          <Modele id="bienvenue" cle="modeleBienvenue" titre="Lettre de bienvenue type" sous="Envoyée au client avec ses accès à l'appli, quand son entente revient signée ou sur demande. Une ligne « Objet : … » en tête devient le sujet du courriel." champs={CHAMPS_BIENVENUE} valeur={r.modeleBienvenue} onChange={(x) => maj("modeleBienvenue", x)}>{mot("modeleBienvenue")}{pied("modeleBienvenue", ["modeleBienvenue"])}</Modele>
+        </div>
+      </div>
+    </PageAbo>
   );
 }
 
-export default function ReglagesClient({ reglages, auto: autoInitial, dernier, numeros, courriel, textos, interac, prelevement }) {
-  const router = useRouter();
-  const [r, setR] = useState({ ...reglages, delaiPaiement: String(reglages.delaiPaiement), modeleEntente: reglages.modeleEntente || MODELE_ENTENTE, modeleBienvenue: reglages.modeleBienvenue || MODELE_BIENVENUE });
-  const [auto, setAuto] = useState({ ...autoInitial, joursRappel: String(autoInitial.joursRappel) });
-  const [enCours, setEnCours] = useState("");
-  const [msg, setMsg] = useState({}); // { [section]: { erreur, succes } }
-
-  async function poster(cle, url, corps, succes) {
-    setEnCours(cle);
-    setMsg((m) => ({ ...m, [cle]: {} }));
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-    const data = await res.json().catch(() => ({}));
-    setEnCours("");
-    if (!res.ok) { setMsg((m) => ({ ...m, [cle]: { erreur: data.erreur || "Erreur." } })); return null; }
-    setMsg((m) => ({ ...m, [cle]: { succes: typeof succes === "function" ? succes(data) : succes } }));
-    router.refresh();
-    return data;
-  }
-
-  const enregistrer = (cle, champs) => poster(cle, "/api/abonnements/reglages", Object.fromEntries(champs.map((c) => [c, c === "delaiPaiement" ? Number(r[c]) : r[c]])), "Enregistré.");
-  const enregistrerAuto = (maj) => {
-    const n = { ...auto, ...maj };
-    setAuto(n);
-    return poster("auto", "/api/abonnements/automatisations", { ...n, joursRappel: Number(n.joursRappel) }, "Enregistré.");
-  };
-  const verifier = () => poster("verif", "/api/abonnements/automatisations", { verifier: true }, (d) => (d.resultat?.lignes?.length ? d.resultat.lignes.join(" · ") : "Rien à faire aujourd'hui."));
-  const Messages = ({ cle }) => <><Erreur texte={msg[cle]?.erreur} /><Succes texte={msg[cle]?.succes} /></>;
-  const jours = Array.from({ length: 28 }, (_, i) => i + 1);
-
+function Modele({ id, titre, sous, champs, valeur, onChange, note, children }) {
   return (
-    <div className="conteneur-page conteneur-formulaire">
-      <BandeauSection icone="⚙️" titre="Réglages des abonnements" sousTitre="Taxes, paiement, lettre d'entente type et automatisations." />
-      <NavAbo actif="/abonnements/reglages" />
+    <Section id={id} icone="crayon" titre={titre} sous={sous}>
+      <textarea className="champ abo-modele" value={valeur} onChange={(e) => onChange(e.target.value)} rows={14} aria-label={titre} />
+      <details><summary>Les champs remplis tout seuls</summary><ul>{champs.map(([c, l]) => <li key={c}><code>{c}</code> : {l}</li>)}</ul></details>
+      {children}
+      {note && <p className="doux" style={{ marginTop: 10 }}>{note}</p>}
+    </Section>
+  );
+}
 
-      <Section titre="Taxes">
-        <Case coche={r.taxes} onChange={(v) => setR({ ...r, taxes: v })} aide={r.taxes
-          ? "La TPS et la TVQ s'ajoutent aux nouvelles factures, aux taux des Paramètres. Les factures déjà émises ne changent pas."
-          : "Petit fournisseur : sous 30 000 $ de ventes taxables sur quatre trimestres consécutifs, l'inscription à la TPS et à la TVQ est facultative. Les factures portent la mention « Aucune taxe facturée »."}>
-          Facturer la TPS et la TVQ
-        </Case>
-        {r.taxes && !numeros && (
-          <p style={{ fontSize: 12.5, color: "#b7791f", margin: "6px 0" }}>
-            Inscrivez vos numéros de TPS et de TVQ dans <Link href="/gerant/parametres" style={lien}>Paramètres</Link> : ils sont obligatoires sur une facture qui en exige.
-          </p>
-        )}
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "6px 0 10px" }}>
-          Dès que vos revenus taxables dépassent 30 000 $ sur quatre trimestres consécutifs, vous devez vous inscrire et percevoir les taxes à partir de la vente qui vous fait dépasser le seuil. Le tableau de bord montre votre revenu mensuel récurrent pour le surveiller.
-        </p>
-        <Messages cle="taxes" />
-        <button type="button" onClick={() => enregistrer("taxes", ["taxes"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "taxes" ? "…" : "Enregistrer"}</button>
-      </Section>
-
-      <Section titre="Facturation et paiement" sousTitre="Valeurs proposées aux nouveaux abonnements, et texte imprimé sur chaque facture.">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
-          <Champ label="Jour de facturation proposé">
-            <select value={r.jourFacturation} onChange={(e) => setR({ ...r, jourFacturation: Number(e.target.value) })} style={champStyle}>
-              {jours.map((j) => <option key={j} value={j}>{j === 1 ? "Le 1er du mois" : `Le ${j} du mois`}</option>)}
-            </select>
-          </Champ>
-          <Champ label="Délai de paiement proposé (jours)"><input inputMode="numeric" value={r.delaiPaiement} onChange={(e) => setR({ ...r, delaiPaiement: e.target.value })} style={champStyle} /></Champ>
-        </div>
-        <Champ label="Comment vous payer (imprimé sur la facture et dans les courriels)">
-          <textarea value={r.modalites} onChange={(e) => setR({ ...r, modalites: e.target.value })} rows={3} placeholder={"Virement Interac à paiement@exemple.com (dépôt automatique), ou comptant à notre bureau.\nIndiquez le numéro de la facture dans le message du virement."} style={{ ...champStyle, resize: "vertical" }} />
-        </Champ>
-        <Champ label="Mot au bas de la facture"><input value={r.piedFacture} onChange={(e) => setR({ ...r, piedFacture: e.target.value })} style={champStyle} /></Champ>
-        <Messages cle="facturation" />
-        <button type="button" onClick={() => enregistrer("facturation", ["jourFacturation", "delaiPaiement", "modalites", "piedFacture"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "facturation" ? "…" : "Enregistrer"}</button>
-      </Section>
-
-      {interac && (
-        <div id="interac">
-          <ReglagesInterac
-            module="ABO" reglages={interac} qui="clients" ou="la fiche de la facture (ou le tableau de bord)"
-            lieu="Sur la page de paiement de leur facture (lien du courriel et du PDF)"
-            inactif="Inactif — la page de paiement des factures n'offre pas Interac"
-          />
-        </div>
-      )}
-
-      {prelevement && (
-        <div id="prelevement" style={{ display: "grid", gap: 14, marginBottom: 14 }}>
-          <ReglagesPrelevement
-            module="ABO" actif={prelevement.actif} stripe={prelevement.stripe} qui="clients"
-            lieu="sur la page de paiement de leurs factures et par le lien d'adhésion de leur abonnement"
-            points={[
-              "Le client adhère depuis la page de paiement d'une facture, ou par le lien d'adhésion de son abonnement — copié ou envoyé par courriel depuis la fiche de l'abonnement. La page sécurisée de Stripe vérifie son compte de banque et lui fait signer l'accord de débit préautorisé (DPA, accord d'entreprise) ; Stripe le confirme et avise de chaque débit.",
-              "Ensuite, chaque facture de l'abonnement est prélevée à son échéance : son solde, une seule fois. Le courriel et le PDF de la facture disent qu'elle sera prélevée, et à quelle date. Une facture échue avant l'adhésion, ou dont le débit est refusé, se prélève d'un clic sur sa fiche (« Prélever maintenant »).",
-              "Reçu : le paiement s'inscrit sur la facture (Prélèvement préautorisé), aux livres si les Abonnements y sont reliés, avec le reçu par courriel. Refusé par la banque : avis dans la cloche, la facture reste à recevoir. Pas de rappel de retard pendant qu'un débit est en cours.",
-              "Les frais de Stripe de chaque débit sont inscrits en frais bancaires. Dans Stripe, active « Prélèvement automatique canadien » et les événements du guide.",
-            ]}
-          />
-          <PrelevementsGestion donnees={prelevement.gestion} actif={prelevement.actif} vide="Aucune adhésion pour l'instant : invite un client depuis la fiche de son abonnement." />
-        </div>
-      )}
-
-      <Section titre="Lettre d'entente type" sousTitre="Le texte de départ de chaque entente, rempli avec la fiche de l'abonnement. Chaque entente peut encore être retouchée avant l'envoi.">
-        <textarea value={r.modeleEntente} onChange={(e) => setR({ ...r, modeleEntente: e.target.value })} rows={18} style={{ ...champStyle, resize: "vertical", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12.5, lineHeight: 1.5 }} aria-label="Modèle de l'entente" />
-        <details style={{ fontSize: 12.5, margin: "4px 0 10px" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 700 }}>Champs remplis tout seuls</summary>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
-            {CHAMPS_ENTENTE.map(([c, l]) => <li key={c}><code>{c}</code> : {l}</li>)}
-          </ul>
-        </details>
-        <Messages cle="entente" />
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="button" onClick={() => enregistrer("entente", ["modeleEntente"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "entente" ? "…" : "Enregistrer le modèle"}</button>
-          <BoutonTexte onClick={() => { if (window.confirm("Revenir au texte d'origine ?")) setR({ ...r, modeleEntente: MODELE_ENTENTE }); }} couleur="var(--text-muted)">Revenir au texte d&apos;origine</BoutonTexte>
-        </div>
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "10px 0 0" }}>Ce texte est un point de départ, pas un avis juridique : faites-le relire au besoin.</p>
-      </Section>
-
-      <Section id="bienvenue" titre="Lettre de bienvenue type" sousTitre="Envoyée par courriel au client avec ses accès à son appli : quand son entente revient signée (au choix, sur la fiche de l'abonnement) ou sur demande. Une ligne « Objet : … » en tête devient le sujet du courriel.">
-        <textarea value={r.modeleBienvenue} onChange={(e) => setR({ ...r, modeleBienvenue: e.target.value })} rows={16} style={{ ...champStyle, resize: "vertical", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12.5, lineHeight: 1.5 }} aria-label="Modèle de la lettre de bienvenue" />
-        <details style={{ fontSize: 12.5, margin: "4px 0 10px" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 700 }}>Champs remplis tout seuls</summary>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
-            {CHAMPS_BIENVENUE.map(([c, l]) => <li key={c}><code>{c}</code> : {l}</li>)}
-          </ul>
-        </details>
-        <Messages cle="bienvenue" />
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="button" onClick={() => enregistrer("bienvenue", ["modeleBienvenue"])} disabled={Boolean(enCours)} className="bouton-3d" style={bouton}>{enCours === "bienvenue" ? "…" : "Enregistrer le modèle"}</button>
-          <BoutonTexte onClick={() => { if (window.confirm("Revenir au texte d'origine ?")) setR({ ...r, modeleBienvenue: MODELE_BIENVENUE }); }} couleur="var(--text-muted)">Revenir au texte d&apos;origine</BoutonTexte>
-        </div>
-      </Section>
-
-      <Section id="automatisations" titre="Automatisations" sousTitre="Une vérification par jour, entre 8 h et 18 h.">
-        <Case coche={auto.factureAuto} onChange={(v) => enregistrerAuto({ factureAuto: v })} aide="Le jour venu, la facture de la période est émise (et inscrite aux livres si la comptabilité est reliée).">
-          Facturer chaque période toute seule
-        </Case>
-        <Case coche={auto.envoiAuto} onChange={(v) => enregistrerAuto({ envoiAuto: v })} aide={courriel
-          ? "Chaque nouvelle facture part par courriel au client, en PDF. Une facture de rattrapage de plus de 7 jours n'est pas envoyée toute seule : elle vous est signalée."
-          : "Exige l'envoi de courriel (clé RESEND_API_KEY de l'installation)."}>
-          Envoyer la facture par courriel
-        </Case>
-        <Case coche={auto.texteFacture} onChange={(v) => enregistrerAuto({ texteFacture: v })} aide={textos
-          ? "Avec la facturation automatique : chaque nouvelle facture part aussi par texto (montant, échéance, lien de paiement en ligne), au cellulaire de l'abonnement, sinon au téléphone du client."
-          : "Exige le module Textos automatiques (Administrateur → Modules, avec un compte Twilio)."}>
-          Envoyer la facture par texto
-        </Case>
-        <div className="ligne-info" style={{ padding: "8px 0" }}>
-          <Case coche={auto.rappelRetard} onChange={(v) => enregistrerAuto({ rappelRetard: v })} aide="Un seul rappel par facture, avec la facture en PDF et vos modes de paiement.">
-            Rappel par courriel aux clients en retard
-          </Case>
-          <Case coche={auto.texteRappel} onChange={(v) => enregistrerAuto({ texteRappel: v })} aide={textos
-            ? "Un seul texto de rappel par facture, avec le solde et le lien de paiement en ligne."
-            : "Exige le module Textos automatiques (Administrateur → Modules, avec un compte Twilio)."}>
-            Rappel par texto aux clients en retard
-          </Case>
-          {(auto.rappelRetard || auto.texteRappel) && (
-            <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginLeft: 26 }}>
-              <input inputMode="numeric" value={auto.joursRappel} onChange={(e) => setAuto({ ...auto, joursRappel: e.target.value })} onBlur={() => enregistrerAuto({})} style={{ ...champStyle, width: 70, marginBottom: 0 }} />
-              jours après l&apos;échéance
-            </label>
-          )}
-        </div>
-        <Case coche={auto.aviser} onChange={(v) => enregistrerAuto({ aviser: v })} aide="Factures émises, envoyées, en retard, ententes signées ou refusées.">
-          M&apos;aviser dans la cloche
-        </Case>
-        <Messages cle="auto" />
-        <Messages cle="verif" />
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
-          <button type="button" onClick={verifier} disabled={Boolean(enCours)} style={boutonContour}>{enCours === "verif" ? "…" : "▶ Vérifier maintenant"}</button>
-          {dernier && <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Dernière vérification le {quand(dernier.le)} : {dernier.lignes.join(" · ")}</span>}
-        </div>
-      </Section>
-    </div>
+// Chaque case s'enregistre tout de suite
+function Automatisations({ depart, geste, occupe, dernier, courriel, textos, mot }) {
+  const [v, setV] = useState({ ...depart, joursRappel: String(depart.joursRappel) });
+  async function changer(x) {
+    const avant = v, n = { ...v, ...x };
+    setV(n);
+    if (!await geste("automatisations", "/api/abonnements/automatisations", { ...n, joursRappel: Number(n.joursRappel) }, "Enregistré.")) setV(avant);
+  }
+  const SANS_TEXTO = "Exige les textos automatiques (Administrateur, Modules, avec un compte Twilio).";
+  const ligne = (cle, nom, aide) => <Case coche={v[cle]} disabled={!!occupe} onChange={(x) => changer({ [cle]: x })} aide={aide}>{nom}</Case>;
+  return (
+    <Section id="automatisations" icone="reglages" titre="Ce qui se fait tout seul" sous="Une vérification par jour, entre 8 h et 18 h.">
+      {mot}
+      <div className="abo-cases">
+        {ligne("factureAuto", "Émettre la facture de chaque période", "Le jour venu, aux livres aussi si la comptabilité est reliée.")}
+        {ligne("envoiAuto", "L'envoyer par courriel", courriel ? "En PDF. Une facture de rattrapage de plus de 7 jours ne part pas toute seule : elle t'est signalée." : "Exige l'envoi de courriel (RESEND_API_KEY).")}
+        {ligne("texteFacture", "L'envoyer aussi par texto", textos ? "Montant, échéance et lien de paiement, au cellulaire de l'abonnement, sinon au téléphone du client." : SANS_TEXTO)}
+        {ligne("rappelRetard", "Rappeler par courriel les clients en retard", "Un seul rappel par facture, avec le PDF et comment te payer.")}
+        {ligne("texteRappel", "Les rappeler aussi par texto", textos ? "Un seul par facture, avec le solde et le lien de paiement." : SANS_TEXTO)}
+        {(v.rappelRetard || v.texteRappel) && <label className="abo-jours"><input className="champ" inputMode="numeric" value={v.joursRappel} onChange={(e) => setV({ ...v, joursRappel: e.target.value })} onBlur={() => v.joursRappel !== String(depart.joursRappel) && changer({})} />jours après l&apos;échéance</label>}
+        {ligne("aviser", "M'aviser dans la cloche", "Factures émises, envoyées, en retard, ententes signées ou refusées.")}
+      </div>
+      {dernier && <p className="doux" style={{ marginTop: 10 }}>Dernière vérification le {dateHeure(dernier.le)} : {dernier.lignes.join(", ") || "rien à faire"}</p>}
+    </Section>
   );
 }

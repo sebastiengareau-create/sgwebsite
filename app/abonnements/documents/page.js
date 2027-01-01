@@ -1,4 +1,5 @@
 import EnTete from "../../components/EnTete";
+import { aujourdhuiQuebec } from "@/lib/abonnementsCalculs";
 import { contexteDepenses } from "@/lib/abonnements";
 import { listerDocuments } from "@/lib/abonnementsEnvois";
 import { courrielConfigure } from "@/lib/courrielDocuments";
@@ -12,7 +13,7 @@ export default async function DocumentsAbonnements() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <DocumentsClient {...simple({ documents, clients: contexte.clients, courriel: courrielConfigure() })} />
+      <DocumentsClient {...simple({ documents, clients: contexte.clients, courriel: courrielConfigure(), aujourdhui: aujourdhuiQuebec() })} />
     </div>
   );
 }

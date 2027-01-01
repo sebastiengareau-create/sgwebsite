@@ -22,7 +22,7 @@ export default async function FicheClientAbo(props) {
       abonnements: { orderBy: { creeLe: "asc" }, include: { lignes: { select: { quantite: true, prixUnitaire: true } }, ententes: { orderBy: { creeLe: "desc" }, take: 1, select: { statut: true } } } },
       facturesAbonnement: {
         orderBy: { dateEmission: "desc" },
-        select: { id: true, numero: true, statut: true, dateEmission: true, dateEcheance: true, periodeDebut: true, periodeFin: true, sousTotal: true, total: true, montantPaye: true, envoyeeLe: true },
+        select: { id: true, numero: true, statut: true, dateEmission: true, dateEcheance: true, periodeDebut: true, periodeFin: true, sousTotal: true, total: true, montantPaye: true, envoyeeLe: true, rappelEnvoyeLe: true },
       },
     },
   });

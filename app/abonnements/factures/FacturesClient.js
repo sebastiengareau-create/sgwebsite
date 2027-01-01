@@ -1,79 +1,93 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import BandeauSection from "../../components/BandeauSection";
-import { argent, etatFacture, soldeFacture, joursRetard, jourISO, libellePeriode } from "@/lib/abonnementsCalculs";
-import { NavAbo, Section, Recherche, CarteListe, Vide, PastilleEtat, couleurEtat, dateCourte, bouton, boutonContour, Link } from "../ui";
+// Les factures des abonnements et les factures ponctuelles : les plus pressantes
+// dans le bandeau, les chiffres, la liste par vue (gardée dans l'adresse) et, à
+// côté, la facture choisie (../ApercuAbo.js). Textes : lib/abonnementsVisuel.js.
 
-const VUES = [
-  { code: "ouvertes", label: "À recevoir", filtre: (f) => f.statut === "IMPAYEE" },
-  { code: "retard", label: "En retard", filtre: (f, j) => etatFacture(f, j) === "EN_RETARD" },
-  { code: "pasEnvoyees", label: "Pas envoyées", filtre: (f) => f.statut === "IMPAYEE" && !f.envoyeeLe },
-  { code: "payees", label: "Payées", filtre: (f) => f.statut === "PAYEE" },
-  { code: "annulees", label: "Annulées", filtre: (f) => f.statut === "ANNULEE" },
-  { code: "toutes", label: "Toutes", filtre: () => true },
-];
+import { useRef, useState } from "react";
+import { ETATS_FACTURE, argent, etatFacture, jourISO, joursRetard, libellePeriode, soldeFacture, trouver } from "@/lib/abonnementsCalculs";
+import { C, VUES_FACTURES, agesAbo, courte, encaisseParMois, facturesDeVue, papierFacture, phraseFactures } from "@/lib/abonnementsVisuel";
+import { pluriel } from "@/lib/bonsVisuel";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import { ChampRecherche } from "../../components/BarreListe";
+import CarteBarres from "../../components/CarteBarres";
+import { Avatar } from "../../components/StyleSection";
+import { ApercuFactureAbo } from "../ApercuAbo";
+import { ListeAbo, PageAbo, Rang, RienIci, Suite, clic } from "../PageAbo";
+import { Icone, Link, envoyer, useAgir } from "../ui";
 
-export default function FacturesClient({ factures, aujourdhui, vue: vueInitiale }) {
-  const [vue, setVue] = useState(VUES.some((v) => v.code === vueInitiale) ? vueInitiale : "ouvertes");
+const PAR = 60; // lignes montrées d'abord
+const somme = (l, de) => l.reduce((s, f) => s + de(f), 0);
+
+export default function FacturesClient({ factures, paiements, aujourdhui, courriel, vue: vueInitiale }) {
+  const [vue, setVue] = useState(VUES_FACTURES.some((v) => v.code === vueInitiale) ? vueInitiale : "ouvertes");
   const [recherche, setRecherche] = useState("");
-  const def = VUES.find((v) => v.code === vue);
-  const liste = useMemo(() => {
-    const q = recherche.trim().toLowerCase();
-    const l = factures.filter((f) => def.filtre(f, aujourdhui)).filter((f) => !q || `${f.numero} ${f.client.nom} ${f.abonnement?.titre || ""}`.toLowerCase().includes(q));
-    return vue === "ouvertes" || vue === "retard" ? [...l].sort((a, b) => String(a.dateEcheance).localeCompare(String(b.dateEcheance))) : l;
-  }, [factures, def, recherche, vue, aujourdhui]);
-  const total = liste.reduce((s, f) => s + (["ouvertes", "retard", "pasEnvoyees"].includes(vue) ? soldeFacture(f) : f.statut === "ANNULEE" ? 0 : f.total), 0);
+  const [choix, setChoix] = useState(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [nb, setNb] = useState(PAR);
+  const { agir, occupe, message, setMessage } = useAgir();
+  const grille = useRef(null);
 
-  function choisir(code) {
+  const mots = motsRecherche(recherche), def = VUES_FACTURES.find((v) => v.code === vue), mere = def.sous || def.code;
+  // Une recherche passe par toutes les factures
+  const liste = mots.length ? factures.filter((f) => correspondRecherche(mots, f.numero, f.client.nom, f.abonnement?.titre)) : facturesDeVue(factures, vue, aujourdhui);
+  const affiche = liste.find((f) => f.id === choix) || liste[0];
+  const de = (code) => facturesDeVue(factures, code, aujourdhui);
+  const ouvertes = de("ouvertes"), retards = de("retard"), aEnvoyer = de("pasEnvoyees"), encaisse = encaisseParMois(paiements, aujourdhui);
+
+  function choisir(code, defiler) {
     setVue(code);
+    setRecherche("");
+    setChoix(null);
+    setOuvert(false);
+    setNb(PAR);
     window.history.replaceState(null, "", `/abonnements/factures?vue=${code}`);
+    if (defiler) requestAnimationFrame(() => grille.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
+  function ouvrir(id) {
+    setMessage(null);
+    setChoix(id);
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    document.querySelector(".abo-rang[aria-current]")?.focus({ preventScroll: true });
+  }
+  const envoyerFacture = async (f, rappel) => { if (await agir("envoi", () => envoyer(`/api/abonnements/factures/${f.id}/envoyer`, "POST", { rappel }), (d) => `${rappel ? "Rappel envoyé" : `Facture ${f.numero} envoyée`} à ${d.a}.`)) setOuvert(false); };
+
+  const montre = (f) => { if (!liste.includes(f)) { setRecherche(""); setVue(f.statut === "IMPAYEE" ? "ouvertes" : "toutes"); } ouvrir(f.id); };
+  const papiers = (ouvertes.length ? ouvertes : factures).slice(0, 3).map((f) => ({ ...papierFacture(f, aujourdhui), onClick: clic(() => montre(f)) }));
+  const ecran = <><span>À recevoir</span><b>{argent(somme(ouvertes, soldeFacture)).replace(/,\d\d/, "")}</b><span>{pluriel(ouvertes.length, "facture")}</span></>;
+  const barres = (l, couleur) => l.slice(0, 7).map((f) => ({ cle: f.id, total: soldeFacture(f), couleur, titre: `${f.client.nom} : ${argent(soldeFacture(f))}` }));
 
   return (
-    <div className="conteneur-page">
-      <BandeauSection icone="🧾" titre="Factures" sousTitre="Factures des abonnements et factures ponctuelles, paiements et envois." />
-      <NavAbo actif="/abonnements/factures" />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <Link href="/abonnements/factures/nouvelle" className="bouton-3d" style={{ ...bouton, textDecoration: "none" }}>+ Facture ponctuelle</Link>
-      </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-        {VUES.map((v) => {
-          const n = factures.filter((f) => v.filtre(f, aujourdhui)).length;
-          return (
-            <button key={v.code} type="button" onClick={() => choisir(v.code)} className="onglet" aria-pressed={vue === v.code}
-              style={{ ...bouton, padding: "6px 12px", fontSize: 12.5, border: "1px solid var(--border)", background: vue === v.code ? "var(--fond-marque)" : "var(--surface)", color: vue === v.code ? "#fff" : "var(--text-muted)" }}>
-              {v.label} ({n})
-            </button>
-          );
-        })}
-      </div>
-      <Recherche valeur={recherche} onChange={setRecherche} placeholder="Chercher un numéro, un client…" />
-      <Section titre={def.label} sousTitre={`${liste.length} facture${liste.length > 1 ? "s" : ""} · ${argent(total)}${["ouvertes", "retard", "pasEnvoyees"].includes(vue) ? " à recevoir" : ""}`}>
-        {liste.length === 0 ? <Vide>Aucune facture dans cette vue.</Vide> : (
-          <div style={{ display: "grid", gap: 8 }}>
-            {liste.map((f) => {
-              const retard = joursRetard(f, aujourdhui);
-              return (
-                <CarteListe
-                  key={f.id} href={`/abonnements/factures/${f.id}`} couleur={couleurEtat(f)}
-                  titre={`${f.numero} — ${f.client.nom}`}
-                  sousTitre={[
-                    f.periodeDebut ? libellePeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin)) : "Facture ponctuelle",
-                    `émise le ${dateCourte(jourISO(f.dateEmission))}`,
-                    f.statut === "IMPAYEE" && (retard ? `${retard} jours de retard` : `échéance ${dateCourte(jourISO(f.dateEcheance))}`),
-                    f.statut === "IMPAYEE" && !f.envoyeeLe && "pas envoyée",
-                  ].filter(Boolean).join(" · ")}
-                  droite={<><div style={{ fontWeight: 800 }}>{argent(f.statut === "IMPAYEE" ? soldeFacture(f) : f.total)}</div><PastilleEtat facture={f} /></>}
-                />
-              );
-            })}
-          </div>
+    <PageAbo actif="factures" message={ouvert && message?.alerte ? null : message}
+      bandeau={{ decor: "factures", titre: "Factures", phrase: phraseFactures(factures, aujourdhui), papiers, ecrans: { ecran } }}
+      boutons={<Link className="bouton-bandeau" href="/abonnements/factures/nouvelle"><Icone nom="plus" taille={17} /><span>Facture ponctuelle</span></Link>}
+      cartes={<>
+        <CarteBarres icone="document" teinte={C.BLEU} titre="À recevoir" valeur={argent(somme(ouvertes, soldeFacture))} note={ouvertes.length ? pluriel(ouvertes.length, "facture") : "rien"} actif={vue === "ouvertes"} onClick={() => choisir("ouvertes", true)} barres={agesAbo(ouvertes, aujourdhui)} />
+        <CarteBarres icone="horloge" teinte={retards.length ? C.ROUGE : C.GRIS} titre="En retard" valeur={argent(somme(retards, soldeFacture))} note={retards.length ? pluriel(retards.length, "facture") : "aucune"} actif={vue === "retard"} onClick={() => choisir("retard", true)} barres={barres(retards, C.ROUGE)} />
+        <CarteBarres icone="courriel" teinte={aEnvoyer.length ? C.AMBRE : C.GRIS} titre="Pas envoyées" valeur={String(aEnvoyer.length)} note={aEnvoyer.length ? argent(somme(aEnvoyer, soldeFacture)) : "tout est parti"} actif={vue === "pasEnvoyees"} onClick={() => choisir("pasEnvoyees", true)} barres={barres(aEnvoyer, C.AMBRE)} />
+        <CarteBarres icone="crochet" teinte={C.VERT} titre="Encaissé ce mois-ci" valeur={argent(encaisse.at(-1).total)} note="et les cinq mois d'avant" actif={vue === "payees"} onClick={() => choisir("payees", true)} barres={encaisse} />
+      </>}>
+      <ListeAbo grille={grille} nom={mots.length ? "Résultats" : def.nom} vue={mots.length ? null : mere} onVue={choisir}
+        vues={VUES_FACTURES.filter((v) => !v.sous && (v.code !== "annulees" || de("annulees").length)).map((v) => [v.code, v.nom, de(v.code).length])}
+        recherche={<ChampRecherche valeur={recherche} onChange={(v) => { setRecherche(v); setChoix(null); setNb(PAR); }} placeholder="Numéro ou client…" label="Chercher une facture" />}
+        puces={!mots.length && mere === "ouvertes" && ouvertes.length > 0 && (
+          <div className="puces">{[["ouvertes", "Toutes"], ["retard", "En retard", C.ROUGE], ["pasEnvoyees", "Pas envoyées", C.AMBRE]].map(([code, nom, couleur]) => <button key={code} type="button" aria-pressed={vue === code} onClick={() => choisir(code)}>{couleur && <i style={{ background: couleur }} />}{nom} <b>{de(code).length}</b></button>)}</div>
         )}
-      </Section>
-      <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
-        <Link href="/abonnements" style={{ ...boutonContour, padding: 0, border: "none", background: "none" }}>← Tableau de bord</Link>
-      </p>
-    </div>
+        apercu={affiche && <ApercuFactureAbo key={affiche.id} f={affiche} {...{ ouvert, occupe, message, aujourdhui, courriel }} onEnvoyer={(rappel) => envoyerFacture(affiche, rappel)} onFermer={fermer} />}>
+        {liste.slice(0, nb).map((f) => {
+          const retard = joursRetard(f, aujourdhui), e = trouver(ETATS_FACTURE, etatFacture(f, aujourdhui)), ouverte = f.statut === "IMPAYEE";
+          return <Rang key={f.id} choisi={affiche.id === f.id} onClick={() => ouvrir(f.id)} image={<Avatar nom={f.client.nom} taille={40} />} titre={f.client.nom}
+            sous={`${f.numero}, ${f.periodeDebut ? libellePeriode(jourISO(f.periodeDebut), f.periodeFin && jourISO(f.periodeFin)) : "facture ponctuelle"}`}
+            etat={e.label} etatCouleur={e.couleur} etatSous={ouverte ? (retard > 0 ? pluriel(retard, "jour") : f.envoyeeLe ? `échéance le ${courte(f.dateEcheance)}` : "pas envoyée") : `émise le ${courte(f.dateEmission)}`}
+            montant={argent(ouverte ? soldeFacture(f) : f.total)} montantSous={ouverte && soldeFacture(f) < f.total - 0.005 ? `sur ${argent(f.total)}` : null} />;
+        })}
+        {!liste.length && <RienIci icone={mots.length ? "loupe" : "crochet"}>{mots.length ? `Rien ne correspond à « ${recherche.trim()} ».` : { ouvertes: "Tout est payé.", retard: "Aucune facture en retard.", pasEnvoyees: "Toutes les factures sont parties." }[vue] || "Aucune facture ici."}</RienIci>}
+        <Suite total={liste.length} montrees={Math.min(nb, liste.length)} onPlus={() => setNb(nb + PAR)} />
+        {liste.length > 0 && <p className="note">{pluriel(liste.length, "facture")}, {argent(somme(liste, (f) => (f.statut === "IMPAYEE" ? soldeFacture(f) : f.statut === "ANNULEE" ? 0 : f.total)))}{!mots.length && mere === "ouvertes" ? " à recevoir" : ""}</p>}
+      </ListeAbo>
+    </PageAbo>
   );
 }

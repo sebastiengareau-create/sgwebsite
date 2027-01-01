@@ -40,6 +40,8 @@
 # calendrier (rappels), des téléphones (textos), des panneaux de route au bord
 # du chemin (deplacements), des pancartes devant un motorisé (vente). Rendues
 # avec --qualite 40.
+# Les Abonnements, trois : les chemises des clients (dossiers), l'entente à signer
+# (ententes) et une tablette par installation (parc). Rendues avec --qualite 40.
 # L'Entreposage de pneus deux : des piles étiquetées devant les rayonnages
 # (pneus) ou un motorisé (pneus-vr) ; et une pile à part (pneus-pile), que
 # l'appli pose à chaque place du plan. Rendues avec --qualite 32.
@@ -57,7 +59,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"rappels": (3, 2), "textos": (4, 2), "deplacements": (3, 2), "vente": (3, 2), "notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
+SCENES = {"dossiers": (3, 2), "ententes": (3, 2), "parc": (3, 2), "rappels": (3, 2), "textos": (4, 2), "deplacements": (3, 2), "vente": (3, 2), "notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1359,6 +1361,15 @@ def cartes_rappel():
     stylo(794 if ETROIT else 532, 130, 76)
 
 
+# ---------- La tasse de café, posée sur la table ----------
+def tasse(x, y):
+    faience, cafe = matiere("faience", (.78, .77, .74), .22, vernis=.6), matiere("cafe", (.035, .016, .007), .12, vernis=.4)
+    pose = poser(x, y)
+    tournee([(0, 0), (.030, 0), (.036, .006), (.040, .030), (.0415, .078), (.0395, .078), (.038, .030), (.030, .008), (0, .006)], faience, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
+    tournee([(0, .066), (.0385, .066)], cafe, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
+    anneau(.021, .0046, faience, pose @ R(0, 0, -28) @ T((.058, 0, .050)))
+
+
 # ---------- Textos : un téléphone par conversation ----------
 def telephones():
     bureau(95)
@@ -1374,14 +1385,61 @@ def telephones():
         boite((l - .006, h - .006, .0012), matiere("vitre", (.006, .007, .009), .2, reflet=.3), .0005, pose @ T((0, 0, .0056)))
         decoupe(coins_ronds(l - .014, h - .016, .008), .0004, verre, 0, pose @ T((0, 0, .0064)) @ R(-90, 0, 0))
         PAPIERS.append(rectangle(pose, l - .014, h - .016, .0068))
-    # la tasse de café, vide de papiers à droite
-    x, y = (1346, 92) if ETROIT else (1318, 104)
-    faience, cafe = matiere("faience", (.78, .77, .74), .22, vernis=.6), matiere("cafe", (.035, .016, .007), .12, vernis=.4)
-    pose = poser(x, y)
-    tournee([(0, 0), (.030, 0), (.036, .006), (.040, .030), (.0415, .078), (.0395, .078), (.038, .030), (.030, .008), (0, .006)], faience, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
-    tournee([(0, .066), (.0385, .066)], cafe, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
-    anneau(.021, .0046, faience, pose @ R(0, 0, -28) @ T((.058, 0, .050)))
+    tasse(*((1346, 92) if ETROIT else (1318, 104)))  # vide de papiers à droite
     stylo(900 if ETROIT else 596, 128, 80)
+
+
+# ---------- Abonnements : les dossiers des clients, l'entente à signer, le parc ----------
+def dossiers():
+    """Des chemises cartonnées, l'onglet en haut à gauche ; l'appli écrit dessus."""
+    bureau(option("--ciel", 120))
+    l, h = (.262, .236) if ETROIT else (.232, .228)
+    places = [(914, 117, -1.5), (1136, 115, 1.3)] if ETROIT else [(672, 118, -1.6), (868, 120, 1.3), (1062, 117, -1)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        teinte = matiere(f"carton{i}", hexa(("#e3cd9c", "#bcd0c9", "#e2bfa4")[i]), .78, reflet=.2)
+        pose = poser(x, y, rz, .0022)
+        contour = lambda b, o: arc(l / 2 - .006, h / 2 - .006, .006, 0, 90) + ([(-l / 2 + .102, h / 2), (-l / 2 + .093, h / 2 + o)] + arc(-l / 2 + .006, h / 2 + o - .006, .006, 90, 180) if o else arc(-l / 2 + .006, h / 2 - .006, .006, 90, 180)) + arc(-l / 2 + .006, -h / 2 + .006, .006, 180, 270) + arc(l / 2 - .006, -h / 2 + .006, .006, 270, 360)
+        decoupe(contour(0, .017), .0012, teinte, 0, pose @ R(-90, 0, 0))  # le dos, et son onglet
+        for k, (dx, a) in enumerate(((.003, .5), (.0055, -.4))):  # les feuilles qui dépassent
+            boite((l - .008, h - .008, .0006), papier(), .0002, pose @ T((dx, -.001, .0012 + k * .0008)) @ R(0, 0, a), 2)
+        devant = pose @ T((0, -.0022, .0036))
+        decoupe(contour(0, 0), .0013, teinte, .0004, devant @ R(-90, 0, 0))
+        PAPIERS.append(rectangle(devant, l - .006, h - .006, .0009))
+    tasse(*((1318, 98) if ETROIT else (1262, 104)))
+    stylo(788 if ETROIT else 540, 126, 78)
+
+
+def ententes():
+    """L'entente sur sa planchette, le stylo dessus ; les suivantes à côté."""
+    bureau(70)
+    places = [(1002, 120, -1.5), (1197, 113, 2)] if ETROIT else [(668, 120, -1.5), (858, 114, 2.2), (1036, 112, -1.8)]
+    if N:
+        x, y, rz = places[0]
+        pose = poser(x, y + 4, rz, .004) @ Matrix.Scale(1.06, 4)
+        for o in modele("clipboard"):
+            o.matrix_world = pose @ Matrix.Diagonal((1.06, .94, 1, 1))
+        PAPIERS.append(feuille(LETTRE[0], LETTRE[1] * .97, pose @ T((0, -.03, .0052)), .004, 2))
+    for i, (x, y, rz) in enumerate(places[1:max(N, 1)]):
+        feuille(*LETTRE, poser(x + 3, y + 3, rz + 1.5, .0006), 0, i + 20)
+        PAPIERS.append(feuille(*LETTRE, poser(x, y, rz, .0013 + i * .0012), .007, i + 3))
+    stylo(1062 if ETROIT else 728, 176, 28, .0165 if N else .007)
+    tasse(*((1346, 92) if ETROIT else (1246, 104)))
+
+
+def tablettes():
+    """Une tablette allumée par installation."""
+    bureau(95)
+    l, h = (.264, .222) if ETROIT else (.236, .206)
+    places = [(914, 111, -1.6), (1136, 110, 1.4)] if ETROIT else [(668, 110, -1.7), (864, 113, 1.3), (1060, 109, -1)]
+    verre = matiere("verre allume", (.85, .87, .9), .35, lueur=(.90, .94, 1), force=.28, reflet=.2)
+    for i, (x, y, rz) in enumerate(places[:N]):
+        pose = poser(x, y, rz, .0052)
+        boite((l, h, .0098), matiere(f"coque{i}", hexa(("#2b2f36", "#8d949e", "#33506e")[i]), .3, .75), .0046, pose, 6)
+        boite((l - .005, h - .005, .0012), matiere("vitre", (.006, .007, .009), .2, reflet=.3), .0005, pose @ T((0, 0, .0046)))
+        decoupe(coins_ronds(l - .022, h - .022, .005), .0004, verre, 0, pose @ T((0, 0, .0054)) @ R(-90, 0, 0))
+        PAPIERS.append(rectangle(pose, l - .022, h - .022, .0058))
+    tasse(*((1318, 96) if ETROIT else (1262, 104)))
+    stylo(788 if ETROIT else 536, 128, 80)
 
 
 # ---------- Panneaux au bord de la route, ou dans la cour de vente ----------
@@ -2669,7 +2727,7 @@ def entrepot_pneus():
         lampe((2.6, 2.6, 3.0), (2.2, fond_y, 0), 2, 260, (1, .93, .84))
 
 
-{"rappels": cartes_rappel, "textos": telephones, "deplacements": route, "vente": cour, "notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
+{"dossiers": dossiers, "ententes": ententes, "parc": tablettes, "rappels": cartes_rappel, "textos": telephones, "deplacements": route, "vente": cour, "notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

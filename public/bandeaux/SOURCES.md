@@ -63,7 +63,9 @@ cloche de laiton sont modelés dans le script.
 Les cartes et le calendrier des Rappels d'entretien (`rappels`), les téléphones
 et la tasse des Textos (`textos`), les panneaux de route des Jobs en déplacement
 et de Mes tâches (`deplacements`) et les pancartes des Véhicules à vendre
-(`vente`) aussi.
+(`vente`) aussi. De même pour les pages des Abonnements : les chemises des
+clients (`dossiers`), l'entente sur sa planchette (`ententes`) et les tablettes
+du parc des installations (`parc`).
 Les piles de pneus de l'Entreposage, les rayonnages et les étiquettes aussi
 (`pneus-vr` : le motorisé derrière, au lieu des rayonnages) ; `pneus-pile.webp`,
 au fond transparent, est posée par l'appli à chaque place prise du plan

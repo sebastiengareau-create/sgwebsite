@@ -738,4 +738,72 @@ test("tableau de bord : à faire, du plus pressant au moins pressant ; phrase et
   assert.equal(V.courte("2027-02-01"), "1er février");
 });
 
+// Les autres pages des Abonnements : phrases, papiers et chiffres
+const net = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+const aPayer = (numero, nom, dateEcheance, plus) => ({ id: numero, numero, client: { id: nom, nom }, statut: "IMPAYEE", total: 100, montantPaye: 0, dateEcheance, envoyeeLe: "2026-12-01T15:00:00Z", paiements: [], ...plus });
+
+test("factures : chaque vue, la phrase, le papier et la fiche", () => {
+  const le = "2027-01-15", l = [aPayer("FA-1", "Aux Érables", "2027-01-20"), aPayer("FA-2", "Garage B", "2027-01-05", { montantPaye: 40 }), aPayer("FA-3", "Garage C", "2026-12-01", { statut: "PAYEE", montantPaye: 100 }), aPayer("FA-4", "Garage D", "2026-12-01", { statut: "ANNULEE" })];
+  assert.deepEqual(V.facturesDeVue(l, "ouvertes", le).map((f) => f.numero), ["FA-2", "FA-1"]); // la plus en retard d'abord
+  assert.equal(net(V.phraseFactures(l, le)), "2 factures à recevoir, 160,00 $. Celle de Garage B est en retard depuis 10 jours.");
+  assert.match(net(V.phraseFactures([l[0]], le)), /Prochaine échéance : Aux Érables, le 20 janvier\.$/);
+  assert.match(V.phraseFactures([{ ...l[0], envoyeeLe: null }], le), /n'a pas encore été envoyée\.$/);
+  assert.equal(V.phraseFactures([l[2]], le), "Tout est payé : aucune facture à recevoir.");
+  assert.deepEqual([V.papierFacture(l[1], le).tampon, net(V.papierFacture(l[1], le).montant)], ["En retard · 10 j", "60,00 $"]);
+  assert.equal(V.papierFacture(l[0], le).note, "Échéance le 20 janvier");
+  assert.equal(net(V.phraseFacture(l[1], le)), "Il reste 60,00 $ sur 100,00 $, 10 jours de retard. Aucun rappel envoyé encore.");
+  assert.match(V.phraseFacture({ ...l[3], annuleeLe: "2026-12-02", motifAnnulation: "Erreur" }, le), /^Annulée le 2 décembre : Erreur\./);
+});
+
+test("clients : où en est chacun, les plus pressants d'abord", () => {
+  const le = "2027-01-15", abo = { ...mensuel, statut: "ACTIF", titre: "Forfait ferme", lignes: [{ quantite: 2, prixUnitaire: 50 }] };
+  const client = (nom, abonnements, facturesAbonnement) => { const c = { id: nom, nom, abonnements, facturesAbonnement }; return { ...c, etat: V.etatClientAbo(c, le) }; };
+  const l = [client("À jour", [abo], []), client("Doit", [abo], [aPayer("FA-1", "Doit", "2027-01-20")]), client("Retard", [], [aPayer("FA-2", "Retard", "2027-01-05")]), client("Parti", [{ ...abo, statut: "TERMINE" }], [])];
+  assert.deepEqual(l.map((c) => c.etat.code), ["JOUR", "DU", "RETARD", "SANS"]);
+  assert.deepEqual(V.clientsPressants(l).map((c) => c.nom), ["Retard", "Doit", "À jour", "Parti"]);
+  assert.equal(V.phraseClients(l), "2 clients abonnés. Retard a 10 jours de retard.");
+  assert.equal(V.phraseClients([l[0]]), "1 client abonné. Tout le monde est à jour.");
+  assert.equal(net(V.phraseClientAbo(l[1])), "Forfait ferme, 100 $ par mois. Doit 100,00 $.");
+  assert.deepEqual([net(V.papierClient(l[2]).tampon), V.papierClient(l[3]).montant, V.papierClient(l[3]).tampon], ["100 $ en retard", null, null]);
+});
+
+test("abonnement : sa phrase et ses papiers", () => {
+  const a = { ...mensuel, id: "a", statut: "ACTIF", titre: "Forfait ferme", client: { nom: "Garage B" }, lignes: [{ quantite: 1, prixUnitaire: 100 }], dateDebut: "2026-01-01", prochaineFacturation: "2027-02-01", ententes: [{ statut: "ENVOYEE" }], factures: [1, 2, 3].map((n) => aPayer(`FA-${n}`, "Garage B", "2027-01-20")) };
+  assert.equal(net(V.phraseAbonnement(a, "2027-01-15")), "100,00 $ par mois. Prochaine facture le 1er février. Entente à signer par le client.");
+  assert.match(V.phraseAbonnement({ ...a, ententes: [{ statut: "SIGNEE" }] }, "2027-02-01"), /La période du 1er février est à facturer\.$/);
+  assert.match(V.phraseAbonnement({ ...a, statut: "SUSPENDU" }, "2027-02-01"), /^Suspendu/);
+  const p = V.papiersAbonnement(a, "2027-01-15");
+  assert.deepEqual(p.map((x) => x.entete), ["Entente", "Facture", "Facture"]);
+  assert.deepEqual([p[0].tampon, p[0].note], ["À signer", "par mois"]);
+});
+
+test("dépenses : pour qui, chiffres de l'année et des six mois", () => {
+  const le = "2027-01-15", dep = (date, montant, parts, plus) => ({ id: date, date, montant, tps: 0, tvq: 0, description: "Hébergement", payeA: "Railway", parts: parts.map(([nom, m]) => ({ montant: m, client: { nom } })), ...plus });
+  const l = [dep("2027-01-02", 90, [["A", 30], ["B", 30]], { statutFacture: "IMPAYEE" }), dep("2026-12-20", 50, [["A", 50]]), dep("2026-12-05", 10, [])];
+  assert.deepEqual(l.map(V.pourQui), ["2 clients et frais généraux", "A", "Frais généraux"]);
+  const x = V.chiffresDepenses(l, le);
+  assert.deepEqual([x.mois, x.total, x.generaux, x.montantAPayer], [90, 90, 30, 90]);
+  assert.deepEqual(x.mensuel.map((m) => m.total), [0, 0, 0, 0, 60, 90]);
+  assert.equal(net(V.phraseDepenses(l, le)), "90 $ ce mois-ci, 90 $ en 2027. La facture de Railway attend aux comptes à payer.");
+  assert.match(V.phraseDepenses([], le), /^Aucune dépense encore/);
+  assert.deepEqual([V.papierDepense(l[0]).tampon, V.papierDepense(l[1]).tampon], ["À payer", "20 décembre"]);
+  assert.equal(V.fournisseurDe({}), "Sans fournisseur");
+});
+
+test("rentabilité, documents et réglages : la phrase dit l'essentiel", () => {
+  const r = (clients, revenus, depenses) => ({ clients, totaux: { revenus, depenses, marge: revenus - depenses } }), noms = { a: "Garage A", b: "Garage B" };
+  assert.equal(net(V.phraseRentabilite(r([{ clientId: "a", marge: 80 }, { clientId: "b", marge: -10 }], 100, 30), noms)), "Il reste 70 $ sur 100 $ facturés. Garage B est à perte.");
+  assert.equal(net(V.phraseRentabilite(r([{ clientId: "a", marge: 80 }], 100, 20), noms)), "Il reste 80 $ sur 100 $ facturés. Garage A rapporte le plus.");
+  assert.match(net(V.phraseRentabilite(r([{ clientId: "a", marge: -5 }], 10, 15), noms)), /^Une perte de 5 \$ : 15 \$ de dépenses/);
+  assert.equal(net(V.signe(-171.1)), "−171,10 $");
+  const envoi = (id) => ({ client: { id, nom: noms[id] } }), actifs = [{ id: "a", nom: "Garage A" }, { id: "b", nom: "Garage B" }], guide = { titre: "Guide", envois: [envoi("a"), envoi("a")] };
+  assert.equal(V.clientsServis(guide).length, 1);
+  assert.equal(V.phraseDocuments([guide], actifs), "1 document à envoyer. Garage B n'en a reçu aucun.");
+  assert.equal(V.phraseDocuments([guide, { titre: "Conditions", envois: [] }], actifs), "2 documents à envoyer. « Conditions » n'a encore été envoyé à personne.");
+  assert.match(V.phraseDocuments([{ ...guide, envois: [envoi("a"), envoi("b")] }], actifs), /en ont reçu au moins un\.$/);
+  assert.match(V.phraseReglages({ reglages: {}, auto: {} }), /^Dis d'abord/);
+  assert.equal(V.phraseReglages({ reglages: { modalites: "Interac" }, auto: { factureAuto: true, envoiAuto: true, rappelRetard: true, joursRappel: 5 } }), "Chaque facture est émise et envoyée toute seule. Un rappel part 5 jours après l'échéance.");
+  assert.match(V.phraseReglages({ reglages: {}, auto: {}, interac: { actif: true } }), /s'émet à la main\. Aucun rappel/);
+});
+
 console.log(`\n${reussis} tests réussis`);

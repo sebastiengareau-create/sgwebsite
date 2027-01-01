@@ -26,6 +26,11 @@ export default async function FicheFacture(props) {
     include: { ...INCLURE_FACTURE, abonnement: { select: { id: true, titre: true, contactNom: true, contactCourriel: true, contactTelephone: true, frequence: true, prochaineFacturation: true } } },
   });
   if (!facture) notFound();
+  // Ses autres factures, dans le bandeau : les impayées d'abord
+  const autres = await prisma.factureAbonnement.findMany({
+    where: { clientId: facture.clientId, id: { not: id }, statut: { not: "ANNULEE" } }, orderBy: [{ statut: "asc" }, { dateEmission: "desc" }], take: 2,
+    select: { id: true, numero: true, statut: true, total: true, montantPaye: true, dateEcheance: true, client: { select: { nom: true } }, abonnement: { select: { titre: true } } },
+  });
   const comptes = await prisma.compteTresorerie.findMany({ where: { actif: true }, select: { id: true, nom: true, categorie: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
   // La période peut être refacturée si c'est la dernière facturée de l'abonnement
   const derniere = Boolean(
@@ -39,7 +44,7 @@ export default async function FicheFacture(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FactureClient {...simple({ facture, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, prelevement, texto, courriel: Boolean(process.env.RESEND_API_KEY) })} />
+      <FactureClient {...simple({ facture, autres, comptes, derniere, a: courrielFacturation(facture), aujourdhui: aujourdhuiQuebec(), lienCarte, modes, interac, prelevement, texto, courriel: Boolean(process.env.RESEND_API_KEY) })} />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import EnTete from "../components/EnTete";
-import { CLIENT } from "@/lib/client";
 import { ajouterMois, aujourdhuiQuebec, dateMidi, resume } from "@/lib/abonnementsCalculs";
 import { lireReglagesAboAuto, dernierResultatAboAuto } from "@/lib/abonnementsAuto";
 import { courrielFacturation, lireReglagesAbo } from "@/lib/abonnements";
@@ -47,7 +46,7 @@ export default async function TableauBordAbonnements() {
           abonnements, paiements, auto, dernierAuto, aujourdhui, alertesParc, chiffres: resume(abonnements, factures, aujourdhui),
           factures: factures.filter((f) => f.statut === "IMPAYEE").map((f) => ({ ...f, a: courrielFacturation(f) })),
           taxes: reglages.taxes, modalites: Boolean(reglages.modalites), interac: { actif: interacReglages.actif, donnees: interacDonnees },
-          courriel: Boolean(process.env.RESEND_API_KEY), parc: Boolean(CLIENT.parcInstallations),
+          courriel: Boolean(process.env.RESEND_API_KEY),
         })}
       />
     </div>
