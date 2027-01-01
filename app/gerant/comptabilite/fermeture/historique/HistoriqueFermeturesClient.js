@@ -1,50 +1,33 @@
-import Link from "next/link";
-import BandeauSection from "../../../../components/BandeauSection";
-import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, stylePanneau } from "../../../../components/StyleSection";
+// Journal des fermetures : chaque mois fermé, par qui et quand, et pourquoi il
+// a été rouvert s'il l'a été.
 
-const NOMS_MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-const dateHeure = (d) => new Date(d).toLocaleString("fr-CA", { timeZone: "America/Toronto", dateStyle: "short", timeStyle: "short" });
+import Link from "next/link";
+import { pluriel } from "@/lib/bonsVisuel";
+import { cleMois, titreMois } from "@/lib/comptaVisuel";
+import { dateHeure } from "@/lib/datesCourtes";
+import CarteBarres from "../../../../components/CarteBarres";
+import { Rang, RienIci } from "../../../../components/CadrePage";
+import { Icone } from "../../../../components/StyleSection";
+import PageCompta from "../../PageCompta";
+
+const VERT = "#2f8f4f", ROUGE = "#c0392b", BLEU = "#2563a8", C = "/gerant/comptabilite/fermeture";
 
 export default function HistoriqueFermeturesClient({ lignes }) {
-  const reouvertes = lignes.filter((l) => l.reouverture).length;
+  const rouverts = lignes.filter((l) => l.reouverture).length, nom = (p) => titreMois(cleMois(p.annee, p.mois)), adresse = (p) => `${C}/${p.annee}/${p.mois}`;
+  const papiers = lignes.slice(0, 3).map(({ fermeture: f, reouverture: r, periode }) => ({ id: f.id, href: adresse(periode), entete: "Livres", nom: nom(periode), detail: `par ${f.parNom}`, tampon: r ? "Rouvert" : "Fermé", couleur: r ? "#a5352a" : "#1f7a3d", texte: `${nom(periode)}, fermé par ${f.parNom}` }));
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/comptabilite/fermeture" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la fermeture de période</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="🔒" titre="Journal des fermetures" sousTitre="Chaque fermeture de période, qui l'a faite, et sa réouverture s'il y a lieu." />
-      </div>
-
-      <div className="grille-trois" style={{ marginBottom: 20 }}>
-        <CarteChiffre titre="Fermetures" montant={String(lignes.length)} teinte="var(--bleu)" note="Au total" />
-        <CarteChiffre titre="Toujours fermées" montant={String(lignes.length - reouvertes)} teinte="var(--success)" couleur={lignes.length - reouvertes > 0 ? "var(--success)" : "var(--text)"} note="Jamais rouvertes depuis" />
-        <CarteChiffre titre="Réouvertes" montant={String(reouvertes)} teinte="var(--danger)" couleur={reouvertes > 0 ? "var(--danger)" : "var(--text)"} note="Avec un motif obligatoire" />
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="cadenas" teinte={TEINTES.bleu} titre="Fermetures" sousTitre={lignes.length === 0 ? "Aucune période fermée pour l'instant." : "La plus récente en haut."} />
-        {lignes.map(({ fermeture, reouverture, periode }, i) => (
-          <div key={fermeture.id} style={{ padding: "12px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <span style={{ flexShrink: 0, width: 38, height: 38, borderRadius: 11, background: reouverture ? TEINTES.rouge.fond : TEINTES.vert.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <Icone nom={reouverture ? "echange" : "cadenas"} taille={18} couleur={reouverture ? TEINTES.rouge.couleur : TEINTES.vert.couleur} />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{NOMS_MOIS[periode.mois - 1]} {periode.annee}</div>
-                <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Fermée le {dateHeure(fermeture.creeLe)} par {fermeture.parNom}</div>
-              </div>
-              {reouverture
-                ? <Pastille couleur="var(--danger)" fond="var(--danger-fond)">Réouverte</Pastille>
-                : <Pastille couleur="var(--success)" fond="var(--success-fond)">Toujours fermée</Pastille>}
-            </div>
-            {reouverture && (
-              <div style={{ marginTop: 8, marginLeft: 50, padding: "8px 12px", borderRadius: 12, background: "var(--danger-fond)", fontSize: 13 }}>
-                <div style={{ fontWeight: 700, color: "var(--danger)" }}>Réouverte le {dateHeure(reouverture.creeLe)} par {reouverture.parNom}</div>
-                <div style={{ color: "var(--text)", marginTop: 2 }}>Motif : {reouverture.motif}</div>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
+    <PageCompta actif="fermeture" bandeau={{ titre: "Journal des fermetures", phrase: lignes.length ? `${pluriel(lignes.length, "fermeture")}, la plus récente d'abord. ${rouverts ? `${rouverts > 1 ? `${rouverts} ont été rouvertes` : "Une a été rouverte"} ensuite, avec la raison.` : "Aucune n'a été rouverte."}` : "Aucun mois n'a encore été fermé.", papiers }}
+      boutons={<Link className="bouton-bandeau second" href={C}><Icone nom="chevronGauche" taille={18} /><span>Les mois</span></Link>}
+      cartes={<>
+        <CarteBarres icone="cadenas" teinte={BLEU} titre="Fermetures" valeur={lignes.length} note="au total" barres={[]} />
+        <CarteBarres icone="crochet" teinte={VERT} titre="Toujours fermées" valeur={lignes.length - rouverts} note="jamais rouvertes" barres={[]} />
+        <CarteBarres icone="echange" teinte={rouverts ? ROUGE : VERT} titre="Rouvertes" valeur={rouverts} note="avec leur raison" barres={[]} />
+        <CarteBarres icone="calendrier" teinte={BLEU} titre="Dernière fermeture" valeur={lignes[0] ? nom(lignes[0].periode) : "Aucune"} note={lignes[0] ? `par ${lignes[0].fermeture.parNom}` : "pour l'instant"} barres={[]} />
+      </>}>
+      <section className="factures-liste bons-liste" aria-label="Fermetures">
+        {lignes.map(({ fermeture: f, reouverture: r, periode }) => <Rang key={f.id} href={adresse(periode)} icone={r ? "echange" : "cadenas"} couleur={r ? ROUGE : VERT} titre={nom(periode)} sous={<>Fermé le {dateHeure(f.creeLe)} par {f.parNom}{r && <><br />Rouvert le {dateHeure(r.creeLe)} par {r.parNom} : {r.motif}</>}</>} etat={r ? "Rouvert" : "Fermé"} />)}
+        {!lignes.length && <RienIci icone="cadenas">Aucun mois fermé pour l&apos;instant.</RienIci>}
+      </section>
+    </PageCompta>
   );
 }

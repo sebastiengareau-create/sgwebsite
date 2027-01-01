@@ -9,9 +9,9 @@ import { useRouter } from "next/navigation";
 import { heureCourte } from "@/lib/notificationsVisuel";
 import { cleJourQuebec, libelleJour } from "@/lib/regroupementDates";
 import { numeroE164, numeroLisible, segmentsTexto } from "@/lib/textos";
+import { LIBELLES_TYPES, STATUTS_TEXTO } from "@/lib/textosVisuel";
 import Panneau, { envoyer } from "../components/PanneauApercu";
 import { Icone } from "../components/StyleSection";
-import { LIBELLES_TYPES, STATUTS_TEXTO } from "../gerant/administrateur/textos/TextosSection";
 
 const MAX = 900;
 const compte = (corps) => (corps.trim() ? `Compté comme ${segmentsTexto(corps)} texto${segmentsTexto(corps) > 1 ? "s" : ""}.` : "Le texto part du numéro de l'entreprise.");

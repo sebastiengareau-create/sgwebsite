@@ -1,165 +1,95 @@
 "use client";
 
+// Les feuillets de l'année : ce qui manque aux dossiers des employés, le
+// fichier T4 pour l'Agence du revenu du Canada, les copies à remettre, et les
+// RL-1 à recopier dans Mon dossier tant que le logiciel n'est pas certifié.
+
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { jourEcrit, rond } from "@/lib/comptaVisuel";
+import { argent } from "@/lib/format";
+import { pluriel } from "@/lib/bonsVisuel";
 import { CODES_DENTAIRES, nomFamilleDe, prenomDe } from "@/lib/nomsFeuillets";
-import { stylePanneau, TitrePanneau, TEINTES, Pastille } from "../../../components/StyleSection";
+import CarteBarres from "../../../components/CarteBarres";
+import { Cote, Liste, RienIci } from "../../../components/CadrePage";
+import { Champ, Details, Icone, Link, Section, envoyer, useAgir } from "../../../components/PiecesPage";
+import { Avatar } from "../../../components/StyleSection";
+import PagePaie from "../PagePaie";
 
-const argent = (n) => Number(n || 0).toLocaleString("fr-CA", { style: "currency", currency: "CAD" });
-const bouton = { display: "inline-block", padding: "10px 16px", borderRadius: 10, fontSize: 14, fontWeight: 700, textDecoration: "none" };
-const boutonContour = { ...bouton, border: "1px solid var(--border)", color: "var(--text)", background: "none" };
+const C = { BLEU: "#2563a8", ROUGE: "#c0392b", VERT: "#2f8f4f", AMBRE: "#b7791f" };
 
-export default function FinAnneeClient({ annee, annees, bloquants, aVerifier, codeDentaireDefaut, employes, t4, rl1, nbRelevesBrouillon }) {
-  const router = useRouter();
+export default function FinAnneeClient({ annee, annees, aujourdhui, echeance, bloquants, aVerifier, codeDentaireDefaut, employes, t4, rl1, nbRelevesBrouillon }) {
+  const router = useRouter(), { agir, occupe, message } = useAgir();
   const [codeDefaut, setCodeDefaut] = useState(codeDentaireDefaut);
-  const [message, setMessage] = useState(null);
-  const pret = bloquants.length === 0 && t4.nb > 0;
-
-  async function changerCodeDefaut(valeur) {
-    setCodeDefaut(Number(valeur));
-    const res = await fetch("/api/paie/fin-annee/reglages", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codeDentaireDefaut: Number(valeur) }) }).catch(() => null);
-    setMessage(res?.ok ? { texte: "Code par défaut enregistré." } : { texte: "Le code n'a pas été enregistré.", erreur: true });
-  }
-
+  const pret = bloquants.length === 0 && t4.nb > 0, incomplets = employes.filter((e) => !e.nasOk || !e.adresseOk).length, jours = Math.round((Date.parse(echeance) - Date.parse(aujourdhui)) / 86400000), encours = annee >= Number(aujourdhui.slice(0, 4));
+  const sommaire = `/gerant/paie/feuillets?annee=${annee}`, copies = `/api/paie/fin-annee/t4-copies?annee=${annee}`;
+  const changerCode = (v) => { setCodeDefaut(Number(v)); agir("code", () => envoyer("/api/paie/fin-annee/reglages", "PUT", { codeDentaireDefaut: Number(v) }), "Assurance dentaire par défaut enregistrée."); };
+  const etape = !t4.nb ? `Aucune paie versée en ${annee}.` : bloquants.length ? `${pluriel(bloquants.length, "chose")} à corriger avant de produire les T4.` : encours ? `L'année n'est pas finie : les feuillets se produisent en janvier ${annee + 1}.` : `Tout est prêt : ${pluriel(t4.nb, "feuillet")} à transmettre.`;
   return (
-    <div>
-      <form method="get" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14 }}>
-        <label style={{ fontSize: 13, color: "var(--text-muted)" }}>Année des feuillets</label>
-        <select name="annee" defaultValue={annee} onChange={(e) => e.currentTarget.form.requestSubmit()} className="champ" style={{ width: "auto", fontSize: 14 }}>
-          {(annees.includes(annee) ? annees : [annee, ...annees]).map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-      </form>
-
-      {/* 1. Vérifications */}
-      <div style={stylePanneau}>
-        <TitrePanneau icone="crochet" teinte={bloquants.length ? TEINTES.rouge : TEINTES.vert} titre="1. Vérifier" sousTitre={t4.nb === 0 ? `Aucune paie versée en ${annee}` : `${t4.nb} employé${t4.nb > 1 ? "s" : ""} payé${t4.nb > 1 ? "s" : ""} en ${annee}`} />
-        {bloquants.length > 0 && (
-          <div role="alert" style={{ fontSize: 13, lineHeight: 1.5, color: "var(--danger)", marginBottom: 10 }}>
-            <b>À corriger avant de produire le T4 :</b>
-            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{bloquants.map((b) => <li key={b}>{b}</li>)}</ul>
-          </div>
-        )}
-        {aVerifier.length > 0 && (
-          <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 10 }}>
-            <b>À vérifier :</b>
-            <ul style={{ margin: "4px 0 0", paddingLeft: 18, color: "var(--text-muted)" }}>{aVerifier.map((b) => <li key={b}>{b}</li>)}</ul>
-          </div>
-        )}
-        {bloquants.length === 0 && aVerifier.length === 0 && t4.nb > 0 && <p style={{ fontSize: 13, color: "var(--success)", margin: "0 0 10px" }}>Tout est prêt.</p>}
-
-        {employes.length > 0 && (
-          <>
-            <div style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "6px 0" }}>Noms tels qu&apos;ils iront sur les feuillets, et assurance dentaire (T4, case 45)</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {employes.map((e) => <LigneEmploye key={e.id} e={e} codeDefaut={codeDefaut} onEnregistre={() => router.refresh()} />)}
+    <PagePaie actif="fin-annee" message={message}
+      bandeau={{ titre: `T4 et RL-1 de ${annee}`, phrase: etape, papiers: [
+        { id: "t4", href: "#t4", entete: "T4", nom: "Agence du revenu du Canada", montant: t4.nb ? rond(t4.revenus) : "", tampon: pret ? "Prêt" : "À corriger", couleur: pret ? C.VERT : C.ROUGE, texte: "Le fichier T4" },
+        { id: "rl1", href: "#rl1", entete: "RL-1", nom: "Revenu Québec", detail: rl1.certifie ? "Fichier à transmettre" : "À recopier dans Mon dossier", tampon: pluriel(t4.nb, "feuillet"), couleur: C.BLEU, texte: "Les RL-1" },
+        { id: "re", href: "/gerant/paie/releves-emploi", entete: "Départs", nom: "Relevés d'emploi", tampon: nbRelevesBrouillon ? `${nbRelevesBrouillon} à terminer` : "À jour", couleur: nbRelevesBrouillon ? C.AMBRE : C.VERT, texte: "Relevés d'emploi" },
+      ] }}
+      cartes={<>
+        <CarteBarres icone="calendrier" teinte={!encours && jours < 0 ? C.ROUGE : C.BLEU} titre="À remettre avant" valeur={jourEcrit(echeance)} note={encours ? `en ${annee + 1}` : jours > 0 ? `dans ${pluriel(jours, "jour")}` : jours === 0 ? "aujourd'hui" : "la date est passée"} barres={[]} />
+        <CarteBarres icone="document" teinte={C.BLEU} titre="Feuillets" valeur={t4.nb} note={`payés en ${annee}`} barres={[]} />
+        <CarteBarres icone={incomplets ? "alerte" : "crochet"} teinte={incomplets ? C.ROUGE : C.VERT} titre="Dossiers" valeur={incomplets ? `${incomplets} à compléter` : "Complets"} note="NAS et adresse" barres={[]} />
+        <CarteBarres icone="banque" teinte={C.VERT} titre="Revenus d'emploi" valeur={rond(t4.revenus)} note={`impôt fédéral ${rond(t4.impot)}`} barres={[]} />
+      </>}>
+      <form className="par-periode"><div className="puces" role="group" aria-label="Année">{annees.map((a) => <button key={a} type="button" aria-pressed={a === annee} onClick={() => router.push(`?annee=${a}`)}>{a}</button>)}</div></form>
+      <Liste nom="Les employés"
+        apercu={(
+          <Cote titre="Transmettre les T4" sous="à l'Agence du revenu du Canada" couleur={pret ? C.VERT : C.ROUGE}>
+            <div className="corps" id="t4">
+              {bloquants.length > 0 && <section><b>À corriger d&apos;abord</b><ul className="fin-points alerte">{bloquants.map((b) => <li key={b}>{b}</li>)}</ul></section>}
+              {aVerifier.length > 0 && <section><b>À vérifier</b><ul className="fin-points">{aVerifier.map((b) => <li key={b}>{b}</li>)}</ul></section>}
+              {t4.nb > 0 && <section><Details paires={[["Revenus d'emploi (14)", argent(t4.revenus)], ["Impôt fédéral (22)", argent(t4.impot)], ["Assurance-emploi, ta part comprise", argent(t4.ae + t4.aeEmployeur)]]} /></section>}
+              <section><ol className="fin-points">
+                <li>Télécharge le fichier. Il contient les NAS : garde-le en lieu sûr.</li>
+                <li>Téléverse-le par le Transfert de fichiers par Internet de l&apos;ARC, dans Mon dossier d&apos;entreprise. Au-delà de 5 feuillets, c&apos;est obligatoire.</li>
+                <li>Garde le numéro de confirmation.</li>
+                <li>Remets deux copies à chacun, en main propre ou par la poste. Par courriel, il faut son accord.</li>
+              </ol></section>
             </div>
-            <label style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, marginTop: 10 }}>
-              Assurance dentaire par défaut :
-              <select value={codeDefaut} onChange={(ev) => changerCodeDefaut(ev.target.value)} className="champ" style={{ width: "auto", fontSize: 13 }}>
-                {Object.entries(CODES_DENTAIRES).map(([code, libelle]) => <option key={code} value={code}>{code} — {libelle}</option>)}
-              </select>
-            </label>
-            {message && <p role={message.erreur ? "alert" : "status"} style={{ fontSize: 12.5, margin: "6px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
-          </>
-        )}
+            <div className="pied">
+              {pret ? <a className="bon-bouton grand plein" href={`/api/paie/fin-annee/t4-xml?annee=${annee}`}><Icone nom="sortie" taille={17} />Télécharger le fichier T4</a> : <button type="button" className="bon-bouton grand plein" disabled>Télécharger le fichier T4</button>}
+              {t4.nb > 0 && <a className="bon-bouton grand" href={copies} target="_blank" rel="noopener noreferrer">Copies des employés</a>}
+              <Link className="bon-bouton grand" href={sommaire}>Sommaire</Link>
+            </div>
+          </Cote>
+        )}>
+        <div className="fin-tete"><h2>Ce qui ira sur les feuillets</h2>{employes.length > 0 && <Champ label="Assurance dentaire de tous"><select className="champ" value={codeDefaut} disabled={!!occupe} onChange={(e) => changerCode(e.target.value)}>{Object.entries(CODES_DENTAIRES).map(([code, nom]) => <option key={code} value={code}>{code}. {nom}</option>)}</select></Champ>}</div>
+        {employes.map((e) => <Employe key={e.id} e={e} codeDefaut={codeDefaut} {...{ agir, occupe }} />)}
+        {!employes.length && <RienIci icone="document">Aucune paie versée en {annee}.</RienIci>}
+      </Liste>
+      <div id="rl1" className="adm-ancre" style={{ marginTop: 12 }}>
+        <Section icone="document" titre="RL-1 pour Revenu Québec" droite={<Link className="bon-bouton" href={sommaire}>Montants à recopier</Link>}
+          sous={rl1.certifie ? "Le logiciel est certifié par Revenu Québec pour cette année." : "Revenu Québec n'accepte un fichier que d'un logiciel certifié pour l'année, et kontrolshop attend sa certification. D'ici là, recopie les montants du sommaire dans Mon dossier pour les entreprises : il produit aussi les copies des employés."}>
+          {!rl1.numeroRqValide && <p className="abo-refus"><Icone nom="alerte" taille={16} /><span>Ton numéro de Revenu Québec manque (10 chiffres, RS, puis 4 chiffres). Il s&apos;inscrit dans les <Link href="/gerant/parametres">Paramètres</Link>.</span></p>}
+        </Section>
       </div>
-
-      {/* 2. T4 */}
-      <div style={stylePanneau}>
-        <TitrePanneau icone="document" teinte={TEINTES.bleu} titre="2. T4 — Agence du revenu du Canada" sousTitre="Fichier XML pour le Transfert de fichiers par Internet" />
-        {t4.nb > 0 && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, marginBottom: 12 }}>
-            <Chiffre libelle="Feuillets" valeur={String(t4.nb)} />
-            <Chiffre libelle="Revenus d'emploi (14)" valeur={argent(t4.revenus)} />
-            <Chiffre libelle="Impôt fédéral (22)" valeur={argent(t4.impot)} />
-            <Chiffre libelle="AE employés + employeur" valeur={argent(t4.ae + t4.aeEmployeur)} />
-          </div>
-        )}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-          <a href={pret ? `/api/paie/fin-annee/t4-xml?annee=${annee}` : undefined} aria-disabled={!pret} className="bouton-3d" style={{ ...bouton, opacity: pret ? 1 : 0.45, pointerEvents: pret ? "auto" : "none" }}>
-            ⬇ Fichier T4 (XML)
-          </a>
-          <a href={t4.nb > 0 ? `/api/paie/fin-annee/t4-copies?annee=${annee}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={t4.nb === 0} style={{ ...boutonContour, opacity: t4.nb > 0 ? 1 : 0.45, pointerEvents: t4.nb > 0 ? "auto" : "none" }}>
-            🖨 Copies des employés (PDF)
-          </a>
-          <Link href={`/gerant/paie/feuillets?annee=${annee}`} style={boutonContour}>Sommaire T4 / RL-1</Link>
-        </div>
-        <ol style={{ fontSize: 13, lineHeight: 1.55, margin: 0, paddingLeft: 18, color: "var(--text-muted)" }}>
-          <li>Télécharge le fichier T4. Il contient les NAS : garde-le en lieu sûr.</li>
-          <li>Ouvre le Transfert de fichiers par Internet de l&apos;ARC, depuis Mon dossier d&apos;entreprise ou avec ton numéro de compte RP et ton code d&apos;accès Web.</li>
-          <li>Téléverse le fichier et garde le numéro de confirmation. Plus de 5 feuillets : la transmission en ligne est obligatoire.</li>
-          <li>Remets deux copies à chaque employé (en main propre ou par la poste ; par courriel seulement avec son accord).</li>
-        </ol>
-      </div>
-
-      {/* 3. RL-1 */}
-      <div style={stylePanneau}>
-        <TitrePanneau icone="document" teinte={TEINTES.ambre} titre="3. RL-1 — Revenu Québec" sousTitre={rl1.certifie ? "Logiciel certifié par Revenu Québec pour cette année" : "Logiciel en attente de certification par Revenu Québec"} />
-        {!rl1.numeroRqValide && <p role="alert" style={{ fontSize: 13, color: "var(--danger)", margin: "0 0 8px" }}>Numéro d&apos;identification de Revenu Québec manquant ou invalide (10 chiffres, RS et 4 chiffres, ex. 1234567890RS0001) — c&apos;est le numéro de ton entreprise, sous lequel les RL-1 sont produits : Paramètres → Signature et numéros d&apos;employeur.</p>}
-        <p style={{ fontSize: 13, lineHeight: 1.55, margin: "0 0 10px", color: "var(--text-muted)" }}>
-          Revenu Québec n&apos;accepte le fichier XML des RL-1 que d&apos;un logiciel qu&apos;il a certifié pour l&apos;année. D&apos;ici là, saisis les RL-1 dans
-          Mon dossier pour les entreprises de Revenu Québec, à partir des montants du sommaire (cases A, B.A, B.B, C, E, G, H, I) ; le service
-          produit aussi les copies des employés.
-        </p>
-        <Link href={`/gerant/paie/feuillets?annee=${annee}`} style={boutonContour}>Sommaire RL-1 à recopier</Link>
-      </div>
-
-      {/* 4. Relevés d'emploi */}
-      <div style={stylePanneau}>
-        <TitrePanneau icone="utilisateurs" teinte={TEINTES.vert} titre="Relevés d'emploi" sousTitre="À produire au départ d'un employé, dans les 5 jours suivant la fin de la période de paie" droite={nbRelevesBrouillon > 0 ? <Pastille couleur="var(--avertissement)" fond="var(--avertissement-fond)">{nbRelevesBrouillon} brouillon{nbRelevesBrouillon > 1 ? "s" : ""}</Pastille> : null} />
-        <Link href="/gerant/paie/releves-emploi" style={boutonContour}>Ouvrir les relevés d&apos;emploi</Link>
-      </div>
-    </div>
+    </PagePaie>
   );
 }
 
-function Chiffre({ libelle, valeur }) {
+// Une personne : son nom tel qu'il ira sur les feuillets, et son assurance dentaire
+function Employe({ e, codeDefaut, agir, occupe }) {
+  const depart = { nomFamille: e.nomFamille, prenom: e.prenom, codeDentaireT4: String(e.codeDentaireT4) };
+  const [v, setV] = useState(depart), change = JSON.stringify(v) !== JSON.stringify(depart), champ = (cle) => ({ value: v[cle], onChange: (ev) => setV({ ...v, [cle]: ev.target.value }) });
+  const manque = [!e.nasOk && "son NAS", !e.adresseOk && "son adresse"].filter(Boolean);
+  const enregistrer = (ev) => { ev.preventDefault(); agir(e.id, () => envoyer(`/api/paie/fin-annee/employes/${e.id}`, "PATCH", v), `Feuillets de ${e.nom} enregistrés.`); };
   return (
-    <div style={{ padding: "8px 10px", borderRadius: 10, background: "var(--surface-alt)" }}>
-      <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{libelle}</div>
-      <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{valeur}</div>
-    </div>
-  );
-}
-
-function LigneEmploye({ e, codeDefaut, onEnregistre }) {
-  const [nomFamille, setNomFamille] = useState(e.nomFamille);
-  const [prenom, setPrenom] = useState(e.prenom);
-  const [code, setCode] = useState(e.codeDentaireT4);
-  const [etat, setEtat] = useState(null);
-  const modifie = nomFamille !== e.nomFamille || prenom !== e.prenom || String(code) !== String(e.codeDentaireT4);
-
-  async function enregistrer() {
-    setEtat("…");
-    const res = await fetch(`/api/paie/fin-annee/employes/${e.id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nomFamille, prenom, codeDentaireT4: code }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) return setEtat(data?.erreur || "Non enregistré.");
-    setEtat("✓");
-    onEnregistre();
-  }
-
-  return (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 12 }}>
-      <Link href={`/gerant/employes/${e.id}`} style={{ flex: "1 1 100%", fontSize: 13.5, fontWeight: 700, color: "var(--text)", textDecoration: "none" }}>
-        {e.nom}
-        <span style={{ fontWeight: 400, fontSize: 12, color: e.nasOk && e.adresseOk ? "var(--text-muted)" : "var(--danger)" }}>
-          {" "}· NAS {e.nasOk ? "✓" : "manquant"} · adresse {e.adresseOk ? "✓" : "incomplète"}
-        </span>
-      </Link>
-      <input value={nomFamille} onChange={(ev) => setNomFamille(ev.target.value)} placeholder={nomFamilleDe(e.nom) || "Nom de famille"} aria-label={`Nom de famille de ${e.nom}`} className="champ" style={{ flex: "1 1 120px", minWidth: 0, fontSize: 13 }} />
-      <input value={prenom} onChange={(ev) => setPrenom(ev.target.value)} placeholder={prenomDe(e.nom) || "Prénom"} aria-label={`Prénom de ${e.nom}`} className="champ" style={{ flex: "1 1 120px", minWidth: 0, fontSize: 13 }} />
-      <select value={code} onChange={(ev) => setCode(ev.target.value)} aria-label={`Assurance dentaire de ${e.nom}`} className="champ" style={{ flex: "1 1 150px", minWidth: 0, fontSize: 13 }}>
-        <option value="">Par défaut ({codeDefaut})</option>
-        {Object.entries(CODES_DENTAIRES).map(([c, libelle]) => <option key={c} value={c}>{c} — {libelle}</option>)}
-      </select>
-      <button type="button" onClick={enregistrer} disabled={!modifie} style={{ padding: "7px 10px", borderRadius: 8, fontSize: 12.5, fontWeight: 700, border: "1px solid var(--border)", background: "none", color: "var(--text)", cursor: modifie ? "pointer" : "default", opacity: modifie ? 1 : 0.5 }}>
-        Enregistrer
-      </button>
-      {etat && <span role="status" style={{ fontSize: 12, color: etat === "✓" ? "var(--success)" : "var(--text-muted)" }}>{etat}</span>}
-    </div>
+    <form className="fin-employe" onSubmit={enregistrer}>
+      <Avatar nom={e.nom} taille={38} />
+      <p><b>{e.nom}</b>{manque.length ? <Link href={`/gerant/employes/${e.id}`}>Il manque {manque.join(" et ")}</Link> : <small>{argent(e.revenus)}</small>}</p>
+      <div className="abo-champs">
+        <Champ label="Nom de famille"><input className="champ" placeholder={nomFamilleDe(e.nom)} {...champ("nomFamille")} /></Champ>
+        <Champ label="Prénom"><input className="champ" placeholder={prenomDe(e.nom)} {...champ("prenom")} /></Champ>
+        <Champ label="Assurance dentaire"><select className="champ" {...champ("codeDentaireT4")}><option value="">Comme les autres ({codeDefaut})</option>{Object.entries(CODES_DENTAIRES).map(([c, nom]) => <option key={c} value={c}>{c}. {nom}</option>)}</select></Champ>
+      </div>
+      {change && <button type="submit" className="bon-bouton plein" disabled={!!occupe}>{occupe === e.id ? "Un instant…" : "Enregistrer"}</button>}
+    </form>
   );
 }

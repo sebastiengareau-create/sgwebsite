@@ -1,79 +1,59 @@
 "use client";
 
-import { useState } from "react";
-import { argent } from "@/lib/format";
-import { TitrePanneau, stylePanneau, TEINTES, Pastille } from "../../../components/StyleSection";
-
-const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
-const STATUTS = {
-  PAYE: { libelle: "Payé", couleur: "var(--success)", fond: "var(--success-fond)" },
-  A_TRAITER: { libelle: "À traiter", couleur: "var(--danger)", fond: "var(--danger-fond)" },
-  OUVERT: { libelle: "Ouvert", couleur: "var(--text-muted)", fond: "var(--surface-alt)" },
-  EXPIRE: { libelle: "Abandonné", couleur: "var(--text-muted)", fond: "var(--surface-alt)" },
-};
-
 // Administrateur → Paiement en ligne (module Paiement en ligne,
-// lib/paiementEnLigne.js) : mode, avis de Stripe, dépôt demandé, derniers
-// paiements ; sans atelier, pas de dépôt (ni soumission ni inspection)
-export default function PaiementEnLigneSection({ atelier = true, modeTest, adresseAvis, pourcentInitial, paiements }) {
-  const [pourcent, setPourcent] = useState(pourcentInitial == null ? "" : String(pourcentInitial).replace(".", ","));
-  const [message, setMessage] = useState(null);
+// lib/paiementEnLigne.js) : ce qui a été payé, ce qui reste à inscrire à la main,
+// le dépôt demandé et l'avis de Stripe. Sans atelier, pas de dépôt (ni
+// soumission ni inspection).
 
-  async function enregistrer(e) {
-    e.preventDefault();
-    setMessage(null);
-    const res = await fetch("/api/administrateur/paiement-en-ligne", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pourcentDepot: pourcent }) }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    setMessage(res?.ok ? { texte: "Enregistré." } : { texte: data?.erreur || "Rien n'a été enregistré.", erreur: true });
-  }
+import { useState } from "react";
+import { pluriel } from "@/lib/bonsVisuel";
+import { argent } from "@/lib/format";
+import CarteBarres from "../../../components/CarteBarres";
+import { Liste, Page, Rang, RienIci, Tuiles } from "../../../components/CadrePage";
+import { Champ, Section, copier, dateHeure, envoyer, useAgir } from "../../../components/PiecesPage";
+import { LIENS_ADMIN } from "../menu";
 
+const VERT = "#2f8f4f", ROUGE = "#c0392b", GRIS = "#7a828e", VIOLET = "#7c5cc4", AMBRE = "#b7791f";
+const ETATS = { PAYE: ["Payé", VERT], A_TRAITER: ["À traiter", ROUGE], OUVERT: ["Page ouverte", AMBRE], EXPIRE: ["Abandonné", GRIS] };
+
+export default function PaiementEnLigneSection({ atelier, modeTest, adresseAvis, depot, aTraiter, mois, paiements }) {
+  const [pourcent, setPourcent] = useState(depot == null ? "" : String(depot).replace(".", ","));
+  const [vue, setVue] = useState(aTraiter ? "A_TRAITER" : "tous");
+  const { agir, occupe, message, setMessage } = useAgir();
+  const de = (v) => paiements.filter((p) => v === "tous" || p.statut === v), liste = de(vue), payes = de("PAYE");
+  const premier = de("A_TRAITER")[0];
+  const papiers = [...de("A_TRAITER"), ...payes].slice(0, 3).map((p) => ({ id: p.id, href: "#paiements", entete: "Par carte", nom: p.libelle, montant: argent(p.montant), tampon: p.statut === "PAYE" ? "Payé" : "À traiter", couleur: p.statut === "PAYE" ? "#1f7a3d" : "#c02f2f", texte: `${p.libelle} : ${argent(p.montant)}` }));
   return (
-    <div id="paiement-en-ligne" className="conteneur-page-large conteneur-formulaire" style={{ margin: "0 auto", padding: "0 16px" }}>
-      <div style={stylePanneau}>
-        <TitrePanneau
-          icone="banque" teinte={TEINTES.vert} titre="Paiement en ligne"
-          sousTitre={modeTest ? "Stripe en mode test : aucune carte n'est réellement débitée" : "Stripe en mode réel"}
-        />
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
-          Dans Stripe (Développeurs → Webhooks), l&apos;avis de paiement doit pointer vers <b style={{ color: "var(--text)", overflowWrap: "anywhere" }}>{adresseAvis}</b>,
-          avec les événements checkout.session.completed, checkout.session.async_payment_succeeded et checkout.session.expired.
-          Les paiements arrivent dans le compte de trésorerie « Paiements en ligne (Stripe) » ; les frais de Stripe passent en frais bancaires.
-        </p>
-        {atelier && (<>
-        <form onSubmit={enregistrer} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13.5 }}>
-          Dépôt demandé à l&apos;approbation d&apos;une soumission ou des travaux d&apos;une inspection :
-          <input value={pourcent} onChange={(e) => setPourcent(e.target.value)} inputMode="decimal" placeholder="ex. 25" className="champ" style={{ width: 80, fontSize: 14, textAlign: "right" }} />
-          % du total
-          <button type="submit" className="bouton-3d" style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700 }}>Enregistrer</button>
-        </form>
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Vide : pas de dépôt demandé. Le client peut toujours payer le solde de sa facture en ligne.</p>
-        {message && <p role={message.erreur ? "alert" : "status"} style={{ fontSize: 12.5, margin: "6px 0 0", color: message.erreur ? "var(--danger)" : "var(--success)" }}>{message.texte}</p>}
-        </>)}
-
-        <div style={{ fontSize: 13.5, fontWeight: 800, margin: "16px 0 6px" }}>Derniers paiements en ligne</div>
-        {paiements.length === 0 ? (
-          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>Aucun pour l&apos;instant.</p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {paiements.map((p) => {
-              const s = STATUTS[p.statut] || STATUTS.OUVERT;
-              return (
-                <div key={p.id} style={{ fontSize: 13, padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 10 }}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <b style={{ fontVariantNumeric: "tabular-nums" }}>{argent(p.montant)}</b>
-                    <span style={{ flex: 1, minWidth: 0 }}>{p.libelle}</span>
-                    <Pastille couleur={s.couleur} fond={s.fond}>{s.libelle}</Pastille>
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {DATE_HEURE.format(new Date(p.payeLe || p.creeLe))}{p.fraisStripe != null ? ` · frais Stripe ${argent(p.fraisStripe)}` : ""}{p.paymentIntentId ? ` · ${p.paymentIntentId}` : ""}
-                  </div>
-                  {p.erreur && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 2 }}>{p.erreur} — à inscrire à la main (ou à rembourser dans Stripe).</div>}
-                </div>
-              );
-            })}
-          </div>
-        )}
+    <Page message={message} menu={<Tuiles nom="Administrateur" actif="/gerant/administrateur/paiement-en-ligne" liens={LIENS_ADMIN} />}
+      bandeau={{ decor: "factures", titre: "Paiement en ligne", papiers, ecrans: { ecran: <><span>En ligne</span><b>{argent(mois.total, 0)}</b><span>ce mois-ci</span></> },
+        phrase: premier ? `${premier.libelle}, ${argent(premier.montant)} : payé, mais à inscrire à la main.` : modeTest ? "Stripe est en mode test : aucune carte n'est vraiment débitée." : mois.n ? `${pluriel(mois.n, "paiement")} par carte ce mois-ci, inscrits tout seuls.` : "Aucun paiement par carte ce mois-ci." }}
+      cartes={<>
+        <CarteBarres icone="monnaie" teinte={VERT} titre="Payé ce mois-ci" valeur={argent(mois.total, 0)} note={mois.n ? pluriel(mois.n, "paiement") : "aucun paiement"} barres={[]} />
+        <CarteBarres icone="banque" teinte={GRIS} titre="Frais de Stripe" valeur={argent(mois.frais)} note={mois.total ? `${String(Math.round((mois.frais / mois.total) * 1000) / 10).replace(".", ",")} % des paiements` : "ce mois-ci"} barres={[]} />
+        <CarteBarres icone="alerte" teinte={aTraiter ? ROUGE : VERT} titre="À traiter" valeur={aTraiter} note={aTraiter ? "à inscrire à la main" : "tout est inscrit"} actif={vue === "A_TRAITER"} onClick={() => setVue(vue === "A_TRAITER" ? "tous" : "A_TRAITER")} barres={[]} />
+        <CarteBarres icone="carte" teinte={modeTest ? AMBRE : VIOLET} titre="Stripe" valeur={modeTest ? "Mode test" : "En service"} note={modeTest ? "aucune carte débitée" : "les cartes sont débitées"} href="#stripe" barres={[]} />
+      </>}>
+      <div className="abo-colonnes">
+        <div id="paiements">
+          <Liste nom="Paiements en ligne" vue={vue} onVue={setVue} vues={[["tous", "Tous", paiements.length], ["PAYE", "Payés", payes.length], ["A_TRAITER", "À traiter", de("A_TRAITER").length]]}>
+            {liste.map((p) => { const [nom, couleur] = ETATS[p.statut] || ETATS.OUVERT; return <Rang key={p.id} icone="carte" couleur={couleur} titre={p.libelle} sous={p.erreur ? `${p.erreur} À inscrire à la main, ou à rembourser dans Stripe.` : dateHeure(p.payeLe || p.creeLe)} etat={nom} montant={argent(p.montant)} montantSous={p.fraisStripe != null ? `${argent(p.fraisStripe)} de frais` : ""} />; })}
+            {!liste.length && <RienIci icone="carte">Aucun paiement ici.</RienIci>}
+          </Liste>
+        </div>
+        <div>
+          {atelier && (
+            <Section id="depot" icone="monnaie" titre="Dépôt demandé" sous="Le client le verse en approuvant sa soumission, ou les travaux de son inspection. Vide : aucun dépôt.">
+              <div className="abo-champs"><Champ label="Part du total (%)"><input className="champ" value={pourcent} onChange={(e) => setPourcent(e.target.value)} inputMode="decimal" placeholder="25" /></Champ></div>
+              <div className="bon-boutons"><button type="button" className="bon-bouton plein" disabled={!!occupe} onClick={() => agir("depot", () => envoyer("/api/administrateur/paiement-en-ligne", "PUT", { pourcentDepot: pourcent }), pourcent.trim() ? `Dépôt de ${pourcent} % demandé.` : "Aucun dépôt demandé.")}>{occupe ? "Un instant…" : "Enregistrer le dépôt"}</button></div>
+            </Section>
+          )}
+          <Section id="stripe" icone="echange" titre="L'avis de Stripe" sous="Dans Stripe (Développeurs, Webhooks), cette adresse reçoit les paiements, qui s'inscrivent alors tout seuls.">
+            <div className="par-adresse"><input className="champ" readOnly value={adresseAvis} aria-label="Adresse de l'avis" onFocus={(e) => e.target.select()} /><button type="button" className="bon-bouton" onClick={async () => (await copier(adresseAvis)) && setMessage({ texte: "Adresse copiée." })}>Copier</button></div>
+            <details><summary>Événements à cocher dans Stripe</summary><p className="doux apres">checkout.session.completed, checkout.session.async_payment_succeeded et checkout.session.expired.</p></details>
+            <p className="doux apres">Les paiements vont au compte « Paiements en ligne (Stripe) », les frais en frais bancaires.</p>
+          </Section>
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }

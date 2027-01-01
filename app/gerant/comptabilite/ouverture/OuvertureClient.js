@@ -1,137 +1,52 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { argent } from "@/lib/format";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
+// Soldes d'ouverture : ce qui existait déjà avant de tenir les livres ici (le
+// solde en banque, ce qu'on doit…). L'appli équilibre toute seule avec le
+// compte « Soldes d'ouverture ».
 
-const LABELS_TYPE = { ACTIF: "Actif", PASSIF: "Passif", CAPITAUX_PROPRES: "Capitaux propres", REVENU: "Revenus", DEPENSE: "Dépenses" };
-const ORDRE_TYPE = ["ACTIF", "PASSIF", "CAPITAUX_PROPRES", "REVENU", "DEPENSE"];
-const STYLE_TYPE = {
-  ACTIF: { icone: "banque", teinte: TEINTES.bleu },
-  PASSIF: { icone: "presse", teinte: TEINTES.rouge },
-  CAPITAUX_PROPRES: { icone: "balance", teinte: TEINTES.ambre },
-  REVENU: { icone: "tendance", teinte: TEINTES.vert },
-  DEPENSE: { icone: "panier", teinte: TEINTES.ambre },
-};
+import { useState } from "react";
+import { argent } from "@/lib/format";
+import { pluriel } from "@/lib/bonsVisuel";
+import { rond } from "@/lib/comptaVisuel";
+import { Cote, Creation } from "../../../components/CadrePage";
+import { Details, Icone, envoyer, useAgir } from "../../../components/PiecesPage";
+
+const GENRES = [["ACTIF", "Ce que tu as", "banque", "débit"], ["PASSIF", "Ce que tu dois", "document", "crédit"], ["CAPITAUX_PROPRES", "Capitaux propres", "balance", "crédit"], ["REVENU", "Revenus déjà faits", "tendance", "crédit"], ["DEPENSE", "Dépenses déjà faites", "etiquette", "débit"]];
 
 export default function OuvertureClient({ comptes }) {
-  const router = useRouter();
   const [montants, setMontants] = useState({});
-  const [erreur, setErreur] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
-  const totalDebit = comptes
-    .filter((c) => ["ACTIF", "DEPENSE"].includes(c.type))
-    .reduce((s, c) => s + (Number(montants[c.numero]) || 0), 0);
-  const totalCredit = comptes
-    .filter((c) => !["ACTIF", "DEPENSE"].includes(c.type))
-    .reduce((s, c) => s + (Number(montants[c.numero]) || 0), 0);
-  const difference = totalDebit - totalCredit;
+  const { agir, occupe, message } = useAgir();
+  const montant = (c) => Number(montants[c.numero]) || 0, total = (type) => comptes.filter((c) => c.type === type).reduce((s, c) => s + montant(c), 0);
+  const debit = total("ACTIF") + total("DEPENSE"), credit = total("PASSIF") + total("CAPITAUX_PROPRES") + total("REVENU"), remplis = comptes.filter((c) => montant(c) > 0);
 
   async function enregistrer(e) {
     e.preventDefault();
-    setErreur("");
-    setConfirmation("");
-
-    const soldes = Object.entries(montants)
-      .filter(([, v]) => Number(v) > 0)
-      .map(([compteNumero, montant]) => ({ compteNumero, montant: Number(montant) }));
-
-    if (soldes.length === 0) {
-      setErreur("Entre au moins un solde.");
-      return;
-    }
-
-    setEnCours(true);
-    const res = await fetch("/api/comptabilite/ouverture", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ soldes }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
-    setConfirmation("Soldes d'ouverture enregistrés ✓");
-    setMontants({});
-    router.refresh();
+    const d = await agir("garder", () => envoyer("/api/comptabilite/ouverture", "POST", { soldes: remplis.map((c) => ({ compteNumero: c.numero, montant: montant(c) })) }), `${pluriel(remplis.length, "solde")} d'ouverture aux livres.`);
+    if (d) setMontants({});
   }
-
+  const papiers = [["ACTIF", "Ce que tu as"], ["PASSIF", "Ce que tu dois"]].map(([type, nom]) => ({ id: type, href: `#${type}`, entete: "Au départ", nom, montant: rond(total(type)), texte: nom }));
   return (
-    <div className="conteneur-page conteneur-formulaire">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection
-          icone="🏁" titre="Soldes d'ouverture"
-          sousTitre="Les montants déjà présents avant de commencer à utiliser la comptabilité (ex. solde de banque actuel). La contrepartie s'équilibre automatiquement — pas besoin de calculer toi-même."
-        />
-      </div>
-
-      <form onSubmit={enregistrer}>
-        {ORDRE_TYPE.map((type) => {
-          const comptesType = comptes.filter((c) => c.type === type);
-          if (comptesType.length === 0) return null;
-          const style = STYLE_TYPE[type];
-          const sousTotal = comptesType.reduce((s, c) => s + (Number(montants[c.numero]) || 0), 0);
-          return (
-            <div key={type} style={stylePanneau}>
-              <TitrePanneau
-                icone={style.icone} teinte={style.teinte} titre={LABELS_TYPE[type]}
-                sousTitre={["ACTIF", "DEPENSE"].includes(type) ? "Soldes au débit" : "Soldes au crédit"}
-                droite={<span style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: sousTotal > 0 ? style.teinte.couleur : "var(--text-muted)", paddingTop: 2 }}>{argent(sousTotal)}</span>}
-              />
-              {comptesType.map((c, i) => (
-                <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px", borderTop: i === 0 ? "none" : "1px solid var(--border)", cursor: "text" }}>
-                  <span style={{ fontSize: 12, fontFamily: "monospace", color: "var(--text-muted)", width: 40, flexShrink: 0 }}>{c.numero}</span>
-                  <span style={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0 }}>{c.nom}</span>
-                  <span style={{ position: "relative", flexShrink: 0 }}>
-                    <input
-                      type="number" min={0} step="0.01" placeholder="0,00" inputMode="decimal" className="champ-sans-fleches"
-                      value={montants[c.numero] || ""}
-                      onChange={(e) => setMontants((prev) => ({ ...prev, [c.numero]: e.target.value }))}
-                      style={{
-                        width: 130, padding: "9px 26px 9px 10px", borderRadius: 10, fontSize: 14, textAlign: "right", boxSizing: "border-box",
-                        fontVariantNumeric: "tabular-nums", color: "var(--text)",
-                        background: Number(montants[c.numero]) > 0 ? style.teinte.fond : "var(--bg)",
-                        border: `1px solid ${Number(montants[c.numero]) > 0 ? style.teinte.couleur : "var(--border)"}`,
-                      }}
-                    />
-                    <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", fontSize: 13, color: "var(--text-muted)", pointerEvents: "none" }}>$</span>
-                  </span>
-                </label>
-              ))}
-            </div>
+    <Creation message={message} retour={["/gerant/comptabilite", "Comptabilité"]} bandeau={{ decor: "rapports", titre: "Soldes d'ouverture", phrase: "Ce qui existait avant que tu tiennes tes livres ici, comme le solde de ta banque. Laisse vide ce qui ne s'applique pas.", papiers }}
+      cote={
+        <Cote titre="Tes soldes au départ" sous={remplis.length ? pluriel(remplis.length, "compte rempli", "comptes remplis") : "Rien de rempli encore"} couleur="#2563a8">
+          <div className="corps">
+            <section><Details paires={[["Débits", argent(debit)], ["Crédits", argent(credit)], ["Contrepartie", argent(Math.abs(debit - credit))]]} /></section>
+            <section><p className="doux">La contrepartie va toute seule au compte « Soldes d&apos;ouverture » : rien à calculer.</p></section>
+          </div>
+          <div className="pied"><button type="submit" form="ouverture" className="bon-bouton grand plein" disabled={!!occupe || !remplis.length}>{occupe ? "Un instant…" : "Inscrire aux livres"}</button></div>
+        </Cote>
+      }>
+      <form id="ouverture" onSubmit={enregistrer}>
+        {GENRES.map(([type, nom, icone, cote]) => {
+          const siens = comptes.filter((c) => c.type === type), somme = total(type);
+          return siens.length > 0 && (
+            <details key={type} id={type} className="bon-carte ouv-genre" open={type === "ACTIF" || type === "PASSIF"}>
+              <summary><i><Icone nom={icone} taille={18} /></i><h2>{nom}</h2><small>{somme ? argent(somme) : `au ${cote}`}</small><Icone nom="chevron" taille={17} /></summary>
+              <div>{siens.map((c) => <label key={c.id}><em>{c.numero}</em><span>{c.nom}</span><input className="champ" type="number" min={0} step="0.01" inputMode="decimal" placeholder="0,00" value={montants[c.numero] || ""} onChange={(e) => setMontants((m) => ({ ...m, [c.numero]: e.target.value }))} /></label>)}</div>
+            </details>
           );
         })}
-
-        <div style={{ position: "sticky", bottom: 88, zIndex: 20, background: "var(--surface)", border: "1.5px solid var(--accent)", borderRadius: 16, padding: 14, marginBottom: 24, boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 12 }}>
-            <BlocTotal titre="Débit" montant={totalDebit} />
-            <BlocTotal titre="Crédit" montant={totalCredit} />
-            <BlocTotal titre="Contrepartie" montant={Math.abs(difference)} accent />
-          </div>
-          {erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700, margin: "0 0 10px" }}>{erreur}</p>}
-          {confirmation && <p style={{ color: "var(--success)", fontSize: 13, fontWeight: 700, margin: "0 0 10px" }}>{confirmation}</p>}
-          <button type="submit" disabled={enCours} className="bouton-3d" style={{ width: "100%", padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-            {enCours ? "Enregistrement…" : "Enregistrer les soldes d'ouverture"}
-          </button>
-        </div>
       </form>
-    </div>
-  );
-}
-
-function BlocTotal({ titre, montant, accent }) {
-  return (
-    <div style={{ minWidth: 0, padding: "8px 8px", borderRadius: 12, textAlign: "center", background: accent ? "rgba(232,163,61,0.16)" : "var(--bg)" }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: accent ? "var(--accent-ombre)" : "var(--text-muted)" }}>{titre}</div>
-      <div style={{ fontSize: 13.5, fontWeight: 800, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(montant)}</div>
-    </div>
+    </Creation>
   );
 }

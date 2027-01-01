@@ -1,133 +1,84 @@
 "use client";
 
+// Journal général : toutes les écritures, la plus récente d'abord. À côté, celle
+// qu'on choisit, ses comptes et d'où elle vient. Une écriture faite à la main se
+// corrige ou se copie ; les autres se corrigent dans leur pièce.
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { argent } from "@/lib/format";
-import BandeauSection from "../../../components/BandeauSection";
-import { Icone, BoutonPlein, Pastille } from "../../../components/StyleSection";
+import { pluriel } from "@/lib/bonsVisuel";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import { rond, sourceEcriture } from "@/lib/comptaVisuel";
+import { ChampRecherche } from "../../../components/BarreListe";
+import CarteBarres from "../../../components/CarteBarres";
+import { Liste, Rang, RienIci, Suite, clic } from "../../../components/CadrePage";
+import Panneau from "../../../components/PanneauApercu";
+import { Icone, Link, dateCourte, dateHeure, envoyer, useAgir } from "../../../components/PiecesPage";
+import PageCompta from "../PageCompta";
 
-export default function JournalClient({ ecritures, estDev }) {
-  const router = useRouter();
-  const [enCours, setEnCours] = useState(null);
+const BLEU = "#2563a8", AMBRE = "#b7791f", VERT = "#2f8f4f", ROUGE = "#c0392b", PAR_PAGE = 50, C = "/gerant/comptabilite";
 
-  async function supprimerUne(id) {
-    if (!window.confirm("Supprimer cette écriture ? Cette action est irréversible.")) return;
-    setEnCours(id);
-    const res = await fetch(`/api/comptabilite/ecritures/${id}`, { method: "DELETE" });
-    setEnCours(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      window.alert(data.erreur || "Erreur lors de la suppression.");
-      return;
-    }
-    router.refresh();
+// ecritures : [{ id, numero, date, description, reference, source, creePar,
+// creeLe, total, lignes: [{ id, numero, nom, compteId, debit, credit }] }] ; mois : « 2026-12 »
+export default function JournalClient({ ecritures, mois, estDev }) {
+  const [vue, setVue] = useState("toutes");
+  const [recherche, setRecherche] = useState("");
+  const [voir, setVoir] = useState(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [montrees, setMontrees] = useState(PAR_PAGE);
+  const { agir, occupe, message } = useAgir();
+
+  const main = ecritures.filter((e) => e.main), autos = ecritures.filter((e) => !e.main), duMois = ecritures.filter((e) => e.mois === mois), bancales = ecritures.filter((e) => e.ecart);
+  const mots = motsRecherche(recherche);
+  const liste = ({ toutes: ecritures, autos, main, bancales }[vue]).filter((e) => !mots.length || correspondRecherche(mots, e.numero, e.description, e.reference, e.creePar, e.nomSource, String(e.total), ...e.lignes.flatMap((l) => [l.numero, l.nom])));
+  const choisie = liste.find((e) => e.id === voir) || liste[0];
+  const ouvrir = (e) => { setVoir(e.id); setOuvert(true); };
+  const changer = (v) => { setVue(v); setVoir(null); setMontrees(PAR_PAGE); };
+
+  const papiers = ecritures.slice(0, 3).map((e) => ({ id: e.id, href: "#ecritures", entete: dateCourte(e.date), nom: e.description, montant: rond(e.total), tampon: e.nomSource, couleur: e.main ? "#8a5a10" : "#1f5a9c", texte: `${e.numero} : ${e.description}`, onClick: clic(() => ouvrir(e)) }));
+  async function reinitialiser() {
+    if (!window.confirm(`Supprimer les ${ecritures.length} écritures ? Seulement en période de test : ça ne s'annule pas.`) || !window.confirm("Toute la comptabilité repart à zéro. Continuer ?")) return;
+    await agir("tout", () => envoyer("/api/comptabilite/ecritures", "DELETE"), "Le journal est vide.");
   }
-
-  async function toutReinitialiser() {
-    if (!window.confirm(`Supprimer les ${ecritures.length} écriture(s) ? À utiliser seulement en période de test — irréversible.`)) return;
-    if (!window.confirm("Vraiment sûr ? Toute la comptabilité repart à zéro.")) return;
-    setEnCours("tout");
-    const res = await fetch("/api/comptabilite/ecritures", { method: "DELETE" });
-    setEnCours(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      window.alert(data.erreur || "Erreur lors de la réinitialisation.");
-      return;
-    }
-    router.refresh();
-  }
-
-  const nbManuelles = ecritures.filter((e) => e.source === "MANUEL").length;
 
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="📖" titre="Journal général" sousTitre="Toutes les écritures — automatiques (factures, paie, dépenses…) et manuelles." />
+    <PageCompta actif="journal" message={message}
+      bandeau={{ titre: "Journal", phrase: ecritures.length ? `${pluriel(ecritures.length, "écriture")} aux livres, dont ${main.length || "aucune"} faite${main.length > 1 ? "s" : ""} à la main. Les autres viennent de tes factures, dépenses et paies.` : "Aucune écriture encore : elles s'inscrivent toutes seules avec tes factures.", papiers }}
+      boutons={<Link className="bouton-bandeau" href={`${C}/ecriture-manuelle`}><Icone nom="plus" taille={17} /><span>Nouvelle écriture</span></Link>}
+      cartes={<>
+        <CarteBarres icone="livre" teinte={BLEU} titre="Écritures" valeur={ecritures.length} note={`${duMois.length} ce mois-ci`} actif={vue === "toutes"} onClick={() => changer("toutes")} barres={[]} />
+        <CarteBarres icone="echange" teinte={BLEU} titre="Automatiques" valeur={autos.length} note="factures, dépenses, paies" actif={vue === "autos"} onClick={() => changer("autos")} barres={[]} />
+        <CarteBarres icone="crayon" teinte={AMBRE} titre="À la main" valeur={main.length} note="corrections et ajustements" actif={vue === "main"} onClick={() => changer("main")} barres={[]} />
+        <CarteBarres icone={bancales.length ? "alerte" : "crochet"} teinte={bancales.length ? ROUGE : VERT} titre="Équilibre" valeur={bancales.length || "Juste"} note={bancales.length ? "débits et crédits différents" : "débits = crédits partout"} actif={vue === "bancales"} onClick={bancales.length ? () => changer("bancales") : undefined} barres={[]} />
+      </>}>
+      <div id="ecritures" className="adm-ancre">
+        <Liste nom="Écritures" vue={vue} onVue={changer} vues={[["toutes", "Toutes", ecritures.length], ["autos", "Automatiques", autos.length], ["main", "À la main", main.length]]}
+          recherche={<ChampRecherche valeur={recherche} onChange={(v) => { setRecherche(v); setMontrees(PAR_PAGE); }} label="Chercher une écriture" placeholder="Numéro, description, compte…" />}
+          apercu={choisie && <ApercuEcriture key={choisie.id} e={choisie} {...{ agir, occupe, ouvert }} onFermer={() => setOuvert(false)} />}>
+          {liste.slice(0, montrees).map((e) => { const s = sourceEcriture(e.source); return <Rang key={e.id} choisi={e === choisie} onClick={() => ouvrir(e)} icone={s.icone} couleur={s.couleur} titre={e.description} sous={`${dateCourte(e.date)}, ${e.numero}`} etat={e.nomSource} montant={argent(e.total)} />; })}
+          {!liste.length && <RienIci icone="livre">{recherche ? "Aucune écriture ne correspond." : "Aucune écriture encore."}</RienIci>}
+          <Suite total={liste.length} montrees={montrees} onPlus={() => setMontrees(montrees + PAR_PAGE)} />
+        </Liste>
       </div>
+      {estDev && ecritures.length > 0 && <p className="abo-pied"><button type="button" className="bon-bouton" disabled={!!occupe} onClick={reinitialiser}>{occupe === "tout" ? "Un instant…" : "Vider le journal (test)"}</button></p>}
+    </PageCompta>
+  );
+}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
-        <BoutonPlein href="/gerant/comptabilite/ecriture-manuelle" icone="crayon">Nouvelle écriture supplémentaire</BoutonPlein>
+function ApercuEcriture({ e, agir, occupe, ouvert, onFermer }) {
+  const s = sourceEcriture(e.source);
+  const supprimer = () => window.confirm(`Supprimer l'écriture ${e.numero} ? Ça ne s'annule pas.${e.main ? "" : " Elle vient d'une pièce : il vaut mieux corriger la pièce."}`) && agir(e.id, () => envoyer(`/api/comptabilite/ecritures/${e.id}`, "DELETE"), `Écriture ${e.numero} supprimée.`);
+  return (
+    <Panneau ouvert={ouvert} onFermer={onFermer} titre={e.description} sous={`${e.numero}, le ${dateCourte(e.date)}`} couleur={s.couleur} classe="abo-apercu">
+      <div className="corps">
+        <section><div className="abo-solde"><b>{argent(e.total)}</b><span>{s.nom.toLowerCase()}</span></div>{e.ecart && <p className="abo-refus"><Icone nom="alerte" taille={16} />Les débits et les crédits diffèrent.</p>}</section>
+        <section><table className="cpt-lignes"><thead><tr><th>Compte</th><th>Débit</th><th>Crédit</th></tr></thead><tbody>{e.lignes.map((l) => <tr key={l.id}><td><Link href={`${C}/${l.compteId}`}>{l.nom}</Link><small>{l.numero}</small></td><td>{l.debit > 0 && argent(l.debit)}</td><td>{l.credit > 0 && argent(l.credit)}</td></tr>)}</tbody></table></section>
+        <section><p className="doux">{[e.reference && `Référence ${e.reference}`, `Inscrite ${e.creePar ? `par ${e.creePar} ` : ""}le ${dateHeure(e.creeLe)}`].filter(Boolean).join(". ")}</p></section>
       </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 20 }}>
-        {[
-          ["Écritures", ecritures.length, "var(--accent)"],
-          ["Automatiques", ecritures.length - nbManuelles, "var(--bleu)"],
-          ["Manuelles", nbManuelles, "var(--accent-ombre)"],
-        ].map(([libelle, n, teinte]) => (
-          <div key={libelle} style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 10px 10px 14px" }}>
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte }} />
-            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{n}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{libelle}</div>
-          </div>
-        ))}
+      <div className="pied">
+        {e.main && <><Link className="bon-bouton grand" href={`${C}/ecriture-manuelle?corriger=${e.id}`}>Corriger</Link><Link className="bon-bouton grand" href={`${C}/ecriture-manuelle?copier=${e.id}`}>Copier</Link></>}
+        <button type="button" className="bon-bouton grand" disabled={!!occupe} onClick={supprimer}>{occupe === e.id ? "Un instant…" : "Supprimer"}</button>
       </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {ecritures.map((e) => {
-          const manuelle = e.source === "MANUEL";
-          const teinte = manuelle ? "var(--accent)" : "var(--bleu)";
-          return (
-            <div key={e.id} style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: "14px 16px 14px 20px", opacity: enCours === e.id ? 0.6 : 1 }}>
-              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte }} />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: "var(--text-muted)" }}>
-                <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{e.numero}{e.reference ? ` · ${e.reference}` : ""}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  {manuelle
-                    ? <Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.14)">Manuelle</Pastille>
-                    : <Pastille couleur="var(--bleu)" fond="var(--bleu-fond)">Automatique</Pastille>}
-                  {new Date(e.date).toLocaleDateString("fr-CA", { timeZone: "America/Toronto", day: "numeric", month: "short", year: "numeric" })}
-                </span>
-              </div>
-              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{e.description}</div>
-              {e.creePar && <div style={{ fontSize: 12, color: "var(--text-muted)" }}>par {e.creePar}</div>}
-
-              <div style={{ marginTop: 10, borderRadius: 12, background: "var(--bg)", padding: "6px 10px" }}>
-                <div style={{ display: "flex", gap: 8, fontSize: 11.5, fontWeight: 700, color: "var(--text-muted)", padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-                  <span style={{ flex: 1 }}>Compte</span>
-                  <span style={{ width: 92, textAlign: "right" }}>Débit</span>
-                  <span style={{ width: 92, textAlign: "right" }}>Crédit</span>
-                </div>
-                {e.lignes.map((l) => (
-                  <div key={l.id} style={{ display: "flex", gap: 8, fontSize: 13, padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ color: "var(--text-muted)", fontVariantNumeric: "tabular-nums", marginRight: 6 }}>{l.compte.numero}</span>
-                      {l.compte.nom}
-                    </span>
-                    <span style={{ width: 92, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{l.debit > 0 ? argent(l.debit) : ""}</span>
-                    <span style={{ width: 92, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{l.credit > 0 ? argent(l.credit) : ""}</span>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => supprimerUne(e.id)}
-                disabled={enCours === e.id}
-                style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 10, fontSize: 12.5, fontWeight: 700, color: "var(--danger)", background: "var(--bg)", border: "1px solid var(--border)", padding: "6px 12px", borderRadius: 10, cursor: "pointer" }}
-              >
-                <Icone nom="poubelle" taille={14} /> Supprimer
-              </button>
-            </div>
-          );
-        })}
-        {ecritures.length === 0 && (
-          <div style={{ textAlign: "center", padding: "30px 16px", background: "var(--surface)", border: "1px dashed var(--border)", borderRadius: 16 }}>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0 }}>Aucune écriture encore.</p>
-          </div>
-        )}
-      </div>
-
-      {estDev && ecritures.length > 0 && (
-        <button
-          onClick={toutReinitialiser}
-          disabled={enCours === "tout"}
-          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", margin: "20px 0", padding: 12, borderRadius: 12, border: "1px dashed var(--danger)", background: "var(--danger-fond)", color: "var(--danger)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-        >
-          <Icone nom="poubelle" taille={16} /> Tout réinitialiser (période de test)
-        </button>
-      )}
-    </div>
+    </Panneau>
   );
 }

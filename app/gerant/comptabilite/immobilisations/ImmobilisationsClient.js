@@ -1,243 +1,105 @@
 "use client";
 
+// Équipements : ce qui a coûté cher et dure plusieurs années — un pont
+// élévateur, un véhicule. Le coût s'étale sur leur durée de vie : chaque mois,
+// une seule écriture pour tous.
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { argent } from "@/lib/format";
+import { pluriel } from "@/lib/bonsVisuel";
+import { jourEcrit, rond, titreMois } from "@/lib/comptaVisuel";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
-import BandeauSection from "../../../components/BandeauSection";
-import { Icone, TEINTES, CarteChiffre, BoutonPlein, Panneau, Pastille, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
+import CarteBarres from "../../../components/CarteBarres";
+import { Liste, Rang, RienIci, clic } from "../../../components/CadrePage";
+import Panneau from "../../../components/PanneauApercu";
+import { Champ, Details, Icone, Section, envoyer, useAgir } from "../../../components/PiecesPage";
+import { Parts } from "../../../components/TableauPage";
+import PageCompta from "../PageCompta";
+
+const VERT = "#2f8f4f", AMBRE = "#b7791f", BLEU = "#2563a8", GRIS = "#7a828e";
+const part = (im) => { const base = Math.max(0, im.coutAcquisition - im.valeurResiduelle); return base > 0 ? Math.min(1, im.amortissementCumule / base) : 1; };
+const pourcent = (im) => `${Math.round(part(im) * 100)} %`, le = (jour) => `${jourEcrit(jour)} ${jour.slice(0, 4)}`;
+const etat = (im) => (!im.actif ? ["Retiré", GRIS] : part(im) >= 0.999 ? ["Amorti au complet", VERT] : [`${pourcent(im)} amorti`, AMBRE]);
 
 export default function ImmobilisationsClient({ immobilisations, amortissements }) {
-  const router = useRouter();
-  const [afficherFormulaire, setAfficherFormulaire] = useState(false);
-  const [moisAmortir, setMoisAmortir] = useState(() => dateAujourdhuiQuebec().slice(0, 7));
-  const [amortissementEnCours, setAmortissementEnCours] = useState(false);
-  const [message, setMessage] = useState(null);
+  const actifs = immobilisations.filter((im) => im.actif), retires = immobilisations.filter((im) => !im.actif);
+  const [vue, setVue] = useState("actifs");
+  const [voir, setVoir] = useState(actifs[0]?.id || "nouveau");
+  const [ouvert, setOuvert] = useState(false);
+  const outils = useAgir(), { agir, occupe, message } = outils;
+  const [mois, setMois] = useState(() => dateAujourdhuiQuebec().slice(0, 7));
 
-  const valeurNetteTotale = immobilisations.filter((im) => im.actif).reduce((s, im) => s + im.valeurNette, 0);
-  const dejaAmorti = amortissements.some((a) => a.mois === moisAmortir);
+  const liste = vue === "actifs" ? actifs : retires, choisi = voir === "nouveau" ? null : immobilisations.find((im) => im.id === voir);
+  const somme = (cle, l = actifs) => l.reduce((s, im) => s + im[cle], 0), enCours = actifs.filter((im) => part(im) < 0.999), fait = amortissements.some((a) => a.mois === mois);
+  const ouvrir = (id) => { setVoir(id); setOuvert(true); };
+  const amortir = () => window.confirm(`${titreMois(mois)} : inscrire l'amortissement de tous tes équipements ?`) && agir("amortir", () => envoyer("/api/immobilisations/amortir", "POST", { mois }), (d) => `${argent(d.montant)} d'amortissement aux livres pour ${titreMois(mois).toLowerCase()}.`);
 
-  async function comptabiliserAmortissement() {
-    if (!window.confirm(`Comptabiliser l'amortissement de ${moisAmortir} pour toutes les immobilisations actives ?`)) return;
-    setAmortissementEnCours(true);
-    setMessage(null);
-    const res = await fetch("/api/immobilisations/amortir", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mois: moisAmortir }),
-    });
-    const data = await res.json();
-    setAmortissementEnCours(false);
-    if (!res.ok) {
-      setMessage({ type: "erreur", texte: data.erreur });
-      return;
-    }
-    setMessage({ type: "succes", texte: `Amortissement de ${argent(data.montant)} comptabilisé ✓` });
-    router.refresh();
-  }
-
-  async function retirer(id) {
-    if (!window.confirm("Retirer cette immobilisation (vendue ou mise au rebut) ? Garde son historique.")) return;
-    await fetch(`/api/immobilisations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actif: false }),
-    });
-    router.refresh();
-  }
-
-  const actives = immobilisations.filter((im) => im.actif);
-  const coutTotal = actives.reduce((s, im) => s + im.coutAcquisition, 0);
-  const enAmortissement = actives.filter((im) => im.amortissementCumule < Math.max(0, im.coutAcquisition - im.valeurResiduelle) - 0.005);
-  const amortissementMensuelTotal = enAmortissement.reduce((s, im) => s + im.amortissementMensuel, 0);
-
+  const papiers = actifs.slice(0, 3).map((im) => ({ id: im.id, href: "#equipements", entete: "Équipement", nom: im.nom, detail: `payé ${rond(im.coutAcquisition)}`, montant: rond(im.valeurNette), tampon: etat(im)[0], couleur: part(im) >= 0.999 ? "#1f7a3d" : "#8a5a10", texte: `${im.nom} : ${argent(im.valeurNette)}`, onClick: clic(() => ouvrir(im.id)) }));
+  const plusGrand = Math.max(...amortissements.map((a) => a.montant), 1);
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection
-          icone="🏗️" titre="Immobilisations"
-          sousTitre="Équipement significatif (pont élévateur, outils dispendieux, véhicule) — sa valeur s'étale sur sa durée de vie plutôt que d'être une dépense d'un coup."
-        />
+    <PageCompta actif="rapports" message={message} bandeau={{ titre: "Équipements", phrase: actifs.length ? `${pluriel(actifs.length, "équipement")} ${actifs.length > 1 ? "valent" : "vaut"} encore ${argent(somme("valeurNette"))} aux livres, sur ${argent(somme("coutAcquisition"))} payés.` : "Ce qui a coûté cher et dure des années : son coût s'étale, un peu chaque mois.", papiers }}
+      boutons={<button type="button" className="bouton-bandeau" onClick={() => ouvrir("nouveau")}><Icone nom="plus" taille={17} /><span>Nouvel équipement</span></button>}
+      cartes={<>
+        <CarteBarres icone="outils" teinte={BLEU} titre="Valeur aujourd'hui" valeur={argent(somme("valeurNette"))} note="après amortissement" barres={[]} />
+        <CarteBarres icone="etiquette" teinte={BLEU} titre="Prix payé" valeur={argent(somme("coutAcquisition"))} note={pluriel(actifs.length, "équipement")} barres={[]} />
+        <CarteBarres icone="tendance" teinte={AMBRE} titre="Chaque mois" valeur={argent(somme("amortissementMensuel", enCours))} note={enCours.length ? `${enCours.length} en cours d'amortissement` : "rien à amortir"} barres={[]} />
+        <CarteBarres icone="calendrier" teinte={amortissements[0] ? VERT : GRIS} titre="Dernier mois inscrit" valeur={amortissements[0] ? titreMois(amortissements[0].mois) : "Aucun"} note={amortissements[0] ? argent(amortissements[0].montant) : "pour l'instant"} href="#amortir" barres={[]} />
+      </>}>
+      <div id="equipements" className="adm-ancre">
+        <Liste nom="Équipements" vue={vue} onVue={setVue} vues={[["actifs", "En service", actifs.length], ["retires", "Retirés", retires.length]]}
+          apercu={choisi ? <Apercu key={choisi.id} im={choisi} {...{ outils, ouvert }} onFermer={() => setOuvert(false)} /> : <Nouveau {...{ outils, ouvert }} onFermer={() => { setOuvert(false); if (actifs[0]) setVoir(actifs[0].id); }} onCree={(id) => setVoir(id || "nouveau")} />}>
+          {liste.map((im) => { const [nom, couleur] = etat(im); return <Rang key={im.id} choisi={im.id === voir} onClick={() => ouvrir(im.id)} icone="outils" couleur={im.actif ? BLEU : GRIS} titre={im.nom} sous={`Acheté le ${le(im.acheteeLe)}, ${argent(im.coutAcquisition)}`} etat={nom} etatCouleur={couleur} montant={argent(im.valeurNette)} />; })}
+          {!liste.length && <RienIci icone="outils">{vue === "actifs" ? "Aucun équipement encore." : "Aucun équipement retiré."}</RienIci>}
+        </Liste>
       </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-        <BoutonPlein icone={afficherFormulaire ? null : "plus"} onClick={() => setAfficherFormulaire((v) => !v)}>
-          {afficherFormulaire ? "Annuler" : "Nouvelle immobilisation"}
-        </BoutonPlein>
-      </div>
-
-      {afficherFormulaire && <FormulaireImmobilisation onCree={() => { setAfficherFormulaire(false); router.refresh(); }} />}
-
-      <div className="grille-trois" style={{ marginBottom: 28 }}>
-        <CarteChiffre titre="Valeur nette" montant={argent(valeurNetteTotale)} teinte="var(--accent)" note="Après amortissement à ce jour" />
-        <CarteChiffre titre="Coût d'achat" montant={argent(coutTotal)} teinte="var(--bleu)" note={`${actives.length} immobilisation${actives.length !== 1 ? "s" : ""} active${actives.length !== 1 ? "s" : ""}`} />
-        <CarteChiffre
-          titre="Amortissement mensuel" montant={argent(amortissementMensuelTotal)} teinte="var(--success)"
-          note={enAmortissement.length > 0 ? `${enAmortissement.length} en cours d'amortissement` : "Rien à amortir"}
-        />
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau
-          icone="calculatrice" teinte={TEINTES.vert} titre="Comptabiliser l'amortissement"
-          sousTitre="Une écriture par mois pour toutes les immobilisations actives."
-        />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <input type="month" max="9999-12" value={moisAmortir} onChange={(e) => { setMoisAmortir(e.target.value); setMessage(null); }} style={{ ...champStyle, marginBottom: 0, padding: "11px 12px", fontSize: 14, borderRadius: 12 }} />
-          <button
-            onClick={comptabiliserAmortissement} disabled={amortissementEnCours || dejaAmorti}
-            style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 12px", borderRadius: 12, fontSize: 14, fontWeight: 700,
-              cursor: dejaAmorti ? "default" : "pointer",
-              color: dejaAmorti ? "var(--success)" : "#fff", background: dejaAmorti ? "var(--success-fond)" : "var(--success)", border: "1px solid var(--success)",
-            }}
-          >
-            <Icone nom="crochet" taille={18} couleur={dejaAmorti ? "var(--success)" : "#fff"} />
-            {amortissementEnCours ? "…" : dejaAmorti ? "Déjà comptabilisé" : "Comptabiliser"}
-          </button>
-        </div>
-        {message && (
-          <p style={{ fontSize: 13, fontWeight: 700, margin: "10px 0 0", color: message.type === "succes" ? "var(--success)" : "var(--danger)" }}>{message.texte}</p>
-        )}
-      </div>
-
-      <Panneau titre="Immobilisations">
-        {immobilisations.length > 0 && (
-          <div style={{ display: "flex", padding: "0 4px 8px", fontSize: 12, fontWeight: 700, color: "var(--text-muted)", borderBottom: "2px solid var(--accent)", marginBottom: 4 }}>
-            <span style={{ flex: 1 }}>{immobilisations.length} immobilisation{immobilisations.length !== 1 ? "s" : ""}</span>
-            <span>Valeur nette</span>
+      {actifs.length > 0 && (
+        <div className="abo-colonnes">
+          <div>
+            <Section id="amortir" icone="calculatrice" titre="Amortissement du mois" sous="Une écriture par mois, pour tous les équipements. Il la faut pour fermer le mois.">
+              <div className="par-adresse"><input className="champ" type="month" max="9999-12" value={mois} aria-label="Mois" onChange={(e) => setMois(e.target.value)} /><button type="button" className="bon-bouton plein" disabled={!!occupe || fait || !mois} onClick={amortir}>{occupe === "amortir" ? "Un instant…" : fait ? "Déjà inscrit" : "Inscrire"}</button></div>
+            </Section>
           </div>
-        )}
-        {immobilisations.map((im, i) => {
-          const base = Math.max(0, im.coutAcquisition - im.valeurResiduelle);
-          const pourcent = base > 0 ? Math.min(100, Math.round((im.amortissementCumule / base) * 100)) : 100;
-          return (
-            <div key={im.id} style={{ padding: "14px 4px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: im.actif ? 1 : 0.55 }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-                <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: 12, background: TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Icone nom="outils" taille={20} couleur={TEINTES.ambre.couleur} />
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700 }}>{im.nom}</span>
-                    <span style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(im.valeurNette)}</span>
-                  </div>
-                  {im.description && <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>{im.description}</div>}
-                  <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>
-                    Achetée le {im.acheteeLe} à {argent(im.coutAcquisition)} · {im.dureeVieAns} an{im.dureeVieAns > 1 ? "s" : ""} · {argent(im.amortissementMensuel)}/mois
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-                    <div style={{ flex: 1, height: 8, borderRadius: 999, background: "var(--surface-alt)", overflow: "hidden" }}>
-                      <div style={{ width: `${pourcent}%`, height: "100%", borderRadius: 999, background: pourcent >= 100 ? "var(--success)" : "var(--accent)" }} />
-                    </div>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{pourcent} % amorti</span>
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>
-                    {!im.actif && <Pastille couleur="var(--text-muted)" fond="var(--surface-alt)">Retirée</Pastille>}
-                    {im.actif && pourcent >= 100 && <Pastille couleur="var(--success)" fond="var(--success-fond)">Entièrement amortie</Pastille>}
-                    {im.actif && (
-                      <button onClick={() => retirer(im.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: "var(--danger)", background: "var(--surface)", border: "1px solid var(--border)", padding: "6px 10px", borderRadius: 10, cursor: "pointer" }}>
-                        <Icone nom="poubelle" taille={14} couleur="var(--danger)" /> Retirer (vendue / mise au rebut)
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        {immobilisations.length === 0 && (
-          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Aucune immobilisation encore — ajoute-en une avec « Nouvelle immobilisation ».</p>
-        )}
-      </Panneau>
-
-      {amortissements.length > 0 && (
-        <div style={stylePanneau}>
-          <TitrePanneau icone="calendrier" teinte={TEINTES.bleu} titre="Historique des amortissements" sousTitre="Les 12 derniers mois comptabilisés." />
-          {amortissements.map((a, i) => (
-            <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 4px", borderTop: i === 0 ? "none" : "1px solid var(--border)", fontSize: 14 }}>
-              <span style={{ color: "var(--text-muted)", textTransform: "capitalize" }}>{nomMois(a.mois)}</span>
-              <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{argent(a.montant)}</span>
-            </div>
-          ))}
+          <div><Section icone="calendrier" titre="Les derniers mois"><Parts lignes={amortissements.map((a) => ({ cle: a.id, nom: titreMois(a.mois), valeur: argent(a.montant), part: a.montant / plusGrand }))} vide="Aucun mois inscrit encore." /></Section></div>
         </div>
       )}
-    </div>
+    </PageCompta>
   );
 }
 
-// "2026-10" → "octobre 2026"
-function nomMois(mois) {
-  const [a, m] = mois.split("-").map(Number);
-  if (!a || !m) return mois;
-  return new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
+function Apercu({ im, outils: { agir, occupe }, ouvert, onFermer }) {
+  const [, couleur] = etat(im);
+  const retirer = () => window.confirm(`Retirer « ${im.nom} », vendu ou jeté ? Son historique reste.`) && agir(im.id, () => envoyer(`/api/immobilisations/${im.id}`, "PATCH", { actif: false }), `« ${im.nom} » est retiré.`);
+  return (
+    <Panneau ouvert={ouvert} onFermer={onFermer} titre={im.nom} sous={im.description || etat(im)[0]} couleur={couleur} classe="abo-apercu">
+      <div className="corps">
+        <section><div className="abo-solde"><b>{argent(im.valeurNette)}</b><span>aujourd&apos;hui</span></div><Parts couleur={couleur} lignes={[{ cle: "a", nom: "Amorti", valeur: pourcent(im), note: argent(im.amortissementCumule), part: part(im) }]} /></section>
+        <section><Details paires={[["Acheté le", le(im.acheteeLe)], ["Prix payé", argent(im.coutAcquisition)], ["Durée de vie", pluriel(im.dureeVieAns, "an")], ["Valeur à la fin", im.valeurResiduelle > 0 && argent(im.valeurResiduelle)], ["Chaque mois", argent(im.amortissementMensuel)]]} /></section>
+      </div>
+      {im.actif && <div className="pied"><button type="button" className="bon-bouton grand" disabled={!!occupe} onClick={retirer}>{occupe === im.id ? "Un instant…" : "Vendu ou jeté"}</button></div>}
+    </Panneau>
+  );
 }
 
-function FormulaireImmobilisation({ onCree }) {
-  const [nom, setNom] = useState("");
-  const [description, setDescription] = useState("");
-  const [dateAcquisition, setDateAcquisition] = useState(dateAujourdhuiQuebec);
-  const [coutAcquisition, setCoutAcquisition] = useState("");
-  const [valeurResiduelle, setValeurResiduelle] = useState("0");
-  const [dureeVieAns, setDureeVieAns] = useState("5");
-  const [erreur, setErreur] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
+function Nouveau({ outils: { agir, occupe }, ouvert, onFermer, onCree }) {
+  const [f, setF] = useState(() => ({ nom: "", description: "", dateAcquisition: dateAujourdhuiQuebec(), coutAcquisition: "", valeurResiduelle: "0", dureeVieAns: "5" }));
+  const champ = (cle, props) => <input className="champ" value={f[cle]} onChange={(e) => setF({ ...f, [cle]: e.target.value })} {...props} />;
+  const parMois = Math.max(0, (Number(f.coutAcquisition) || 0) - (Number(f.valeurResiduelle) || 0)) / (Number(f.dureeVieAns) || 1) / 12;
   async function creer(e) {
     e.preventDefault();
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch("/api/immobilisations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nom, description, dateAcquisition, coutAcquisition, valeurResiduelle, dureeVieAns }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
-    }
-    onCree();
+    const d = await agir("creer", () => envoyer("/api/immobilisations", "POST", f), `« ${f.nom.trim()} » est aux livres.`);
+    if (d) onCree(d.id);
   }
-
   return (
-    <form onSubmit={creer} style={stylePanneau}>
-      <TitrePanneau icone="outils" titre="Nouvelle immobilisation" sousTitre="L'achat est comptabilisé, puis amorti chaque mois sur sa durée de vie." />
-      <input required placeholder="Nom (ex : Pont élévateur 2 colonnes)" value={nom} onChange={(e) => setNom(e.target.value)} style={champStyle} />
-      <input placeholder="Description (optionnel)" value={description} onChange={(e) => setDescription(e.target.value)} style={champStyle} />
-      <div style={{ display: "flex", gap: 8 }}>
-        <div style={{ flex: 1 }}>
-          <label style={labelStyle}>Date d'achat</label>
-          <input type="date" max="9999-12-31" value={dateAcquisition} onChange={(e) => setDateAcquisition(e.target.value)} style={champStyle} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={labelStyle}>Coût d'achat ($)</label>
-          <input required type="number" min={0} step="0.01" value={coutAcquisition} onChange={(e) => setCoutAcquisition(e.target.value)} style={champStyle} />
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 8 }}>
-        <div style={{ flex: 1 }}>
-          <label style={labelStyle}>Durée de vie (années)</label>
-          <input required type="number" min={1} value={dureeVieAns} onChange={(e) => setDureeVieAns(e.target.value)} style={champStyle} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={labelStyle}>Valeur résiduelle ($)</label>
-          <input type="number" min={0} step="0.01" value={valeurResiduelle} onChange={(e) => setValeurResiduelle(e.target.value)} style={champStyle} />
-        </div>
-      </div>
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12 }}>{erreur}</p>}
-      <button type="submit" disabled={enCours} className="bouton-3d" style={{ width: "100%", padding: 12, borderRadius: 12, fontWeight: 700, fontSize: 14 }}>
-        {enCours ? "Enregistrement…" : "Ajouter l'immobilisation"}
-      </button>
-    </form>
+    <Panneau ouvert={ouvert} onFermer={onFermer} titre="Nouvel équipement" sous={parMois ? `${argent(parMois)} par mois` : "Son achat s'inscrit aux livres"} couleur={BLEU} classe="abo-apercu">
+      <div className="corps"><section><form id="equipement" className="abo-champs deux" onSubmit={creer}>
+          <Champ label="Équipement" large>{champ("nom", { required: true, placeholder: "Pont élévateur 2 colonnes" })}</Champ>
+          <Champ label="Description, au besoin" large>{champ("description")}</Champ>
+          <Champ label="Acheté le">{champ("dateAcquisition", { type: "date", max: "9999-12-31" })}</Champ>
+          <Champ label="Prix payé ($)">{champ("coutAcquisition", { required: true, type: "number", min: 0, step: "0.01", inputMode: "decimal" })}</Champ>
+          <Champ label="Durée de vie (ans)">{champ("dureeVieAns", { required: true, type: "number", min: 1 })}</Champ>
+          <Champ label="Valeur à la fin ($)">{champ("valeurResiduelle", { type: "number", min: 0, step: "0.01", inputMode: "decimal" })}</Champ>
+      </form></section></div>
+      <div className="pied"><button type="submit" form="equipement" className="bon-bouton grand plein" disabled={!!occupe}>{occupe === "creer" ? "Un instant…" : "Ajouter l'équipement"}</button></div>
+    </Panneau>
   );
 }
-
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 8, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const labelStyle = { fontSize: 11, color: "var(--text-muted)", display: "block", marginBottom: 3 };

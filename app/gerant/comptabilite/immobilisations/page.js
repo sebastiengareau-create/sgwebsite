@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
 import { dateAujourdhuiQuebec, jourEcrit } from "@/lib/temps";

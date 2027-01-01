@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motsRecherche, correspondRecherche } from "@/lib/recherche";
 import { ETATS_JEU, JANTES, SAISONS, entreLe, evaluerJeu, estOublie, occupationPlan, progressionSaison, saisonAVenir } from "@/lib/pneusCalculs";
-import { etatPneus, jeuScanne, jeuxPressants, moisEntrepose, phrasePneus, piedEtiquette, resteARappeler, texteVehicule } from "@/lib/pneusVisuel";
+import { etatPneus, jeuScanne, jeuxPressants, moisEntrepose, phrasePneus, etiquetteJeu, resteARappeler, texteVehicule } from "@/lib/pneusVisuel";
 import { libelleVehicule } from "@/lib/vehicules";
 import BandeauPhoto from "../components/BandeauPhoto";
 import { ChampRecherche } from "../components/BarreListe";
@@ -123,12 +123,7 @@ export default function PneusClient({ jeux, reglages: reglagesInitiaux, apercuIn
   useEffect(() => { if (demande) router.replace("/pneus", { scroll: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const papiers = jeuxPressants(jeux, etats).map((j) => {
-    const e = etats.get(j.id), pied = [j.numero, piedEtiquette(j, e, maintenant)];
-    return {
-      id: j.id, href: `/pneus?voir=${j.id}`, genre: `casier jeu ${e.code.toLowerCase()}${(j.emplacement || "").length > 6 ? " long" : ""}`, entete: e.court || e.nom, nom: j.emplacement || "—", detail: j.client.nom, note: texteVehicule(j.vehicule).replace(/^\d{4} /, ""), pied,
-      texte: `${e.nom} : ${j.client.nom}, place ${j.emplacement || "—"}, ${pied.join(", ")}`,
-      onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(j); },
-    };
+    return { ...etiquetteJeu(j, etats.get(j.id), maintenant), href: `/pneus?voir=${j.id}`, onClick: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(j); } };
   });
 
   const raisons = [["Usés", (e) => e.raisons.some((r) => r.startsWith("Usure"))], ["Trop vieux", (e) => e.raisons.some((r) => r.startsWith("Pneus de"))], ["Abîmés", (e) => e.raisons.some((r) => !/^(Usure|Pneus de)/.test(r))]];

@@ -89,7 +89,7 @@ export function PanneauAjouter({ t, fournisseurs, categories, comptesGl, dernier
           <div>
             <label style={labelStyle}>Fournisseur</label>
             <select value={fournisseurId} onChange={(e) => choisirFournisseur(e.target.value)} className="champ">
-              <option value="">— Choisir —</option>
+              <option value="">Choisir…</option>
               {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
               <option value="__nouveau">+ Nouveau fournisseur…</option>
             </select>
@@ -100,7 +100,7 @@ export function PanneauAjouter({ t, fournisseurs, categories, comptesGl, dernier
           <div>
             <label style={labelStyle}>Poste de dépense</label>
             <select value={categorieDepenseId} onChange={(e) => setCategorieDepenseId(e.target.value)} className="champ">
-              <option value="">— Choisir —</option>
+              <option value="">Choisir…</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
             </select>
           </div>
@@ -117,7 +117,7 @@ export function PanneauAjouter({ t, fournisseurs, categories, comptesGl, dernier
         <div>
           <label style={labelStyle}>{t.montant > 0 ? "D'où vient l'argent ?" : "Où va l'argent ?"}</label>
           <select value={compteNumero} onChange={(e) => setCompteNumero(e.target.value)} className="champ">
-            <option value="">— Choisir un compte —</option>
+            <option value="">Choisir un compte…</option>
             {comptesGl.map((c) => <option key={c.numero} value={c.numero}>{c.numero} · {c.nom}</option>)}
           </select>
         </div>
@@ -141,7 +141,7 @@ export function PanneauTransfert({ t, autresComptes, enCours, onEnvoyer }) {
       <div>
         <label style={labelStyle}>{t.montant > 0 ? "Transfert reçu de" : "Transfert vers"}</label>
         <select value={compteTresorerieId} onChange={(e) => setCompteTresorerieId(e.target.value)} className="champ">
-          <option value="">— Choisir le compte —</option>
+          <option value="">Choisir le compte…</option>
           {autresComptes.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
         </select>
       </div>

@@ -51,6 +51,7 @@ export default async function Rapprochement(props) {
     montant: montantLigne(l, sens),
     dateStr: dateQuebecStr(l.ecriture.date),
     description: l.description || l.ecriture.description,
+    ecriture: l.description ? l.ecriture.description : null,
     numero: l.ecriture.numero,
   }));
 

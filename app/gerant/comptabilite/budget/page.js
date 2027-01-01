@@ -3,7 +3,6 @@ import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
-import { momentQuebec } from "@/lib/immobilierVisuel";
 import { comptesResultat, reelExercice, listeBudgets, comptesModules, synchroniserBudgetModules, MODULES_BUDGET } from "@/lib/budget";
 import { indexMoisCourant, moisExercice, nomExercice } from "@/lib/budgetCalculs";
 import EnTete from "../../../components/EnTete";
@@ -71,7 +70,6 @@ export default async function Budget(props) {
         comptes={comptes.map((c) => ({ id: c.id, numero: c.numero, nom: c.nom, type: c.type, actif: c.actif }))}
         reel={reel}
         precedent={precedent}
-        visuel={{ ...momentQuebec(), prenom: (session.nom || "").trim().split(/\s+/)[0] || "" }}
       />
     </div>
   );

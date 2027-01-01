@@ -1,233 +1,95 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { argent } from "@/lib/format";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau, BoutonContour, TitreGroupe, Pastille } from "../../../components/StyleSection";
+// Conciliation : comparer le relevé de la banque à ses livres. Coche ce qui est
+// sur le relevé ; quand le solde concorde, enregistre, et les lignes cochées ne
+// se changent plus. Ce qui n'est pas coché est encore en circulation.
 
-const aujourdhuiQuebec = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { argent } from "@/lib/format";
+import { pluriel } from "@/lib/bonsVisuel";
+import { jourEcrit, rond, texteEcriture } from "@/lib/comptaVisuel";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { ChampRecherche } from "../../../components/BarreListe";
+import CarteBarres from "../../../components/CarteBarres";
+import { Cote, Liste, Rang, RienIci } from "../../../components/CadrePage";
+import { Champ, Details, Icone, Link, dateCourte, envoyer, useAgir } from "../../../components/PiecesPage";
+import PageCompta from "../PageCompta";
+
+const VERT = "#2f8f4f", ROUGE = "#c0392b", AMBRE = "#b7791f", BLEU = "#2563a8", C = "/gerant/comptabilite";
+const signe = (m) => `${m >= 0 ? "+" : "−"}${argent(Math.abs(m))}`, somme = (l) => l.reduce((s, x) => s + x.montant, 0);
 
 export default function RapprochementClient({ comptesTresorerie, compteId, categorie, soldeOuverture, lignes, historique, releveSuggere }) {
   const router = useRouter();
-  const [soldeReleve, setSoldeReleve] = useState(releveSuggere ? releveSuggere.solde.toFixed(2) : "");
-  const [dateReleve, setDateReleve] = useState(releveSuggere?.date || aujourdhuiQuebec);
-  const [enCours, setEnCours] = useState(null);
-  const [enregistrement, setEnregistrement] = useState(false);
-  const [confirmation, setConfirmation] = useState("");
-  const [erreur, setErreur] = useState("");
+  const [solde, setSolde] = useState(releveSuggere ? releveSuggere.solde.toFixed(2) : "");
+  const [date, setDate] = useState(releveSuggere?.date || dateAujourdhuiQuebec);
+  const [vue, setVue] = useState("circulation");
+  const [recherche, setRecherche] = useState("");
+  const { agir, occupe, message } = useAgir();
 
-  const estCarte = categorie === "CARTE_CREDIT";
+  // Seules les lignes datées jusqu'au relevé comptent ; les autres attendent le prochain
+  const periode = lignes.filter((l) => l.dateStr <= date), cochees = periode.filter((l) => l.rapproche), circulation = periode.filter((l) => !l.rapproche), apres = lignes.length - periode.length;
+  const concilie = soldeOuverture + somme(cochees), ecart = solde === "" ? null : Number(solde) - concilie, concorde = ecart !== null && Math.abs(ecart) < 0.01;
+  const banque = comptesTresorerie.find((c) => c.id === compteId), carte = categorie === "CARTE_CREDIT", mots = motsRecherche(recherche);
+  const montrees = (vue === "circulation" ? circulation : cochees).filter((l) => !mots.length || correspondRecherche(mots, l.description, l.ecriture, l.numero, l.dateStr, String(Math.abs(l.montant)), argent(Math.abs(l.montant))));
 
-  // Seules les lignes datées jusqu'au relevé entrent dans cette conciliation ;
-  // les suivantes attendent le prochain relevé.
-  const lignesPeriode = useMemo(() => lignes.filter((l) => l.dateStr <= dateReleve), [lignes, dateReleve]);
-  const lignesApres = lignes.length - lignesPeriode.length;
-  const enCirculation = lignesPeriode.filter((l) => !l.rapproche);
+  const cocher = (l) => agir(l.id, () => envoyer(`/api/comptabilite/lignes/${l.id}`, "PATCH", { rapproche: !l.rapproche }));
+  const finir = () => window.confirm(`Enregistrer la conciliation au ${jourEcrit(date)} ? ${cochees.length > 1 ? `Les ${cochees.length} lignes cochées ne se changeront plus.` : "Ce qui est coché ne se changera plus."}`) && agir("finir", () => envoyer("/api/comptabilite/rapprochement", "POST", { compteTresorerieId: compteId, dateRapprochement: date, soldeReleve: solde }), "Conciliation enregistrée.").then((d) => d && setSolde(""));
+  const annuler = (h) => window.confirm("Annuler cette conciliation ? Ses lignes pourront être changées ; elles restent cochées.") && agir("annuler", () => envoyer(`/api/comptabilite/rapprochement/${h.id}`, "DELETE"), "Conciliation annulée.");
 
-  const totalPointe = lignesPeriode.filter((l) => l.rapproche).reduce((s, l) => s + l.montant, 0);
-  const totalEnCirculation = enCirculation.reduce((s, l) => s + l.montant, 0);
-  const soldeRapproche = soldeOuverture + totalPointe;
-  const soldeLivres = soldeRapproche + totalEnCirculation;
-  const ecart = soldeReleve !== "" ? Number(soldeReleve) - soldeRapproche : null;
-  const concorde = ecart !== null && Math.abs(ecart) < 0.01;
-
-  function changerCompte(id) {
-    router.push(`/gerant/comptabilite/rapprochement?compte=${id}`);
-  }
-
-  async function toggleLigne(id, actuel) {
-    setEnCours(id);
-    setErreur("");
-    const res = await fetch(`/api/comptabilite/lignes/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rapproche: !actuel }),
-    });
-    if (!res.ok) setErreur((await res.json().catch(() => ({}))).erreur || "Impossible de modifier cette ligne.");
-    setEnCours(null);
-    router.refresh();
-  }
-
-  async function finaliser() {
-    if (!concorde || !compteId) return;
-    const nbPointees = lignesPeriode.length - enCirculation.length;
-    if (!window.confirm(`Enregistrer la conciliation au ${dateReleve} ? Les ${nbPointees} ligne(s) pointée(s) seront verrouillées.`)) return;
-    setEnregistrement(true);
-    setErreur("");
-    const res = await fetch("/api/comptabilite/rapprochement", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ compteTresorerieId: compteId, dateRapprochement: dateReleve, soldeReleve }),
-    });
-    setEnregistrement(false);
-    if (!res.ok) {
-      setErreur((await res.json().catch(() => ({}))).erreur || "Impossible d'enregistrer la conciliation.");
-      return;
-    }
-    setSoldeReleve("");
-    setConfirmation("Conciliation enregistrée ✓");
-    router.refresh();
-    setTimeout(() => setConfirmation(""), 3000);
-  }
-
-  async function annuler(id) {
-    if (!window.confirm("Annuler cette conciliation ? Ses lignes redeviendront modifiables (elles restent cochées).")) return;
-    setErreur("");
-    const res = await fetch(`/api/comptabilite/rapprochement/${id}`, { method: "DELETE" });
-    if (!res.ok) setErreur((await res.json().catch(() => ({}))).erreur || "Impossible d'annuler la conciliation.");
-    router.refresh();
-  }
-
+  const papiers = [
+    { id: "releve", href: "#lignes", entete: dateCourte(date), nom: banque?.nom, detail: "Selon la banque", montant: solde === "" ? "?" : rond(Number(solde)), tampon: concorde ? "Ça concorde" : "À concilier", couleur: concorde ? "#1f7a3d" : "#8a5a10", texte: "Le relevé de la banque" },
+    { id: "livres", href: "#lignes", entete: "Tes livres", nom: "Coché", detail: pluriel(cochees.length, "ligne"), montant: rond(concilie), texte: "Le solde concilié" },
+    { id: "circulation", href: "#lignes", entete: "Tes livres", nom: "En circulation", detail: pluriel(circulation.length, "ligne"), montant: rond(somme(circulation)), texte: "Pas encore à la banque" },
+  ];
+  const phrase = concorde ? "Ça concorde avec le relevé : enregistre la conciliation." : solde === "" ? "Entre le solde de ton relevé, puis coche ce qui y paraît." : `Il reste un écart de ${argent(Math.abs(ecart))} : coche ce qui paraît sur le relevé.`;
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="🏦" titre="Conciliation bancaire" sousTitre="Coche chaque transaction du relevé ; quand l'écart tombe à zéro, enregistre." />
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
-        <BoutonContour href={`/gerant/comptabilite/transactions-bancaires?compte=${compteId || ""}`} icone="echange" style={{ flex: "1 1 200px", justifyContent: "center" }}>
-          Importer d'abord le fichier de la banque
-        </BoutonContour>
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau
-          icone="banque" teinte={TEINTES.bleu} titre="Relevé"
-          sousTitre="Les transactions reliées à tes livres arrivent cochées, et le solde du relevé est rempli d'office."
-        />
-        <select
-          value={compteId || ""}
-          onChange={(e) => changerCompte(e.target.value)}
-          style={{ ...champStyle, marginBottom: 12, fontWeight: 700, fontSize: 15 }}
-        >
-          {comptesTresorerie.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-        </select>
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 14, flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 140px" }}>
-            <label style={labelStyle}>Date du relevé</label>
-            <input type="date" max="9999-12-31" value={dateReleve} onChange={(e) => e.target.value && setDateReleve(e.target.value)} style={champStyle} />
-          </div>
-          <div style={{ flex: "1 1 140px" }}>
-            <label style={labelStyle}>{estCarte ? "Solde dû selon le relevé" : "Solde selon le relevé"}</label>
-            <input type="number" step="0.01" value={soldeReleve} onChange={(e) => setSoldeReleve(e.target.value)} placeholder="0.00" style={champStyle} />
-          </div>
-        </div>
-
-        <LigneSolde label="Solde d'ouverture (dernière conciliation)" montant={soldeOuverture} />
-        <LigneSolde label="+ Transactions pointées" montant={totalPointe} />
-        <LigneSolde label="= Solde concilié" montant={soldeRapproche} gras />
-
-        {soldeReleve !== "" && (
-          <div style={{ marginTop: 10, padding: "12px 14px", borderRadius: 12, background: concorde ? "var(--success-fond)" : "var(--danger-fond)", borderLeft: `4px solid ${concorde ? "var(--success)" : "var(--danger)"}` }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: concorde ? "var(--success)" : "var(--danger)" }}>
-              {concorde ? "✓ Ça concorde avec le relevé" : `Écart avec le relevé : ${argent(ecart)}`}
-            </div>
-            {!concorde && (
-              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
-                Coche les transactions qui apparaissent sur le relevé. S'il en manque une, ajoute l'écriture (frais bancaires, intérêts…) avant de concilier.
+    <PageCompta actif="rapprochement" message={message}
+      bandeau={{ decor: "releves", titre: "Conciliation bancaire", phrase, papiers }}
+      boutons={<Link className="bouton-bandeau second" href={`${C}/transactions-bancaires?compte=${compteId || ""}`}><Icone nom="document" taille={17} /><span>Importer le relevé</span></Link>}
+      cartes={<>
+        <CarteBarres icone="banque" teinte={BLEU} titre={carte ? "Dû selon la banque" : "Selon la banque"} valeur={solde === "" ? "À entrer" : argent(Number(solde))} note={`au ${dateCourte(date)}`} barres={[]} />
+        <CarteBarres icone="livre" teinte={BLEU} titre="Solde concilié" valeur={argent(concilie)} note={`${cochees.length} sur ${periode.length} cochées`} actif={vue === "cochees"} onClick={() => setVue("cochees")} barres={[]} />
+        <CarteBarres icone={concorde ? "crochet" : "alerte"} teinte={concorde ? VERT : ecart === null ? AMBRE : ROUGE} titre="Écart" valeur={ecart === null ? "À voir" : argent(ecart)} note={concorde ? "ça concorde" : "doit arriver à zéro"} barres={[]} />
+        <CarteBarres icone="horloge" teinte={AMBRE} titre="En circulation" valeur={argent(somme(circulation))} note="aux livres, pas à la banque" actif={vue === "circulation"} onClick={() => setVue("circulation")} barres={[]} />
+      </>}>
+      <div id="lignes" className="adm-ancre">
+        <Liste nom="Écritures à concilier" vue={vue} onVue={setVue} vues={[["circulation", "À cocher", circulation.length], ["cochees", "Cochées", cochees.length], ["passees", "Conciliations", historique.length]]}
+          recherche={vue !== "passees" && <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Nom, montant…" label="Chercher une écriture" />}
+          apercu={
+            <Cote titre="Ton relevé" sous={banque?.nom} couleur={concorde ? VERT : ecart === null ? AMBRE : ROUGE}>
+              <div className="corps">
+                <section className="abo-champs deux">
+                  {comptesTresorerie.length > 1 && <Champ label="Compte" large><select className="champ" value={compteId || ""} onChange={(e) => router.push(`${C}/rapprochement?compte=${e.target.value}`)}>{comptesTresorerie.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}</select></Champ>}
+                  <Champ label="Date du relevé"><input className="champ" type="date" max="9999-12-31" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Champ>
+                  <Champ label={carte ? "Solde dû" : "Solde du relevé"}><input className="champ" type="number" step="0.01" inputMode="decimal" placeholder="0,00" value={solde} onChange={(e) => setSolde(e.target.value)} /></Champ>
+                </section>
+                <section><Details paires={[["Dernière conciliation", argent(soldeOuverture)], ["Lignes cochées", signe(somme(cochees))], ["Solde concilié", argent(concilie)], ["Écart", ecart !== null && argent(ecart)]]} /></section>
+                <section><Details paires={[["En circulation", argent(somme(circulation))], ["Selon tes livres", argent(concilie + somme(circulation))]]} />
+                  {ecart !== null && !concorde && <p className="doux">S&apos;il manque quelque chose, comme des frais de banque, <Link href={`${C}/ecriture-manuelle`}>ajoute l&apos;écriture</Link>.</p>}</section>
               </div>
-            )}
-          </div>
-        )}
-
-        <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 10 }}>
-          <LigneSolde label={`Éléments en circulation (${enCirculation.length})`} montant={totalEnCirculation} discret />
-          <LigneSolde label="Solde selon les livres au relevé" montant={soldeLivres} discret />
-        </div>
-
-        {erreur && <p style={{ color: "var(--danger)", fontSize: 12, marginTop: 8, fontWeight: 700 }}>{erreur}</p>}
-        {confirmation && <p style={{ color: "var(--success)", fontSize: 12, marginTop: 8, fontWeight: 700 }}>{confirmation}</p>}
-        <button
-          onClick={finaliser} disabled={!concorde || enregistrement}
-          style={{
-            width: "100%", marginTop: 12, padding: 13, borderRadius: 12, border: "none", fontWeight: 700, fontSize: 15,
-            background: concorde ? "var(--accent)" : "var(--surface-alt)", color: concorde ? "#221f18" : "var(--text-muted)",
-            cursor: concorde ? "pointer" : "not-allowed",
-          }}
-        >
-          {enregistrement ? "Enregistrement…" : "Enregistrer la conciliation"}
-        </button>
-      </div>
-
-      <TitreGroupe
-        couleur="var(--accent)"
-        droite={<Pastille couleur="var(--success)" fond="var(--success-fond)">{lignesPeriode.length - enCirculation.length} cochée{lignesPeriode.length - enCirculation.length > 1 ? "s" : ""} sur {lignesPeriode.length}</Pastille>}
-      >
-        Transactions à concilier
-      </TitreGroupe>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}>
-        {lignesPeriode.map((l) => (
-          <label key={l.id} style={{
-            position: "relative", overflow: "hidden", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", opacity: enCours === l.id ? 0.6 : 1,
-            background: l.rapproche ? "var(--success-fond)" : "var(--surface)", border: `1px solid ${l.rapproche ? "var(--success)" : "var(--border)"}`,
-            borderRadius: 14, padding: "12px 14px 12px 18px",
-          }}>
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: l.montant >= 0 ? "var(--success)" : "var(--danger)" }} />
-            <input type="checkbox" checked={l.rapproche} onChange={() => toggleLigne(l.id, l.rapproche)} disabled={enCours === l.id} style={{ width: 20, height: 20, flexShrink: 0, accentColor: "var(--success)" }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>{l.description}</div>
-              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{l.dateStr} · {l.numero}</div>
+              <div className="pied"><button type="button" className="bon-bouton grand plein" disabled={!concorde || !!occupe} onClick={finir}>{occupe === "finir" ? "Un instant…" : "Enregistrer la conciliation"}</button></div>
+            </Cote>
+          }>
+          {vue !== "passees" && montrees.map((l) => (
+            <label key={l.id} className="cpt-coche" aria-busy={occupe === l.id}>
+              <input type="checkbox" checked={l.rapproche} disabled={occupe === l.id} onChange={() => cocher(l)} />
+              <span><b>{texteEcriture(l.description)}</b><small>{dateCourte(l.dateStr)}, {l.numero}{l.ecriture && `, ${texteEcriture(l.ecriture)}`}</small></span>
+              <strong className={l.montant >= 0 ? "plus" : undefined}>{signe(l.montant)}</strong>
+            </label>
+          ))}
+          {vue !== "passees" && !montrees.length && <RienIci icone={mots.length ? "loupe" : "crochet"}>{mots.length ? "Aucune écriture ne correspond." : vue === "circulation" ? "Tout est coché jusqu'à cette date." : "Rien de coché encore."}</RienIci>}
+          {vue !== "passees" && apres > 0 && <p className="cpt-reste">{apres > 1 ? `${apres} écritures datées` : "Une écriture datée"} après le {jourEcrit(date)} : au prochain relevé.</p>}
+          {vue === "passees" && historique.map((h, i) => (
+            <div key={h.id} className="cpt-passee">
+              <Rang icone="crochet" couleur={Math.abs(h.ecart) < 0.01 ? VERT : ROUGE} titre={`Au ${dateCourte(h.dateRapprochement)}`} sous={h._count.lignes ? `${pluriel(h._count.lignes, "ligne")} à l'abri des changements` : "Ancienne conciliation"} etat={Math.abs(h.ecart) < 0.01 ? "Ça concorde" : `Écart de ${argent(h.ecart)}`} montant={argent(h.soldeReleve)} />
+              {i === 0 && <button type="button" className="bon-bouton" disabled={!!occupe} onClick={() => annuler(h)}>Annuler</button>}
             </div>
-            <span style={{ fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: l.montant >= 0 ? "var(--success)" : "var(--danger)" }}>
-              {l.montant >= 0 ? "+" : "−"}{argent(Math.abs(l.montant))}
-            </span>
-          </label>
-        ))}
-        {lignesPeriode.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13 }}>Aucune transaction à concilier jusqu'à cette date.</p>}
+          ))}
+          {vue === "passees" && !historique.length && <RienIci icone="calendrier">Aucune conciliation encore.</RienIci>}
+        </Liste>
       </div>
-      {lignesApres > 0 && (
-        <p style={{ color: "var(--text-muted)", fontSize: 12.5, marginBottom: 20 }}>
-          {lignesApres} transaction(s) datée(s) après le {dateReleve} — elles seront conciliées avec le prochain relevé.
-        </p>
-      )}
-
-      {historique.length > 0 && (
-        <>
-          <div style={{ marginTop: 24 }}><TitreGroupe couleur="var(--text-muted)">Historique des conciliations</TitreGroupe></div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {historique.map((h, i) => (
-              <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "12px 14px" }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{new Date(h.dateRapprochement).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" })} · {argent(h.soldeReleve)}</div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {h._count.lignes > 0 ? `${h._count.lignes} ligne(s) verrouillée(s)` : "Ancienne conciliation (lignes non verrouillées)"}
-                  </div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  {Math.abs(h.ecart) < 0.01
-                    ? <Pastille couleur="var(--success)" fond="var(--success-fond)">Concordant</Pastille>
-                    : <Pastille couleur="var(--danger)" fond="var(--danger-fond)">Écart {argent(h.ecart)}</Pastille>}
-                  {i === 0 && (
-                    <button onClick={() => annuler(h.id)} style={{ fontSize: 12.5, fontWeight: 700, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 10, padding: "6px 10px", color: "var(--danger)", cursor: "pointer" }}>
-                      Annuler
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    </PageCompta>
   );
 }
-
-function LigneSolde({ label, montant, gras, discret }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: gras ? 15 : discret ? 12.5 : 13.5, marginBottom: 5, paddingTop: gras ? 5 : 0, borderTop: gras ? "1px solid var(--border)" : "none" }}>
-      <span style={{ color: gras ? "var(--text)" : "var(--text-muted)", fontWeight: gras ? 700 : 400 }}>{label}</span>
-      <span style={{ fontWeight: gras ? 800 : discret ? 500 : 600, color: discret ? "var(--text-muted)" : "var(--text)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{argent(montant)}</span>
-    </div>
-  );
-}
-
-const labelStyle = { fontSize: 13, fontWeight: 600, color: "var(--text)", display: "block", marginBottom: 4 };
-
-const champStyle = {
-  width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 14, boxSizing: "border-box",
-};

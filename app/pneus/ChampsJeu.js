@@ -18,8 +18,8 @@ export default function ChampsJeu({ champs, onChange, emplacement = null, compac
             key={cle} type="button" aria-pressed={champs.saison === cle} onClick={() => onChange({ ...champs, saison: cle })}
             style={{
               flex: "1 1 90px", padding: "9px 8px", borderRadius: 10, fontSize: 13.5, fontWeight: 800, cursor: "pointer",
-              border: `1.5px solid ${champs.saison === cle ? "var(--accent)" : "var(--border)"}`,
-              background: champs.saison === cle ? "rgba(232,163,61,0.14)" : "var(--surface)", color: "var(--text)",
+              border: `1.5px solid ${champs.saison === cle ? "var(--marque)" : "var(--border)"}`,
+              background: champs.saison === cle ? "color-mix(in srgb, var(--marque) 13%, var(--surface))" : "var(--surface)", color: "var(--text)",
             }}
           >
             {s.libelle}
@@ -96,7 +96,7 @@ function DetailPneus({ pneus, onChange, seuils }) {
                   <input value={p.usure} onChange={(e) => changer(i, "usure", e.target.value)} inputMode="decimal" placeholder="8" className="champ" style={{ fontSize: 15, padding: "7px 8px" }} aria-label={`Usure du pneu ${libellePosition(p.position).toLowerCase()}, en 32es de pouce`} />
                 </label>
                 <label style={{ flex: "1.3 1 0", minWidth: 0 }}>
-                  <span style={petiteEtiquette}>DOT{age != null ? ` · ${age} an${age > 1 ? "s" : ""}` : ""}</span>
+                  <span style={petiteEtiquette}>DOT{age != null ? `, ${age} an${age > 1 ? "s" : ""}` : ""}</span>
                   <input value={p.dot} onChange={(e) => changer(i, "dot", e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="2321" className="champ" style={{ fontSize: 15, padding: "7px 8px" }} aria-label={`Code DOT du pneu ${libellePosition(p.position).toLowerCase()} (4 derniers chiffres)`} />
                 </label>
               </div>
@@ -115,7 +115,7 @@ function DetailPneus({ pneus, onChange, seuils }) {
           Copier le DOT {premierDot.code} sur les {sansDot} autre{sansDot > 1 ? "s" : ""} pneu{sansDot > 1 ? "s" : ""}
         </button>
       )}
-      <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "6px 0 0" }}>Code DOT : les 4 derniers chiffres sur le flanc (semaine, puis année : 2321 = 23e semaine de 2021).</p>
+      <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "6px 0 0" }}>Code DOT : les 4 derniers chiffres sur le flanc. 2321, c'est la 23e semaine de 2021.</p>
     </fieldset>
   );
 }
@@ -152,7 +152,7 @@ export function SaisieUsures({ jeu, valeurs, onChange, seuils = SEUILS_PNEUS_DEF
   const detail = pneusDuJeu(jeu);
   return (
     <fieldset style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "6px 10px 10px", margin: 0, minWidth: 0 }}>
-      <legend style={{ fontSize: 12, color: "var(--text-muted)", padding: "0 4px" }}>Usure mesurée (/32 po) — vide : inchangée</legend>
+      <legend style={{ fontSize: 12, color: "var(--text-muted)", padding: "0 4px" }}>Usure mesurée (/32 po). Laisse vide ce qui n'a pas changé</legend>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 110px), 1fr))", gap: 6 }}>
         {detail.map((p, i) => {
           const couleur = couleurUsure(String(valeurs[i] ?? "").replace(",", ".") || null, seuils);
@@ -205,6 +205,6 @@ export function champsDuJeu(jeu) {
 
 const rangee = { display: "flex", gap: 8, flexWrap: "wrap" };
 const grand = { fontSize: 15 };
-const petiteEtiquette = { display: "block", fontSize: 11, color: "var(--text-muted)", marginBottom: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+const petiteEtiquette = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 const caseACocher = { display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, cursor: "pointer" };
-const lienBouton = { background: "none", border: "none", padding: 0, marginTop: 8, fontSize: 12.5, color: "var(--accent-ombre)", fontWeight: 700, cursor: "pointer", textAlign: "left" };
+const lienBouton = { background: "none", border: "none", padding: 0, marginTop: 8, fontSize: 12.5, color: "var(--marque)", fontWeight: 700, cursor: "pointer", textAlign: "left" };

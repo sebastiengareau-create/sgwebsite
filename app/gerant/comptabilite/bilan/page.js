@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
 import EnTete from "../../../components/EnTete";
@@ -28,7 +28,7 @@ export default async function Bilan() {
     return NORMAL_DEBIT.includes(c.type) ? totalDebit - totalCredit : totalCredit - totalDebit;
   };
 
-  const lignes = comptes.map((c) => ({ numero: c.numero, nom: c.nom, type: c.type, solde: soldeCompte(c) }));
+  const lignes = comptes.map((c) => ({ id: c.id, numero: c.numero, nom: c.nom, type: c.type, solde: soldeCompte(c) }));
 
   // Comme il n'y a pas de vraie "clôture" de fin d'année qui transfère les
   // revenus/dépenses vers les capitaux propres, on ajoute le résultat net

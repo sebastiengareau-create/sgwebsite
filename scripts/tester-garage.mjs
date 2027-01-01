@@ -2563,4 +2563,37 @@ test("véhicules à vendre : état, profit, durée en stock, chiffres", async ()
   assert.match(net(V.phraseVehicule(tous[4], midi)), /^Vendu à Roy le .+, 5 000 \$ de profit\. Reste à encaisser\.$/);
 });
 
+const R = await import("../lib/reglagesVisuel.js");
+const { dateCourte, dateHeure } = await import("../lib/datesCourtes.js");
+test("Paramètres et Administrateur : la semaine et les phrases", () => {
+  const t = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const h = (o, f) => ({ ouverture: o, fermeture: f }), jour = h("08:00", "17:00");
+  const semaine = { lun: jour, mar: jour, mer: jour, jeu: jour, ven: h("08:00", "12:30"), sam: null, dim: null };
+  assert.equal(R.heureLisible("08:00"), "8 h");
+  assert.equal(R.heureLisible("17:30"), "17 h 30");
+  assert.equal(R.heureLisible(""), "");
+  assert.equal(R.joursOuverts(semaine), "du lundi au vendredi");
+  assert.equal(R.joursOuverts({ lun: jour, mer: jour }), "lundi et mercredi");
+  assert.equal(R.joursOuverts({ sam: jour }), "le samedi");
+  assert.equal(R.joursOuverts({}), "aucun jour");
+  assert.equal(R.heuresCourantes(semaine), "8 h à 17 h");
+  assert.equal(R.heuresCourantes({}), "");
+  assert.equal(t(R.phraseParametres({ atelier: true, ouverture: true, taux: 120, heures: semaine, taxes: true })), "Tu factures 120,00 $ l'heure et c'est ouvert du lundi au vendredi.");
+  assert.equal(t(R.phraseParametres({ cout: 30, heuresSemaine: 37.5, heures: semaine })), "Le taux de paie par défaut est de 30,00 $ l'heure et la semaine compte 37,5 h. Les numéros de taxes restent à inscrire.");
+  assert.match(R.phraseAdministrateur({ verrouille: true, entreprise: "Essai" }), /verrouillé.*Essai/);
+  assert.equal(R.heuresMinutes(1.5), "1 h 30");
+  assert.equal(R.heuresMinutes(0.25), "15 min");
+  assert.equal(R.heuresMinutes(2), "2 h");
+  assert.equal(R.motsGrille({ sections: [{ titre: "Freins" }, { titre: " " }, { titre: "Pneus" }] }), "Freins, Pneus");
+});
+
+test("dates courtes : au jour, à l'heure du Québec", () => {
+  assert.equal(dateCourte("2026-12-01"), "1er déc. 2026");
+  assert.equal(dateCourte("2026-12-31T00:00:00.000Z"), "31 déc. 2026"); // une date sans heure
+  assert.equal(dateCourte("2027-01-01T03:00:00.000Z"), "31 déc. 2026"); // 22 h au Québec
+  assert.equal(dateCourte(null), "");
+  assert.match(dateHeure("2026-12-12T19:05:00Z"), /^12 déc\. 2026/);
+  assert.equal(dateHeure(null), "");
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

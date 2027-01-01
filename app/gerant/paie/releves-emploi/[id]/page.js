@@ -1,5 +1,4 @@
 import { redirect, notFound } from "next/navigation";
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { obtenirSession } from "@/lib/auth";
 import { accesPaieActif } from "@/lib/accesPaie";
@@ -23,8 +22,6 @@ export default async function PageReleveEmploi(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <div className="conteneur-page">
-        <Link href="/gerant/paie/releves-emploi" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Relevés d&apos;emploi</Link>
         <FormulaireReleve
           initial={JSON.parse(JSON.stringify(releve))}
           erreursInitiales={verifier(releve, parties)}
@@ -34,7 +31,6 @@ export default async function PageReleveEmploi(props) {
           }}
           employeur={{ nom: employeur.nom, bn: employeur.bn, contact: [employeur.contactPrenom, employeur.contactNom].filter(Boolean).join(" "), telephone: employeur.indicatif ? `${employeur.indicatif} ${employeur.telephone7.slice(0, 3)}-${employeur.telephone7.slice(3)}` : "" }}
         />
-      </div>
     </div>
   );
 }

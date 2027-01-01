@@ -1,53 +1,47 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import EnTete from "../../../components/EnTete";
-import Link from "next/link";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, GroupeLiens, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
+import { Rang } from "../../../components/CadrePage";
+import { Section } from "../../../components/PiecesPage";
+import PageCompta from "../PageCompta";
 import ExportJournal from "./ExportJournal";
+
+const C = "/gerant/comptabilite", R = `${C}/rapports`, VERT = "#2f8f4f", BLEU = "#2563a8", AMBRE = "#b7791f";
+const IMPRIMABLES = [
+  [`${R}/etat-resultats`, "graphique", VERT, "État des résultats", "Revenus, dépenses et bénéfice d'une période"],
+  [`${R}/bilan`, "balance", VERT, "Bilan", "Ce que tu as, ce que tu dois"],
+  [`${R}/balance-verification`, "liste", VERT, "Balance de vérification", "Tous les comptes, débits et crédits"],
+  [`${R}/tps-tvq`, "document", BLEU, "TPS et TVQ à remettre", "Le net d'une période, pour ta déclaration"],
+  [`${R}/das`, "banque", BLEU, "Retenues sur la paie à remettre", "ARC et Revenu Québec : impôts, RRQ, RQAP, assurance-emploi"],
+  [`${R}/comptes-clients`, "personne", AMBRE, "Comptes à recevoir", "Qui te doit quoi, et depuis quand"],
+  [`${R}/comptes-fournisseurs`, "camion", AMBRE, "Comptes à payer", "À qui tu dois quoi, et depuis quand"],
+];
+const AUTRES = [
+  [`${C}/immobilisations`, "outils", "Équipements", "Valeur et amortissement"],
+  [`${C}/ouverture`, "drapeau", "Soldes d'ouverture", "Les montants au départ"],
+  [`${C}/procedure`, "presse", "Marche à suivre", "Les étapes de la fin de mois"],
+];
 
 export default async function RapportsComptables() {
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "comptabilite"))) redirect("/gerant");
-
   const moduleComptabilite = await prisma.parametre.findUnique({ where: { cle: "module_comptabilite" } });
   if (moduleComptabilite?.valeur === "inactif") redirect("/gerant");
 
-  const groupes = [
-    {
-      titre: "États financiers", teinte: TEINTES.vert,
-      liens: [
-        { href: "/gerant/comptabilite/rapports/etat-resultats", target: "_blank", icone: "graphique", label: "État des résultats", detail: "Revenus, dépenses et profit net" },
-        { href: "/gerant/comptabilite/rapports/bilan", target: "_blank", icone: "balance", label: "Bilan", detail: "Actif, passif et capitaux propres" },
-        { href: "/gerant/comptabilite/rapports/balance-verification", target: "_blank", icone: "liste", label: "Balance de vérification", detail: "Tous les comptes, débits et crédits" },
-      ],
-    },
-    {
-      titre: "Remises gouvernementales", teinte: TEINTES.bleu,
-      liens: [
-        { href: "/gerant/comptabilite/rapports/tps-tvq", target: "_blank", icone: "document", label: "Remise TPS/TVQ", detail: "Net à remettre pour une période" },
-        { href: "/gerant/comptabilite/rapports/das", target: "_blank", icone: "banque", label: "DAS à remettre", detail: "ARC et Revenu Québec — impôts, RRQ, RQAP, AE" },
-      ],
-    },
-  ];
-
+  const papiers = [IMPRIMABLES[0], IMPRIMABLES[1], IMPRIMABLES[3]].map(([href, , , nom]) => ({ id: href, href, entete: "Rapport", nom, tampon: "À imprimer", couleur: "#1f5a9c", texte: nom }));
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <div className="conteneur-page">
-        <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-        <div style={{ marginTop: 8 }}>
-          <BandeauSection icone="🖨️" titre="Rapports imprimables" sousTitre="Versions propres pour un comptable, une banque ou tes propres dossiers — PDF ou impression." />
+      <PageCompta actif="rapports" bandeau={{ titre: "Rapports", phrase: "À imprimer ou à enregistrer en PDF, pour ton comptable, ta banque ou tes dossiers.", papiers }}>
+        <div className="cadre-deux">
+          <section className="factures-liste bons-liste" aria-label="Rapports à imprimer">{IMPRIMABLES.map(([href, icone, couleur, titre, sous]) => <Rang key={href} href={href} nouvelOnglet icone={icone} couleur={couleur} titre={titre} sous={sous} />)}</section>
+          <div>
+            <Section icone="grille" titre="Pour ton comptable" sous="Le journal complet dans un fichier qui s'ouvre avec Excel."><ExportJournal /></Section>
+            <section className="factures-liste bons-liste" aria-label="Autres pages">{AUTRES.map(([href, icone, titre, sous]) => <Rang key={href} href={href} icone={icone} couleur={BLEU} titre={titre} sous={sous} />)}</section>
+          </div>
         </div>
-
-        {groupes.map((g) => <GroupeLiens key={g.titre} {...g} />)}
-
-        <div style={stylePanneau}>
-          <TitrePanneau icone="echange" teinte={TEINTES.ambre} titre="Export pour un comptable externe" sousTitre="Le journal général en .csv (s'ouvre dans Excel), pour la période choisie" />
-          <ExportJournal />
-        </div>
-      </div>
+      </PageCompta>
     </div>
   );
 }

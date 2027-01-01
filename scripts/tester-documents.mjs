@@ -1,6 +1,6 @@
-// Vérifie le visuel de l'accueil des Documents (lib/documentsVisuel.js) :
+// Vérifie les pages des Documents (lib/documentsVisuel.js) :
 // résumé d'un modèle, usage d'après l'historique des courriels, chiffres et
-// phrase de l'en-tête, tiroirs du classeur, filtre et dates lisibles.
+// phrase et lettres du bandeau, barres des cartes, filtre et dates lisibles.
 //
 //   npm run test:documents
 //
@@ -14,7 +14,7 @@ register("data:text/javascript," + encodeURIComponent(`
     catch (e) { if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?js$/.test(specifier)) return next(specifier + ".js", context); throw e; }
   }
 `));
-const { resumeModele, usageModeles, usageDe, resumeDocuments, phraseDocuments, tiroirsClasseur, filtrerModeles, quandLisible } = await import("../lib/documentsVisuel.js");
+const { resumeModele, usageModeles, usageDe, resumeDocuments, phraseDocuments, parUsage, barresMois, filtrerModeles, quandLisible } = await import("../lib/documentsVisuel.js");
 const { MODELES_BASE } = await import("../lib/documents.js");
 
 let reussis = 0;
@@ -58,18 +58,20 @@ test("documents : usage d'après l'historique", () => {
   assert.deepEqual(usageDe(u, modeles[2]), { courriels: 0, envois: 0, dernier: null });
 });
 
-test("documents : chiffres, phrase, tiroirs et filtre", () => {
+test("documents : chiffres, phrase, bandeau et filtre", () => {
   const r = resumeDocuments(modeles, envois, ["EMPLOYE", "CLIENT"], maintenant);
   assert.deepEqual(r.parDestinataire, { EMPLOYE: 2, CLIENT: 1 });
   // Ce mois-ci (décembre au Québec) : l'envoi du 1er seulement
   assert.deepEqual(r.mois, { courriels: 1, envois: 1, echecs: 0, groupes: 0 });
   assert.equal(r.dernier.modele, "Lettre de référence");
-  assert.equal(phraseDocuments(r, ["EMPLOYE", "CLIENT"], maintenant), "3 modèles de lettre : 2 aux employés, 1 aux clients · 1 courriel envoyé en décembre.");
+  assert.equal(phraseDocuments(r, ["EMPLOYE", "CLIENT"], maintenant), "3 lettres prêtes à remplir, 2 pour les employés et 1 pour les clients. 1 courriel envoyé en décembre.");
   const nov = resumeDocuments(modeles, envois, ["CLIENT"], new Date("2026-11-30T17:00:00Z"));
-  assert.equal(phraseDocuments(nov, ["CLIENT"], new Date("2026-11-30T17:00:00Z")), "1 modèle de lettre aux clients · 18 courriels envoyés en novembre, dont 1 envoi groupé.");
-  assert.equal(phraseDocuments(resumeDocuments([], [], ["CLIENT"], maintenant), ["CLIENT"], maintenant), "Aucun modèle de lettre encore : crée le premier.");
-  const t = tiroirsClasseur(modeles, ["EMPLOYE", "CLIENT"], usageModeles(envois));
-  assert.deepEqual(t.map((x) => [x.destinataire, x.n, x.onglets.map((o) => o.id)]), [["EMPLOYE", 2, ["m1", "m3"]], ["CLIENT", 1, ["m2"]]]);
+  assert.equal(phraseDocuments(nov, ["CLIENT"], new Date("2026-11-30T17:00:00Z")), "1 lettre prête à remplir pour les clients. 1 courriel ne s'est pas rendu en novembre.");
+  assert.equal(phraseDocuments(resumeDocuments([], [], ["CLIENT"], maintenant), ["CLIENT"], maintenant), "Aucun modèle de lettre encore. Crée le premier : il se remplira avec la fiche de chacun.");
+  assert.deepEqual(parUsage(modeles, usageModeles(envois)).map((m) => m.id), ["m2", "m1", "m3"]); // les plus envoyés, puis par nom
+  const barres = barresMois(envois, (e) => e.nbEnvoyes, "#000", maintenant);
+  assert.deepEqual(barres.map((b) => b.total), [0, 0, 0, 1, 18, 1]); // juillet à décembre
+  assert.equal(barres[4].titre, "novembre : 18");
   assert.deepEqual(filtrerModeles(modeles, { terme: "REFERENCE" }).map((m) => m.id), ["m1"]); // accents et majuscules confondus
   assert.deepEqual(filtrerModeles(modeles, { terme: "pneus" }).map((m) => m.id), ["m2"]); // dans le texte
   assert.deepEqual(filtrerModeles(modeles, { destinataire: "EMPLOYE" }).map((m) => m.id), ["m3", "m1"]); // par nom

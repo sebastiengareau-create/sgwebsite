@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ageDot, JANTES, TYPES_MOUVEMENT, entreLe, libelleJeuMinuscule, libellePosition, placesLibres, positionBreve, pneusDuJeu, resumeEquipement } from "@/lib/pneusCalculs";
 import { adresseRendezVous, adresseSoumission, couleurUsurePneu, jourAnnee, jourCourt, jourHeure, largeurUsure, texte32, texteJeu, texteRaisons, texteVehicule } from "@/lib/pneusVisuel";
 import { MESSAGES_TEXTO } from "@/lib/textos";
@@ -18,6 +19,7 @@ import { Icone } from "../components/StyleSection";
 import { useDetailApercu, usePanneauApercu } from "../components/usePanneauApercu";
 import { ClicheVehicule, CreditPhoto } from "../secretaire/FicheVehicule";
 import { usePhotoModele } from "../secretaire/usePhotoModele";
+import { SaisieUsures } from "./ChampsJeu";
 import ChoixEmplacement from "./ChoixEmplacement";
 import EtiquettesPneus from "./EtiquettesPneus";
 import { appelRappels } from "./rappels";
@@ -49,8 +51,20 @@ export default function ApercuJeu({ jeu, initial, ouvert, version, etatDe, aVeni
   );
 }
 
-function Contenu({ d, etat, aVenir, plan, seuils, occupes, maintenant, acces, courrielPret, nomEntreprise, message, onChange }) {
-  const [panneau, setPanneau] = useState(null); // "rappeler", "etiquettes" ou "deplacer"
+// Le même, à côté de la fiche d'un jeu (/pneus/<id>), qui a déjà son historique
+// et ses photos. surFiche : { geste, bons, peutBon } — le geste ouvert d'avance,
+// et les bons ouverts où ajouter la pose
+export function CoteJeu({ jeu: d, etat, surFiche, ...reste }) {
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu piece-apercu pn-apercu nbon-apercu" aria-label="Le jeu" style={{ "--c": etat.couleur }}>
+      <header><div><h2>{d.client.nom}</h2><span>{texteVehicule(d.vehicule)}</span></div><span className={`facture-statut ${etat.classe}`}><Icone nom={etat.icone} taille={13} />{etat.nom}</span></header>
+      <Contenu key={`${d.statut} ${d.emplacement}`} d={d} etat={etat} surFiche={surFiche} {...reste} />
+    </aside>
+  );
+}
+
+function Contenu({ d, etat, aVenir, plan, seuils, occupes, maintenant, acces, courrielPret, nomEntreprise, message, onChange, surFiche }) {
+  const [panneau, setPanneau] = useState(surFiche?.geste || null); // "rappeler", "etiquettes", "deplacer" ; sur la fiche, aussi "poser", "entreposer" ou "remettre"
   const [refus, setRefus] = useState(null);
   const modele = usePhotoModele(d.photo ? null : d.fiche);
   const ouvrir = (nom) => { setRefus(null); setPanneau(panneau === nom ? null : nom); };
@@ -59,6 +73,7 @@ function Contenu({ d, etat, aVenir, plan, seuils, occupes, maintenant, acces, co
   const roues = pneusDuJeu(d), equipement = resumeEquipement(d);
   const mesure = roues.some((p) => p.usure != null || p.dot || p.remplacer);
   const poser = { href: `/pneus/${d.id}?geste=${ici ? "sortir" : "entreposer"}`, icone: ici ? "outils" : "boite", texte: ici ? "Poser sur le véhicule" : "Entreposer" };
+  const lancer = (classe, taille) => (surFiche ? <button type="button" className={classe} onClick={() => ouvrir(ici ? "poser" : "entreposer")}><Icone nom={poser.icone} taille={taille} />{taille === 18 ? poser.texte : "Poser"}</button> : <Link className={classe} href={poser.href}><Icone nom={poser.icone} taille={taille} />{taille === 18 ? poser.texte : "Poser"}</Link>);
   const prendreRdv = ici && acces.calendrier && !d.rdv;
   return (
     <>
@@ -99,36 +114,38 @@ function Contenu({ d, etat, aVenir, plan, seuils, occupes, maintenant, acces, co
           <p className="pn-conseil"><Icone nom="alerte" taille={17} /><span><b>{texteRaisons(etat)}.</b> Propose un jeu neuf avant la prochaine pose.{acces.operations && <> <Link href={adresseSoumission(d)}>Faire une soumission</Link></>}</span></p>
         )}
         {equipement.length > 0 && <section className="pn-equip"><h3>À la pose</h3><ul>{equipement.map((t) => <li key={t}><Icone nom={iconeEquipement(t)} taille={15} />{t}</li>)}</ul></section>}
-        {(d.note || d.photos.length > 0 || d.autres.length > 0) && (
+        {(d.note || (!surFiche && d.photos.length > 0) || d.autres.length > 0) && (
           <section className="pn-notes">
             {d.note && <p>{d.note}</p>}
-            {d.photos.length > 0 && <p><Link href={`/pneus/${d.id}`}>{d.photos.length} photo{d.photos.length > 1 ? "s" : ""} prise{d.photos.length > 1 ? "s" : ""} au dépôt</Link></p>}
+            {!surFiche && d.photos.length > 0 && <p><Link href={`/pneus/${d.id}`}>{d.photos.length} photo{d.photos.length > 1 ? "s" : ""} prise{d.photos.length > 1 ? "s" : ""} au dépôt</Link></p>}
             {d.autres.map((a) => <p key={a.id}>L&apos;autre jeu : <Link href={`/pneus/${a.id}`}>{a.numero}</Link>, {libelleJeuMinuscule(a)}, {a.statut === "ENTREPOSE" ? `place ${a.emplacement || "—"}` : "sur le véhicule"}</p>)}
           </section>
         )}
-        <div className="lignes pn-histo">
+        {!surFiche && <div className="lignes pn-histo">
           <div className="tete"><span>Date</span><span>Historique</span></div>
           {d.rappelLe && <div><span>{jourAnnee(d.rappelLe, maintenant)}</span><span>Client rappelé</span></div>}
           {d.historique.slice(0, MAX_HISTORIQUE).map((m) => (
             <div key={m.id}><span>{jourAnnee(m.date, maintenant)}</span><span>{TYPES_MOUVEMENT[m.type] || m.type}{m.emplacement && ["ENTREE", "DEPLACEMENT"].includes(m.type) && `, place ${m.emplacement}`}{m.bon && <>, <Link href={`/bons/${m.bon.id}`}>bon {m.bon.numero}</Link></>}{m.employeNom && ` (${m.employeNom})`}</span></div>
           ))}
-        </div>
+        </div>}
       </div>
       <div className="pied">
         {refus && <p role="alert" className="refus">{refus}</p>}
         {panneau === "rappeler" && <Rappeler {...{ d, etat, aVenir, courrielPret, nomEntreprise }} onFait={fait} onRelire={() => onChange(null)} onRefus={setRefus} />}
         {panneau === "etiquettes" && <div className="pn-panneau"><EtiquettesPneus jeux={[d]} /></div>}
         {panneau === "deplacer" && <Deplacer {...{ d, plan, occupes }} onFait={fait} onRefus={setRefus} />}
+        {panneau === "poser" && <Poser {...{ d }} {...surFiche} onFait={fait} onRefus={setRefus} onAnnuler={() => setPanneau(null)} />}
+        {(panneau === "entreposer" || panneau === "remettre") && <Ranger key={panneau} action={panneau} {...{ d, plan, seuils, occupes }} onFait={fait} onRefus={setRefus} onAnnuler={() => setPanneau(null)} />}
         {!panneau && (prendreRdv
           ? <Link className="principal" href={adresseRendezVous(d)}><Icone nom="calendrier" taille={18} />Prendre le rendez-vous</Link>
-          : <Link className="principal" href={poser.href}><Icone nom={poser.icone} taille={18} />{poser.texte}</Link>)}
+          : lancer("principal", 18))}
         <div className="autres pn-gestes">
           {d.statut !== "REMIS" && <button type="button" aria-expanded={panneau === "rappeler"} onClick={() => ouvrir("rappeler")}><Icone nom="telephone" taille={16} />Joindre</button>}
           {ici && <button type="button" aria-expanded={panneau === "deplacer"} onClick={() => ouvrir("deplacer")}><Icone nom="echange" taille={16} />Déplacer</button>}
           <button type="button" aria-expanded={panneau === "etiquettes"} onClick={() => ouvrir("etiquettes")}><Icone nom="etiquette" taille={16} />Étiquettes</button>
-          {prendreRdv && <Link href={poser.href}><Icone nom={poser.icone} taille={16} />Poser</Link>}
+          {prendreRdv && lancer(undefined, 16)}
         </div>
-        <Link className="revenir" href={`/pneus/${d.id}`}>Voir la fiche complète</Link>
+        {surFiche ? d.statut !== "REMIS" && <button type="button" className="revenir" aria-expanded={panneau === "remettre"} onClick={() => ouvrir("remettre")}>Le client reprend ses pneus</button> : <Link className="revenir" href={`/pneus/${d.id}`}>Voir la fiche complète</Link>}
       </div>
     </>
   );
@@ -171,6 +188,58 @@ function Rappeler({ d, etat, aVenir, courrielPret, nomEntreprise, onFait, onReli
   );
 }
 
+async function geste(id, chemin, corps) {
+  const res = await fetch(`/api/pneus/${id}/${chemin}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch(() => null);
+  const data = await res?.json().catch(() => null);
+  if (!res?.ok) throw new Error(data?.erreur || "Pas de réponse du serveur. Réessaie.");
+  return data;
+}
+
+// Sortir de l'entrepôt : la pose s'ajoute en tâche à un nouveau bon ou à un bon
+// ouvert du client, et on arrive au bon ; ou sans bon
+function Poser({ d, bons, peutBon, onFait, onRefus, onAnnuler }) {
+  const router = useRouter();
+  const [choix, setChoix] = useState(peutBon ? "nouveau" : "aucun"), [enCours, setEnCours] = useState(false);
+  async function sortir(e) {
+    e.preventDefault();
+    onRefus(null);
+    setEnCours(true);
+    try {
+      if (choix === "aucun") { await geste(d.id, "geste", { action: "sortir" }); onFait({ texte: "Sorti de l'entrepôt : il est sur le véhicule." }); } else router.push(`/bons/${(await geste(d.id, "sortir", { bonId: choix === "nouveau" ? null : choix })).bon.id}`);
+    } catch (x) { onRefus(x.message); setEnCours(false); }
+  }
+  const option = (valeur, titre, detail) => <label key={valeur} className="abo-case"><input type="radio" name="bon" checked={choix === valeur} onChange={() => setChoix(valeur)} /><span>{titre}{detail && <small>{detail}</small>}</span></label>;
+  return (
+    <form className="pn-panneau" onSubmit={sortir}>
+      {peutBon ? <div>{option("nouveau", "Sur un nouveau bon de travail", `La pose s'y ajoute${d.antivol || d.couple ? `, avec ${[d.antivol && "la clé antivol", d.couple && "le serrage"].filter(Boolean).join(" et ")}` : ""}.`)}{bons.map((b) => option(b.id, `Sur le bon ${b.numero}, déjà ouvert`, b.problemes.map((p) => p.description).join(", ")))}{option("aucun", "Sans bon de travail")}</div> : <p>Il sort sans bon de travail. Le comptoir pourra inscrire la pose sur un bon.</p>}
+      <button type="submit" className="pn-bouton" disabled={enCours}>{enCours ? "Un instant…" : choix === "aucun" ? "Sortir de l'entrepôt" : choix === "nouveau" ? "Créer le bon" : "Ajouter au bon"}</button>
+      <button type="button" className="revenir" onClick={onAnnuler}>Annuler</button>
+    </form>
+  );
+}
+
+// Entreposer un jeu qui sort du véhicule, avec son usure mesurée ; ou le
+// remettre au client, qui le garde ou le jette
+function Ranger({ action, d, plan, seuils, occupes, onFait, onRefus, onAnnuler }) {
+  const entrer = action === "entreposer";
+  const [emplacement, setEmplacement] = useState(""), [usures, setUsures] = useState([]), [note, setNote] = useState(""), [enCours, setEnCours] = useState(false);
+  async function faire(e) {
+    e.preventDefault();
+    onRefus(null);
+    setEnCours(true);
+    try { const r = await geste(d.id, "geste", { action, emplacement, usures, note }); onFait({ texte: entrer ? `Entreposé à la place ${r.emplacement}.` : "Remis au client." }); } catch (x) { onRefus(x.message); setEnCours(false); }
+  }
+  return (
+    <form className="pn-panneau" onSubmit={faire}>
+      {entrer && <ChoixEmplacement valeur={emplacement} onChange={setEmplacement} libres={placesLibres(plan, occupes, 6)} occupes={occupes} libelle="Place à l'entrepôt" />}
+      {entrer && <SaisieUsures jeu={d} valeurs={usures} onChange={setUsures} seuils={seuils} />}
+      <label className="abo-champ"><span className="etiquette">Note</span><input className="champ" value={note} placeholder={entrer ? "Facultative" : "Repris par le client, ou jeté"} onChange={(e) => setNote(e.target.value)} /></label>
+      <button type="submit" className="pn-bouton" disabled={enCours || (entrer && !emplacement.trim())}>{enCours ? "Un instant…" : entrer ? "Entreposer" : "Remettre au client"}</button>
+      <button type="button" className="revenir" onClick={onAnnuler}>Annuler</button>
+    </form>
+  );
+}
+
 function Deplacer({ d, plan, occupes, onFait, onRefus }) {
   const [place, setPlace] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -179,11 +248,7 @@ function Deplacer({ d, plan, occupes, onFait, onRefus }) {
     e.preventDefault();
     onRefus(null);
     setEnCours(true);
-    const res = await fetch(`/api/pneus/${d.id}/geste`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "deplacer", emplacement: place }) }).catch(() => null);
-    const data = await res?.json().catch(() => null);
-    if (res?.ok) return onFait({ texte: `Déplacé à la place ${data.emplacement}.` });
-    setEnCours(false);
-    onRefus(data?.erreur || "Pas de réponse du serveur. Réessaie.");
+    try { onFait({ texte: `Déplacé à la place ${(await geste(d.id, "geste", { action: "deplacer", emplacement: place })).emplacement}.` }); } catch (x) { onRefus(x.message); setEnCours(false); }
   }
   return (
     <form className="pn-panneau" onSubmit={deplacer}>

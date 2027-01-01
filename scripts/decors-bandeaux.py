@@ -42,6 +42,10 @@
 # avec --qualite 40.
 # Les Abonnements, trois : les chemises des clients (dossiers), l'entente à signer
 # (ententes) et une tablette par installation (parc). Rendues avec --qualite 40.
+# Les Documents une, des lettres (lettres) ; les pages de la Comptabilité et de
+# la Paie deux, des rapports (rapports) et des relevés à côté de pièces
+# (releves) ; les Paramètres, des écrans de réglage (reglages) ; le Barème, des
+# fiches au panneau d'outils (bareme). Rendues avec --qualite 40.
 # L'Entreposage de pneus deux : des piles étiquetées devant les rayonnages
 # (pneus) ou un motorisé (pneus-vr) ; et une pile à part (pneus-pile), que
 # l'appli pose à chaque place du plan. Rendues avec --qualite 32.
@@ -59,7 +63,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"dossiers": (3, 2), "ententes": (3, 2), "parc": (3, 2), "rappels": (3, 2), "textos": (4, 2), "deplacements": (3, 2), "vente": (3, 2), "notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
+SCENES = {"lettres": (3, 2), "rapports": (3, 2), "releves": (3, 2), "reglages": (3, 2), "bareme": (3, 2), "dossiers": (3, 2), "ententes": (3, 2), "parc": (3, 2), "rappels": (3, 2), "textos": (4, 2), "deplacements": (3, 2), "vente": (3, 2), "notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1131,7 +1135,7 @@ def clients():
     }
     # le panneau perforé : un trou aux 25 mm, percé pour de vrai
     pas, rt, e, n, ox, oz = .0254, .0031, .0016, 20, .0062 if ETROIT else .0021, .0094
-    panneau = matiere("panneau", hexa(option_texte("--panneau", "#465362")), .42, .15, vernis=.15)
+    panneau = matiere("panneau", hexa(option_texte("--panneau", "#2c4a45" if SCENE == "bareme" else "#465362")), .42, .15, vernis=.15)
     pts, faces = [], []
     for i in range(-24, 25):
         for j in range(-6, 7):
@@ -1169,22 +1173,27 @@ def clients():
         if i >= min(N, len(places)):
             continue
         r = random.Random(11 + i * 5)
-        # l'anneau et ses clés
-        ra = .0125 * k
-        ax, az = x, z + .0021 - ra + .0012 - .0034
-        for dy in (0, .0017):
-            anneau(ra, .0009, m["chrome"], T((ax, -.0125 + dy, az)) @ R(0, 0, r.uniform(-7, 7)))
-        bas = T((ax, -.0125, az - ra)) @ Matrix.Scale(k, 4)
-        if vr:  # la clé de la porte, celle des soutes
-            metaux = ("laiton", "nickel") if i != 1 else ("nickel", "laiton")
-            cle_plate(bas @ T((-.001, .002, .0045)) @ R(4, 9 + r.uniform(-3, 3), 6) @ Matrix.Scale(1.1, 4), m, metaux[0], 3 + i, .040)
-            cle_plate(bas @ T((.001, -.0035, .0045)) @ R(-3, -13 + r.uniform(-3, 3), -8) @ Matrix.Scale(1.1, 4), m, metaux[1], 30 + i, .036)
+        if SCENE == "bareme":  # une clé d'atelier, pendue par son œil
+            e_ = (150, 164, 142)[i] * pxm / .337
+            for o in modele("combination_wrench"):
+                o.matrix_world = T((x, -.0120, z + .0035)) @ R(0, (2, -3, 1.5)[i], 0) @ Matrix.Scale(e_, 4) @ T((0, 0, .009)) @ R(90, 0, 0) @ R(0, 0, 180) @ T((0, .161, 0))
         else:
-            cle_auto(bas @ T((0, -.001, .0035)) @ R(r.uniform(-2, 2), (3, -3, 2)[i], (6, -7, 4)[i]), m, i)
-        if i == 2:
-            cuir(bas @ T((.004, .0065, .003)) @ R(2, -14 if vr else -19, 0), m)
-        elif vr and i == 0:  # un flotteur, comme au quai
-            decoupe(coins_ronds(.0165, .049, .0075), .0150, m["flotteur"], .0055, bas @ T((.004, .0080, .003)) @ R(2, -19, 0) @ T((0, 0, -.027)))
+            # l'anneau et ses clés
+            ra = .0125 * k
+            ax, az = x, z + .0021 - ra + .0012 - .0034
+            for dy in (0, .0017):
+                anneau(ra, .0009, m["chrome"], T((ax, -.0125 + dy, az)) @ R(0, 0, r.uniform(-7, 7)))
+            bas = T((ax, -.0125, az - ra)) @ Matrix.Scale(k, 4)
+            if vr:  # la clé de la porte, celle des soutes
+                metaux = ("laiton", "nickel") if i != 1 else ("nickel", "laiton")
+                cle_plate(bas @ T((-.001, .002, .0045)) @ R(4, 9 + r.uniform(-3, 3), 6) @ Matrix.Scale(1.1, 4), m, metaux[0], 3 + i, .040)
+                cle_plate(bas @ T((.001, -.0035, .0045)) @ R(-3, -13 + r.uniform(-3, 3), -8) @ Matrix.Scale(1.1, 4), m, metaux[1], 30 + i, .036)
+            else:
+                cle_auto(bas @ T((0, -.001, .0035)) @ R(r.uniform(-2, 2), (3, -3, 2)[i], (6, -7, 4)[i]), m, i)
+            if i == 2:
+                cuir(bas @ T((.004, .0065, .003)) @ R(2, -14 if vr else -19, 0), m)
+            elif vr and i == 0:  # un flotteur, comme au quai
+                decoupe(coins_ronds(.0165, .049, .0075), .0150, m["flotteur"], .0055, bas @ T((.004, .0080, .003)) @ R(2, -19, 0) @ T((0, 0, -.027)))
         # sa carte, tenue par un aimant
         _, cx, cy, rz = places[i]
         q = T((X(cx), -.0011, Z(cy))) @ R(0, rz, 0) @ R(90, 0, 0)
@@ -1440,6 +1449,131 @@ def tablettes():
         PAPIERS.append(rectangle(pose, l - .022, h - .022, .0058))
     tasse(*((1318, 96) if ETROIT else (1262, 104)))
     stylo(788 if ETROIT else 536, 128, 80)
+
+
+# ---------- Documents, rapports et réglages ----------
+def sur_le_bureau(courbe=.007):
+    """Trois pages posées côte à côte, comme les factures."""
+    places = [(998, 112, -2), (1174, 114, 1.6)] if ETROIT else [(668, 112, -2.2), (843, 116, 1.4), (1018, 110, -1.2)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        z = .0012 + i * .0016
+        feuille(*LETTRE, poser(x + 3, y + 2, rz + 1.4, z - .0007), 0, i * 9 + 2)
+        PAPIERS.append(feuille(*LETTRE, poser(x, y, rz, z), courbe, i + 5))
+
+
+def lettres():
+    """Les lettres à envoyer ; à côté, leurs enveloppes."""
+    bureau(option("--ciel", 20))
+    sur_le_bureau()
+    for i, (dx, dy, rz) in enumerate(((0, 0, 9), (4, -5, -6), (-2, 4, 2))):
+        pose = poser((1344 if ETROIT else 1262) + dx, 112 + dy, rz - 78, .0014 + i * .0026)
+        teinte = matiere("enveloppe", (.80, .79, .765) if i % 2 else (.86, .86, .85), .66, reflet=.25)
+        boite((.241, .108, .0022), teinte, .0009, pose, 3)
+        if i == 2:  # le dessus de la pile, son rabat et son cachet
+            rabat = maille([(-.1195, .0525, .0013), (.1195, .0525, .0013), (.012, -.012, .0021), (0, -.016, .0022), (-.012, -.012, .0021)], [(0, 4, 3, 2, 1)], teinte)
+            rabat.matrix_world = pose
+            e = rabat.modifiers.new("epaisseur", "SOLIDIFY")
+            e.thickness, e.offset = .0006, 1
+            cire = matiere("cire", hexa("#8c1f1c"), .32, vernis=.5)
+            tournee([(0, .0034), (.0085, .0034), (.0095, .0050), (.0118, .0052), (.0128, .0036), (.0122, .0018), (0, .0018)], cire, pose @ T((0, -.006, 0)) @ R(90), 40)
+    stylo(886 if ETROIT else 556, 150, 74)
+
+
+def registre(x, y, rz, teinte, long=.236, large=.166, ep=.026, z=0.0):
+    """Un grand livre fermé, à plat ; son étiquette et ses coins de laiton."""
+    q = poser(x, y, rz, z)
+    c, laiton = cuir(f"livre{x}", hexa(teinte), 700, .48, .5), matiere("laiton", (.78, .55, .22), .24, 1)
+    boite((large - .006, long - .008, ep - .006), matiere("tranche", (.72, .68, .58), .8), .0008, q @ T((.002, 0, ep / 2)), 2)
+    for h in (.0016, ep - .0016):
+        boite((large, long, .0032), c, .0014, q @ T((0, 0, h)), 4)
+    boite((.008, long, ep), c, .0036, q @ T((-large / 2 + .003, 0, ep / 2)), 6)
+    boite((large * .56, .052, .0008), matiere("carton", hexa("#d9cba4"), .7), .0003, q @ T((.004, long * .2, ep + .0002)), 2)
+    for sy in (-1, 1):
+        boite((.020, .020, .0012), laiton, .0005, q @ T((large / 2 - .0098, sy * (long / 2 - .0098), ep + .0002)), 2)
+
+
+def rapports():
+    """Les pages du comptable ; à côté, le grand livre et la calculatrice."""
+    bureau(option("--ciel", 120))
+    sur_le_bureau()
+    registre(1345 if ETROIT else 1288, 104, -5, "#4c1d1f")
+    if ETROIT:
+        stylo(886, 150, 74)
+    else:
+        calculatrice(1192, 128, 7)
+        stylo(556, 150, 74)
+    ECRANS.clear()
+
+
+def releves():
+    """Les relevés de la banque ; à côté, la monnaie en piles."""
+    bureau(option("--ciel", 95))
+    sur_le_bureau()
+    metaux = (matiere("or", hexa("#f2bd4a"), .27, 1), matiere("argent", hexa("#c3c9d1"), .22, 1))
+    r, ep = .0270, .0044
+    piles = ((1306, 54, 7, 0), (1350, 108, 5, 1), (1334, 168, 10, 0)) if ETROIT else ((1180, 62, 7, 0), (1262, 100, 5, 1), (1186, 160, 10, 0), (1330, 64, 3, 1), (1338, 164, 8, 0))
+    al = random.Random(4)
+    for x, y, n, m in piles:
+        for k in range(n):
+            o = piece(r, ep, metaux[m])
+            o.matrix_world = poser(x + al.uniform(-1, 1), y + al.uniform(-.8, .8), al.uniform(0, 360), k * ep)
+    stylo(886 if ETROIT else 556, 150, 74)
+
+
+def console():
+    """Un tableau de commande : un écran par réglage, les boutons à côté."""
+    atelier(150, option("--tour", .5))
+    u, d = .00064, 1.7
+    camera((.06, -d, .07), (0, 0, 0), 2 * math.atan(L / 2 * u / d), d, 5)
+    X = lambda x: (x - L / 2) * u
+    Z = lambda y: (H / 2 - y) * u
+    tole_, cadre = matiere("tole", hexa(option_texte("--tole", "#33475c")), .42, .35, vernis=.2), matiere("cadre", (.018, .02, .024), .35, .4)
+    satin, noir = matiere("satin", (.62, .64, .67), .3, 1), matiere("noir", (.012, .013, .015), .4, vernis=.3)
+    a = tole_.node_tree  # le grain de la peinture cuite
+    grain, relief = a.nodes.new("ShaderNodeTexNoise"), a.nodes.new("ShaderNodeBump")
+    grain.inputs["Scale"].default_value, relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = 1100, .25, .0004
+    a.links.new(a.nodes.new("ShaderNodeNewGeometry").outputs["Position"], grain.inputs["Vector"])
+    a.links.new(grain.outputs[0], relief.inputs["Height"]); a.links.new(relief.outputs[0], a.nodes["Principled BSDF"].inputs["Normal"])
+    maille([(-2, 0, -1), (2, 0, -1), (2, 0, 1), (-2, 0, 1)], [(0, 1, 2, 3)], tole_)
+    for x in (-230, 255, 1372):  # les joints des panneaux
+        boite((.0016, .0006, 1), noir, .0002, T((X(x), -.0001, 0)), 1)
+        for dx in (-13, 13):
+            for y in (20, 200):
+                q = T((X(x + dx), 0, Z(y)))
+                tournee([(0, -.0022), (.0028, -.0020), (.0036, -.0008), (.0036, 0)], satin, q, 24)
+                boite((.0052, .0008, .0007), noir, .0001, q @ T((0, -.0021, 0)) @ R(0, dx * 3 + y, 0), 1)
+    l, h = (196, 152) if ETROIT else (176, 142)
+    centres = (972, 1190) if ETROIT else (700, 898, 1096)
+    verre = matiere("verre allume", (.85, .87, .9), .35, lueur=(.90, .94, 1), force=.30, reflet=.2)
+    vert, orange = matiere("vert", (.1, .6, .25), .3, lueur=(.12, .9, .35), force=3.2), matiere("ambre", (.8, .4, .05), .3, lueur=(1, .48, .06), force=3)
+    for i, x in enumerate(centres):
+        if i >= N:  # pas d'écran : la plaque qui ferme l'ouverture
+            boite(((l - 14) * u, .0024, (h - 14) * u), tole_, .0010, T((X(x), -.0006, Z(110))), 3)
+            continue
+        q = T((X(x), -.0042, Z(110)))
+        boite((l * u, .0096, h * u), cadre, .0032, q, 5)
+        decoupe(coins_ronds((l - 16) * u, (h - 16) * u, .0026), .0004, verre, 0, q @ T((0, -.0050, 0)))
+        PAPIERS.append(rectangle(q @ T((0, -.0052, 0)) @ R(90), (l - 16) * u, (h - 16) * u, 0))
+    # les boutons : deux molettes et trois interrupteurs
+    molettes, inters = (((1336, 74), (1336, 152)), ()) if ETROIT else (((1252, 74), (1252, 152)), ((1326, 58), (1326, 110), (1326, 162)))
+    for k, (x, y) in enumerate(molettes):
+        q = T((X(x), 0, Z(y)))
+        tournee([(0, -.0010), (.0205, -.0010), (.0215, 0)], satin, q, 64)
+        points, n = [], 144
+        for y_, r_ in ((-.0010, .0158), (-.0150, .0150), (-.0165, .0138)):
+            for i in range(n):
+                t, strie = 2 * math.pi * i / n, .93 if i % 4 in (0, 1) else 1
+                points.append((r_ * strie * math.cos(t), y_, r_ * strie * math.sin(t)))
+        maille(points, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(2) for i in range(n)], noir).matrix_world = q
+        tournee([(0, -.0172), (.0128, -.0172), (.0138, -.0164)], satin, q, 64)
+        boite((.0018, .0010, .0090), orange, .0003, q @ R(0, (-38, 46)[k], 0) @ T((0, -.0174, .0078)), 2)
+    for k, (x, y) in enumerate(inters):
+        q = T((X(x), 0, Z(y)))
+        boite((.0360, .0040, .0220), cadre, .0016, q, 4)
+        boite((.0280, .0046, .0150), noir, .0012, q @ T((.0, -.0030, 0)) @ R(0, 0, 7 if k != 1 else -7), 4)
+        tournee([(0, -.0042), (.0016, -.0040), (.0021, -.0024)], vert if k != 1 else orange, q @ T((-.0235, 0, 0)), 24)
+    lampe((-.35, -.95, .80), (.22, 0, 0), .30, option("--lampe", 24), (1, .94, .86))
+    lampe((1.0, -.9, .25), (.2, 0, 0), .5, 5, (.80, .88, 1))
 
 
 # ---------- Panneaux au bord de la route, ou dans la cour de vente ----------
@@ -2727,7 +2861,7 @@ def entrepot_pneus():
         lampe((2.6, 2.6, 3.0), (2.2, fond_y, 0), 2, 260, (1, .93, .84))
 
 
-{"dossiers": dossiers, "ententes": ententes, "parc": tablettes, "rappels": cartes_rappel, "textos": telephones, "deplacements": route, "vente": cour, "notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
+{"lettres": lettres, "rapports": rapports, "releves": releves, "reglages": console, "bareme": clients, "dossiers": dossiers, "ententes": ententes, "parc": tablettes, "rappels": cartes_rappel, "textos": telephones, "deplacements": route, "vente": cour, "notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1

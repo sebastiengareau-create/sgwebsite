@@ -1,272 +1,107 @@
 "use client";
 
-import { useState, useRef } from "react";
-import Link from "next/link";
+// Sauvegarde : tout télécharger dans un fichier, la recevoir chaque jour par
+// courriel, ou remettre les données d'un fichier (lib/sauvegarde.js,
+// lib/planificateurSauvegarde.js).
+
+import { useRef, useState } from "react";
 import { nombre } from "@/lib/format";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau, Pastille } from "../../../components/StyleSection";
+import CarteBarres from "../../../components/CarteBarres";
+import { Page, Tuiles } from "../../../components/CadrePage";
+import { Champ, Icone, Message, Section, dateHeure, envoyer, useAgir } from "../../../components/PiecesPage";
 
-// Lit le fichier choisi : .json, ou .json.gz (sauvegarde automatique reçue
-// par courriel, compressée)
-async function lireFichierSauvegarde(fichier) {
+const VERT = "#2f8f4f", ROUGE = "#c0392b", BLEU = "#2563a8", GRIS = "#7a828e", AMBRE = "#b7791f";
+const URL_AUTO = "/api/administrateur/sauvegarde-auto";
+
+// Le fichier choisi : .json, ou .json.gz (celui reçu par courriel, compressé)
+async function lireFichier(fichier) {
   const debut = new Uint8Array(await fichier.slice(0, 2).arrayBuffer());
-  if (debut[0] === 0x1f && debut[1] === 0x8b) {
-    const flux = fichier.stream().pipeThrough(new DecompressionStream("gzip"));
-    return await new Response(flux).text();
+  return debut[0] === 0x1f && debut[1] === 0x8b ? new Response(fichier.stream().pipeThrough(new DecompressionStream("gzip"))).text() : fichier.text();
+}
+
+// dernierInit : { le, ok, message }, le dernier envoi automatique
+export default function SauvegardeClient({ courrielInit, dernierInit, liens }) {
+  const [enregistre, setEnregistre] = useState(courrielInit.trim());
+  const [courriel, setCourriel] = useState(courrielInit);
+  const [dernier, setDernier] = useState(dernierInit);
+  const { agir, occupe, message } = useAgir();
+
+  const telecharger = () => agir("copie", async () => {
+    const res = await fetch("/api/sauvegarde/exporter").catch(() => null);
+    if (!res?.ok) throw new Error("Le fichier n'a pas pu être préparé. Réessaie, de préférence sur un ordinateur.");
+    const blob = await res.blob(), url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url;
+    a.download = `sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    // Libéré plus tard : Safari (iPhone) annule le téléchargement si le lien disparaît tout de suite
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { taille: blob.size / 1048576 };
+  }, (d) => `Sauvegarde téléchargée (${nombre(d.taille, 1)} Mo).`);
+
+  async function regler() {
+    const d = await agir("courriel", () => envoyer(URL_AUTO, "PATCH", { courriel }), (x) => (x.courriel ? `La sauvegarde du jour ira à ${x.courriel}.` : "Plus de sauvegarde automatique."));
+    if (d) { setCourriel(d.courriel); setEnregistre(d.courriel); }
   }
-  return await fichier.text();
-}
-
-function formaterMoment(iso) {
-  return new Date(iso).toLocaleString("fr-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" });
-}
-
-export default function SauvegardeClient({ peutRestaurer, courrielAutoInit, dernierResultatInit }) {
-  const [telechargementEnCours, setTelechargementEnCours] = useState(false);
-  const [fichierChoisi, setFichierChoisi] = useState(null);
-  const [phraseConfirmation, setPhraseConfirmation] = useState("");
-  const [restaurationEnCours, setRestaurationEnCours] = useState(false);
-  const [message, setMessage] = useState(null); // { type: "succes"|"erreur", texte }
-  const [messageTelechargement, setMessageTelechargement] = useState(null);
-  const inputFichierRef = useRef(null);
-
-  const [courrielAuto, setCourrielAuto] = useState(courrielAutoInit || "");
-  const [courrielAutoEnCours, setCourrielAutoEnCours] = useState(false);
-  const [messageCourrielAuto, setMessageCourrielAuto] = useState(null);
-  const [courrielEnregistre, setCourrielEnregistre] = useState((courrielAutoInit || "").trim());
-  const [dernierResultat, setDernierResultat] = useState(dernierResultatInit || null);
-  const [envoiEnCours, setEnvoiEnCours] = useState(false);
-
   async function envoyerMaintenant() {
-    setEnvoiEnCours(true);
-    try {
-      const res = await fetch("/api/administrateur/sauvegarde-auto", { method: "POST" });
-      const data = await res.json();
-      setDernierResultat(res.ok ? data : { le: new Date().toISOString(), ok: false, message: data.erreur || "Échec de l'envoi." });
-    } catch (e) {
-      setDernierResultat({ le: new Date().toISOString(), ok: false, message: `Échec de l'envoi (${e.message}).` });
-    } finally {
-      setEnvoiEnCours(false);
-    }
+    const d = await agir("envoi", async () => { const x = await envoyer(URL_AUTO, "POST"); if (x.ok === false) { setDernier(x); throw new Error(x.message); } return x; }, "Sauvegarde envoyée par courriel.");
+    if (d) setDernier(d);
   }
 
-  async function sauvegarderCourrielAuto() {
-    setCourrielAutoEnCours(true);
-    setMessageCourrielAuto(null);
-    const res = await fetch("/api/administrateur/sauvegarde-auto", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ courriel: courrielAuto }),
-    });
-    setCourrielAutoEnCours(false);
-    if (!res.ok) {
-      setMessageCourrielAuto({ type: "erreur", texte: "Erreur lors de la sauvegarde." });
-      return;
-    }
-    const data = await res.json();
-    setCourrielAuto(data.courriel);
-    setCourrielEnregistre(data.courriel);
-    setMessageCourrielAuto({
-      type: "succes",
-      texte: data.courriel ? "Sauvegarde automatique activée ✓" : "Sauvegarde automatique désactivée — le téléchargement manuel reste disponible.",
-    });
-  }
-
-  async function telecharger() {
-    setTelechargementEnCours(true);
-    setMessageTelechargement(null);
-    try {
-      const res = await fetch("/api/sauvegarde/exporter");
-      if (!res.ok) throw new Error(`le serveur a répondu ${res.status}`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      // Libéré plus tard : Safari (iPhone) annule le téléchargement si le lien disparaît tout de suite
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setMessageTelechargement({ type: "succes", texte: `Sauvegarde téléchargée ✓ (${nombre((blob.size / 1048576), 1)} Mo)` });
-    } catch (e) {
-      setMessageTelechargement({ type: "erreur", texte: `Échec du téléchargement (${e.message}). Réessaie, idéalement depuis un ordinateur.` });
-    } finally {
-      setTelechargementEnCours(false);
-    }
-  }
-
-  async function restaurer() {
-    if (!fichierChoisi) return;
-    if (phraseConfirmation !== "RESTAURER") {
-      setMessage({ type: "erreur", texte: "Tape exactement RESTAURER pour confirmer." });
-      return;
-    }
-    if (!window.confirm("Dernière confirmation : TOUTES les données actuelles seront effacées et remplacées par celles du fichier. Continuer ?")) return;
-    if (!window.confirm("Vraiment sûr ? Il n'y a pas de retour en arrière possible après ça.")) return;
-
-    setRestaurationEnCours(true);
-    setMessage(null);
-    try {
-      const texte = await lireFichierSauvegarde(fichierChoisi);
-      const donnees = JSON.parse(texte);
-      const res = await fetch("/api/sauvegarde/importer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ donnees, confirmation: "RESTAURER" }),
-      });
-      const data = await res.json();
-      setRestaurationEnCours(false);
-      if (!res.ok) {
-        setMessage({ type: "erreur", texte: data.erreur || "Échec de la restauration." });
-        return;
-      }
-      setMessage({ type: "succes", texte: "Restauration réussie ✓ — toutes les données ont été remplacées." });
-      setFichierChoisi(null);
-      setPhraseConfirmation("");
-      if (inputFichierRef.current) inputFichierRef.current.value = "";
-    } catch (e) {
-      setRestaurationEnCours(false);
-      setMessage({ type: "erreur", texte: "Fichier invalide ou illisible : " + e.message });
-    }
-  }
-
+  const manque = !enregistre, rate = dernier && !dernier.ok;
+  const tablette = (id, nom, detail, tampon, oui) => ({ id, genre: "tablette", href: `#${id}`, nom, detail, tampon, couleur: oui ? "#1f7a3d" : "#a05f00", texte: `${nom} : ${detail}` });
+  const papiers = [
+    tablette("auto", "Chaque jour", enregistre || "aucun courriel", manque ? "Inactive" : rate ? "Non envoyée" : "Active", !manque && !rate),
+    tablette("copie", "Ta copie", "tout, avec les photos", "Un fichier", true),
+  ];
   return (
-    <div className="conteneur-page conteneur-formulaire">
-      <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Paramètres</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="💾" titre="Sauvegarde des données" sousTitre="Toutes les données de l'installation dans un seul fichier — garde-le où tu veux (ordinateur, Google Drive, Dropbox…)." />
-      </div>
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="boite" teinte={TEINTES.bleu} titre="Télécharger une sauvegarde" sousTitre="Clients, bons, factures, comptabilité… et les photos" />
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
-          Crée un fichier .json avec absolument tout, à l'instant présent. Recommandé régulièrement, et surtout avant
-          tout changement important.
-        </p>
-        <button
-          onClick={telecharger}
-          disabled={telechargementEnCours}
-          style={{ width: "100%", padding: 13, borderRadius: 12, border: "none", background: "var(--accent)", color: "#221f18", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-        >
-          {telechargementEnCours ? "Préparation…" : "⬇️ Télécharger la sauvegarde"}
-        </button>
-        {telechargementEnCours && (
-          <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
-            Le fichier contient tout, photos comprises : ça peut prendre quelques minutes.
-          </p>
-        )}
-        {messageTelechargement && (
-          <p style={{ fontSize: 12, color: messageTelechargement.type === "succes" ? "var(--success)" : "var(--danger)", marginTop: 8 }}>
-            {messageTelechargement.texte}
-          </p>
-        )}
-      </div>
-
-      {peutRestaurer && (
-      <div style={stylePanneau}>
-        <TitrePanneau
-          icone="horloge" teinte={TEINTES.vert} titre="Sauvegarde automatique quotidienne" sousTitre="Envoyée par courriel une fois par jour"
-          droite={courrielEnregistre ? <Pastille couleur="var(--success)" fond="var(--success-fond)">Active</Pastille> : <Pastille couleur="var(--text-muted)" fond="var(--surface-alt)">Désactivée</Pastille>}
-        />
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
-          Le serveur n'a pas d'espace de stockage permanent où choisir un chemin — la sauvegarde du jour t'est plutôt
-          envoyée par courriel automatiquement, une fois par jour. Elle contient toutes les données{" "}
-          <strong>sauf les photos des bons</strong>, trop lourdes pour un courriel : pour une copie avec les photos,
-          utilise le téléchargement ci-dessus. Laisse le champ vide pour désactiver et garder seulement le
-          téléchargement manuel.
-        </p>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
-            type="email"
-            value={courrielAuto}
-            onChange={(e) => setCourrielAuto(e.target.value)}
-            placeholder="courriel@exemple.com"
-            style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, boxSizing: "border-box" }}
-          />
-          <button
-            onClick={sauvegarderCourrielAuto}
-            disabled={courrielAutoEnCours}
-            style={{ padding: "0 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#221f18", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
-          >
-            {courrielAutoEnCours ? "…" : "✓ Enregistrer"}
-          </button>
+    <Page message={message} menu={<Tuiles nom="Configuration" actif="/gerant/administrateur/sauvegarde" liens={liens} />}
+      boutons={<button type="button" className="bouton-bandeau" disabled={!!occupe} onClick={telecharger}><Icone nom="boite" taille={17} /><span>{occupe === "copie" ? "Préparation…" : "Télécharger"}</span></button>}
+      bandeau={{ decor: "reglages", titre: "Sauvegarde", papiers, phrase: rate ? "La dernière sauvegarde automatique n'est pas partie : télécharge une copie et vérifie le courriel." : manque ? "Aucune sauvegarde automatique : inscris un courriel pour en recevoir une chaque jour." : `Une copie de tes données part chaque jour à ${enregistre}.` }}
+      cartes={<>
+        <CarteBarres icone="horloge" teinte={manque ? AMBRE : VERT} titre="Chaque jour" valeur={manque ? "Inactive" : "Active"} note={enregistre || "aucun courriel inscrit"} href="#auto" barres={[]} />
+        <CarteBarres icone={rate ? "alerte" : "crochet"} teinte={!dernier ? GRIS : rate ? ROUGE : VERT} titre="Dernier envoi" valeur={!dernier ? "Aucun" : rate ? "Échoué" : "Réussi"} note={dernier ? dateHeure(dernier.le) : "par courriel"} href="#auto" barres={[]} />
+        <CarteBarres icone="boite" teinte={BLEU} titre="Ta copie" valeur="Un fichier" note="tout, photos comprises" href="#copie" barres={[]} />
+        <CarteBarres icone="echange" teinte={GRIS} titre="Restaurer" valeur="D'un fichier" note="remplace toutes les données" href="#restaurer" barres={[]} />
+      </>}>
+      <div className="abo-colonnes">
+        <div>
+          <Section id="auto" icone="horloge" titre="Chaque jour, par courriel" sous="Toutes les données, sauf les photos des bons, trop lourdes pour un courriel. Vide : aucune sauvegarde automatique.">
+            <Champ label="Envoyer à"><span className="par-adresse"><input className="champ" type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} placeholder="courriel@exemple.com" /><button type="button" className="bon-bouton plein" disabled={!!occupe || courriel.trim() === enregistre} onClick={regler}>{occupe === "courriel" ? "Un instant…" : "Enregistrer"}</button></span></Champ>
+            {enregistre && dernier && <p className="abo-avis" style={{ "--c": rate ? ROUGE : VERT }}><Icone nom={rate ? "alerte" : "crochet"} taille={17} /><span>{dateHeure(dernier.le)} : {dernier.message}</span></p>}
+            {enregistre && <div className="bon-boutons"><button type="button" className="bon-bouton" disabled={!!occupe} onClick={envoyerMaintenant}>{occupe === "envoi" ? "Envoi, environ une minute…" : "Envoyer maintenant"}</button></div>}
+          </Section>
+          <Section id="copie" icone="boite" titre="Ta copie complète" sous="Clients, bons, factures, comptabilité et photos dans un fichier, à garder où tu veux. À faire avant tout gros changement.">
+            <div className="bon-boutons"><button type="button" className="bon-bouton plein" disabled={!!occupe} onClick={telecharger}>{occupe === "copie" ? "Préparation, quelques minutes…" : "Télécharger la sauvegarde"}</button></div>
+          </Section>
         </div>
-        {messageCourrielAuto && (
-          <p style={{ fontSize: 12, color: messageCourrielAuto.type === "succes" ? "var(--success)" : "var(--danger)", marginTop: 8 }}>
-            {messageCourrielAuto.texte}
-          </p>
-        )}
-        {courrielEnregistre ? (
-          <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-            {dernierResultat ? (
-              <p style={{ fontSize: 12, color: dernierResultat.ok ? "var(--success)" : "var(--danger)", marginBottom: 8 }}>
-                {dernierResultat.ok ? "✓" : "⚠️"} Dernier envoi, {formaterMoment(dernierResultat.le)} : {dernierResultat.message}
-              </p>
-            ) : (
-              <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>Aucun envoi enregistré pour l'instant.</p>
-            )}
-            <button
-              onClick={envoyerMaintenant}
-              disabled={envoiEnCours}
-              style={{ width: "100%", padding: 11, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-            >
-              {envoiEnCours ? "Envoi en cours… (peut prendre une minute)" : "📤 Envoyer la sauvegarde maintenant"}
-            </button>
-          </div>
-        ) : null}
+        <div><Restaurer /></div>
       </div>
-      )}
+    </Page>
+  );
+}
 
-      {peutRestaurer && (
-      <div style={{ ...stylePanneau, position: "relative", overflow: "hidden", border: "1px solid var(--danger)", paddingLeft: 22 }}>
-        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: "var(--danger)" }} />
-        <TitrePanneau icone="alerte" teinte={TEINTES.rouge} titre="Restaurer une sauvegarde" sousTitre="Zone sensible — efface tout d'abord" />
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 12 }}>
-          Efface TOUTES les données actuelles et les remplace par celles du fichier choisi. Irréversible — à utiliser
-          seulement en cas de vrai problème (perte de données, migration vers une nouvelle installation).
-        </p>
-
-        <input
-          ref={inputFichierRef}
-          type="file"
-          accept=".json,.gz,application/json,application/gzip"
-          onChange={(e) => setFichierChoisi(e.target.files?.[0] || null)}
-          style={{ width: "100%", marginBottom: 10, fontSize: 13, color: "var(--text-muted)", padding: 10, borderRadius: 10, border: "1px dashed var(--border)", background: "var(--bg)", boxSizing: "border-box" }}
-        />
-
-        {fichierChoisi && (
-          <>
-            <label style={{ fontSize: 13, color: "var(--text-muted)", display: "block", marginBottom: 4 }}>
-              Tape <strong style={{ color: "var(--danger)" }}>RESTAURER</strong> pour confirmer :
-            </label>
-            <input
-              value={phraseConfirmation}
-              onChange={(e) => setPhraseConfirmation(e.target.value)}
-              placeholder="RESTAURER"
-              style={{ width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--danger)", background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 10, boxSizing: "border-box" }}
-            />
-          </>
-        )}
-
-        {message && (
-          <p style={{ fontSize: 12, color: message.type === "succes" ? "var(--success)" : "var(--danger)", marginBottom: 10 }}>
-            {message.texte}
-          </p>
-        )}
-
-        <button
-          onClick={restaurer}
-          disabled={!fichierChoisi || phraseConfirmation !== "RESTAURER" || restaurationEnCours}
-          style={{
-            width: "100%", padding: 12, borderRadius: 12, border: "none", fontWeight: 700, fontSize: 14,
-            background: fichierChoisi && phraseConfirmation === "RESTAURER" ? "var(--danger)" : "var(--danger-fond)",
-            color: fichierChoisi && phraseConfirmation === "RESTAURER" ? "white" : "var(--text-muted)",
-            cursor: fichierChoisi && phraseConfirmation === "RESTAURER" ? "pointer" : "not-allowed",
-          }}
-        >
-          {restaurationEnCours ? "Restauration en cours…" : "Restaurer (efface tout d'abord)"}
-        </button>
-      </div>
-      )}
-    </div>
+// Remplacer toutes les données par celles d'un fichier : un mot à écrire, puis
+// deux confirmations
+function Restaurer() {
+  const [fichier, setFichier] = useState(null);
+  const [mot, setMot] = useState("");
+  const champ = useRef(null);
+  const { agir, occupe, message } = useAgir();
+  async function restaurer() {
+    if (!window.confirm("Dernière confirmation : toutes les données actuelles seront effacées et remplacées par celles du fichier. Continuer ?")) return;
+    if (!window.confirm("Vraiment sûr ? Il n'y a pas de retour en arrière après ça.")) return;
+    const d = await agir("restaurer", async () => {
+      const donnees = await lireFichier(fichier).then(JSON.parse).catch(() => { throw new Error("Ce fichier n'est pas une sauvegarde, ou il est abîmé."); });
+      return envoyer("/api/sauvegarde/importer", "POST", { donnees, confirmation: "RESTAURER" });
+    }, "Les données du fichier sont en place.");
+    if (d) { setFichier(null); setMot(""); if (champ.current) champ.current.value = ""; }
+  }
+  return (
+    <Section id="restaurer" icone="alerte" titre="Restaurer un fichier" sous="Efface toutes les données actuelles et met celles du fichier à la place. Seulement après une perte, ou pour déménager vers une nouvelle installation.">
+      <Message m={message} />
+      <Champ label="Fichier de sauvegarde"><input ref={champ} className="champ" type="file" accept=".json,.gz,application/json,application/gzip" onChange={(e) => setFichier(e.target.files?.[0] || null)} /></Champ>
+      {fichier && <Champ label="Écris RESTAURER pour confirmer"><input className="champ" value={mot} onChange={(e) => setMot(e.target.value)} placeholder="RESTAURER" /></Champ>}
+      <div className="bon-boutons"><button type="button" className="bon-bouton adm-danger" disabled={!fichier || mot !== "RESTAURER" || !!occupe} onClick={restaurer}>{occupe ? "Restauration…" : "Restaurer ce fichier"}</button></div>
+    </Section>
   );
 }

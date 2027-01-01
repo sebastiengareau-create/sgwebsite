@@ -3,9 +3,12 @@ import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerCategoriesDepense, CODE_CATEGORIE_INVENTAIRE } from "@/lib/comptabilite";
 import { obtenirComptesTresoreriePourSelection } from "@/lib/tresorerie";
-import { FICHIERS_EN_ORDRE } from "@/lib/fichiersDepense";
+import { apercuDepense } from "@/lib/tableauDepenses";
+import { dateAujourdhuiQuebec, limitesJourQuebec } from "@/lib/temps";
 import EnTete from "../../../../components/EnTete";
 import DepenseDetailClient from "./DepenseDetailClient";
+
+const RANGEE = { id: true, description: true, montant: true, dateFacture: true, dateEcheance: true, datePaiement: true, statut: true };
 
 // Fiche d'une facture fournisseur (compte à payer) — ouverte en touchant
 // une facture dans Comptes à payer, la fiche fournisseur ou le rapport.
@@ -14,21 +17,12 @@ export default async function FicheDepense(props) {
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "fournisseurs"))) redirect("/gerant");
 
-  const depense = await prisma.depense.findUnique({
-    where: { id: params.id },
-    include: {
-      fournisseur: true,
-      compteTresorerie: true,
-      commandeFournisseur: { select: { id: true, numero: true } },
-      fichiers: FICHIERS_EN_ORDRE,
-      lignes: { include: { categorieDepense: true, piece: { select: { id: true, nom: true, numero: true } } } },
-    },
-  });
+  const depense = await apercuDepense(params.id);
   if (!depense) notFound();
 
   await assurerCategoriesDepense();
 
-  const [fournisseurs, categoriesBrutes, parametres, comptesTresorerie, autresImpayees] = await Promise.all([
+  const [fournisseurs, categoriesBrutes, parametres, comptesTresorerie, impayees, payees, achats] = await Promise.all([
     prisma.fournisseur.findMany({ where: { OR: [{ actif: true }, { id: depense.fournisseurId }] }, orderBy: { nom: "asc" } }),
     // Classés par numéro de poste (compte), puis par nom
     prisma.categorieDepense.findMany({ where: { actif: true }, orderBy: [{ compteDepenseNumero: "asc" }, { nom: "asc" }] }),
@@ -36,9 +30,10 @@ export default async function FicheDepense(props) {
     obtenirComptesTresoreriePourSelection(),
     prisma.depense.findMany({
       where: { fournisseurId: depense.fournisseurId, statut: "IMPAYEE", id: { not: depense.id } },
-      select: { id: true, description: true, montant: true, dateFacture: true, dateEcheance: true, statut: true },
-      orderBy: { dateFacture: "asc" },
+      select: RANGEE, orderBy: { dateFacture: "asc" },
     }),
+    prisma.depense.findMany({ where: { fournisseurId: depense.fournisseurId, statut: { not: "IMPAYEE" }, id: { not: depense.id } }, select: RANGEE, orderBy: { dateFacture: "desc" }, take: 6 }),
+    prisma.depense.aggregate({ where: { fournisseurId: depense.fournisseurId, dateFacture: { gte: limitesJourQuebec(`${dateAujourdhuiQuebec().slice(0, 4)}-01-01`).debut } }, _sum: { montant: true }, _count: true }),
   ]);
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
   const categories = categoriesBrutes.filter((c) => c.code !== CODE_CATEGORIE_INVENTAIRE);
@@ -47,8 +42,8 @@ export default async function FicheDepense(props) {
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <DepenseDetailClient
-        depense={depense} fournisseurs={fournisseurs} categories={categories} comptesTresorerie={comptesTresorerie}
-        tpsTaux={Number(dict.tps_taux || 5)} tvqTaux={Number(dict.tvq_taux || 9.975)} autresImpayees={autresImpayees}
+        key={depense.id} depense={depense} impayees={impayees} payees={payees} achats={{ total: achats._sum.montant || 0, nombre: achats._count }} comptesTresorerie={comptesTresorerie} heure={new Date().toISOString()}
+        formulaires={{ fournisseurs, categories, tpsTaux: Number(dict.tps_taux || 5), tvqTaux: Number(dict.tvq_taux || 9.975) }}
       />
     </div>
   );

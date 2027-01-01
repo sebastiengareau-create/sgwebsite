@@ -1,178 +1,77 @@
 "use client";
 
+// Rôles et accès : un tableau, une ligne par section de cette version, une
+// colonne par rôle. Une case touchée est enregistrée tout de suite. À côté, les
+// rôles : leur nom, qui les a. Le niveau 4 voit toujours tout.
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { pluriel } from "@/lib/bonsVisuel";
+import CarteBarres from "../../../components/CarteBarres";
+import { Page, Tuiles } from "../../../components/CadrePage";
+import { Icone, Link, Section, envoyer, useAgir } from "../../../components/PiecesPage";
+import { Avatar } from "../../../components/StyleSection";
 import { TOUTES_LES_SECTIONS } from "./sections";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau, Panneau, Pastille } from "../../../components/StyleSection";
 
-// NIVEAU4 (accès total, toujours) reste seul non configurable — GERANT est
-// maintenant configurable comme les autres, mais part avec tout activé par
-// défaut (voir DEFAUTS_INITIAUX_ROLE dans lib/auth.js).
-const ROLE_ACCES_TOTAL = "NIVEAU4";
-const ROLES_CONFIGURABLES = ["GERANT", "SECRETAIRE", "MECANICIEN"];
-
-// sectionsOffertes : sections de cette version seulement (page.js) — ni
-// retirées du profil, ni d'un module inactif. Ce qui est coché pour une
-// section cachée est gardé tel quel.
-// niveauMax : niveau de sécurité de la personne connectée (page.js) — un rôle
-// plus élevé que le sien reste visible mais ne se modifie pas
+const TOTAL = "NIVEAU4", REGLABLES = ["GERANT", "SECRETAIRE", "MECANICIEN"], ROLES = [TOTAL, ...REGLABLES];
 const NIVEAUX = { MECANICIEN: 1, SECRETAIRE: 2, GERANT: 3, NIVEAU4: 4 };
+const TEINTES = { NIVEAU4: "#c0392b", GERANT: "#b7791f", SECRETAIRE: "#2563a8", MECANICIEN: "#2f8f4f" };
 
-export default function AccesEmployesClient({ niveauMax = 99, sectionsOffertes, employes, defautsRolesInit, nomsRolesInit }) {
-  const SECTIONS = TOUTES_LES_SECTIONS.filter((s) => sectionsOffertes.includes(s.cle));
-  const router = useRouter();
-  const [defautsRoles, setDefautsRoles] = useState(defautsRolesInit);
-  const [nomsRoles, setNomsRoles] = useState(nomsRolesInit);
-  const [enCoursRole, setEnCoursRole] = useState(null);
-  const [editionNomRole, setEditionNomRole] = useState(null); // rôle en train d'être renommé
-  const [nouveauNom, setNouveauNom] = useState("");
+// sectionsOffertes : ni retirées du profil, ni d'un module inactif (ce qui est
+// coché pour une section cachée est gardé tel quel) ; niveauMax : un rôle plus
+// élevé que celui de la personne se voit, mais ne se change pas
+export default function AccesEmployesClient({ niveauMax = 99, sectionsOffertes, employes, defautsRolesInit, nomsRolesInit, liens }) {
+  const sections = TOUTES_LES_SECTIONS.filter((s) => sectionsOffertes.includes(s.cle));
+  const [acces, setAcces] = useState(defautsRolesInit);
+  const [noms, setNoms] = useState(nomsRolesInit);
+  const [edition, setEdition] = useState(null); // { role, nom } : le rôle qu'on renomme
+  const { agir, occupe, message } = useAgir();
+  const bloque = (role) => NIVEAUX[role] > niveauMax, qui = (role) => employes.filter((e) => e.role === role);
+  const ouvertes = (role) => (role === TOTAL ? sections.length : sections.filter((s) => acces[role]?.includes(s.cle)).length);
 
-  async function basculerDefautRole(role, cle) {
-    const actuelles = defautsRoles[role] || [];
-    const nouvelles = actuelles.includes(cle) ? actuelles.filter((s) => s !== cle) : [...actuelles, cle];
-
-    setEnCoursRole(role);
-    const res = await fetch("/api/administrateur/role-defaut", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role, sections: nouvelles }),
-    });
-    setEnCoursRole(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      window.alert(data.erreur || "Erreur.");
-      return;
-    }
-    setDefautsRoles((prev) => ({ ...prev, [role]: nouvelles }));
-    router.refresh();
+  async function basculer(role, s) {
+    const avant = acces[role] || [], suite = avant.includes(s.cle) ? avant.filter((c) => c !== s.cle) : [...avant, s.cle];
+    setAcces((a) => ({ ...a, [role]: suite }));
+    const d = await agir(role, () => envoyer("/api/administrateur/role-defaut", "PATCH", { role, sections: suite }), `${s.nom} : ${suite.includes(s.cle) ? "ouvert" : "fermé"} pour ${noms[role]}.`);
+    if (!d) setAcces((a) => ({ ...a, [role]: avant }));
+  }
+  async function renommer(e) {
+    e.preventDefault();
+    const { role } = edition, nom = edition.nom.trim();
+    if (await agir(role, () => envoyer("/api/administrateur/nom-role", "PATCH", { role, nom }), "Rôle renommé.")) { setNoms((n) => ({ ...n, [role]: nom })); setEdition(null); }
   }
 
-  async function renommerRole(role) {
-    if (!nouveauNom.trim()) return;
-    setEnCoursRole(role);
-    const res = await fetch("/api/administrateur/nom-role", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role, nom: nouveauNom }),
-    });
-    setEnCoursRole(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      window.alert(data.erreur || "Erreur.");
-      return;
-    }
-    setNomsRoles((prev) => ({ ...prev, [role]: nouveauNom.trim() }));
-    setEditionNomRole(null);
-    router.refresh();
-  }
-
-  // Une teinte par rôle, reprise sur les employés en bas de la page
-  const ROLES = [ROLE_ACCES_TOTAL, ...ROLES_CONFIGURABLES];
-  const PALETTE = [TEINTES.rouge, TEINTES.ambre, TEINTES.bleu, TEINTES.vert];
-  const teinteRole = (role) => PALETTE[Math.max(0, ROLES.indexOf(role)) % PALETTE.length];
-  const nbEmployes = (role) => employes.filter((e) => e.role === role).length;
-
+  const papiers = REGLABLES.map((role) => ({ id: role, genre: "casier", href: "#tableau", entete: "Rôle", nom: noms[role], detail: pluriel(ouvertes(role), "section"), pied: [`${qui(role).length}`, qui(role).length > 1 ? "employés" : "employé"], texte: `${noms[role]} : ${ouvertes(role)} sections sur ${sections.length}` }));
   return (
-    <div className="conteneur-page">
-      <Link href="/gerant/parametres" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux Paramètres</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="🔑" titre="Rôles et accès" sousTitre="Renomme un rôle et choisis ce qu'il contrôle — s'applique à tous les employés qui ont ce rôle." />
-      </div>
-
-      {ROLES.map((role) => {
-        const teinte = teinteRole(role);
-        const sections = defautsRoles[role] || [];
-        const n = nbEmployes(role);
-        const verrouille = (NIVEAUX[role] || 0) > niveauMax;
-        return (
-          <div key={role} style={{ ...stylePanneau, position: "relative", overflow: "hidden", paddingLeft: 22 }}>
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: teinte.couleur }} />
-            {editionNomRole === role ? (
-              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14 }}>
-                <input
-                  value={nouveauNom} onChange={(e) => setNouveauNom(e.target.value)} autoFocus
-                  onKeyDown={(e) => { if (e.key === "Enter") renommerRole(role); if (e.key === "Escape") setEditionNomRole(null); }}
-                  style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 15, fontWeight: 700 }}
-                />
-                <button onClick={() => renommerRole(role)} disabled={enCoursRole === role} style={{ ...boutonPetit, background: "var(--accent)", borderColor: "var(--accent)", color: "#221f18" }}>Enregistrer</button>
-                <button onClick={() => setEditionNomRole(null)} style={boutonPetit}>Annuler</button>
-              </div>
-            ) : (
-              <TitrePanneau
-                icone={role === ROLE_ACCES_TOTAL ? "cadenas" : "utilisateurs"} teinte={teinte} titre={nomsRoles[role]}
-                sousTitre={role === ROLE_ACCES_TOTAL
-                  ? `Accès complet à tout, toujours — non modifiable · ${n} employé${n > 1 ? "s" : ""}`
-                  : `${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length} section${sections.filter((c) => SECTIONS.some((x) => x.cle === c)).length > 1 ? "s" : ""} sur ${SECTIONS.length} · ${n} employé${n > 1 ? "s" : ""}`}
-                droite={verrouille ? (
-                  <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>🔒 Niveau supérieur au tien</span>
+    <Page message={message} bandeau={{ decor: "employes", titre: "Rôles et accès", phrase: "Coche ce que chaque rôle peut ouvrir. Ça vaut tout de suite, pour tous ceux qui ont ce rôle.", papiers }}
+      menu={<Tuiles nom="Configuration" actif="/gerant/parametres/acces" liens={liens} />}
+      cartes={ROLES.map((role) => <CarteBarres key={role} icone={role === TOTAL ? "bouclier" : "personne"} teinte={TEINTES[role]} titre={noms[role]} valeur={role === TOTAL ? "Tout" : `${ouvertes(role)} sur ${sections.length}`} note={qui(role).length ? pluriel(qui(role).length, "employé") : "personne"} barres={[]} />)}>
+      <div className="cadre-deux">
+        <section id="tableau" className="bon-carte acces-table" aria-label="Ce que chaque rôle peut ouvrir">
+          <table>
+            <thead><tr><th scope="col">Section</th>{REGLABLES.map((role) => <th key={role} scope="col" style={{ "--c": TEINTES[role] }}>{noms[role]}{bloque(role) && <small><Icone nom="cadenas" taille={13} />au-dessus du tien</small>}</th>)}</tr></thead>
+            <tbody>{sections.map((s) => (
+              <tr key={s.cle}>
+                <th scope="row"><span><i><Icone nom={s.icone} taille={17} /></i><span>{s.nom}{s.sous && <small>{s.sous}</small>}</span></span></th>
+                {REGLABLES.map((role) => <td key={role}><label style={{ "--c": TEINTES[role] }}><input type="checkbox" checked={!!acces[role]?.includes(s.cle)} disabled={bloque(role) || occupe === role} aria-label={`${s.nom}, ${noms[role]}`} onChange={() => basculer(role, s)} /></label></td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </section>
+        <div>
+          <Section icone="utilisateurs" titre="Les rôles" sous={`${noms[TOTAL]} voit toujours tout. Le rôle de quelqu'un se change sur sa fiche.`} droite={<Link className="bon-bouton" href="/gerant/employes">Employés</Link>}>
+            <ul className="acces-roles">{ROLES.map((role) => (
+              <li key={role}>
+                {edition?.role === role ? (
+                  <form className="par-adresse" onSubmit={renommer}><input className="champ" autoFocus value={edition.nom} aria-label="Nouveau nom du rôle" onChange={(e) => setEdition({ role, nom: e.target.value })} onKeyDown={(e) => e.key === "Escape" && setEdition(null)} /><button type="submit" className="bon-bouton plein" disabled={!edition.nom.trim() || !!occupe}>Enregistrer</button></form>
                 ) : (
-                  <button onClick={() => { setEditionNomRole(role); setNouveauNom(nomsRoles[role]); }} style={boutonPetit}>
-                    ✏️ Renommer
-                  </button>
+                  <header><b style={{ "--c": TEINTES[role] }}>{noms[role]}</b>{!bloque(role) && <button type="button" className="bon-bouton" title={`Renommer ${noms[role]}`} onClick={() => setEdition({ role, nom: noms[role] })}><Icone nom="crayon" taille={15} />Renommer</button>}</header>
                 )}
-              />
-            )}
-
-            {role !== ROLE_ACCES_TOTAL && (
-              // 4 colonnes sur ordinateur, 2 sur cellulaire : 16 sections = rangées complètes
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(max(140px, 22%), 1fr))", gap: 8 }}>
-                {SECTIONS.map((s) => {
-                  const actif = sections.includes(s.cle);
-                  return (
-                    <button
-                      key={s.cle}
-                      onClick={() => basculerDefautRole(role, s.cle)}
-                      disabled={enCoursRole === role || verrouille}
-                      aria-pressed={actif}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 10, textAlign: "left",
-                        padding: "10px 12px", borderRadius: 12, fontSize: 13, fontWeight: 600, cursor: verrouille ? "default" : "pointer", opacity: verrouille ? 0.6 : 1,
-                        border: actif ? `1.5px solid ${teinte.couleur}` : "1px solid var(--border)",
-                        background: actif ? teinte.fond : "var(--bg)",
-                        color: actif ? "var(--text)" : "var(--text-muted)",
-                      }}
-                    >
-                      <span style={{
-                        flexShrink: 0, width: 20, height: 20, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center",
-                        background: actif ? teinte.couleur : "transparent", border: actif ? "none" : "1.5px solid var(--border)", color: "#fff", fontSize: 13, fontWeight: 800,
-                      }}>
-                        {actif ? "✓" : ""}
-                      </span>
-                      <span style={{ minWidth: 0 }}>{s.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <Panneau titre="Employés par rôle">
-        {employes.map((e, i) => {
-          const t = teinteRole(e.role);
-          return (
-            <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 4px", borderTop: i === 0 ? "none" : "1px solid var(--border)" }}>
-              <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: "50%", background: t.fond, color: t.couleur, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>
-                {e.nom.charAt(0).toUpperCase()}
-              </span>
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 600, minWidth: 0 }}>{e.nom}</span>
-              <Pastille couleur={t.couleur} fond={t.fond}>{nomsRoles[e.role] || e.role}</Pastille>
-            </div>
-          );
-        })}
-        {employes.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Aucun employé encore.</p>}
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "12px 0 0" }}>
-          Pour changer le rôle d'un employé précis, va dans sa fiche via <Link href="/gerant/employes" style={{ color: "var(--accent-ombre)", fontWeight: 700 }}>Employés</Link>.
-        </p>
-      </Panneau>
-    </div>
+                <div>{qui(role).map((e) => <Link key={e.id} href={`/gerant/employes/${e.id}`}><Avatar nom={e.nom} taille={24} />{e.nom}</Link>)}{!qui(role).length && <small>Personne</small>}</div>
+              </li>
+            ))}</ul>
+          </Section>
+        </div>
+      </div>
+    </Page>
   );
 }
-
-const boutonPetit = {
-  flexShrink: 0, fontSize: 13, fontWeight: 700, color: "var(--text)", background: "var(--bg)",
-  border: "1px solid var(--border)", padding: "8px 12px", borderRadius: 10, cursor: "pointer", whiteSpace: "nowrap",
-};

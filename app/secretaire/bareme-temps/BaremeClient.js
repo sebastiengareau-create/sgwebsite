@@ -1,115 +1,78 @@
 "use client";
 
-// Barème de l'atelier : en tête, le tableau noir des travaux les plus
-// fréquents (TableauBareme.js) ; puis la recherche et une carte par type de
-// travail — temps habituel (médiane des 30 dernières fois), fourchette du
-// quart le plus rapide au quart le plus lent, temps proposé à la soumission,
-// dernière fois, façons de l'écrire et derniers exemples.
+// Le barème de l'atelier : le temps que chaque travail prend vraiment, appris
+// des poinçons des bons facturés. La liste et, à côté, le travail choisi — sa
+// fourchette, le temps proposé à la soumission, ses dernières fois.
 
 import { useState } from "react";
-import Link from "next/link";
-import HeroRue from "../../components/HeroRue";
-import { TitrePanneau, TEINTES, stylePanneau } from "../../components/StyleSection";
-import TableauBareme from "./TableauBareme";
-import { heuresLisibles, fourchetteLisible, MIN_TRAVAUX } from "@/lib/baremeTemps";
+import { MIN_TRAVAUX, fourchetteLisible, heuresLisibles } from "@/lib/baremeTemps";
+import { pluriel } from "@/lib/bonsVisuel";
+import { estVr } from "@/lib/client";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import { imageTravail, vignetteTravail } from "@/lib/visuelBon";
+import { ChampRecherche } from "../../components/BarreListe";
+import CarteBarres from "../../components/CarteBarres";
+import { Liste, Page, Rang, RienIci, Suite, Tuiles, clic } from "../../components/CadrePage";
+import Panneau from "../../components/PanneauApercu";
+import { Icone, dateCourte } from "../../components/PiecesPage";
 
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const DATE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Toronto" });
+const BLEU = "#2563a8", VIOLET = "#7c5cc4", VERT = "#2f8f4f", AMBRE = "#d98b1c", PAGE = 40, ADRESSE = "/secretaire/bareme-temps";
+const jour = (d) => dateCourte(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date(d)));
+// Écart du quart lent au quart rapide, sur le temps habituel : dit si le travail varie beaucoup
+const varie = (t) => (t.haut - t.bas) / t.mediane;
+const Image = ({ t }) => <span className="im bareme-im">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imageTravail(vignetteTravail([t.libelle], estVr))} alt="" /></span>;
 
-export default function BaremeClient({ types, nbTravaux, visuel, nomEntreprise }) {
+export default function BaremeClient({ types, nbTravaux }) {
   const [recherche, setRecherche] = useState("");
-  const [choisi, setChoisi] = useState(null);
-  const q = sansAccents(recherche.trim());
-  const affiches = q ? types.filter((t) => sansAccents(t.libelle).includes(q) || t.exemples.some((x) => sansAccents(x.description).includes(q))) : types;
-  const plusLong = Math.max(1, ...types.map((t) => t.haut));
-  const couverts = types.reduce((s, t) => s + t.n, 0);
-
-  function montrer(cle) {
-    setRecherche("");
-    setChoisi(cle);
-    setTimeout(() => document.getElementById(`type-${cle}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-  }
-
+  const [vue, setVue] = useState("frequents");
+  const [choix, setChoix] = useState(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [n, setN] = useState(PAGE);
+  const mots = motsRecherche(recherche), trouves = mots.length ? types.filter((t) => correspondRecherche(mots, t.libelle, ...t.exemples.map((x) => x.description))) : types;
+  const liste = vue === "longs" ? [...trouves].sort((a, b) => b.mediane - a.mediane) : trouves;
+  const affiche = liste.find((t) => t.cle === choix) || liste[0], plusLong = Math.max(1, ...types.map((t) => t.haut));
+  const couverts = types.reduce((s, t) => s + t.n, 0), longs = [...types].sort((a, b) => b.mediane - a.mediane), changeants = types.filter((t) => varie(t) > 1).sort((a, b) => varie(b) - varie(a));
+  const ouvrir = (cle) => { setChoix(cle); setOuvert(true); };
+  const fermer = () => { setOuvert(false); document.querySelector(".abo-rang[aria-current]")?.focus({ preventScroll: true }); };
   const phrase = types.length
-    ? `${pluriel(types.length, "type")} de travaux appris de ${pluriel(nbTravaux, "tâche")} facturée${nbTravaux > 1 ? "s" : ""} depuis deux ans. Le temps habituel est la médiane des 30 dernières fois — il suit l'atelier à mesure qu'il travaille.`
-    : `Le barème se remplit tout seul : chaque tâche poinçonnée d'un bon facturé compte. Un travail y paraît dès qu'il a été fait ${MIN_TRAVAUX} fois.`;
-  const puces = [
-    `🔧 ${pluriel(nbTravaux, "tâche")} analysée${nbTravaux > 1 ? "s" : ""}`,
-    types.length > 0 && `📏 ${pluriel(types.length, "type")} de travaux`,
-    types[0] && `🏆 Le plus fréquent : ${types[0].libelle} (${types[0].n} fois)`,
-  ].filter(Boolean);
+    ? `${pluriel(types.length, "travail").replace("travails", "travaux")} dont ton atelier connaît le temps. Le plus fréquent, ${types[0].libelle}, prend ${heuresLisibles(types[0].mediane)}.`
+    : `Le barème se remplit tout seul avec les poinçons des bons facturés. Un travail y paraît dès qu'il a été fait ${MIN_TRAVAUX} fois.`;
+  const papiers = types.slice(0, 3).map((t) => ({ id: t.cle, genre: "fiche", href: ADRESSE, onClick: clic(() => { setRecherche(""); ouvrir(t.cle); }), nom: t.libelle, pied: [heuresLisibles(t.mediane), `${t.n} fois`], texte: `${t.libelle} : ${heuresLisibles(t.mediane)}, ${fourchetteLisible(t.bas, t.haut)}` }));
+  const barres = (l, de, couleur, dit) => l.slice(0, 7).map((t) => ({ cle: t.cle, total: de(t), couleur, titre: `${t.libelle} : ${dit(t)}` }));
 
   return (
-    <div className="conteneur-page">
-      <Link href="/secretaire/operations/soumissions" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux soumissions</Link>
-      <div style={{ marginTop: 8 }}>
-        <HeroRue visuel={visuel} badge="📏 BARÈME DE TEMPS" titre="Le barème de l'atelier" phrase={phrase} puces={puces}
-          scene={<TableauBareme types={types} visuel={visuel} nomEntreprise={nomEntreprise} onType={montrer} />} />
-      </div>
+    <Page bandeau={{ decor: "bareme", titre: "Barème de l'atelier", phrase, papiers }}
+      boutons={types.length > 0 && <a className="bouton-bandeau" href={`/api/bareme-temps/pdf${recherche.trim() ? `?q=${encodeURIComponent(recherche.trim())}` : ""}`} target="_blank" rel="noopener"><Icone nom="imprimante" taille={17} />PDF du barème</a>}
+      menu={<Tuiles nom="Soumissions et bons" actif={ADRESSE} liens={[[ADRESSE, "horloge", "Barème"], ["/secretaire/operations/soumissions", "crayon", "Soumissions"], ["/secretaire", "liste", "Bons de commande"], ["/secretaire/factures", "document", "Factures"]]} />}
+      cartes={<>
+        <CarteBarres icone="outils" teinte={BLEU} titre="Travaux connus" valeur={String(types.length)} note={`faits au moins ${MIN_TRAVAUX} fois`} barres={barres(types, (t) => t.n, BLEU, (t) => `${t.n} fois`)} />
+        <CarteBarres icone="crochet" teinte={VERT} titre="Tâches analysées" valeur={String(nbTravaux)} note={nbTravaux ? `${Math.round((couverts / nbTravaux) * 100)} % dans un travail connu` : "depuis deux ans"} barres={[]} />
+        <CarteBarres icone="horloge" teinte={VIOLET} titre="Le plus long" valeur={longs[0] ? heuresLisibles(longs[0].mediane) : "–"} note={longs[0]?.libelle || "aucun encore"} barres={barres(longs, (t) => t.mediane, VIOLET, (t) => heuresLisibles(t.mediane))} actif={vue === "longs"} onClick={() => setVue(vue === "longs" ? "frequents" : "longs")} />
+        <CarteBarres icone="tendance" teinte={AMBRE} titre="Temps qui varie" valeur={String(changeants.length)} note={changeants.length ? changeants[0].libelle : "des temps réguliers"} barres={barres(changeants, varie, AMBRE, (t) => fourchetteLisible(t.bas, t.haut))} />
+      </>}>
+      <Liste nom="Travaux" vue={vue} onVue={(v) => { setVue(v); setChoix(null); }} vues={[["frequents", "Les plus fréquents", types.length], ["longs", "Les plus longs"]]}
+        recherche={types.length > 5 && <ChampRecherche valeur={recherche} onChange={(v) => { setRecherche(v); setChoix(null); }} placeholder="Un travail…" label="Chercher un travail" />}
+        apercu={affiche && <Apercu key={affiche.cle} t={affiche} ouvert={ouvert} onFermer={fermer} />}>
+        {liste.slice(0, n).map((t) => <Rang key={t.cle} choisi={affiche.cle === t.cle} onClick={() => ouvrir(t.cle)} image={<Image t={t} />} titre={t.libelle} sous={`${t.n} fois, la dernière le ${jour(t.dernier)}`} jauge={<Fourchette t={t} max={plusLong} />} montant={heuresLisibles(t.mediane)} montantSous="d'habitude" />)}
+        {!liste.length && <RienIci icone={mots.length ? "loupe" : "horloge"}>{mots.length ? `Rien ne correspond à « ${recherche.trim()} ».` : "Rien encore. Les bons facturés rempliront le barème."}</RienIci>}
+        <Suite total={liste.length} montrees={n} onPlus={() => setN(n + PAGE)} />
+      </Liste>
+    </Page>
+  );
+}
 
-      <div style={{ ...stylePanneau, marginTop: 14 }}>
-        <TitrePanneau icone="horloge" teinte={TEINTES.bleu} titre="D'où viennent ces temps" sousTitre="Des poinçons de l'équipe, pas d'un guide : c'est le temps que votre atelier prend vraiment." />
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--text-muted)", lineHeight: 1.6 }}>
-          <li>Chaque tâche d'un bon facturé compte, avec la somme de ses poinçons (tous les employés). Les lignes de pièces et les poinçons de moins de 3 minutes sont écartés.</li>
-          <li>Les travaux écrits autrement (« Chgt huile + filtre », « Changement d&apos;huile et filtre ») sont reconnus comme le même travail.</li>
-          <li>À la soumission, le temps habituel paraît sous chaque tâche avec « Utiliser » ; sur le bon, sous le temps de la tâche.</li>
-        </ul>
-      </div>
+// Du quart le plus rapide au quart le plus lent, le temps habituel marqué
+const Fourchette = ({ t, max }) => <span className="bareme-jauge" title={fourchetteLisible(t.bas, t.haut)}><i style={{ left: `${(t.bas / max) * 100}%`, width: `${Math.max(1.5, ((t.haut - t.bas) / max) * 100)}%` }} /><b style={{ left: `${(t.mediane / max) * 100}%` }} /></span>;
 
-      {types.length > 0 && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setChoisi(null); }} placeholder="Rechercher un travail…" aria-label="Rechercher un travail"
-            style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "11px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14 }} />
-          {/* PDF du barème, recherche comprise (lib/pdfBareme.js) */}
-          <a href={`/api/bareme-temps/pdf${recherche.trim() ? `?q=${encodeURIComponent(recherche.trim())}` : ""}`} target="_blank" rel="noopener"
-            title="PDF du barème" style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--marque, var(--accent))", color: "var(--marque, var(--accent))", fontSize: 13.5, fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>📄 PDF</a>
-        </div>
-      )}
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 10 }}>
-        {affiches.map((t) => (
-          <div key={t.cle} id={`type-${t.cle}`} style={{
-            position: "relative", overflow: "hidden", borderRadius: 16, padding: "14px 14px 14px 18px", scrollMarginTop: 90,
-            border: `1.5px solid ${choisi === t.cle ? "var(--marque, var(--accent))" : "var(--border)"}`,
-            background: "linear-gradient(150deg, color-mix(in srgb, var(--marque, var(--accent)) 7%, var(--surface)) 0%, var(--surface) 70%)",
-            boxShadow: choisi === t.cle ? "0 8px 20px color-mix(in srgb, var(--marque, var(--accent)) 30%, transparent)" : "none",
-          }}>
-            <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: "var(--marque, var(--accent))" }} />
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>{t.libelle}</div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-                  {t.n} fois · la dernière le {DATE.format(new Date(t.dernier))}{t.variantes > 1 ? ` · écrit de ${t.variantes} façons` : ""}
-                </div>
-              </div>
-              <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "var(--marque, var(--accent))" }}>{heuresLisibles(t.mediane)}</div>
-                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>temps habituel</div>
-              </div>
-            </div>
-            {/* Fourchette : du quart le plus rapide au quart le plus lent, la médiane marquée */}
-            <div aria-label={fourchetteLisible(t.bas, t.haut)} style={{ position: "relative", height: 10, borderRadius: 999, background: "var(--bg)", border: "1px solid var(--border)", marginTop: 12 }}>
-              <span style={{ position: "absolute", top: 1, bottom: 1, left: `${(t.bas / plusLong) * 100}%`, width: `${Math.max(1.5, ((t.haut - t.bas) / plusLong) * 100)}%`, borderRadius: 999, background: "color-mix(in srgb, var(--marque, var(--accent)) 45%, transparent)" }} />
-              <span style={{ position: "absolute", top: -3, bottom: -3, left: `calc(${(t.mediane / plusLong) * 100}% - 1.5px)`, width: 3, borderRadius: 2, background: "var(--marque, var(--accent))" }} />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
-              <span>{fourchetteLisible(t.bas, t.haut).replace(/^./, (c) => c.toUpperCase())}</span>
-              <span>Proposé à la soumission : <strong style={{ color: "var(--text)" }}>{String(t.propose).replace(".", ",")} h</strong></span>
-            </div>
-            <details style={{ marginTop: 8 }}>
-              <summary style={{ fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: "var(--text-muted)" }}>Dernières fois</summary>
-              <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>
-                {t.exemples.map((x, i) => <li key={i}>{x.description} — <strong>{heuresLisibles(x.heures)}</strong> <span style={{ color: "var(--text-muted)" }}>({DATE.format(new Date(x.date))})</span></li>)}
-              </ul>
-            </details>
-          </div>
-        ))}
+function Apercu({ t, ouvert, onFermer }) {
+  return (
+    <Panneau ouvert={ouvert} onFermer={onFermer} titre={t.libelle} sous={`${t.n} fois depuis deux ans`} couleur={BLEU} classe="abo-apercu">
+      <div className="corps">
+        <section><div className="abo-solde"><b>{heuresLisibles(t.mediane)}</b><span>d&apos;habitude</span></div><Fourchette t={t} max={t.haut * 1.15} /><p>{fourchetteLisible(t.bas, t.haut).replace(/^./, (c) => c.toUpperCase())}.</p></section>
+        <section><h3>À la soumission</h3><p>L&apos;appli propose {String(t.propose).replace(".", ",")} h pour ce travail.{t.variantes > 1 && ` Il est écrit de ${t.variantes} façons : elles comptent ensemble.`}</p></section>
+        <section><h3>Les dernières fois</h3><ul className="abo-factures bareme-fois">{t.exemples.map((x, i) => <li key={i}><span>{x.description}<small>{jour(x.date)}</small></span><b>{heuresLisibles(x.heures)}</b></li>)}</ul></section>
+        <section><h3>D&apos;où viennent ces temps</h3><p>Des poinçons de ton équipe sur les bons facturés, pas d&apos;un guide. Le temps habituel est celui du milieu des 30 dernières fois ; les poinçons de moins de 3 minutes sont écartés.</p></section>
       </div>
-      {types.length > 0 && affiches.length === 0 && <p style={{ fontSize: 13, color: "var(--text-muted)" }}>Aucun travail ne correspond.</p>}
-      <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 14 }}>
-        {types.length > 0 && `${couverts} des ${nbTravaux} tâches entrent dans un type de travail ; les autres n'ont pas encore été faites ${MIN_TRAVAUX} fois.`}
-      </p>
-    </div>
+    </Panneau>
   );
 }

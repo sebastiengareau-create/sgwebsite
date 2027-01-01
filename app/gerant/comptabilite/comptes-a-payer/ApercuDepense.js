@@ -71,7 +71,18 @@ export default function ApercuDepense({ depense, autres, initial, ouvert, versio
   );
 }
 
-function Contenu({ d, autres, maintenant, comptesTresorerie, formulaires, message, onChange, onSupprimee, onVoir }) {
+// Le même, à côté de la fiche d'une facture (/comptes-a-payer/<id>), qui montre
+// déjà la photo reçue et le fournisseur
+export function CoteDepense({ depense: d, maintenant, ...reste }) {
+  return (
+    <aside className="facture-apercu bon-apercu dep-apercu nbon-apercu" aria-label="La facture" style={{ "--c": etatDepense(d, maintenant).couleur }}>
+      <header><div><h2>{d.fournisseur.nom}</h2><span>Facture du {dateFacture(d.dateFacture, maintenant)}</span></div><StatutDepense depense={d} maintenant={maintenant} /></header>
+      <Contenu key={`${d.statut} ${d.montant}`} d={d} maintenant={maintenant} {...reste} surFiche />
+    </aside>
+  );
+}
+
+function Contenu({ d, autres, maintenant, comptesTresorerie, formulaires, message, onChange, onSupprimee, onVoir, surFiche }) {
   const [panneau, setPanneau] = useState(null); // "payer" ou "corriger"
   const [avec, setAvec] = useState([]); // autres factures à payer en même temps
   const [enCours, setEnCours] = useState(false);
@@ -120,7 +131,7 @@ function Contenu({ d, autres, maintenant, comptesTresorerie, formulaires, messag
           </div>
         </div>
         <Delai d={d} maintenant={maintenant} />
-        <FichiersDepense depenseId={d.id} fichiers={d.fichiers} onChange={() => onChange(null)} />
+        {!surFiche && <FichiersDepense depenseId={d.id} fichiers={d.fichiers} onChange={() => onChange(null)} />}
         {d.lignes.length > 0 && <Lignes lignes={d.lignes} />}
         <div className="totaux">
           {taxes > 0.005 && <div><span>Sous-total</span><span>{argent(sousTotal)}</span></div>}

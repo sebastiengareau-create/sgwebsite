@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité, Productivité, Notifications, Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité, Productivité, Notifications, Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre, Abonnements, Documents, Barème, Paramètres, Comptabilité et Paie)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -70,6 +70,10 @@ Les piles de pneus de l'Entreposage, les rayonnages et les étiquettes aussi
 (`pneus-vr` : le motorisé derrière, au lieu des rayonnages) ; `pneus-pile.webp`,
 au fond transparent, est posée par l'appli à chaque place prise du plan
 (`app/pneus/PlanPneus.js`).
+Les lettres des Documents (`lettres`), les rapports des pages de la Comptabilité
+et de la Paie (`rapports`), les relevés de la Banque (`releves`, avec les pièces
+d'or et d'argent), les écrans de réglage (`reglages`) et les fiches épinglées au
+panneau d'outils du Barème (`bareme`) aussi.
 Les papiers et les écrans sont vides : l'appli y met les données de
 l'installation (`app/components/BandeauPhoto.js`).
 

@@ -34,7 +34,7 @@ export default function ChoixEmplacement({ valeur, onChange, libres = [], occupe
                 key={nom} type="button" onClick={() => onChange(nom)} aria-pressed={actif}
                 style={{
                   fontSize: 12.5, fontWeight: 800, padding: "4px 9px", borderRadius: 8, cursor: "pointer", fontVariantNumeric: "tabular-nums",
-                  border: `1px solid ${actif ? "var(--accent)" : "var(--border)"}`, background: actif ? "rgba(232,163,61,0.14)" : "var(--surface)", color: "var(--text)",
+                  border: `1px solid ${actif ? "var(--marque)" : "var(--border)"}`, background: actif ? "color-mix(in srgb, var(--marque) 13%, var(--surface))" : "var(--surface)", color: "var(--text)",
                 }}
               >
                 {nom}

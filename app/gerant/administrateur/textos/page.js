@@ -8,7 +8,8 @@ import { segmentsTexto } from "@/lib/textos";
 import { immobilierActif } from "@/lib/immobilier";
 import { coproprieteActive } from "@/lib/copropriete";
 import { abonnementsActif } from "@/lib/abonnements";
-import PageReglage from "../PageReglage";
+import EnTete from "../../../components/EnTete";
+import ModuleInactif from "../ModuleInactif";
 import TextosSection from "./TextosSection";
 
 // Administrateur → Textos (Twilio) : réglages, compte du mois et derniers
@@ -18,15 +19,12 @@ export default async function ReglagesTextos() {
   if (!session) redirect("/login");
   if (!(await estAdministrateur(session))) redirect("/gerant");
 
-  const entete = { session, icone: "💬", titre: "Textos (Twilio)", sousTitre: "Ce qui part tout seul, texto d'essai et journal des envois." };
-  if (!(await textosActifs())) {
-    return <PageReglage {...entete} inactif="Le module Textos automatiques est inactif : active-le dans Administrateur → Modules. Il exige les clés de Twilio dans Railway." />;
-  }
+  if (!(await textosActifs())) return <ModuleInactif session={session} titre="Textos" adresse="/gerant/administrateur/textos" phrase="Le module est inactif. Active-le dans Modules ; il exige les clés de Twilio dans Railway." />;
 
   const [annee, mois] = dateAujourdhuiQuebec().split("-").map(Number);
   const { debut, fin } = limitesMoisQuebec(annee, mois);
   const [recents, duMois, nbRefus, reglages, immobilier, copropriete, abonnements] = await Promise.all([
-    prisma.texto.findMany({ orderBy: { creeLe: "desc" }, take: 15 }),
+    prisma.texto.findMany({ orderBy: { creeLe: "desc" }, take: 30 }),
     prisma.texto.findMany({ where: { creeLe: { gte: debut, lte: fin } }, select: { direction: true, statut: true, corps: true } }),
     prisma.refusTextos.count(),
     lireReglagesTextos(),
@@ -38,7 +36,8 @@ export default async function ReglagesTextos() {
   const factures = duMois.filter((t) => t.statut !== "ECHEC");
 
   return (
-    <PageReglage {...entete}>
+    <div>
+      <EnTete nom={session.nom} role={session.role} />
       <TextosSection
         numeroEnvoi={numeroEnvoi()}
         adresseEntrant={`${(process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "")}/api/twilio/entrant`}
@@ -56,6 +55,6 @@ export default async function ReglagesTextos() {
         abonnements={abonnements}
         conversations={!sectionRetiree("clients") || abonnements}
       />
-    </PageReglage>
+    </div>
   );
 }

@@ -1,25 +1,22 @@
 "use client";
 
+// Une écriture faite à la main : correction, ajustement, dépense payée de sa
+// poche. À gauche, sa date et ses comptes ; à côté, le total des deux colonnes :
+// l'écriture ne s'enregistre que si les débits égalent les crédits.
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { dateAujourdhuiQuebec } from "@/lib/temps";
 import { argent } from "@/lib/format";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau, Pastille } from "../../../components/StyleSection";
+import { rond } from "@/lib/comptaVisuel";
+import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { Cote, Creation } from "../../../components/CadrePage";
+import { Champ, Details, Icone, dateCourte, envoyer, useAgir } from "../../../components/PiecesPage";
+import Etape from "../../../secretaire/nouveau/Etape";
 
-const TYPES_ORDRE = ["ACTIF", "PASSIF", "CAPITAUX_PROPRES", "REVENU", "DEPENSE"];
-const LABEL_TYPE = {
-  ACTIF: "🟦 Actifs",
-  PASSIF: "🟥 Passifs",
-  CAPITAUX_PROPRES: "🟩 Capitaux propres",
-  REVENU: "🟨 Revenus",
-  DEPENSE: "🟧 Dépenses",
-};
-
-function nouvelleLigne(champs) {
-  return { id: Math.random().toString(36).slice(2), compteNumero: "", debit: "", credit: "", ...champs };
-}
+const GROUPES = [["ACTIF", "Ce que tu as"], ["PASSIF", "Ce que tu dois"], ["CAPITAUX_PROPRES", "Capitaux propres"], ["REVENU", "Revenus"], ["DEPENSE", "Dépenses"]];
+const C = "/gerant/comptabilite", FORMULAIRE = "ecriture";
+const nouvelleLigne = (champs) => ({ id: Math.random().toString(36).slice(2), compteNumero: "", debit: "", credit: "", ...champs });
+const nombre = (v) => parseFloat(v) || 0;
 
 // modele : une écriture à corriger (corriger) ou à copier ; compteDepart : le
 // compte de la première ligne
@@ -29,181 +26,72 @@ export default function EcritureManuelleClient({ comptes, modele, corriger, comp
   const [reference, setReference] = useState((corriger && modele.reference) || "");
   const [description, setDescription] = useState(modele?.description || "");
   const [lignes, setLignes] = useState(() => (modele ? modele.lignes.map(nouvelleLigne) : [nouvelleLigne({ compteNumero: compteDepart }), nouvelleLigne()]));
-  const [enCours, setEnCours] = useState(false);
-  const [message, setMessage] = useState(null);
+  const { agir, occupe, message } = useAgir();
 
-  const comptesParType = TYPES_ORDRE.map((type) => ({ type, comptes: comptes.filter((c) => c.type === type) }));
+  const debit = lignes.reduce((s, l) => s + nombre(l.debit), 0), credit = lignes.reduce((s, l) => s + nombre(l.credit), 0), ecart = debit - credit;
+  const juste = Math.abs(ecart) < 0.005 && debit > 0, completes = lignes.filter((l) => l.compteNumero && (nombre(l.debit) > 0 || nombre(l.credit) > 0));
+  const manque = !description.trim() ? "Décris l'écriture." : completes.length < lignes.length ? "Chaque ligne a besoin d'un compte et d'un montant." : !juste ? "Les deux colonnes doivent arriver au même total." : "";
+  const nomCompte = (numero) => comptes.find((c) => c.numero === numero)?.nom;
 
-  const totalDebit = lignes.reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
-  const totalCredit = lignes.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
-  const equilibree = Math.abs(totalDebit - totalCredit) < 0.005 && totalDebit > 0;
-  const lignesCompletes = lignes.filter((l) => l.compteNumero && (parseFloat(l.debit) > 0 || parseFloat(l.credit) > 0));
-  const peutSoumettre = equilibree && lignesCompletes.length >= 2 && lignesCompletes.length === lignes.length && description.trim() && !enCours;
-
-  function modifierLigne(id, champ, valeur) {
-    setLignes((prev) => prev.map((l) => {
-      if (l.id !== id) return l;
-      const maj = { ...l, [champ]: valeur };
-      // Une ligne n'a qu'un seul côté à la fois — remplir l'un vide l'autre
-      if (champ === "debit" && valeur) maj.credit = "";
-      if (champ === "credit" && valeur) maj.debit = "";
-      return maj;
-    }));
-  }
-
-  function ajouterLigne() {
-    setLignes((prev) => [...prev, nouvelleLigne()]);
-  }
-
-  function retirerLigne(id) {
-    setLignes((prev) => prev.length > 2 ? prev.filter((l) => l.id !== id) : prev);
-  }
+  // Une ligne n'a qu'un côté à la fois : remplir l'un vide l'autre
+  const changer = (id, champ, valeur) => setLignes((ls) => ls.map((l) => (l.id !== id ? l : { ...l, [champ]: valeur, ...(valeur && champ === "debit" && { credit: "" }), ...(valeur && champ === "credit" && { debit: "" }) })));
+  // L'écart se met d'un clic dans la dernière ligne sans montant
+  const vide = lignes.findLast((l) => !l.debit && !l.credit);
 
   async function soumettre(e) {
     e.preventDefault();
-    setMessage(null);
-    if (!peutSoumettre) return;
-    setEnCours(true);
-    const res = await fetch(corriger ? `/api/comptabilite/ecritures/${modele.id}` : "/api/comptabilite/ecritures-manuelles", {
-      method: corriger ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date,
-        reference: reference.trim() || undefined,
-        description: description.trim(),
-        lignes: lignes.map((l) => ({
-          compteNumero: l.compteNumero,
-          debit: parseFloat(l.debit) || 0,
-          credit: parseFloat(l.credit) || 0,
-        })),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setEnCours(false);
-    if (!res.ok) {
-      setMessage({ type: "erreur", texte: data.erreur || "Erreur lors de l'enregistrement." });
-      return;
-    }
-    if (corriger) {
-      router.push(`/gerant/comptabilite?vue=ecritures&mois=${date.slice(0, 7)}&ecriture=${modele.id}`);
-      return;
-    }
-    setMessage({ type: "succes", texte: `Écriture ${data.numero} enregistrée ✓` });
-    setReference("");
-    setDescription("");
-    setLignes([nouvelleLigne(), nouvelleLigne()]);
-    router.refresh();
+    if (manque || occupe) return;
+    const corps = { date, reference: reference.trim() || undefined, description: description.trim(), lignes: lignes.map((l) => ({ compteNumero: l.compteNumero, debit: nombre(l.debit), credit: nombre(l.credit) })) };
+    const d = await agir("garder", () => envoyer(corriger ? `/api/comptabilite/ecritures/${modele.id}` : "/api/comptabilite/ecritures-manuelles", corriger ? "PUT" : "POST", corps), (r) => `Écriture ${r.numero || modele?.numero} enregistrée.`);
+    if (!d) return;
+    if (corriger) return router.push(`${C}?vue=ecritures&mois=${date.slice(0, 7)}&ecriture=${modele.id}`);
+    setReference(""); setDescription(""); setLignes([nouvelleLigne(), nouvelleLigne()]);
   }
 
-  return (
-    <div className="conteneur-page conteneur-formulaire">
-      <Link href="/gerant/comptabilite" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à la comptabilité</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="✍️" titre={corriger ? `Corriger l'écriture ${modele.numero}` : "Écriture supplémentaire"} sousTitre={corriger ? "La date, la description et les lignes sont remplacées." : "Corrections, ajustements, amortissements, fin de période — n'importe quel compte du plan comptable."} />
+  const papiers = [
+    { id: "ecriture", href: "#comptes", entete: dateCourte(date), nom: description.trim() || "Ton écriture", montant: rond(Math.max(debit, credit)), tampon: juste ? "Équilibrée" : "À remplir", couleur: juste ? "#1f7a3d" : "#8a5a10", texte: "L'écriture que tu remplis" },
+    ...completes.slice(0, 2).map((l) => ({ id: l.id, href: "#comptes", entete: `Compte ${l.compteNumero}`, nom: nomCompte(l.compteNumero), montant: rond(nombre(l.debit) || nombre(l.credit)), detail: l.debit ? "débit" : "crédit", texte: nomCompte(l.compteNumero) })),
+  ];
+  const cote = (
+    <Cote titre={description.trim() || (corriger ? modele.numero : "Nouvelle écriture")} sous={dateCourte(date)} couleur={juste ? "#2f8f4f" : "#b7791f"}>
+      <div className="corps">
+        <section><div className="abo-solde"><b>{argent(Math.max(debit, credit))}</b><span>{juste ? "équilibrée" : "à équilibrer"}</span></div></section>
+        <section><Details paires={[["Débits", argent(debit)], ["Crédits", argent(credit)], ["Écart", !juste && ecart !== 0 && argent(Math.abs(ecart))]]} />
+          {vide && Math.abs(ecart) >= 0.005 && <div className="bon-boutons"><button type="button" className="bon-bouton" onClick={() => changer(vide.id, ecart > 0 ? "credit" : "debit", Math.abs(ecart).toFixed(2))}>Mettre {argent(Math.abs(ecart))} au {ecart > 0 ? "crédit" : "débit"}</button></div>}
+        </section>
+        {manque && <section><p className="doux">{manque}</p></section>}
       </div>
-
-      <form onSubmit={soumettre}>
-        <div style={stylePanneau}>
-          <TitrePanneau icone="crayon" teinte={TEINTES.ambre} titre="Écriture" sousTitre="Date, référence et description" />
-          <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-            <div style={{ flex: "1 1 140px" }}>
-              <label style={labelStyle}>Date</label>
-              <input type="date" max="9999-12-31" value={date} onChange={(e) => setDate(e.target.value)} style={champStyle} required />
-            </div>
-            <div style={{ flex: "1 1 140px" }}>
-              <label style={labelStyle}>Référence (optionnel)</label>
-              <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Ex. AJ-000125" style={champStyle} />
-            </div>
+      <div className="pied"><button type="submit" form={FORMULAIRE} className="bon-bouton grand plein" disabled={!!manque || !!occupe}>{occupe ? "Un instant…" : corriger ? "Enregistrer la correction" : "Enregistrer l'écriture"}</button></div>
+    </Cote>
+  );
+  return (
+    <Creation message={message} cote={cote} retour={[corriger ? `${C}/journal` : C, corriger ? "Journal" : "Comptabilité"]}
+      bandeau={{ decor: "rapports", titre: corriger ? `Corriger l'écriture ${modele.numero}` : "Nouvelle écriture", phrase: corriger ? "La date, la description et les comptes seront remplacés." : "Une correction, un ajustement, un achat payé de ta poche. L'argent va du crédit au débit.", papiers }}>
+      <form id={FORMULAIRE} onSubmit={soumettre}>
+        <Etape icone="crayon" titre="Quoi et quand">
+          <div className="abo-champs">
+            <Champ label="Description" large><input className="champ" required value={description} placeholder="Frais bancaires de novembre" onChange={(e) => setDescription(e.target.value)} /></Champ>
+            <Champ label="Date"><input className="champ" type="date" required max="9999-12-31" value={date} onChange={(e) => setDate(e.target.value)} /></Champ>
+            <Champ label="Référence, au besoin"><input className="champ" value={reference} placeholder="AJ-125" onChange={(e) => setReference(e.target.value)} /></Champ>
           </div>
-          <label style={labelStyle}>Description</label>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex. Ajustement inventaire" style={{ ...champStyle, marginBottom: 0 }} required />
-        </div>
-
-        <div style={stylePanneau}>
-          <TitrePanneau
-            icone="balance" teinte={TEINTES.bleu} titre="Lignes" sousTitre="Chaque écriture doit être équilibrée : débits = crédits"
-            droite={<Pastille couleur="var(--bleu)" fond="var(--bleu-fond)">{lignes.length} lignes</Pastille>}
-          />
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        </Etape>
+        <div id="comptes" className="adm-ancre"><Etape icone="balance" titre="Les comptes" aide="débit : ce qui reçoit ; crédit : d'où ça vient">
+          <div className="ecr-lignes">
+            <p aria-hidden="true"><span>Compte</span><span>Débit</span><span>Crédit</span></p>
             {lignes.map((l, i) => (
-              <div key={l.id} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: 10, borderRadius: 12, background: "var(--bg)" }}>
-                <span style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 999, background: "var(--bleu-fond)", color: "var(--bleu)", fontSize: 12, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
-                <select
-                  value={l.compteNumero}
-                  onChange={(e) => modifierLigne(l.id, "compteNumero", e.target.value)}
-                  style={{ ...champStyle, flex: "1 1 200px", marginBottom: 0, fontSize: 13.5, background: "var(--surface)" }}
-                >
-                  <option value="">Compte G/L…</option>
-                  {comptesParType.map(({ type, comptes: comptesDuType }) => (
-                    comptesDuType.length === 0 ? null : (
-                      <optgroup key={type} label={LABEL_TYPE[type]}>
-                        {comptesDuType.map((c) => (
-                          <option key={c.numero} value={c.numero}>{c.numero} — {c.nom}</option>
-                        ))}
-                      </optgroup>
-                    )
-                  ))}
+              <div key={l.id}>
+                <select className="champ" value={l.compteNumero} aria-label={`Compte de la ligne ${i + 1}`} onChange={(e) => changer(l.id, "compteNumero", e.target.value)}>
+                  <option value="">Choisir un compte…</option>
+                  {GROUPES.map(([type, nom]) => { const siens = comptes.filter((c) => c.type === type); return siens.length > 0 && <optgroup key={type} label={nom}>{siens.map((c) => <option key={c.numero} value={c.numero}>{c.numero} {c.nom}</option>)}</optgroup>; })}
                 </select>
-                <input
-                  type="number" min={0} step="0.01" placeholder="Débit"
-                  value={l.debit} onChange={(e) => modifierLigne(l.id, "debit", e.target.value)}
-                  style={{ ...champStyle, flex: "1 1 90px", marginBottom: 0, textAlign: "right", background: "var(--surface)" }}
-                />
-                <input
-                  type="number" min={0} step="0.01" placeholder="Crédit"
-                  value={l.credit} onChange={(e) => modifierLigne(l.id, "credit", e.target.value)}
-                  style={{ ...champStyle, flex: "1 1 90px", marginBottom: 0, textAlign: "right", background: "var(--surface)" }}
-                />
-                <button type="button" onClick={() => retirerLigne(l.id)} disabled={lignes.length <= 2} style={boutonRetirer}>✕</button>
+                {["debit", "credit"].map((cle) => <input key={cle} className="champ" type="number" min={0} step="0.01" inputMode="decimal" placeholder={cle === "debit" ? "Débit" : "Crédit"} aria-label={`${cle === "debit" ? "Débit" : "Crédit"} de la ligne ${i + 1}`} value={l[cle]} onChange={(e) => changer(l.id, cle, e.target.value)} />)}
+                <button type="button" className="gri-geste" aria-label={`Retirer la ligne ${i + 1}`} title="Retirer" disabled={lignes.length <= 2} onClick={() => setLignes((ls) => ls.filter((x) => x.id !== l.id))}>×</button>
               </div>
             ))}
           </div>
-          <button type="button" onClick={ajouterLigne} style={boutonAjouterLigne}>+ Ajouter une ligne</button>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
-            {[["Total débits", totalDebit], ["Total crédits", totalCredit]].map(([libelle, total]) => (
-              <div key={libelle} style={{ background: "var(--bg)", borderRadius: 12, padding: "10px 12px" }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>{libelle}</div>
-                <div style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(total)}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{
-            marginTop: 10, padding: "10px 12px", borderRadius: 12, fontSize: 14, fontWeight: 800,
-            background: equilibree ? "var(--success-fond)" : "var(--danger-fond)", color: equilibree ? "var(--success)" : "var(--danger)",
-            borderLeft: `4px solid ${equilibree ? "var(--success)" : "var(--danger)"}`,
-          }}>
-            {equilibree ? "✓ Écriture équilibrée" : `Déséquilibrée — écart de ${argent(Math.abs(totalDebit - totalCredit))}`}
-          </div>
-        </div>
-
-        {message && (
-          <p style={{ fontSize: 12.5, color: message.type === "succes" ? "var(--success)" : "var(--danger)", marginBottom: 10 }}>
-            {message.texte}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={!peutSoumettre}
-          style={{
-            width: "100%", padding: 13, borderRadius: 12, border: "none", fontWeight: 700, fontSize: 15, marginBottom: 24,
-            background: peutSoumettre ? "var(--accent)" : "var(--surface-alt)",
-            color: peutSoumettre ? "#221f18" : "var(--text-muted)",
-            cursor: peutSoumettre ? "pointer" : "not-allowed",
-          }}
-        >
-          {enCours ? "Enregistrement…" : corriger ? "Enregistrer la correction" : "Enregistrer l'écriture"}
-        </button>
+          <button type="button" className="gri-ajout" onClick={() => setLignes((ls) => [...ls, nouvelleLigne()])}><Icone nom="plus" taille={15} />Une ligne</button>
+        </Etape></div>
       </form>
-    </div>
+    </Creation>
   );
 }
-
-const labelStyle = { fontSize: 13, fontWeight: 600, color: "var(--text)", display: "block", marginBottom: 4 };
-const champStyle = {
-  width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 14, marginBottom: 8, boxSizing: "border-box",
-};
-const boutonAjouterLigne = { width: "100%", marginTop: 10, padding: 10, fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)", background: "none", border: "1px dashed var(--accent)", borderRadius: 12, cursor: "pointer" };
-const boutonRetirer = { flexShrink: 0, fontSize: 13, color: "var(--danger)", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, width: 38, height: 40, cursor: "pointer" };

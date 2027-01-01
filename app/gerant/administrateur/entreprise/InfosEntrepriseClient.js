@@ -1,126 +1,71 @@
 "use client";
 
+// Entreprise : le nom, l'adresse et les conditions imprimés sur les documents
+// et les courriels. Le papier à lettres du bandeau change à mesure qu'on écrit.
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../../components/ChampsAdresse";
-import SelectProvince from "../../../components/SelectProvince";
 import { PROVINCE_DEFAUT } from "@/lib/adresse";
 import { formaterTelephone } from "@/lib/telephone";
-import BandeauSection from "../../../components/BandeauSection";
-import { TEINTES, TitrePanneau, stylePanneau } from "../../../components/StyleSection";
+import CarteBarres from "../../../components/CarteBarres";
+import { ChampAdresse, ChampCodePostal, ChampVille, remplisseurAdresse } from "../../../components/ChampsAdresse";
+import { Page, Tuiles } from "../../../components/CadrePage";
+import { BarreEnregistrer, Champ, Icone, Section, envoyer, useAgir } from "../../../components/PiecesPage";
+import SelectProvince from "../../../components/SelectProvince";
 
-export default function InfosEntrepriseClient({ infosInit, modeleConditions }) {
-  const router = useRouter();
-  const [nomEntreprise, setNomEntreprise] = useState(infosInit.nomEntreprise);
-  const [adresseLigne1, setAdresseLigne1] = useState(infosInit.adresseLigne1);
-  const [ville, setVille] = useState(infosInit.ville);
-  const [province, setProvince] = useState(infosInit.province || PROVINCE_DEFAUT);
-  const [codePostal, setCodePostal] = useState(infosInit.codePostal);
-  const [telephone, setTelephone] = useState(infosInit.telephone);
-  const [courriel, setCourriel] = useState(infosInit.courriel);
-  const [conditionsGenerales, setConditionsGenerales] = useState(infosInit.conditionsGenerales);
-  const [enCours, setEnCours] = useState(false);
-  const [message, setMessage] = useState(null);
-  const remplir = remplisseurAdresse({ ville, setAdresse: setAdresseLigne1, setVille, setProvince, setCodePostal });
+const VERT = "#2f8f4f", AMBRE = "#b7791f", BLEU = "#2563a8";
+const CHAMPS = ["nomEntreprise", "adresseLigne1", "ville", "province", "codePostal", "telephone", "courriel", "conditionsGenerales"];
 
-  async function sauvegarder(e) {
-    e.preventDefault();
-    setEnCours(true);
-    setMessage(null);
-    const res = await fetch("/api/administrateur/entreprise", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nomEntreprise, adresseLigne1, ville, province, codePostal, telephone, courriel, conditionsGenerales,
-        // Ligne affichée sur les documents (voir lib/config.js)
-        adresseLigne2: [ville.trim(), province].filter(Boolean).join(", "),
-      }),
-    });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setMessage({ type: "erreur", texte: data.erreur || "Erreur." });
-      return;
-    }
-    setMessage({ type: "succes", texte: "Informations sauvegardées ✓" });
-    router.refresh();
+export default function InfosEntrepriseClient({ depart, modele, liens }) {
+  const [base, setBase] = useState(() => ({ ...Object.fromEntries(CHAMPS.map((c) => [c, depart[c] || ""])), province: depart.province || PROVINCE_DEFAUT }));
+  const [r, setR] = useState(base);
+  const { agir, occupe, message, setMessage } = useAgir();
+  const maj = (x) => { setR((avant) => ({ ...avant, ...x })); setMessage(null); };
+  const remplir = remplisseurAdresse({ ville: r.ville, setAdresse: (v) => maj({ adresseLigne1: v }), setVille: (v) => maj({ ville: v }), setProvince: (v) => maj({ province: v }), setCodePostal: (v) => maj({ codePostal: v }) });
+  const ligne2 = [r.ville.trim(), r.province].filter(Boolean).join(", "), crochets = (r.conditionsGenerales.match(/\[[^\]]*\]/g) || []).length;
+
+  async function enregistrer() {
+    if (!r.nomEntreprise.trim()) return setMessage({ texte: "Inscris le nom de l'entreprise.", alerte: true });
+    // adresseLigne2 : la ligne imprimée sur les documents (lib/config.js)
+    if (await agir("entreprise", () => envoyer("/api/administrateur/entreprise", "PATCH", { ...r, adresseLigne2: ligne2 }), "Enregistré.")) setBase(r);
   }
 
+  const papiers = [
+    { id: "lettre", href: "#coordonnees", entete: "En-tête", nom: r.nomEntreprise || "Ton entreprise", detail: [r.adresseLigne1, ligne2].filter(Boolean).join(", ") || "Adresse à inscrire", note: [r.telephone, r.courriel].filter(Boolean).join(" · "), texte: "Ce qui est en tête des documents" },
+    { id: "conditions", href: "#conditions", entete: "Conditions", nom: r.conditionsGenerales.trim() ? "Imprimées" : "Aucune", detail: r.conditionsGenerales.trim().slice(0, 70), tampon: crochets ? "À compléter" : null, couleur: "#a05f00", texte: "Conditions générales" },
+  ];
+  const carte = (icone, titre, valeur, note, href, oui = true) => <CarteBarres icone={icone} teinte={oui ? BLEU : AMBRE} titre={titre} valeur={valeur} note={note} href={href} barres={[]} />;
   return (
-    <div className="conteneur-page conteneur-formulaire">
-      <Link href="/gerant/administrateur" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à Administrateur</Link>
-      <div style={{ marginTop: 8 }}>
-        <BandeauSection icone="🏢" titre="Informations de l'entreprise" sousTitre="Elles apparaissent partout — factures, courriels, documents imprimés. À changer ici pour un nouveau garage, sans toucher au code." />
+    <Page bandeau={{ decor: "lettres", titre: "Entreprise", phrase: "Ce que tes clients voient en tête des factures, des lettres et des courriels.", papiers }}
+      menu={<Tuiles nom="Configuration" actif="/gerant/administrateur/entreprise" liens={liens} />}
+      cartes={<>
+        {carte("epingle", "Adresse", r.ville || "À inscrire", r.adresseLigne1 || "rue et numéro", "#coordonnees", !!(r.ville && r.adresseLigne1))}
+        {carte("telephone", "Téléphone", r.telephone || "À inscrire", "pour te joindre", "#coordonnees", !!r.telephone)}
+        {carte("courriel", "Courriel", r.courriel ? "Inscrit" : "À inscrire", r.courriel || "imprimé sur les documents", "#coordonnees", !!r.courriel)}
+        <CarteBarres icone="presse" teinte={!r.conditionsGenerales.trim() || crochets ? AMBRE : VERT} titre="Conditions générales" valeur={crochets ? "À compléter" : r.conditionsGenerales.trim() ? "Imprimées" : "Aucune"} note={crochets ? `${crochets} passages entre crochets` : "au bas des documents"} href="#conditions" barres={[]} />
+      </>}>
+      <div className="abo-colonnes">
+        <div>
+          <Section id="coordonnees" icone="immeuble" titre="Coordonnées">
+            <div className="abo-champs">
+              <Champ label="Nom de l'entreprise" large><input className="champ" value={r.nomEntreprise} onChange={(e) => maj({ nomEntreprise: e.target.value })} /></Champ>
+              <Champ label="Adresse" large><ChampAdresse className="champ" valeur={r.adresseLigne1} onChange={(v) => maj({ adresseLigne1: v })} onChoisir={remplir.onChoisir} placeholder="880, rang Sainte-Philomène" /></Champ>
+              <Champ label="Ville"><ChampVille className="champ" valeur={r.ville} onChange={(v) => maj({ ville: v })} codePostal={r.codePostal} /></Champ>
+              <Champ label="Province"><SelectProvince className="champ" valeur={r.province} onChange={(v) => maj({ province: v })} /></Champ>
+              <Champ label="Code postal"><ChampCodePostal className="champ" valeur={r.codePostal} onChange={(v) => maj({ codePostal: v })} onSecteur={remplir.onSecteur} placeholder="J0K 0E8" /></Champ>
+              <Champ label="Téléphone"><input className="champ" type="tel" value={r.telephone} onChange={(e) => maj({ telephone: e.target.value })} onBlur={(e) => maj({ telephone: formaterTelephone(e.target.value) })} placeholder="438-555-1234" /></Champ>
+              <Champ label="Courriel, au besoin" large><input className="champ" type="email" value={r.courriel} onChange={(e) => maj({ courriel: e.target.value })} placeholder="info@garage.com" /></Champ>
+            </div>
+          </Section>
+        </div>
+        <div>
+          <Section id="conditions" icone="presse" titre="Conditions générales" sous="En petits caractères au bas de la soumission, du bon de travail et de la facture. Vide, rien n'est imprimé.">
+            {!r.conditionsGenerales.trim() && <div className="bon-boutons"><button type="button" className="bon-bouton" onClick={() => maj({ conditionsGenerales: modele })}><Icone nom="document" taille={16} />Partir du texte suggéré</button></div>}
+            <Champ label="Texte"><textarea className="champ" rows={13} value={r.conditionsGenerales} onChange={(e) => maj({ conditionsGenerales: e.target.value })} /></Champ>
+            {crochets > 0 && <p className="abo-avis" style={{ "--c": AMBRE }}><Icone nom="alerte" taille={17} /><span>Des passages entre crochets restent à remplir : délais, montants.</span></p>}
+          </Section>
+        </div>
       </div>
-
-      <form onSubmit={sauvegarder}>
-        <div style={stylePanneau}>
-        <TitrePanneau icone="immeuble" teinte={TEINTES.ambre} titre="Coordonnées" sousTitre="Nom, adresse et moyens de joindre l'entreprise" />
-        <label style={{ ...labelStyle, marginTop: 0 }}>Nom de l'entreprise</label>
-        <input required value={nomEntreprise} onChange={(e) => setNomEntreprise(e.target.value)} style={champStyle} />
-
-        <label style={labelStyle}>Adresse</label>
-        <ChampAdresse valeur={adresseLigne1} onChange={setAdresseLigne1} onChoisir={remplir.onChoisir} placeholder="Ex : 880 Rang Ste Philomène" style={champStyle} />
-
-        <label style={labelStyle}>Ville</label>
-        <ChampVille valeur={ville} onChange={setVille} codePostal={codePostal} placeholder="Ex : Sainte-Geneviève-de-Berthier" style={champStyle} />
-
-        <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>Province</label>
-            <SelectProvince valeur={province} onChange={setProvince} style={champStyle} />
-          </div>
-          <div style={{ width: 120 }}>
-            <label style={labelStyle}>Code postal</label>
-            <ChampCodePostal valeur={codePostal} onChange={setCodePostal} onSecteur={remplir.onSecteur} placeholder="J0K 0E8" style={champStyle} />
-          </div>
-        </div>
-
-        <label style={labelStyle}>Téléphone</label>
-        <input value={telephone} type="tel" onChange={(e) => setTelephone(e.target.value)} onBlur={(e) => setTelephone(formaterTelephone(e.target.value))} placeholder="Ex : 438-526-8936" style={champStyle} />
-
-        <label style={labelStyle}>Courriel (optionnel — affiché sur certains documents)</label>
-        <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} placeholder="Ex : info@garage.com" style={champStyle} />
-
-        </div>
-
-        <div style={stylePanneau}>
-        <TitrePanneau
-          icone="presse" teinte={TEINTES.neutre} titre="Conditions générales"
-          sousTitre="En petits caractères au bas de la soumission, du bon de travail et de la facture (vide = rien)"
-        />
-        {!conditionsGenerales.trim() && (
-          <button type="button" onClick={() => setConditionsGenerales(modeleConditions)} style={{ display: "block", width: "100%", marginBottom: 10, fontSize: 13, fontWeight: 700, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--accent)", background: "rgba(232,163,61,0.12)", color: "var(--text)", cursor: "pointer" }}>
-            Insérer le texte suggéré
-          </button>
-        )}
-        <textarea value={conditionsGenerales} onChange={(e) => setConditionsGenerales(e.target.value)} rows={10} placeholder="Ex : CONDITIONS GÉNÉRALES — 1. Garantie. …" style={{ ...champStyle, fontSize: 13, lineHeight: 1.45, resize: "vertical", marginBottom: 4, fontFamily: "inherit" }} />
-        {/\[[^\]]*\]/.test(conditionsGenerales) && (
-          <p style={{ fontSize: 12.5, color: "var(--avertissement)", background: "var(--avertissement-fond)", borderRadius: 10, padding: "8px 10px", margin: "6px 0 0" }}>⚠ Le texte contient encore des crochets [ ] à compléter (délais, montants).</p>
-        )}
-        </div>
-
-        {message && (
-          <p style={{ fontSize: 13, fontWeight: 700, margin: "0 0 10px", color: message.type === "succes" ? "var(--success)" : "var(--danger)" }}>{message.texte}</p>
-        )}
-
-        <button
-          type="submit" disabled={enCours}
-          style={{
-            position: "sticky", bottom: 12, zIndex: 5, width: "100%", marginBottom: 24, padding: 13, borderRadius: 12, border: "none",
-            background: "var(--accent)", color: "#221f18", fontWeight: 700, fontSize: 15, cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
-          }}
-        >
-          {enCours ? "Enregistrement…" : "Sauvegarder"}
-        </button>
-      </form>
-    </div>
+      <BarreEnregistrer n={CHAMPS.filter((c) => r[c] !== base[c]).length} occupe={!!occupe} message={message} onEnregistrer={enregistrer} onAnnuler={() => { setR(base); setMessage(null); }} />
+    </Page>
   );
 }
-
-const labelStyle = { fontSize: 13, fontWeight: 600, color: "var(--text)", display: "block", marginBottom: 4, marginTop: 12 };
-const champStyle = {
-  width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 14, boxSizing: "border-box",
-};

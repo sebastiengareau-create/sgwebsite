@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculerRapportVentes, analyserFiltresPeriode } from "@/lib/rapportVentes";
+import { dateAujourdhuiQuebec } from "@/lib/temps";
 import EnTete from "../../../components/EnTete";
-import OperationsTabs from "../../../components/OperationsTabs";
 import RapportVentesClient from "./RapportVentesClient";
 
 export default async function RapportVentes(props) {
@@ -26,7 +26,6 @@ export default async function RapportVentes(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <OperationsTabs />
       <RapportVentesClient
         lignes={lignes}
         totaux={totaux}
@@ -35,6 +34,8 @@ export default async function RapportVentes(props) {
         finStr={finStr}
         groupement={groupement}
         nombreAnnulees={nombreAnnulees}
+        aujourdhui={dateAujourdhuiQuebec()}
+        key={`${debutStr} ${finStr}`}
       />
     </div>
   );

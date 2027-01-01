@@ -3,7 +3,8 @@
 // En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer,
 // Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus, Notifications,
 // Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre,
-// Abonnements) : une image réaliste
+// Abonnements, Documents, Barème, Paramètres, pages de la Comptabilité et de
+// la Paie) : une image réaliste
 // de la situation — les planchettes devant l'atelier (une auto, ou un motorisé pour
 // la déclinaison VR), les factures à côté du terminal, les soumissions à
 // signer, les enveloppes à payer, les tablettes de pièces, les camions des
@@ -11,7 +12,7 @@
 // casiers du vestiaire, les étiquettes des jeux de pneus, le babillard des
 // avis, les cartes de rappel, les téléphones des textos, les panneaux de route,
 // les pancartes des véhicules à vendre, les chemises, les ententes et les tablettes
-// des Abonnements — où les vraies données sont imprimées sur les papiers.
+// des Abonnements, les lettres, les rapports, les écrans de réglage — où les vraies données sont imprimées sur les papiers.
 // Un clic sur un papier ouvre sa fiche. À gauche (dessous au téléphone), le
 // titre, la phrase du jour et les boutons. Autour de 220 px : la liste paraît
 // sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :

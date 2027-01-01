@@ -7,7 +7,7 @@ import { useState } from "react";
 // « Envoyer ». À placer dans une rangée flex qui passe à la ligne
 // (flexWrap) : la ligne d'envoi prend toute la largeur en dessous.
 // url : route POST qui reçoit { courrielManuel }.
-export default function BoutonEnvoiCourriel({ url, courrielDefaut = "", libelle = "📧 Courriel", style }) {
+export default function BoutonEnvoiCourriel({ url, courrielDefaut = "", libelle = "📧 Courriel", style, className }) {
   const [ouvert, setOuvert] = useState(false);
   const [courriel, setCourriel] = useState(courrielDefaut || "");
   const [enCours, setEnCours] = useState(false);
@@ -37,8 +37,8 @@ export default function BoutonEnvoiCourriel({ url, courrielDefaut = "", libelle 
       <button
         type="button"
         onClick={() => { setMessage(null); setOuvert(!ouvert); }}
-        title="Envoyer au client par courriel (PDF joint)"
-        style={{ fontSize: 11, fontWeight: 600, color: "var(--text)", background: "none", border: "1px solid var(--border)", padding: "6px 10px", borderRadius: 8, cursor: "pointer", ...style }}
+        title="Envoyer au client par courriel (PDF joint)" className={className}
+        style={className ? style : { fontSize: 11, fontWeight: 600, color: "var(--text)", background: "none", border: "1px solid var(--border)", padding: "6px 10px", borderRadius: 8, cursor: "pointer", ...style }}
       >
         {libelle}
       </button>

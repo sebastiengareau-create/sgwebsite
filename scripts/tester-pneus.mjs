@@ -238,6 +238,17 @@ test("phrase et étiquettes du bandeau", () => {
   assert.equal(V.piedEtiquette(jeux[4], etats.get("5"), JANVIER), "16 mars");
 });
 
+test("l'étiquette d'un jeu, à sa place ou sur le véhicule", () => {
+  const ici = jeuDe({ id: "1", emplacement: "A-07" }), e = V.etatPneus(ici, cadre), t = V.etiquetteJeu(ici, e, JANVIER);
+  assert.equal(t.nom, "A-07");
+  assert.ok(!t.genre.includes(" long"));
+  assert.deepEqual(t.pied, [ici.numero, V.piedEtiquette(ici, e, JANVIER)]);
+  assert.match(t.texte, /place A-07/);
+  const pose = V.etiquetteJeu({ ...ici, statut: "POSE", emplacement: null }, e, JANVIER);
+  assert.equal(pose.nom, "Posé");
+  assert.ok(!pose.texte.includes("place"));
+});
+
 test("scan d'une étiquette, textes et liens préremplis", () => {
   const jeux = [jeuDe()];
   assert.equal(V.jeuScanne("https://exemple.test/pneus/j", jeux), jeux[0]);

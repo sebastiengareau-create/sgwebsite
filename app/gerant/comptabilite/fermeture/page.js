@@ -28,7 +28,7 @@ export default async function FermeturePeriode(props) {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <FermetureClient periodes={periodes} annee={annee} />
+      <FermetureClient periodes={periodes} annee={annee} aujourdhui={dateAujourdhuiQuebec()} />
     </div>
   );
 }

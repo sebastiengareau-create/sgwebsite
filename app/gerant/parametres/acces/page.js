@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { obtenirSession, peutGererRoles, estNiveauMaxOuDev, niveauRole, DEFAUTS_INITIAUX_ROLE, ROLES_VALIDES, nomAffichageRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { liensReglages } from "@/lib/menuReglages";
 import EnTete from "../../../components/EnTete";
 import AccesEmployesClient from "./AccesEmployesClient";
 import { TOUTES_LES_SECTIONS } from "./sections";
@@ -17,8 +18,8 @@ export default async function AccesEmployes() {
   // Développeur, niveau 4 ou super-administrateur
   if (!(await peutGererRoles(session))) redirect("/gerant");
 
-  const [employes, parametres, nomsRoles, offertes] = await Promise.all([
-    prisma.user.findMany({ where: { role: { in: ROLES_VALIDES } }, orderBy: { nom: "asc" } }),
+  const [employes, parametres, nomsRoles, offertes, liens] = await Promise.all([
+    prisma.user.findMany({ where: { role: { in: ROLES_VALIDES } }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } }),
     prisma.parametre.findMany({
       where: { cle: { in: ROLES_CONFIGURABLES.map((r) => `role_defaut_${r}`) } },
     }),
@@ -26,6 +27,7 @@ export default async function AccesEmployes() {
     // Seulement les sections de cette version : ni retirées du profil, ni
     // d'un module inactif (lib/sectionsOffertes.js)
     sectionsOffertes(TOUTES_LES_SECTIONS.map((s) => s.cle)),
+    liensReglages(session),
   ]);
 
   const dict = Object.fromEntries(parametres.map((p) => [p.cle, p.valeur]));
@@ -40,7 +42,7 @@ export default async function AccesEmployes() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <AccesEmployesClient niveauMax={estNiveauMaxOuDev(session) ? 99 : niveauRole(session.role)} sectionsOffertes={offertes} employes={employes} defautsRolesInit={defautsRoles} nomsRolesInit={nomsRoles} />
+      <AccesEmployesClient niveauMax={estNiveauMaxOuDev(session) ? 99 : niveauRole(session.role)} sectionsOffertes={offertes} employes={employes} defautsRolesInit={defautsRoles} nomsRolesInit={nomsRoles} liens={liens} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assurerPlanComptable } from "@/lib/comptabilite";
 import EnTete from "../../../components/EnTete";
@@ -24,7 +24,7 @@ export default async function EtatResultats() {
     const totalDebit = c.lignes.reduce((s, l) => s + l.debit, 0);
     const totalCredit = c.lignes.reduce((s, l) => s + l.credit, 0);
     const solde = c.type === "REVENU" ? totalCredit - totalDebit : totalDebit - totalCredit;
-    return { numero: c.numero, nom: c.nom, type: c.type, solde };
+    return { id: c.id, numero: c.numero, nom: c.nom, type: c.type, solde };
   });
 
   return (

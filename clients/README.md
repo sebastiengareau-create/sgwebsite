@@ -144,7 +144,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   en plus, ses vacances ; ensuite son mode de paiement, son talon et sa
   correction (annulée, puis refaite pour les mêmes dates). **Traiter la
   paie** (`BoitesPaie.js`) montre ce qui est à savoir et note virement ou
-  chèque pour tout le monde d'un coup. **À revoir** : une paie versée dont
+  chèque pour tout le monde d'un coup. **Journal**, **T4 et RL-1** et
+  **Relevés d'emploi** ont les mêmes tuiles (`PagePaie.js`). **À revoir** : une paie versée dont
   la feuille de temps a changé depuis (voir « Le signe de la paie » aux
   feuilles de temps). **L'œil** cache tous les montants à
   l'écran, et l'appareil s'en souvient. Adresses : `?lot=`, `?lot=&paie=`,
@@ -1039,7 +1040,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   véhicule, la carte du bon montre les points restés à surveiller (à ajouter
   au bon ou à écarter), la nouvelle inspection montre ce qui avait été noté
   point par point, et le rappel d'entretien par courriel les mentionne
-  (`lib/rappelsInspection.js`). **Inspection en tâche** : sous « Ajouter une
+  (`lib/rappelsInspection.js`). Sa page : les
+  sections à gauche, et à droite où elle en est, puis le rapport au client avec
+  ses prix ; au téléphone, les points d'abord et « Terminer » au bas.
+  **Inspection en tâche** : sous « Ajouter une
   tâche… » du bon, une puce par grille (« 📋 … ») ajoute une tâche au nom de
   la grille qui porte l'inspection (`Inspection.problemeId`,
   `creerInspection({ enTache })`) ; le mécanicien l'ouvre de l'horodateur
@@ -1089,6 +1093,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   nouveau bon pour son client et son véhicule, ou un bon ouvert du client
   (`bonsPourSortie`), avec la tâche de la pose — puis on arrive au bon,
   d'où le jeu qui sort du véhicule s'entrepose ; ou « Sortir sans bon ».
+  **Sa fiche** (`/pneus/<id>`) : à droite, le même aperçu que dans la liste,
+  avec Poser, Déplacer ou Entreposer ; à gauche, ses photos, son reçu, sa
+  description et son historique. **Nouveau jeu** : le client cherché comme sur
+  un nouveau bon, où sont les pneus, puis les pneus un par un.
   Rappels de changement de saison (pneus d'hiver avant le 1er décembre, d'été
   au printemps) par courriel ou texto, qui signalent un jeu à remplacer ; le
   portail client le signale aussi. Les courriels préparés d'un coup se lisent
@@ -1566,23 +1574,19 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   kontrolshop lui-même, tout de suite) — aussi dans « À faire » du
   tableau de bord. Colonnes `branche`, `surveillance`, `jetonSante`, `sante`,
   `horsLigneDepuis` et `alertes` d'`InstallationClientAbo`.
-- **Documents** (module, `/gerant/documents`, `lib/documents.js`) : en tête,
-  le **bureau des documents** sous le ciel du moment (`BureauDocuments.js`,
-  `lib/documentsVisuel.js`, vérifié par `npm run test:documents`) — un
-  classeur par destinataire permis (employés en bleu, clients en vert ;
-  `tiroirsClasseur`), son tiroir du haut ouvert avec un dossier par modèle
-  de lettre, l'onglet à son nom, les plus envoyés devant (4 au bureau, 3 au
-  téléphone, « +N autres ») ; un clic sur un classeur choisit ses lettres,
-  sur un onglet montre le modèle ; l'imprimante qui sort une lettre et le
-  bac des envois avec les courriels du mois (un clic : l'historique).
-  Phrase et puces (modèles par destinataire, courriels du mois, échecs,
-  dernier envoi) ; puis Nouveau modèle, Historique des courriels, le choix
-  Tous / Employés / Clients, la recherche (nom et texte, accents
-  confondus) et une carte par modèle : la page en vignette, l'objet (ses
-  champs par leur nom), les champs remplis tout seuls, les passages
-  [à compléter], l'usage par courriel de la dernière année
-  (`usageModeles`, d'après l'historique, sans destinataires ni texte),
-  Rédiger, Modifier, Envoi groupé (clients) ; deux colonnes au bureau.
+- **Documents** (module, `/gerant/documents`, `lib/documents.js` ; textes et
+  calculs `lib/documentsVisuel.js`, vérifiés par `npm run test:documents`) :
+  en tête, les lettres sur un bureau (image `lettres`), les plus envoyées
+  devant. Quatre cartes : lettres prêtes, courriels du mois, pas rendus,
+  lettres avec un mot à écrire. La liste (toutes, employés, clients, et la
+  recherche) avec son usage de la dernière année (`usageModeles`, sans
+  destinataires ni texte) ; à côté, l'aperçu : la lettre, ses champs en vert
+  et ses passages [à compléter] en jaune, Rédiger, Modifier, et « À
+  plusieurs » pour les clients. **Rédiger** (`rediger?modele=&pour=`) : à qui,
+  le texte de cette lettre seulement, puis l'envoyer, l'imprimer ou
+  l'enregistrer en PDF. **À plusieurs** (`envoi-groupe?modele=`) : les clients
+  à cocher, ceux écartés (sans courriel, désabonnés), la lettre de chacun à
+  relire. **Courriels envoyés** (`historique`) : tous, à plusieurs, pas rendus.
 - **Atelier de démonstration** (Administrateur → Atelier de démonstration,
   `lib/atelierDemo.js`) : clients, véhicules, inventaire, fournisseurs, deux
   mécaniciens, bons à chaque étape, dix semaines de factures, soumissions,
@@ -1593,13 +1597,24 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   d'un coup — pour présenter le modèle de base ou l'essayer. Offert seulement
   au modèle de base (réglage `atelierDemo` du profil, absent chez les
   clients). Les vrais dossiers ne sont pas touchés.
-- **Signature et numéros d'employeur** (Paramètres, juste sous les Taxes,
-  enregistrés avec le reste des Paramètres) : personne responsable qui
-  signe les lettres de la section Documents, numéro d'employeur de l'ARC
-  (T4, relevés d'emploi) et numéro de Revenu Québec (RL-1) — mêmes clés
-  qu'avant (`entreprise_personne_responsable`, `entreprise_numero_arc`,
-  `entreprise_numero_rq`, `lib/config.js`), retirés d'Administrateur →
-  Informations de l'entreprise.
+- **Paramètres et Administrateur** (`/gerant/parametres`,
+  `/gerant/administrateur` ; phrases `lib/reglagesVisuel.js`, vérifiées par
+  `npm run test:garage`) : même page partout — des écrans de réglage en tête
+  (image `reglages`), quatre cartes, puis les **mêmes tuiles** d'une page à
+  l'autre (`lib/menuReglages.js`, selon les accès et les sections présentes) :
+  Paramètres, Accès, Inspections, Réservations, Tâches, Entreprise, Google,
+  Sauvegarde, Administrateur. Les Paramètres sont en deux colonnes (taux,
+  semaine, taxes et numéros ; tâches internes, grilles, calendrier,
+  branchements) ; une barre au bas enregistre ce qui a changé. L'Administrateur
+  montre les modules en liste, et à côté celui qu'on choisit : l'activer, le
+  relier à la comptabilité, charger ou retirer sa démonstration. Ses pages :
+  Entreprise, Google, Paiement en ligne, Textos, Sauvegarde, Réinitialisation
+  (un mot à écrire avant d'effacer).
+- **Signature et numéros d'employeur** (Paramètres, sous les taxes) : personne
+  responsable qui signe les lettres de la section Documents, numéro d'employeur
+  de l'ARC (T4, relevés d'emploi) et numéro de Revenu Québec (RL-1)
+  (`entreprise_personne_responsable`, `entreprise_numero_arc`,
+  `entreprise_numero_rq`, `lib/config.js`).
 - **Rôles et accès** (Paramètres → Rôles et accès, `/gerant/parametres/acces`,
   développeur, niveau 4 et super-administrateur seulement — `peutGererRoles`,
   `lib/auth.js`, aussi pour les routes qui l'enregistrent — jamais un rôle
@@ -1608,7 +1623,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   cette version — ni celles retirées du profil, ni celles d'un module
   inactif (`sectionsOffertes`, `lib/sectionsOffertes.js`, mêmes règles que
   le menu). Ce qui est coché pour une section cachée est gardé et revient
-  si son module est réactivé.
+  si son module est réactivé. Un casier par rôle en tête (image `employes`),
+  un tableau sections × rôles, et à côté qui a chaque rôle, et son nom à
+  changer. Une case cochée compte tout de suite.
 - **Page d'arrivée** (`pageAccueil`, `lib/accueil.js`) : après la connexion,
   ou quand une page est refusée, chacun arrive sur la page de son rôle
   (`accueilDuRole`, réglage `accueilGerant` du profil) s'il peut l'ouvrir,
@@ -1842,12 +1859,12 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   bon** : dans « Temps » de chaque tâche (le bon lui-même écarté), « Déjà
   au-delà du temps habituel » au besoin ; **page Barème de l'atelier**
   (`/secretaire/bareme-temps`, accès « Opérations », lien depuis les
-  Soumissions) : le tableau noir de l'atelier sous le ciel du moment
-  (`TableauBareme.js` : les travaux les plus fréquents et leur temps à la
-  craie, l'horloge ; un clic montre le travail), puis une carte par type de
-  travail (`typesDeTravaux` : temps habituel, fourchette, temps proposé,
-  dernière fois, façons de l'écrire, dernières fois) ; **PDF du barème**
-  (« 📄 PDF » à côté de la recherche, `/api/bareme-temps/pdf`,
+  Soumissions) : en tête, les travaux les plus fréquents épinglés au panneau
+  d'outils (image `bareme`), et quatre cartes (travaux connus, tâches
+  analysées, le plus long, ceux dont le temps varie) ; puis la liste des types
+  de travail (`typesDeTravaux`, les plus fréquents ou les plus longs) et, à
+  côté, celui qu'on choisit : temps habituel, fourchette, temps proposé,
+  dernières fois ; **PDF du barème** (`/api/bareme-temps/pdf`,
   `lib/pdfBareme.js` : d'où viennent ces temps, puis un travail par ligne —
   fois, temps habituel, fourchette, proposé, dernière fois).
   **Accueil des Soumissions** (`/secretaire/operations/soumissions`) : sur le
@@ -1907,15 +1924,26 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   paiement (jours entre l'émission et le dernier paiement, factures payées
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
+  **Rapport de ventes** (`/secretaire/factures/rapport-ventes`) : les ventes
+  d'une période par jour, semaine ou mois, main-d'œuvre et pièces ; PDF et CSV.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
   Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus, Notifications,
-  Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre et
-  Abonnements) : une image réaliste
+  Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre,
+  Abonnements, Documents, Barème, Paramètres, Administrateur, Mon compte,
+  et les pages de la Comptabilité et de la Paie) : une image réaliste
   de la situation, environ 220 pixels de haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :
   `public/bandeaux/SOURCES.md`), une version étroite au téléphone et à la
   tablette ; position des papiers et des écrans dans `lib/decorsBandeaux.js`.
+- **Une page au nouveau format** : en tête le bandeau photo, quatre cartes
+  (`CarteBarres.js`), une rangée de tuiles vers les pages voisines, puis la
+  liste et, à côté, l'aperçu de ce qu'on choisit avec le bouton du moment ; une
+  fiche a ses cartes à gauche et son résumé à droite. Le cadre est commun :
+  `app/components/CadrePage.js` (`Page`, `Fiche`, `Creation`, `Liste`, `Rang`,
+  `Cote`), `PiecesPage.js` (`Section`, `Champ`, `Details`, `useAgir`…) et
+  `TableauPage.js` ; par section : `PageCompta.js`, `PagePaie.js`, `PageAbo.js`.
+  Les rapports à imprimer gardent leur mise en page de papier.
 - **Sections communes** (Clients, Fournisseurs, Employés, Comptabilité,
   Paramètres… — `StyleSection.js`, partagé par tous les écrans) : tuiles
   d'icône pleines comme celles du menu (`styleTuile` : titres de panneaux,
@@ -2168,7 +2196,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   hachuré, le minimum au trait. À commander : la suggestion des Commandes
   (`lib/reapprovisionnement.js`), sauf pour une pièce sans minimum ni
   rythme de vente, à 0 parce qu'on ne la garde pas (`suggestionSuivie`).
-  Troisième vue : **Kits**. Pastilles par catégorie ; une recherche
+  Troisième vue : **Kits** (sa fiche, `KitDetailClient.js` : ce qu'il contient,
+  combien le stock permet d'en faire, sa marge, ses ventes). Pastilles par catégorie ; une recherche
   (description, numéros, code-barres, emplacement) passe toujours par la
   liste. À droite, l'**aperçu** (`ApercuPiece.js`, `?voir=`,
   `GET /api/inventaire/<id>`, `lib/tableauInventaire.js`) : stock, ventes
@@ -2306,6 +2335,19 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   normes|echues|clients|fermeture|banque-<id>|concilier-<id>`,
   `?vue=mois&mois=2026-12`, `?vue=comptes&compte=1000`,
   `?vue=ecritures&mois=&ecriture=` (`departCompta`, `adresseCompta`).
+- **Les autres pages de la Comptabilité** (`PageCompta.js`, image `rapports`,
+  `releves` pour la banque ; mêmes tuiles partout : À faire, Banque, Concilier,
+  Remises, Fermer, Résultats, Bilan, Budget, Prévisions, Journal, Rapports) :
+  **Banque** (`transactions-bancaires` : à classer, reconnues, classées,
+  ignorées ; importer un relevé ; ce que l'appli a retenu), **Concilier**
+  (`rapprochement-bancaire` : on coche ce qui est au relevé jusqu'à un écart de
+  zéro), **Fermer** (`fermeture` : les mois d'une année, puis un mois, ses
+  étapes et le bouton pour le verrouiller, le fermer ou le rouvrir avec une
+  raison ; journal des fermetures ; marche à suivre), **Résultats**, **Bilan**,
+  **Prévisions**, **Journal**, le grand livre d'un compte, **Équipements**
+  (achat, amortissement du mois, retrait), **Nouvelle écriture** et **Soldes
+  d'ouverture** (le total s'équilibre à côté), **Rapports** à imprimer et
+  journal complet pour le comptable.
 - **Budget et réel** (Comptabilité → Rapports → Budget et réel,
   `/gerant/comptabilite/budget`, calculs `lib/budgetCalculs.js` vérifiés par
   `npm run test:comptabilite`, lecture `lib/budget.js`, table
@@ -2322,10 +2364,10 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   % sur tout le budget, totaux et résultat net prévu par mois. **Adopter**
   le verrouille comme référence (`adopteLe`, `adoptePar` ; « Remettre en
   brouillon » pour le changer ; supprimer seulement en brouillon) ;
-  hypothèses et notes. **Suivi** : en tête, sous le ciel du moment, les 12
-  mois en colonnes — revenus en or, dépenses en grenat, budget en pointillé
-  derrière le réel, point de l'état du résultat du mois, un clic choisit le
-  mois (`GraphiquesBudget.js`) ; phrase (`phraseBudget`) et puces (budget
+  hypothèses et notes. **Suivi** : en tête, les
+  revenus et les dépenses de l'année sur papier, quatre cartes (revenus,
+  dépenses, résultat, fin de l'année) ; puis les comptes et, à côté, celui
+  qu'on choisit ; les 12 mois en colonnes (`GraphiquesBudget.js`) ; phrase (`phraseBudget`) et puces (budget
   annuel, projection, comptes à surveiller, an passé à date). Vue **Le
   mois**, **Cumul à date** ou **Exercice complet** ; tuiles revenus,
   dépenses, résultat net et **projection de fin d'exercice** (réel jusqu'au
@@ -2336,7 +2378,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   projection, `courbesCumulees`) ; **plus grands écarts** défavorables et
   favorables en dollars (`plusGrandsEcarts`) ; tableau compte par compte
   avec l'an passé à la même date, jauge et état, filtres À surveiller et
-  Favorables, un clic ouvre ses 12 mois et mène à ses écritures ; export
+  Mieux que prévu, un clic montre ses 12 mois à côté et mène à ses écritures ; export
   CSV (`csvBudget`) et impression. Un mois pas encore commencé est « À
   venir », jamais comparé à un réel inconnu ; un exercice à venir s'ouvre
   sur la vue Exercice complet. **Relié au budget de la Copropriété**
@@ -2410,8 +2452,8 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   employés, un paiement par organisme avec la **date du paiement** (pas
   dans le futur ; période verrouillée refusée) et le **compte de banque**
   d'où il part (comptes de trésorerie actifs, 1000 par défaut), n° de
-  chèque ou de transaction ; **historique des remises payées** au bas de
-  la page, la plus récente d'abord — date, organisme, montant et comptes,
+  chèque ou de transaction ; **remises payées** dans
+  leur onglet, la plus récente d'abord — date, organisme, montant et comptes,
   compte de banque, référence, qui l'a inscrite et quand (écritures
   `REMISE_GOUVERNEMENTALE` du journal, `posterRemiseGouvernementale`,
   `lib/comptabilite.js`).

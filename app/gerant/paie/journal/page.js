@@ -1,64 +1,32 @@
 import { redirect } from "next/navigation";
-import { obtenirSession, estGerantOuDev, aAccesSection } from "@/lib/auth";
+import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
 import EnTete from "../../../components/EnTete";
 import JournalPaieClient from "./JournalPaieClient";
 
+const EMPLOYEUR = ["rrqEmployeur", "rrq2Employeur", "rqapEmployeur", "aeEmployeur", "fssEmployeur", "cntEmployeur", "cnesstEmployeur"];
+const jour = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null);
+
+// Journal de paie : les paies versées d'une période (?debut=&fin=, sinon depuis
+// le 1er janvier), par personne ou une à une
 export default async function JournalPaie(props) {
-  const searchParams = await props.searchParams;
   const session = await obtenirSession();
   if (!(await aAccesSection(session, "paie"))) redirect("/gerant");
-
-  const aujourdhui = dateAujourdhuiQuebec();
-  const [an] = aujourdhui.split("-");
-  const debutStr = searchParams?.debut || `${an}-01-01`;
-  const finStr = searchParams?.fin || aujourdhui;
-  const debut = new Date(`${debutStr}T00:00:00`);
-  const fin = new Date(`${finStr}T23:59:59`);
-
+  const { debut, fin } = (await props.searchParams) || {}, aujourdhui = dateAujourdhuiQuebec();
+  const debutStr = jour(debut) || `${aujourdhui.slice(0, 4)}-01-01`, finStr = jour(fin) || aujourdhui;
   const paies = await prisma.paie.findMany({
-    where: { periodeFin: { gte: debut, lte: fin }, statut: "VERSEE" },
-    include: { employe: true },
-    orderBy: { periodeFin: "asc" },
+    where: { periodeFin: { gte: new Date(`${debutStr}T00:00:00`), lte: new Date(`${finStr}T23:59:59`) }, statut: "VERSEE" },
+    include: { employe: { select: { id: true, nom: true } } }, orderBy: { periodeFin: "desc" },
   });
-
-  // Sommaire par employé
-  const parEmploye = {};
-  for (const p of paies) {
-    const nom = p.employe.nom;
-    if (!parEmploye[nom]) {
-      parEmploye[nom] = { brut: 0, net: 0, deductions: 0, vacancesAccumulees: 0, vacancesVersees: 0, chargesEmployeur: 0, nbPaies: 0 };
-    }
-    parEmploye[nom].brut += p.salaireBrut;
-    parEmploye[nom].net += p.salaireNet;
-    parEmploye[nom].deductions += p.totalDeductions;
-    if (p.typePaie === "VACANCES") {
-      parEmploye[nom].vacancesVersees += p.salaireBrut;
-    } else {
-      parEmploye[nom].vacancesAccumulees += p.vacancesAccumulees;
-    }
-    parEmploye[nom].chargesEmployeur += p.rrqEmployeur + p.rrq2Employeur + p.rqapEmployeur + p.aeEmployeur + p.fssEmployeur + p.cntEmployeur + p.cnesstEmployeur;
-    parEmploye[nom].nbPaies += 1;
-  }
-  const sommaireEmployes = Object.entries(parEmploye).sort((a, b) => b[1].brut - a[1].brut);
-
-  const totaux = paies.reduce(
-    (acc, p) => ({
-      brut: acc.brut + p.salaireBrut,
-      net: acc.net + p.salaireNet,
-      deductions: acc.deductions + p.totalDeductions,
-      vacancesAccumulees: acc.vacancesAccumulees + (p.typePaie === "VACANCES" ? 0 : p.vacancesAccumulees),
-      vacancesVersees: acc.vacancesVersees + (p.typePaie === "VACANCES" ? p.salaireBrut : 0),
-      chargesEmployeur: acc.chargesEmployeur + p.rrqEmployeur + p.rrq2Employeur + p.rqapEmployeur + p.aeEmployeur + p.fssEmployeur + p.cntEmployeur + p.cnesstEmployeur,
-    }),
-    { brut: 0, net: 0, deductions: 0, vacancesAccumulees: 0, vacancesVersees: 0, chargesEmployeur: 0 }
-  );
-
+  const lignes = paies.map((p) => ({
+    id: p.id, employeId: p.employe.id, nom: p.employe.nom, debut: p.periodeDebut.toISOString(), fin: p.periodeFin.toISOString(), vacances: p.typePaie === "VACANCES",
+    brut: p.salaireBrut, net: p.salaireNet, retenues: p.totalDeductions, accumulees: p.typePaie === "VACANCES" ? 0 : p.vacancesAccumulees, versees: p.typePaie === "VACANCES" ? p.salaireBrut : 0, employeur: EMPLOYEUR.reduce((s, c) => s + (p[c] || 0), 0),
+  }));
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <JournalPaieClient paies={paies} sommaireEmployes={sommaireEmployes} totaux={totaux} debutStr={debutStr} finStr={finStr} />
+      <JournalPaieClient key={`${debutStr} ${finStr}`} {...{ lignes, debutStr, finStr, aujourdhui }} />
     </div>
   );
 }

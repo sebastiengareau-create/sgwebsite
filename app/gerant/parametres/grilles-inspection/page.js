@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { obtenirSession, aAccesSection } from "@/lib/auth";
 import { lireParametre } from "@/lib/parametres";
 import { inspectionActive, lireGrilles, lireSeuils, CLE_GRILLES } from "@/lib/inspections";
+import { liensReglages } from "@/lib/menuReglages";
 import EnTete from "../../../components/EnTete";
 import EditeurGrilles from "./EditeurGrilles";
 
@@ -12,11 +13,11 @@ export default async function PageGrillesInspection() {
   if (!(await aAccesSection(session, "parametres"))) redirect("/gerant");
   if (!(await inspectionActive())) redirect("/gerant/parametres");
 
-  const [grilles, reglage, seuils] = await Promise.all([lireGrilles(), lireParametre(CLE_GRILLES), lireSeuils()]);
+  const [grilles, reglage, seuils, liens] = await Promise.all([lireGrilles(), lireParametre(CLE_GRILLES), lireSeuils(), liensReglages(session)]);
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <EditeurGrilles grillesInitiales={grilles} personnalisees={!!reglage} seuilsInitiaux={seuils} />
+      <EditeurGrilles grillesInitiales={grilles} personnalisees={!!reglage} seuilsInitiaux={seuils} liens={liens} />
     </div>
   );
 }

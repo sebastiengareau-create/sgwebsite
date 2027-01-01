@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { dateAujourdhuiQuebec } from "@/lib/temps";
+import { Champ, Icone } from "../../../components/PiecesPage";
 
 // Périodes offertes pour l'export du journal, calculées à partir
 // d'aujourd'hui (au Québec) → { debut, fin } en AAAA-MM-JJ ; null : tout
@@ -44,49 +45,15 @@ export default function ExportJournal() {
 
   return (
     <div>
-      <div role="radiogroup" aria-label="Période à exporter" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        {choix.map((c) => (
-          <button
-            key={c.cle} type="button" role="radio" aria-checked={cle === c.cle} onClick={() => setCle(c.cle)}
-            style={{
-              fontSize: 12.5, fontWeight: 700, padding: "7px 11px", borderRadius: 999, cursor: "pointer",
-              border: `1px solid ${cle === c.cle ? "var(--text)" : "var(--border)"}`,
-              background: cle === c.cle ? "var(--text)" : "var(--surface)", color: cle === c.cle ? "var(--bg)" : "var(--text)",
-            }}
-          >
-            {c.libelle}
-          </button>
-        ))}
+      <div className="abo-champs">
+        <Champ label="Période"><select className="champ" value={cle} onChange={(e) => setCle(e.target.value)}>{choix.map((c) => <option key={c.cle} value={c.cle}>{c.libelle}</option>)}</select></Champ>
+        {cle === "dates" && <>
+          <Champ label="Du"><input type="date" value={debutPrecis} max={aujourdhui} onChange={(e) => setDebutPrecis(e.target.value)} className="champ" /></Champ>
+          <Champ label="Au"><input type="date" value={finPrecise} onChange={(e) => setFinPrecise(e.target.value)} className="champ" /></Champ>
+        </>}
       </div>
-      {cle === "dates" && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-          <label style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Du
-            <input type="date" value={debutPrecis} max={aujourdhui} onChange={(e) => setDebutPrecis(e.target.value)} className="champ" style={{ display: "block", fontSize: 14, marginTop: 4 }} />
-          </label>
-          <label style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Au
-            <input type="date" value={finPrecise} onChange={(e) => setFinPrecise(e.target.value)} className="champ" style={{ display: "block", fontSize: 14, marginTop: 4 }} />
-          </label>
-        </div>
-      )}
-      <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>
-        {invalide
-          ? "Choisis une date de début et une date de fin (le début avant la fin)."
-          : debut || fin
-            ? `Écritures du ${lisible(debut)} au ${lisible(fin)}, avec les comptes, débits, crédits et qui les a créées.`
-            : "Toutes les écritures, avec les comptes, débits, crédits et qui les a créées."}
-      </p>
-      <a
-        href={invalide ? undefined : lien}
-        aria-disabled={invalide}
-        style={{
-          display: "block", textAlign: "center", padding: 13, borderRadius: 12, textDecoration: "none", fontSize: 15, fontWeight: 700,
-          background: "var(--accent)", color: "#221f18", opacity: invalide ? 0.5 : 1, pointerEvents: invalide ? "none" : "auto",
-        }}
-      >
-        Télécharger le journal (.csv)
-      </a>
+      <p className="doux apres">{invalide ? "Le début doit venir avant la fin." : debut || fin ? `Du ${lisible(debut)} au ${lisible(fin)}.` : "Toutes les écritures."}</p>
+      <div className="bon-boutons"><a className="bon-bouton plein" href={invalide ? undefined : lien} aria-disabled={invalide}><Icone nom="document" taille={16} />Télécharger le journal</a></div>
     </div>
   );
 }
