@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { nombre } from "@/lib/format";
-import { TEINTES, Pastille, TitrePanneau, stylePanneau } from "../../components/StyleSection";
 
 // Carte Leaflet (fonds OpenStreetMap), chargée à la demande depuis unpkg :
 // rien à installer, et rien de chargé pour qui n'ouvre pas cet onglet.
@@ -52,13 +51,14 @@ function aujourdhui() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
 }
 
-export default function CarteSuivi({ employes }) {
+// employe : celui dont on veut le trajet d'aujourd'hui, ou « »
+export default function CarteSuivi({ employes, employe = "" }) {
   const conteneur = useRef(null);
   const carte = useRef(null);
   const calque = useRef(null);
   const [erreur, setErreur] = useState("");
   const [dernieres, setDernieres] = useState([]);
-  const [employeId, setEmployeId] = useState("");
+  const [employeId, setEmployeId] = useState(employe);
   const [date, setDate] = useState(aujourdhui());
   const [trajet, setTrajet] = useState(null);
   const [pret, setPret] = useState(false);
@@ -135,32 +135,23 @@ export default function CarteSuivi({ employes }) {
   const km = precis.slice(1).reduce((s, p, i) => s + distanceMetres(precis[i], p), 0) / 1000;
   const bonsVisites = [...new Set((trajet || []).map((p) => p.envoi?.bon.numero).filter(Boolean))];
 
+  const dit = !employeId
+    ? dernieres.length === 0 ? "Personne n'a partagé sa position dans les dernières 24 heures." : `${dernieres.length} ${dernieres.length > 1 ? "employés" : "employé"} sur la carte. Mis à jour toutes les 30 secondes.`
+    : !trajet ? "" : trajet.length === 0 ? "Aucune position enregistrée cette journée-là."
+      : `De ${heure(trajet[0].enregistreLe)} à ${heure(trajet[trajet.length - 1].enregistreLe)}, environ ${nombre(km, 1)} km${bonsVisites.length ? `, pour ${bonsVisites.length > 1 ? "les bons" : "le bon"} ${bonsVisites.join(", ")}` : ""}.`;
+
   return (
-    <div className="conteneur-page-large" style={{ margin: "0 auto", padding: "0 16px 24px" }}>
-      <div style={stylePanneau}>
-        <TitrePanneau
-          icone="epingle" teinte={TEINTES.vert} titre="Suivi GPS des employés"
-          sousTitre="Positions partagées depuis « Mes tâches », seulement pendant le partage. Gardées 90 jours."
-          droite={!employeId && dernieres.length > 0 ? <Pastille couleur="var(--success)" fond="var(--success-fond)">{dernieres.length} sur la carte</Pastille> : undefined}
-        />
-        <div style={{ display: "grid", gridTemplateColumns: employeId ? "2fr 1fr" : "1fr", gap: 8, marginBottom: 10 }}>
-          <select className="champ" value={employeId} onChange={(e) => setEmployeId(e.target.value)} style={{ marginBottom: 0 }}>
-            <option value="">Tous — dernière position (24 h)</option>
-            {employes.map((e) => <option key={e.id} value={e.id}>Trajet de {e.nom}</option>)}
-          </select>
-          {employeId && (
-            <input type="date" className="champ" value={date} max={aujourdhui()} onChange={(e) => setDate(e.target.value)} style={{ marginBottom: 0 }} />
-          )}
-        </div>
-        {erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700 }}>{erreur}</p>}
-        <div ref={conteneur} style={{ height: 420, borderRadius: 14, overflow: "hidden", border: "1px solid var(--border)", background: "var(--bg)" }} />
-        <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 10, padding: "8px 12px", borderRadius: 12, background: "var(--bg)" }}>
-          {!employeId && (dernieres.length === 0 ? "Personne n'a partagé sa position dans les dernières 24 h." : `${dernieres.length} employé(s) sur la carte · rafraîchi aux 30 s`)}
-          {employeId && trajet && (trajet.length === 0
-            ? "Aucune position enregistrée cette journée-là."
-            : `${trajet.length} positions · de ${heure(trajet[0].enregistreLe)} à ${heure(trajet[trajet.length - 1].enregistreLe)} · ≈ ${nombre(km, 1)} km parcourus${bonsVisites.length ? ` · bons : ${bonsVisites.map((n) => `#${n}`).join(", ")}` : ""}`)}
-        </div>
+    <div className="dep-carte">
+      <div className="choix">
+        <select className="champ" aria-label="Qui montrer sur la carte" value={employeId} onChange={(e) => setEmployeId(e.target.value)}>
+          <option value="">Tout le monde, dernière position</option>
+          {employes.map((e) => <option key={e.id} value={e.id}>Trajet de {e.nom}</option>)}
+        </select>
+        {employeId && <input type="date" className="champ" aria-label="Journée" value={date} max={aujourdhui()} onChange={(e) => setDate(e.target.value)} />}
       </div>
+      {erreur && <p className="refus" role="alert">{erreur}</p>}
+      <div ref={conteneur} className="plan" />
+      <p>{dit} Chacun partage sa position depuis Mes tâches, quand il part. Gardée 90 jours.</p>
     </div>
   );
 }

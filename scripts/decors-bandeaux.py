@@ -35,6 +35,11 @@
 # pour le chronomètre).
 # Les Notifications une : les avis épinglés au babillard, à côté de la cloche du
 # comptoir. Rendues avec --qualite 72.
+# Les Rappels d'entretien, les Textos, les Jobs en déplacement (aussi Mes tâches)
+# et les Véhicules à vendre, une chacun : des cartes de rappel à côté du
+# calendrier (rappels), des téléphones (textos), des panneaux de route au bord
+# du chemin (deplacements), des pancartes devant un motorisé (vente). Rendues
+# avec --qualite 40.
 # L'Entreposage de pneus deux : des piles étiquetées devant les rayonnages
 # (pneus) ou un motorisé (pneus-vr) ; et une pile à part (pneus-pile), que
 # l'appli pose à chaque place du plan. Rendues avec --qualite 32.
@@ -52,7 +57,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
+SCENES = {"rappels": (3, 2), "textos": (4, 2), "deplacements": (3, 2), "vente": (3, 2), "notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -74,7 +79,7 @@ def telecharger():
     def fichiers(nom):
         return json.loads(lire(f"https://api.polyhaven.com/files/{nom}"))
 
-    voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("rooftop_day", "8k"), ("overcast_industrial_courtyard", "4k"))]
+    voulus = [(fichiers(nom)["hdri"][taille]["hdr"]["url"], f"{nom}.hdr") for nom, taille in (("autoshop_01", "8k"), ("rooftop_day", "8k"), ("overcast_industrial_courtyard", "4k"), ("autumn_road", "8k"), ("driving_school", "8k"))]
     asphalte = fichiers("asphalt_02")
     voulus += [(asphalte[k]["2k"]["jpg"]["url"], f"asphalt_02/{k}.jpg") for k in ("Diffuse", "Rough", "nor_gl")]
     for nom in ("black_walnut_veneer_01", "clipboard", "stationery_supplies", "combination_wrench", "cardboard_box_01", "plastic_thermos", "garden_gloves_01", "digital_wrist_watch"):
@@ -852,6 +857,19 @@ def texture(m, dossier, taille):
         a.links.new(sortie, e[entree])
 
 
+def metaux():
+    """Les matières d'un camion cube."""
+    return {
+        "alu": matiere("alu", (.66, .68, .70), .30, .9), "acier": matiere("acier", (.45, .47, .5), .34, 1),
+        "noir": matiere("noir", (.018, .019, .021), .5), "joint": matiere("joint", (.02, .02, .022), .8),
+        "porte": matiere("porte", (.80, .80, .78), .34, vernis=.35), "caoutchouc": matiere("caoutchouc", (.02, .02, .02), .8),
+        "pneu": matiere("pneu", (.022, .022, .023), .85), "blanc": matiere("bande", (.8, .8, .8), .3),
+        "rouge": matiere("bande rouge", (.55, .02, .02), .3), "plaque": matiere("plaque", (.75, .77, .8), .4), "chiffres": matiere("chiffres", (.03, .08, .3), .5),
+        "feu": matiere("feu", (.5, .004, .004), .15, vernis=1, lueur=(1, .004, .002), force=option("--feux", 1.1)),
+        "ambre": matiere("ambre", (.7, .22, .02), .15, vernis=1, lueur=(1, .32, .03), force=.7), "recul": matiere("recul", (.7, .72, .75), .1, vernis=1),
+    }
+
+
 def camion(pose, teinte, m, nom=True):
     """L'arrière d'un camion cube, à y = 0 ; la caisse s'en va vers le fond."""
     l, bas, haut, long = 2.44, .86, 3.08, 4.9
@@ -977,15 +995,7 @@ def fournisseurs():
     X = lambda x: (x - L / 2) / e
     sol = maille([(-60, -30, 0), (60, -30, 0), (60, 26, 0), (-60, 26, 0)], [(0, 1, 2, 3)], matiere("asphalte", (.2, .2, .2), .7))
     texture(sol.data.materials[0], "asphalt_02", 3.2)
-    m = {
-        "alu": matiere("alu", (.66, .68, .70), .30, .9), "acier": matiere("acier", (.45, .47, .5), .34, 1),
-        "noir": matiere("noir", (.018, .019, .021), .5), "joint": matiere("joint", (.02, .02, .022), .8),
-        "porte": matiere("porte", (.80, .80, .78), .34, vernis=.35), "caoutchouc": matiere("caoutchouc", (.02, .02, .02), .8),
-        "pneu": matiere("pneu", (.022, .022, .023), .85), "blanc": matiere("bande", (.8, .8, .8), .3),
-        "rouge": matiere("bande rouge", (.55, .02, .02), .3), "plaque": matiere("plaque", (.75, .77, .8), .4), "chiffres": matiere("chiffres", (.03, .08, .3), .5),
-        "feu": matiere("feu", (.5, .004, .004), .15, vernis=1, lueur=(1, .004, .002), force=option("--feux", 1.1)),
-        "ambre": matiere("ambre", (.7, .22, .02), .15, vernis=1, lueur=(1, .32, .03), force=.7), "recul": matiere("recul", (.7, .72, .75), .1, vernis=1),
-    }
+    m = metaux()
     if ETROIT:
         places, droite = [(998, "#1d4e89", -1.5), (1193, "#b4431c", 1.2)], 1335
     else:
@@ -1332,6 +1342,104 @@ def places():
         sol = maille([(-60, .8, -1.6), (60, .8, -1.6), (60, 70, -1.6), (-60, 70, -1.6)], [(0, 1, 2, 3)], matiere("sol", (.36, .35, .33), .6))
         sol.is_shadow_catcher = True
         motorise(T(((option("--place", 840 if ETROIT else 560) - L / 2) / focale * distance, distance, -1.6)) @ R(0, 0, option("--angle", 40)) @ T((0, VR_DEMI, 0)), DOSSIER)
+
+
+# ---------- Rappels d'entretien : les cartes à poster ----------
+def cartes_rappel():
+    bureau(40)
+    l, h = (.262, .205) if ETROIT else (.236, .186)
+    places = [(934, 112, -1.6), (1152, 110, 1.4)] if ETROIT else [(664, 110, -1.8), (864, 114, 1.5), (1062, 108, -1.1)]
+    for i, (x, y, rz) in enumerate(places[:N]):
+        pose = poser(x, y, rz, .0014 + i * .0016)
+        boite((l, h, .0016), papier(), .0006, pose, 3)
+        PAPIERS.append(rectangle(pose, l, h, .0009))
+    calendrier(1315 if ETROIT else 1222, 108, -3, .96 if ETROIT else 1.1)
+    if not ETROIT:  # un filtre à huile, debout sur la table
+        objet("filtre", poser(1330, 142) @ Matrix.Scale(option("--filtre", .036), 4))
+    stylo(794 if ETROIT else 532, 130, 76)
+
+
+# ---------- Textos : un téléphone par conversation ----------
+def telephones():
+    bureau(95)
+    if ETROIT:
+        places, l, h = [(1040, 110, -2.2), (1232, 112, 1.8)], .176, .276
+    else:
+        places, l, h = [(716, 110, -2), (872, 112, 1.3), (1028, 109, -1), (1184, 112, 1.9)], .138, .268
+    verre = matiere("verre allume", (.85, .87, .9), .35, lueur=(.90, .94, 1), force=.28, reflet=.2)
+    teintes = ("#2b2f36", "#33506e", "#6b3a34", "#3e4a3f")
+    for i, (x, y, rz) in enumerate(places[:N]):
+        pose = poser(x, y, rz, .0062)
+        boite((l, h, .0118), matiere(f"coque{i}", hexa(teintes[i]), .3, .75), .0056, pose, 6)
+        boite((l - .006, h - .006, .0012), matiere("vitre", (.006, .007, .009), .2, reflet=.3), .0005, pose @ T((0, 0, .0056)))
+        decoupe(coins_ronds(l - .014, h - .016, .008), .0004, verre, 0, pose @ T((0, 0, .0064)) @ R(-90, 0, 0))
+        PAPIERS.append(rectangle(pose, l - .014, h - .016, .0068))
+    # la tasse de café, vide de papiers à droite
+    x, y = (1346, 92) if ETROIT else (1318, 104)
+    faience, cafe = matiere("faience", (.78, .77, .74), .22, vernis=.6), matiere("cafe", (.035, .016, .007), .12, vernis=.4)
+    pose = poser(x, y)
+    tournee([(0, 0), (.030, 0), (.036, .006), (.040, .030), (.0415, .078), (.0395, .078), (.038, .030), (.030, .008), (0, .006)], faience, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
+    tournee([(0, .066), (.0385, .066)], cafe, pose @ R(90) @ Matrix.Scale(1.25, 4), 64)
+    anneau(.021, .0046, faience, pose @ R(0, 0, -28) @ T((.058, 0, .050)))
+    stylo(900 if ETROIT else 596, 128, 80)
+
+
+# ---------- Panneaux au bord de la route, ou dans la cour de vente ----------
+def dehors(image, tour, ciel, haut, ouverture=2.2):
+    """Dehors, l'œil à 1,6 m du sol ; renvoie mètres par pixel (à 2,1 m), X, Z et la focale."""
+    atelier(90 - 360 * option("--tour", tour), option("--ciel", ciel), image)
+    d, angle = 2.1, math.radians(84)
+    haut = math.tan(math.radians(option("--haut", haut))) * d
+    camera((0, -d, 0), (0, 0, 0), angle, d, ouverture).shift_y = haut / d * L / 2 / math.tan(angle / 2) / L
+    px = 2 * d * math.tan(angle / 2) / L
+    sol = maille([(-60, .8, -1.6), (60, .8, -1.6), (60, 90, -1.6), (-60, 90, -1.6)], [(0, 1, 2, 3)], matiere("sol", (.3, .3, .29), .65))
+    sol.is_shadow_catcher = True
+    return px, lambda x: (x - L / 2) * px, lambda y: (H / 2 - y) * px + haut, L / 2 / math.tan(angle / 2)
+
+
+def panneaux(places, l, h, px, X, Z, m, lisere=None):
+    """Un panneau de tôle par papier, sur son poteau."""
+    galva, creux = matiere("galva", (.56, .57, .58), .38, .9), matiere("creux", (.03, .03, .032), .8)
+    boulon = matiere("boulon", (.62, .63, .64), .25, 1)
+    for i, (cx, y1) in enumerate(places[:N]):
+        r = random.Random(11 + i * 5)
+        x = X(cx)
+        pose = T((x, 0, Z(y1 + h / 2))) @ R(r.uniform(-1, 1), r.uniform(-.7, .7), r.uniform(-1.5, 1.5))
+        for s_ in (-1, 1):
+            poteau(x + s_ * l * px * .3, Z(H + 60), Z(y1 - 7), .011, galva, creux)
+        decoupe(coins_ronds(l * px, h * px, .018), .0022, m, .0006, pose)
+        if lisere:
+            k = .007
+            decoupe(coins_ronds(l * px - 2 * k, h * px - 2 * k, .013), .0004, lisere, 0, pose @ T((0, -.0012, 0)))
+            decoupe(coins_ronds(l * px - 2 * k - .008, h * px - 2 * k - .008, .010), .0004, m, 0, pose @ T((0, -.0015, 0)))
+        PAPIERS.append(rectangle(pose @ T((0, -.0023, 0)) @ R(90, 0, 0), l * px, h * px, .0002))
+        for s_ in (-1, 1):
+            for t_ in (1, -1):
+                tournee([(0, -.0044), (.0034, -.0044), (.0042, -.0036), (.0042, 0), (.0072, 0), (.0072, .0008)], boulon, pose @ T((s_ * l * px * .3, -.0022, t_ * (h * px / 2 - .0105))), 24)
+
+
+def route():
+    px, X, Z, focale = dehors("autumn_road", .647, 1.35, -2.5)
+    vert, lisere = matiere("vert", hexa("#0d5c39"), .4, vernis=.15), matiere("lisere", (.85, .86, .85), .4)
+    if ETROIT:
+        panneaux([(1010, 26), (1244, 24)], 222, 158, px, X, Z, vert, lisere)
+    else:
+        panneaux([(806, 26), (1020, 22), (1234, 27)], 200, 146, px, X, Z, vert, lisere)
+    loin = option("--loin", 15.0)  # le camion de service, qui s'en va
+    camion(T(((option("--place", 590 if ETROIT else 478) - L / 2) / focale * loin, loin, -1.6)) @ R(0, 0, option("--angle", -9)), "#e9e7e1", metaux(), nom=False)
+    lampe((-1.0, -2.4, 1.9), (.75, 0, 0), 1.3, option("--lampe", 30), (1, .96, .9))
+
+
+def cour():
+    px, X, Z, focale = dehors("driving_school", .18, .95, -2.0)
+    blanc = matiere("blanc", (.84, .85, .85), .34, vernis=.25)
+    if ETROIT:
+        panneaux([(1030, 24), (1254, 22)], 206, 166, px, X, Z, blanc)
+    else:
+        panneaux([(836, 24), (1040, 21), (1244, 25)], 186, 158, px, X, Z, blanc)
+    for k, (x, loin) in enumerate(((800, 13), (1010, 15), (1250, 17)) if ETROIT else ((470, 13), (700, 15.5), (930, 18))):
+        motorise(T(((x - L / 2) / focale * loin, loin, -1.6)) @ R(0, 0, option("--angle", 48)) @ T((0, VR_DEMI, 0)), DOSSIER)
+    lampe((-1.0, -2.4, 1.9), (.75, 0, 0), 1.3, option("--lampe", 14), (1, .96, .9))
 
 
 # ---------- Employés : le vestiaire, un casier par employé ----------
@@ -2561,7 +2669,7 @@ def entrepot_pneus():
         lampe((2.6, 2.6, 3.0), (2.2, fond_y, 0), 2, 260, (1, .93, .84))
 
 
-{"notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
+{"rappels": cartes_rappel, "textos": telephones, "deplacements": route, "vente": cour, "notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -2589,7 +2697,7 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
             image = fond.crop((x, 0, x + planchettes.width, planchettes.height)).convert("RGBA")
             image.alpha_composite(planchettes)
         image = image.crop(image.getbbox()) if SCENE == "pneus-pile" else image.convert("RGB")
-        if SCENE.startswith(("bons", "calendrier", "ensemble", "horodateur")):  # l'atelier, un peu plus clair et plus vif
+        if SCENE.startswith(("bons", "calendrier", "ensemble", "horodateur", "deplacements", "vente")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
         image.save(SORTIE, quality=40 if SCENE == "notifications" else 82, method=6)  # les grains du liège pèsent lourd

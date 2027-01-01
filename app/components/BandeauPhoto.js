@@ -1,13 +1,16 @@
 "use client";
 
 // En-tête d'une liste (Bons, Factures, Soumissions, Comptes à payer,
-// Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus, Notifications) : une image réaliste
+// Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus, Notifications,
+// Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre,
+// Abonnements) : une image réaliste
 // de la situation — les planchettes devant l'atelier (une auto, ou un motorisé pour
 // la déclinaison VR), les factures à côté du terminal, les soumissions à
 // signer, les enveloppes à payer, les tablettes de pièces, les camions des
 // livraisons, le tableau des clés, les places réservées du stationnement, les
 // casiers du vestiaire, les étiquettes des jeux de pneus, le babillard des
-// avis — où les vraies données sont imprimées sur les papiers.
+// avis, les cartes de rappel, les téléphones des textos, les panneaux de route,
+// les pancartes des véhicules à vendre — où les vraies données sont imprimées sur les papiers.
 // Un clic sur un papier ouvre sa fiche. À gauche (dessous au téléphone), le
 // titre, la phrase du jour et les boutons. Autour de 220 px : la liste paraît
 // sans défiler. Styles : .bandeau-photo, globals.css ; géométrie des images :
@@ -60,11 +63,13 @@ function Papier({ entete, numero, nom, detail, note, montant, tampon, couleur, p
 }
 
 // decor : bons | factures | soumissions | payer | inventaire | fournisseurs |
-// fournisseurs-boites | clients | calendrier | employes | pneus | notifications ; papiers : [{ id, href, texte (au
+// fournisseurs-boites | clients | calendrier | employes | pneus | notifications |
+// rappels | textos | deplacements | vente ; papiers : [{ id, href, texte (au
 // survol et pour les lecteurs d'écran), genre (planchette, lettre, enveloppe,
 // etiquette, camion, fiche, place, casier ; « camion tard », « place tard »,
 // « casier voir » en rouge ; « casier pause », « casier pas », « casier fini » ; « casier jeu » : un jeu de pneus ;
-// « avis argent », « avis urgent » : un avis au babillard),
+// « avis argent », « avis urgent » : un avis au babillard,
+// postale (un rappel), telephone, route, pancarte),
 // entete, numero, nom, detail, note, montant, tampon, couleur, pied : [gauche,
 // droite], onClick }], les plus pressants d'abord ; papiersEtroit : ceux de l'image étroite s'ils diffèrent ; ecrans :
 // { ecran, calendrier, lcd } ; children : les boutons

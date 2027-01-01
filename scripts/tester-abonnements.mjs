@@ -30,6 +30,7 @@ const { texteEntente, MODELE_ENTENTE } = await import("../lib/ententeAbonnement.
 const parc = await import("../lib/parcCalculs.js");
 const plantages = await import("../lib/plantagesCalculs.js");
 const prel = await import("../lib/prelevementCalculs.js");
+const V = await import("../lib/abonnementsVisuel.js");
 
 let reussis = 0;
 function test(nom, fn) {
@@ -710,6 +711,31 @@ test("texto de facture : prélèvement automatique prévu, rappel de retard", ()
   assert.equal(rappel, "Rappel — kontrolshop : la facture FA-012 pour décembre 2026 est échue depuis le 16 décembre 2026. Solde : 100,00 $. Payer en ligne : https://x.test/p Si c'est déjà réglé, ignorez ce message.");
   // Un rappel ne parle pas du prélèvement prévu
   assert.match(texteFactureSms(f, { rappel: true, prelevement: { code: "PREVU", date: "2026-12-16" } }), /^Rappel — la facture/);
+});
+
+test("tableau de bord : à faire, du plus pressant au moins pressant ; phrase et barres", () => {
+  const aujourdhui = "2027-01-15", net = (x) => x.replace(/[\u00a0\u202f]/g, " ");
+  const abo = (id, plus) => ({ ...mensuel, id, client: { nom: `Client ${id}` }, lignes: [{ quantite: 1, prixUnitaire: 100 }], dateDebut: "2026-01-01", prochaineFacturation: "2027-02-01", ententes: [{ statut: "SIGNEE" }], ...plus });
+  const fac = (id, dateEcheance, plus) => ({ id, numero: `FA-${id}`, client: { nom: `Client ${id}` }, statut: "IMPAYEE", total: 100, montantPaye: 0, dateEcheance, envoyeeLe: "2026-12-01T15:00:00Z", ...plus });
+  const abonnements = [abo("a"), abo("b", { prochaineFacturation: "2027-01-01" }), abo("c", { ententes: [{ statut: "ENVOYEE" }] }), abo("d", { statut: "TERMINE", ententes: [] })];
+  const factures = [fac("1", "2027-01-20", { envoyeeLe: null }), fac("2", "2027-01-10"), fac("3", "2026-12-01", { envoyeeLe: null, montantPaye: 40 }), fac("4", "2026-12-01", { statut: "PAYEE" })];
+  const liste = V.aFaireAbo({ abonnements, factures, modalites: true, auto: { factureAuto: true }, aujourdhui });
+  // Une facture en retard jamais envoyée n'y est qu'une fois ; un abonnement arrêté, jamais
+  assert.deepEqual(liste.map((x) => x.cle), ["RETARD-3", "RETARD-2", "FACTURER-b", "ENVOYER-1", "ENTENTE-c"]);
+  assert.equal(liste[0].montant, 60);
+  assert.equal(liste[0].detail, "FA-3, 45 jours de retard");
+  assert.deepEqual(V.aFaireAbo({ abonnements: [], factures: [], modalites: false, aujourdhui }).map((x) => x.cle), ["modalites"]);
+  const actifs = abonnements.slice(0, 3), phrase = (l, f = factures) => net(V.phraseAbo({ actifs, liste: l, factures: f, aujourdhui }));
+  assert.equal(phrase(liste), "3 abonnements actifs, 300 $ par mois. Client 3 a 45 jours de retard, et 1 autre facture est échue.");
+  assert.match(phrase(liste.slice(2)), /La période de Client b est à facturer\.$/);
+  assert.match(phrase([]), /Prochaine facture : Client b, le 1er janvier\.$/);
+  assert.match(V.phraseAbo({ actifs: [], liste: [], factures: [], aujourdhui }), /^Aucun abonnement actif/);
+  assert.deepEqual(V.agesAbo(factures, aujourdhui).map((x) => x.total), [100, 100, 60]);
+  const mois = V.encaisseParMois([{ date: "2027-01-05T12:00:00Z", montant: 50 }, { date: "2026-12-31T12:00:00Z", montant: 20.5 }, { date: "2026-07-31T12:00:00Z", montant: 9 }], aujourdhui);
+  assert.deepEqual(mois.map((m) => [m.cle, m.total]), [["2026-08", 0], ["2026-09", 0], ["2026-10", 0], ["2026-11", 0], ["2026-12", 20.5], ["2027-01", 50]]);
+  // Un moment précis est lu au Québec : le 31 à 21 h, pas le 1er
+  assert.equal(V.courte("2027-02-01T02:00:00Z"), "31 janvier");
+  assert.equal(V.courte("2027-02-01"), "1er février");
 });
 
 console.log(`\n${reussis} tests réussis`);

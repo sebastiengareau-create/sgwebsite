@@ -1,161 +1,163 @@
 "use client";
 
-import { useMemo, useState } from "react";
+// Tableau de bord des abonnements : les factures à recevoir dans le bandeau,
+// les chiffres, ce qu'il y a à faire ou la liste des abonnements ; à côté, la
+// facture ou l'abonnement choisi (ApercuAbo.js). Calculs et textes :
+// lib/abonnementsVisuel.js et lib/abonnementsCalculs.js.
+
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import BandeauSection from "../components/BandeauSection";
+import { FREQUENCES, argent, etatFacture, joursRetard, montantPeriode, revenuMensuel, soldeFacture, trouver } from "@/lib/abonnementsCalculs";
+import { C, VUES_ABO, aFaireAbo, agesAbo, courte, encaisseParMois, etatEntente, phraseAbo, rond } from "@/lib/abonnementsVisuel";
+import { pluriel } from "@/lib/bonsVisuel";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import BandeauPhoto from "../components/BandeauPhoto";
+import { ChampRecherche } from "../components/BarreListe";
+import CarteBarres from "../components/CarteBarres";
 import DeclarationsInterac from "../components/DeclarationsInterac";
-import { FREQUENCES, STATUTS_ABONNEMENT, trouver, argent, montantPeriode, soldeFacture, joursRetard, etatFacture, jourISO } from "@/lib/abonnementsCalculs";
-import { NavAbo, Section, Statistique, CarteListe, Recherche, Vide, Erreur, Succes, PastilleStatut, PastilleEtat, dateCourte, lien, bouton, boutonContour, Link, couleurEtat, NoteFacturation } from "./ui";
+import { envoyer } from "../components/PanneauApercu";
+import { Avatar, Icone } from "../components/StyleSection";
+import { ApercuAbonnement, ApercuFactureAbo } from "./ApercuAbo";
 
-const FILTRES = [{ code: "ACTIF", label: "Actifs" }, ...STATUTS_ABONNEMENT.filter((s) => s.code !== "ACTIF").map((s) => ({ code: s.code, label: `${s.label}s` })), { code: "TOUS", label: "Tous" }];
+const MOIS = new Intl.DateTimeFormat("fr-CA", { month: "long", timeZone: "UTC" });
 
-function etatEntente(a) {
-  const e = a.ententes?.[0];
-  if (!e) return { texte: "Entente à préparer", couleur: "var(--text-muted)" };
-  if (e.statut === "SIGNEE") return { texte: "✅ Entente signée", couleur: "var(--success)" };
-  if (e.statut === "ENVOYEE") return { texte: "✍️ Entente envoyée", couleur: "#2b6cb0" };
-  if (e.statut === "REFUSEE") return { texte: "Entente refusée", couleur: "var(--danger)" };
-  return { texte: "Entente en préparation", couleur: "var(--text-muted)" };
-}
-
-export default function TableauBordClient({ abonnements, factures, chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes, modalites, interac, alertesParc = [] }) {
+export default function TableauBordClient({ abonnements, factures, paiements, chiffres, auto, dernierAuto, aujourdhui, taxes, modalites, interac, alertesParc = [], courriel, parc }) {
   const router = useRouter();
-  const [filtre, setFiltre] = useState("ACTIF");
+  const actifs = abonnements.filter((a) => a.statut === "ACTIF"), autres = abonnements.filter((a) => a.statut !== "ACTIF");
+  const aFaire = aFaireAbo({ abonnements, factures, alertesParc, modalites, auto, aujourdhui });
+  const [vue, setVue] = useState(aFaire.length ? "FAIRE" : "ACTIF");
   const [recherche, setRecherche] = useState("");
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const [message, setMessage] = useState("");
+  const [choix, setChoix] = useState(null); // { genre, id }
+  const [ouvert, setOuvert] = useState(false);
+  const [message, setMessage] = useState(null); // { texte, alerte }
+  const [occupe, setOccupe] = useState(false);
+  const grille = useRef(null);
 
-  const enRetard = factures.filter((f) => etatFacture(f, aujourdhui) === "EN_RETARD");
-  const sansEntente = abonnements.filter((a) => a.statut === "ACTIF" && a.ententes?.[0]?.statut !== "SIGNEE");
+  const mots = motsRecherche(recherche);
+  const trouve = (a) => correspondRecherche(mots, a.client.nom, a.titre, a.contactNom, a.contactCourriel);
+  // Une recherche passe par tous les abonnements
+  const montres = mots.length ? abonnements.filter(trouve) : vue === "ACTIF" ? actifs : vue === "AUTRES" ? autres : [];
+  const liste = !mots.length && vue === "FAIRE";
+  const objet = (c) => c && (c.genre === "facture" ? factures : abonnements).find((x) => x.id === c.id);
+  const premier = liste ? aFaire.find((x) => x.genre !== "lien") : montres[0] && { genre: "abonnement", id: montres[0].id };
+  const courant = objet(choix) ? choix : premier, affiche = objet(courant);
+  const encaisse = encaisseParMois(paiements, aujourdhui), dus = aFaire.filter((x) => x.type === "FACTURER");
 
-  const liste = useMemo(() => {
-    const q = recherche.trim().toLowerCase();
-    return abonnements
-      .filter((a) => filtre === "TOUS" || a.statut === filtre)
-      .filter((a) => !q || `${a.client.nom} ${a.titre} ${a.contactNom || ""}`.toLowerCase().includes(q));
-  }, [abonnements, filtre, recherche]);
-
-  async function facturerDus() {
-    setErreur("");
-    setMessage("");
-    setEnCours(true);
-    const res = await fetch("/api/abonnements/facturer", { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    setEnCours(false);
-    if (!res.ok) return setErreur(data.erreur || "Erreur.");
-    setMessage(`${data.nombre} facture${data.nombre > 1 ? "s" : ""} émise${data.nombre > 1 ? "s" : ""}.`);
-    if (data.avertissement) setErreur(data.avertissement);
-    router.refresh();
+  const debutListe = () => requestAnimationFrame(() => grille.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function changerVue(v, defiler = false) {
+    setVue(v);
+    setRecherche("");
+    setChoix(null);
+    setOuvert(false);
+    if (defiler) debutListe();
   }
+  function ouvrir(genre, id) {
+    setMessage(null);
+    setChoix({ genre, id });
+    setOuvert(true);
+  }
+  function fermer() {
+    setOuvert(false);
+    document.querySelector(".abo-rang[aria-current]")?.focus({ preventScroll: true });
+  }
+  async function agir(action, suite) {
+    setOccupe(true);
+    setMessage(null);
+    try {
+      const d = await action();
+      setMessage(d.avertissement ? { texte: d.avertissement, alerte: true } : { texte: suite(d) });
+      setOuvert(false);
+      router.refresh();
+    } catch (e) {
+      setMessage({ texte: e.message, alerte: true });
+    } finally {
+      setOccupe(false);
+    }
+  }
+  const facturerTout = () => agir(() => envoyer("/api/abonnements/facturer"), (d) => `${pluriel(d.nombre, "facture")} ${d.nombre > 1 ? "émises" : "émise"}.`);
+  const facturer = (a) => agir(() => envoyer(`/api/abonnements/${a.id}/facturer`, "POST", {}), (d) => `Facture ${d.numero} émise pour ${a.client.nom}.`);
+  const envoyerFacture = (f, rappel) => agir(() => envoyer(`/api/abonnements/factures/${f.id}/envoyer`, "POST", { rappel }), (d) => `${rappel ? "Rappel envoyé" : `Facture ${f.numero} envoyée`} à ${d.a}.`);
 
-  const aFaire = [
-    alertesParc.length > 0 && { cle: "parc", icone: "🛰️", texte: alertesParc.length === 1 ? alertesParc[0] : `${alertesParc.length} alertes dans le parc des installations : ${alertesParc.slice(0, 2).join(" · ")}${alertesParc.length > 2 ? "…" : ""}`, action: <Link href="/abonnements/parc" style={lien}>Voir</Link> },
-    dus.length > 0 && { cle: "dus", icone: "🧾", texte: `${dus.length} période${dus.length > 1 ? "s" : ""} à facturer`, action: <button type="button" onClick={facturerDus} disabled={enCours} className="bouton-3d" style={bouton}>{enCours ? "…" : "Facturer maintenant"}</button> },
-    enRetard.length > 0 && { cle: "retard", icone: "⏰", texte: `${enRetard.length} facture${enRetard.length > 1 ? "s" : ""} en retard — ${argent(chiffres.enRetard)}`, action: <Link href="/abonnements/factures?vue=retard" style={lien}>Voir</Link> },
-    pasEnvoyees > 0 && { cle: "envoi", icone: "📧", texte: `${pasEnvoyees} facture${pasEnvoyees > 1 ? "s" : ""} à recevoir jamais envoyée${pasEnvoyees > 1 ? "s" : ""} au client`, action: <Link href="/abonnements/factures?vue=pasEnvoyees" style={lien}>Voir</Link> },
-    sansEntente.length > 0 && { cle: "entente", icone: "✍️", texte: `${sansEntente.length} abonnement${sansEntente.length > 1 ? "s" : ""} actif${sansEntente.length > 1 ? "s" : ""} sans entente signée`, action: null },
-    !modalites && { cle: "modalites", icone: "💳", texte: "Indiquez comment vous payer (virement Interac, comptant…) : imprimé sur chaque facture", action: <Link href="/abonnements/reglages" style={lien}>Réglages</Link> },
-    !auto.factureAuto && { cle: "auto", icone: "🤖", texte: "La facturation automatique est arrêtée", action: <Link href="/abonnements/reglages#automatisations" style={lien}>Activer</Link> },
+  const clic = (action) => (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); action(); };
+  const papiers = [...factures].sort((a, b) => joursRetard(b, aujourdhui) - joursRetard(a, aujourdhui)).slice(0, 3).map((f) => {
+    const retard = joursRetard(f, aujourdhui);
+    return {
+      id: f.id, href: `/abonnements/factures/${f.id}`, entete: "Facture", numero: f.numero, nom: f.client.nom, montant: argent(soldeFacture(f)), detail: f.abonnement?.titre || "Ponctuelle",
+      tampon: retard > 0 ? `En retard · ${retard} j` : null, couleur: "#c02f2f", note: retard > 0 ? null : `Échéance le ${courte(f.dateEcheance)}`,
+      texte: `Facture ${f.numero}, ${f.client.nom}, ${argent(soldeFacture(f))} à recevoir`, onClick: clic(() => ouvrir("facture", f.id)),
+    };
+  });
+  const ecran = <><span>Encaissé</span><b>{argent(encaisse.at(-1).total).replace(/,\d\d/, "")}</b><span>en {MOIS.format(new Date(`${aujourdhui}T12:00:00Z`))}</span></>;
+  const parClient = [...actifs].sort((a, b) => revenuMensuel(b) - revenuMensuel(a)).slice(0, 7).map((a) => ({ cle: a.id, total: revenuMensuel(a), couleur: C.VIOLET, titre: `${a.client.nom} : ${rond(revenuMensuel(a))} par mois` }));
+  const menu = [
+    ["clients", "utilisateurs", "Clients"], parc && ["parc", "globe", "Parc"], ["factures", "document", "Factures"], ["documents", "livre", "Documents"], ["depenses", "etiquette", "Dépenses"],
+    ["rentabilite", "tendance", "Rentabilité"], ["comptabilite", "balance", "Comptabilité"], ["reglages", "reglages", "Réglages"],
   ].filter(Boolean);
+  const nbVues = { FAIRE: aFaire.length, ACTIF: actifs.length, AUTRES: autres.length };
+  const choisi = (genre, id) => (affiche && courant.genre === genre && courant.id === id) || undefined;
 
   return (
-    <div className="conteneur-page">
-      <BandeauSection icone="🔁" titre="Abonnements" sousTitre="Forfaits des clients, factures de chaque période, paiements et lettres d'entente." />
-      <NavAbo actif="/abonnements" />
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14 }}>
-        <Statistique valeur={argent(chiffres.revenuMensuel)} label="Revenu mensuel récurrent" note={`${chiffres.actifs} abonnement${chiffres.actifs > 1 ? "s" : ""} actif${chiffres.actifs > 1 ? "s" : ""}${taxes ? ", avant taxes" : ""}`} teinte="var(--success)" />
-        <Statistique valeur={argent(chiffres.aRecevoir)} label="À recevoir" note={`${chiffres.nbOuvertes} facture${chiffres.nbOuvertes > 1 ? "s" : ""} ouverte${chiffres.nbOuvertes > 1 ? "s" : ""}`} teinte="#b7791f" />
-        <Statistique valeur={argent(chiffres.enRetard)} label="En retard" note={chiffres.nbEnRetard ? `${chiffres.nbEnRetard} facture${chiffres.nbEnRetard > 1 ? "s" : ""}` : "Aucune"} teinte="#b42318" couleur={chiffres.enRetard > 0 ? "var(--danger)" : undefined} />
-        <Statistique valeur={argent(chiffres.encaisseMois)} label="Encaissé ce mois-ci" note={`Facturé : ${argent(chiffres.factureMois)}`} teinte="#2b6cb0" />
-      </div>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-        <Link href="/abonnements/nouveau" className="bouton-3d" style={{ ...bouton, textDecoration: "none" }}>+ Nouvel abonnement</Link>
-        <Link href="/abonnements/factures/nouvelle" style={boutonContour}>+ Facture ponctuelle</Link>
-        <Link href="/abonnements/clients" style={boutonContour}>👥 Clients</Link>
-      </div>
-
-      <Erreur texte={erreur} />
-      <Succes texte={message} />
-
-      {interac?.donnees?.attente?.length > 0 && <DeclarationsInterac donnees={interac.donnees} actif={interac.actif} lienReglages="/abonnements/reglages#interac" />}
-
-      {aFaire.length > 0 && (
-        <Section titre="À faire">
-          {aFaire.map((x) => (
-            <div key={x.cle} className="ligne-info" style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between", fontSize: 13.5, padding: "6px 0" }}>
-              <span style={{ color: "var(--text)" }}>{x.icone} {x.texte}</span>
-              {x.action}
-            </div>
-          ))}
-        </Section>
-      )}
-
-      {enRetard.length > 0 && (
-        <Section titre="Factures en retard">
-          <div style={{ display: "grid", gap: 8 }}>
-            {enRetard.slice(0, 6).map((f) => (
-              <CarteListe
-                key={f.id} href={`/abonnements/factures/${f.id}`} couleur={couleurEtat(f)}
-                titre={`${f.numero} — ${f.client.nom}`}
-                sousTitre={`Échue le ${dateCourte(jourISO(f.dateEcheance))} · ${joursRetard(f, aujourdhui)} jours de retard${f.rappelEnvoyeLe ? " · rappel envoyé" : ""}`}
-                droite={<><div style={{ fontWeight: 800, fontSize: 15 }}>{argent(soldeFacture(f))}</div><PastilleEtat facture={f} /></>}
-              />
-            ))}
+    <>
+      <div className="conteneur-page-large abo-tete" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor="factures" titre="Abonnements" phrase={phraseAbo({ actifs, liste: aFaire, factures, aujourdhui })} papiers={papiers} ecrans={{ ecran }}>
+          <div className="rangee">
+            {dus.length > 0 && <button type="button" className="bouton-bandeau" disabled={occupe} onClick={facturerTout}><Icone nom="document" taille={17} />{occupe ? "Un instant…" : `Facturer ${dus.length > 1 ? `les ${dus.length} périodes` : "la période"}`}</button>}
+            <Link className={`bouton-bandeau${dus.length ? " second" : ""}`} href="/abonnements/nouveau"><Icone nom="plus" taille={17} /><span>{dus.length ? "Abonnement" : "Nouvel abonnement"}</span></Link>
+            {!dus.length && <Link className="bouton-bandeau second" href="/abonnements/factures/nouvelle"><Icone nom="plus" taille={16} /><span>Facture</span></Link>}
           </div>
-        </Section>
-      )}
+        </BandeauPhoto>
+      </div>
+      <div className="conteneur-page-large abo" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+        <div className="factures-cartes"><div className="grille">
+          <CarteBarres icone="echange" teinte={C.VIOLET} titre="Revenu par mois" valeur={argent(chiffres.revenuMensuel)} note={`${pluriel(chiffres.actifs, "abonnement")}${taxes ? ", avant taxes" : ""}`} onClick={() => changerVue("ACTIF", true)} barres={parClient} />
+          <CarteBarres icone="document" teinte={C.BLEU} titre="À recevoir" valeur={argent(chiffres.aRecevoir)} note={chiffres.nbOuvertes ? pluriel(chiffres.nbOuvertes, "facture") : "rien"} href="/abonnements/factures" barres={agesAbo(factures, aujourdhui)} />
+          <CarteBarres icone="horloge" teinte={chiffres.nbEnRetard ? C.ROUGE : C.GRIS} titre="En retard" valeur={argent(chiffres.enRetard)} note={chiffres.nbEnRetard ? pluriel(chiffres.nbEnRetard, "facture") : "aucune"} href="/abonnements/factures?vue=retard" barres={factures.filter((f) => etatFacture(f, aujourdhui) === "EN_RETARD").slice(0, 7).map((f) => ({ cle: f.id, total: soldeFacture(f), couleur: C.ROUGE, titre: `${f.client.nom} : ${argent(soldeFacture(f))}` }))} />
+          <CarteBarres icone="crochet" teinte={C.VERT} titre="Encaissé ce mois-ci" valeur={argent(encaisse.at(-1).total)} note={`facturé : ${argent(chiffres.factureMois)}`} href="/abonnements/factures" barres={encaisse} />
+        </div></div>
+        <nav className="gestion" aria-label="Abonnements">
+          {menu.map(([page, icone, nom]) => <Link key={page} href={`/abonnements/${page}`}><Icone nom={icone} taille={16} />{nom}</Link>)}
+        </nav>
+        {message && !(ouvert && message.alerte) && <p className={`rap-message${message.alerte ? " alerte" : ""}`} role="status"><Icone nom={message.alerte ? "alerte" : "crochet"} taille={16} /><span>{message.texte}</span></p>}
+        {interac?.donnees?.attente?.length > 0 && <DeclarationsInterac donnees={interac.donnees} actif={interac.actif} lienReglages="/abonnements/reglages#interac" />}
 
-      <Section titre="Abonnements" sousTitre={`${liste.length} sur ${abonnements.length}`}>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-          {FILTRES.map((f) => (
-            <button key={f.code} type="button" onClick={() => setFiltre(f.code)} className="onglet" aria-pressed={filtre === f.code}
-              style={{ ...bouton, padding: "6px 12px", fontSize: 12.5, border: "1px solid var(--border)", background: filtre === f.code ? "var(--fond-marque)" : "var(--surface)", color: filtre === f.code ? "#fff" : "var(--text-muted)" }}>
-              {f.label} ({f.code === "TOUS" ? abonnements.length : abonnements.filter((a) => a.statut === f.code).length})
-            </button>
-          ))}
-        </div>
-        {abonnements.length > 4 && <Recherche valeur={recherche} onChange={setRecherche} placeholder="Chercher un client ou un forfait…" />}
-        {abonnements.length === 0 ? (
-          <Vide>Aucun abonnement pour l&apos;instant. Commencez par « + Nouvel abonnement » : le client, son forfait ligne par ligne et le jour de facturation.</Vide>
-        ) : liste.length === 0 ? (
-          <Vide>Aucun abonnement dans cette vue.</Vide>
-        ) : (
-          <div style={{ display: "grid", gap: 8 }}>
-            {liste.map((a) => {
-              const e = etatEntente(a);
-              const statut = trouver(STATUTS_ABONNEMENT, a.statut);
+        <div ref={grille} className={`factures-grille bons-grille${affiche ? "" : " sans-apercu"}`} style={{ scrollMarginTop: 64 }}>
+          <section className="factures-liste bons-liste" aria-label={mots.length ? "Résultats" : VUES_ABO[vue]}>
+            <div className="barre-liste">
+              <div className="vues-bons" role="group" aria-label="Affichage">
+                {Object.entries(VUES_ABO).filter(([v]) => v !== "AUTRES" || autres.length).map(([v, nom]) => <button key={v} type="button" aria-pressed={!mots.length && vue === v} onClick={() => changerVue(v)}>{v === "AUTRES" ? "Arrêtés" : nom}<span>{nbVues[v]}</span></button>)}
+              </div>
+              <ChampRecherche valeur={recherche} onChange={(v) => { setRecherche(v); setChoix(null); }} placeholder="Client ou forfait…" label="Chercher un abonnement" />
+            </div>
+            {liste && aFaire.map((x) => {
+              const dedans = <><span className="im" style={{ "--c": x.couleur }}><Icone nom={x.icone} taille={20} /></span><span className="quoi"><b>{x.titre}</b><small>{x.detail}</small></span><span className="prix">{x.montant ? <b>{argent(x.montant)}</b> : <Icone nom="chevron" taille={18} />}</span></>;
+              return x.genre === "lien" ? <Link key={x.cle} className="abo-rang" href={x.href}>{dedans}</Link>
+                : <button key={x.cle} type="button" className="abo-rang" aria-current={choisi(x.genre, x.id)} onClick={() => ouvrir(x.genre, x.id)}>{dedans}</button>;
+            })}
+            {!liste && montres.map((a) => {
+              const e = etatEntente(a), arrete = a.statut !== "ACTIF";
               return (
-                <CarteListe
-                  key={a.id} href={`/abonnements/${a.id}`} couleur={statut?.couleur}
-                  titre={a.client.nom}
-                  sousTitre={a.titre}
-                  bas={<><PastilleStatut statut={a.statut} /><span style={{ fontSize: 12, fontWeight: 700, color: e.couleur }}>{e.texte}</span><NoteFacturation abonnement={a} auto={auto} aujourdhui={aujourdhui} /></>}
-                  droite={<><div style={{ fontWeight: 800, fontSize: 15 }}>{argent(montantPeriode(a.lignes))}</div><div style={{ color: "var(--text-muted)" }}>par {trouver(FREQUENCES, a.frequence)?.court}</div></>}
-                />
+                <button key={a.id} type="button" className="abo-rang" aria-current={choisi("abonnement", a.id)} onClick={() => ouvrir("abonnement", a.id)}>
+                  <Avatar nom={a.client.nom} taille={40} />
+                  <span className="quoi"><b>{a.client.nom}</b><small>{a.titre}</small></span>
+                  <span className="etat"><em style={{ "--c": arrete ? C.GRIS : e.couleur }}>{arrete ? (a.statut === "SUSPENDU" ? "Suspendu" : "Terminé") : e.texte}</em><small>{arrete ? "" : `prochaine facture le ${courte(a.prochaineFacturation)}`}</small></span>
+                  <span className="prix"><b>{argent(montantPeriode(a.lignes))}</b><small>par {trouver(FREQUENCES, a.frequence)?.court}</small></span>
+                </button>
               );
             })}
-          </div>
-        )}
-      </Section>
-
-      <Section titre="Automatisations" droite={<Link href="/abonnements/reglages#automatisations" style={lien}>Régler</Link>}>
-        <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-          <div>{auto.factureAuto ? "✅" : "⏸️"} Facture de chaque période émise toute seule</div>
-          <div>{auto.envoiAuto ? "✅" : "⏸️"} Facture envoyée par courriel au client</div>
-          {(auto.texteFacture || auto.texteRappel) && <div>{auto.texteFacture ? "✅" : "⏸️"} Facture envoyée par texto</div>}
-          <div>{auto.rappelRetard ? "✅" : "⏸️"} Rappel {auto.joursRappel} jours après l&apos;échéance</div>
-          {(auto.texteFacture || auto.texteRappel) && <div>{auto.texteRappel ? "✅" : "⏸️"} Rappel par texto {auto.joursRappel} jours après l&apos;échéance</div>}
-          <div>{auto.aviser ? "✅" : "⏸️"} Avis dans la cloche</div>
+            {(liste ? !aFaire.length : !montres.length) && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={mots.length ? "loupe" : "crochet"} taille={26} couleur="var(--success)" /></span>
+                <p>{mots.length ? `Rien ne correspond à « ${recherche.trim()} ».` : liste ? "Rien à faire : tout est facturé, envoyé et signé." : "Aucun abonnement ici."}</p>
+              </div>
+            )}
+            <p className="note">{[auto.factureAuto ? "Les factures s'émettent toutes seules" : "Les factures s'émettent à la main", auto.factureAuto && auto.envoiAuto && "partent par courriel", auto.rappelRetard && `un rappel suit ${auto.joursRappel} jours après l'échéance`].filter(Boolean).join(", ")}. <Link href="/abonnements/reglages#automatisations">Régler</Link>{dernierAuto && <><br />Dernière vérification le {new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(dernierAuto.le))} : {dernierAuto.lignes.join(", ")}</>}</p>
+          </section>
+          {affiche && (courant.genre === "facture"
+            ? <ApercuFactureAbo key={affiche.id} f={affiche} {...{ ouvert, occupe, message, aujourdhui, courriel }} onEnvoyer={(rappel) => envoyerFacture(affiche, rappel)} onFermer={fermer} />
+            : <ApercuAbonnement key={affiche.id} a={affiche} {...{ ouvert, occupe, message, aujourdhui, auto }} onFacturer={() => facturer(affiche)} onFermer={fermer} />)}
         </div>
-        {dernierAuto && (
-          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 8 }}>
-            Dernière vérification le {new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(dernierAuto.le))} : {dernierAuto.lignes.join(" · ")}
-          </div>
-        )}
-      </Section>
-    </div>
+      </div>
+    </>
   );
 }

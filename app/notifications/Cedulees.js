@@ -6,8 +6,8 @@
 import { useState } from "react";
 import { FREQUENCES_CEDULEES, JOURS_SEMAINE } from "@/lib/typesNotifications";
 import { ceduleEnvoyee, destinatairesCedulee, frequenceCedulee, heureCedulee, prochainDepart, texteDepart } from "@/lib/notificationsVisuel";
+import Panneau from "../components/PanneauApercu";
 import { Icone } from "../components/StyleSection";
-import { Panneau } from "./ApercuAvis";
 import { Destinataires, Puce, envoyer } from "./pieces";
 
 // Modèles rapides : ils remplissent le titre, le reste se choisit

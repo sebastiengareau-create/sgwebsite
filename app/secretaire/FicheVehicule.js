@@ -29,9 +29,10 @@ export function ClicheVehicule({ vehicule: v, photo, modele, bouton, legende }) 
   );
 }
 /* eslint-enable @next/next/no-img-element */
-export function CreditPhoto({ photo, modele }) {
+// pas : de qui n'est pas le véhicule photographié
+export function CreditPhoto({ photo, modele, pas = "celui du client" }) {
   if (photo || !modele.photo) return null;
-  return <p className="credit">Un véhicule du même modèle, pas celui du client. Photo : <a href={modele.photo.page} target="_blank" rel="noopener noreferrer">{modele.photo.auteur}</a>, {modele.photo.licence}, Wikimedia Commons</p>;
+  return <p className="credit">Un véhicule du même modèle, pas {pas}. Photo : <a href={modele.photo.page} target="_blank" rel="noopener noreferrer">{modele.photo.auteur}</a>, {modele.photo.licence}, Wikimedia Commons</p>;
 }
 
 // client : { nom, telephone } ; sans : ce qu'on écrit sans véhicule ; bouton :

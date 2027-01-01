@@ -1,234 +1,190 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+// Véhicules à vendre : les pancartes du bandeau, les chiffres, ceux en stock et
+// ceux vendus ; à côté, celui choisi ou la fiche d'un nouveau
+// (ApercuVehicule.js). Calculs et textes : lib/vehiculesVenteVisuel.js.
+
+import { useRef, useState } from "react";
 import Link from "next/link";
-import BandeauSection from "../../../components/BandeauSection";
-import ChampsVehicule, { VEHICULE_VIDE } from "../../../components/ChampsVehicule";
+import { useRouter } from "next/navigation";
+import { pluriel } from "@/lib/bonsVisuel";
+import { dateFacture } from "@/lib/facturesVisuel";
+import { argent, nombre } from "@/lib/format";
+import { correspondRecherche, motsRecherche } from "@/lib/recherche";
+import { ETATS_VENTE as E, chiffresVente, coutantDe, dort, etatVente, joursEnStock, margeDe, montantRond, ordonnerVehicules, pancarte, pancartes, phraseVehicules, prixDe, profitDe, texteDuree } from "@/lib/vehiculesVenteVisuel";
 import { libelleVehicule } from "@/lib/vehicules";
+import BandeauPhoto from "../../../components/BandeauPhoto";
+import { ChampRecherche } from "../../../components/BarreListe";
+import CarteBarres from "../../../components/CarteBarres";
 import { useOrdreFiches } from "../../../components/NavigationFiches";
-import { correspondRecherche } from "@/lib/recherche";
-import { argent } from "@/lib/format";
+import { envoyer } from "../../../components/PanneauApercu";
+import { Icone } from "../../../components/StyleSection";
+import { ImageVehicule } from "../../clients/VisuelClient";
+import { ApercuVehicule, NouveauVehicule } from "./ApercuVehicule";
 
-const FILTRES = [
-  { code: "EN_STOCK", label: "En stock" },
-  { code: "VENDU", label: "Vendus" },
-  { code: "TOUS", label: "Tous" },
-];
+const PAGE = "/secretaire/inventaire/vehicules";
 
-
-export default function VehiculesVenteClient({ vehicules, alignement = null }) {
-  const router = useRouter();
-  const [filtre, setFiltre] = useState("EN_STOCK");
+export default function VehiculesVenteClient({ vehicules, alignement, acces, initial, nouveauOuvert, heure }) {
+  const maintenant = new Date(heure);
+  const stock = ordonnerVehicules(vehicules.filter((v) => !v.vente)), vendus = ordonnerVehicules(vehicules.filter((v) => v.vente));
+  const voulu = vehicules.find((v) => v.id === initial);
+  const [vue, setVue] = useState(voulu?.vente ? "VENDUS" : "STOCK");
+  const [etat, setEtat] = useState("");
   const [recherche, setRecherche] = useState("");
-  const [afficherFormulaire, setAfficherFormulaire] = useState(false);
+  const [choix, setChoix] = useState(voulu?.id || null);
+  const [nouveau, setNouveau] = useState(nouveauOuvert);
+  const [livres, setLivres] = useState(false);
+  const [ouvert, setOuvert] = useState(!!voulu || nouveauOuvert);
+  const grille = useRef(null);
 
-  const q = recherche.trim().toLowerCase();
-  const affiches = vehicules.filter((v) => {
-    if (filtre !== "TOUS" && v.statut !== filtre) return false;
-    if (!q) return true;
-    return correspondRecherche(q, v.numero, libelleVehicule(v.vehicule), v.vehicule.niv, v.vente?.client?.nom);
-  });
-  useOrdreFiches("vehicules-vente", affiches.map((v) => v.id));
-  const enStock = vehicules.filter((v) => v.statut === "EN_STOCK");
-  const valeurStock = enStock.reduce((s, v) => s + v.coutant, 0);
+  const mots = motsRecherche(recherche), deVue = vue === "STOCK" ? stock : vendus;
+  const trouve = (v) => correspondRecherche(mots, v.numero, libelleVehicule(v.vehicule), v.vehicule.niv, v.vehicule.plaque, v.provenance, v.vente?.client.nom, v.vente?.numero);
+  const montres = deVue.filter((v) => (!etat || etatVente(v) === etat) && trouve(v));
+  const ailleurs = mots.length ? (vue === "STOCK" ? vendus : stock).filter(trouve).length : 0;
+  const affiche = montres.find((v) => v.id === choix) || montres[0] || null;
+  const aCote = nouveau || !!affiche;
+  useOrdreFiches("vehicules-vente", montres.map((v) => v.id));
+  const n = chiffresVente(vehicules, maintenant);
+  const ecart = alignement && Math.abs(alignement.ecart) >= 0.005;
+  const etats = Object.keys(E).map((e) => [e, deVue.filter((v) => etatVente(v) === e).length]).filter(([, nb]) => nb);
 
-  return (
-    <div className="conteneur-page">
-      <Link href="/secretaire/inventaire" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour à l'inventaire</Link>
-      <div style={{ marginTop: 10 }}>
-        <BandeauSection icone="🚐" titre="Véhicules à vendre" sousTitre="Les véhicules qui nous appartiennent. Les bons faits dessus sont payés en augmentant leur coûtant." />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
-        <div className="carte carte-s">
-          <div style={{ fontSize: 20, fontWeight: 700 }}>{enStock.length}</div>
-          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>En stock</div>
-        </div>
-        <div className="carte carte-s">
-          <div style={{ fontSize: 20, fontWeight: 700 }}>{argent(valeurStock)}</div>
-          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Coûtant total en stock</div>
-        </div>
-      </div>
-
-      {alignement && <AlignementVehicules alignement={alignement} />}
-
-      <button
-        onClick={() => setAfficherFormulaire((v) => !v)}
-        className="bouton-3d"
-        style={{ display: "block", width: "100%", padding: 11, borderRadius: 10, fontSize: 13, fontWeight: 700, marginBottom: 12 }}
-      >
-        {afficherFormulaire ? "Annuler" : "+ Nouveau véhicule à vendre"}
-      </button>
-      {afficherFormulaire && <NouveauVehicule onCree={(id) => router.push(`/secretaire/inventaire/vehicules/${id}`)} />}
-
-      <input
-        value={recherche}
-        onChange={(e) => setRecherche(e.target.value)}
-        placeholder="🔍 Rechercher (numéro, marque, modèle, NIV, acheteur)…"
-        style={{ ...champStyle, marginBottom: 10 }}
-      />
-      <div style={{ display: "flex", gap: 4, marginBottom: 12, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 3 }}>
-        {FILTRES.map((f) => (
-          <button
-            key={f.code}
-            onClick={() => setFiltre(f.code)}
-            style={{ flex: 1, fontSize: 11.5, fontWeight: 700, padding: "7px 6px", borderRadius: 7, border: "none", cursor: "pointer", background: filtre === f.code ? "var(--accent)" : "none", color: filtre === f.code ? "#17150f" : "var(--text-muted)" }}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {affiches.map((v) => {
-          const prix = v.vente ? v.vente.prixVente : v.prixDemande;
-          const profit = prix - (v.vente ? v.vente.coutantVehicule : v.coutant);
-          return (
-            <Link key={v.id} href={`/secretaire/inventaire/vehicules/${v.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-              <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 14, display: "flex", justifyContent: "space-between", gap: 10 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }}>{libelleVehicule(v.vehicule) || "Véhicule"}</div>
-                  <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    {v.numero}
-                    {v.vehicule.niv && ` · NIV ${v.vehicule.niv}`}
-                    {v.vente && ` · vendu à ${v.vente.client.nom}`}
-                    {v.bonsOuverts > 0 && ` · ${v.bonsOuverts} bon${v.bonsOuverts > 1 ? "s" : ""} à facturer`}
-                  </div>
-                </div>
-                <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12 }}>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: v.vente ? "#6FA96B" : "#C9A227" }}>{v.vente ? "Vendu" : "En stock"}</div>
-                  <div>Coûtant {argent(v.vente ? v.vente.coutantVehicule : v.coutant)}</div>
-                  <div style={{ color: "var(--text-muted)" }}>{v.vente ? "Vendu" : "Demandé"} {argent(prix)}</div>
-                  {prix > 0 && <div style={{ fontWeight: 700, color: profit >= 0 ? "var(--success)" : "var(--danger)" }}>Profit {argent(profit)}</div>}
-                </div>
-              </div>
-            </Link>
-          );
-        })}
-        {affiches.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13 }}>Aucun véhicule dans cette liste.</p>}
-      </div>
-    </div>
-  );
-}
-
-function NouveauVehicule({ onCree }) {
-  const [vehicule, setVehicule] = useState(VEHICULE_VIDE);
-  const [fiche, setFiche] = useState({ coutantAchat: "", prixDemande: "", dateAchat: "", provenance: "", kilometrage: "", description: "" });
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const maj = (champ) => (e) => setFiche((f) => ({ ...f, [champ]: e.target.value }));
-
-  async function creer() {
-    setErreur("");
-    setEnCours(true);
-    const res = await fetch("/api/vehicules-a-vendre", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...fiche, vehicule }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setEnCours(false);
-    if (!res.ok) return setErreur(data.erreur || "Erreur.");
-    onCree(data.id);
+  const debutListe = () => requestAnimationFrame(() => grille.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function changerVue(v, filtre = "", defiler = false) {
+    setVue(v);
+    setEtat(filtre);
+    setNouveau(false);
+    setOuvert(false);
+    if (defiler) debutListe();
+  }
+  function ouvrir(v) {
+    setVue(v.vente ? "VENDUS" : "STOCK");
+    setNouveau(false);
+    setChoix(v.id);
+    setOuvert(true);
+  }
+  function montrer(v) {
+    setRecherche("");
+    setEtat("");
+    ouvrir(v);
+  }
+  function ajouter() {
+    setNouveau(true);
+    setOuvert(true);
+    if (getComputedStyle(grille.current).gridTemplateColumns.includes(" ")) debutListe();
+  }
+  function fermer() {
+    setOuvert(false);
+    setNouveau(false);
+    document.getElementById(`vehicule-${affiche?.id}`)?.focus({ preventScroll: true });
   }
 
-  return (
-    <div className="carte carte-m" style={{ marginBottom: 14 }}>
-      <ChampsVehicule valeur={vehicule} onChange={setVehicule} sansKilometrage />
-      <ChampsFiche fiche={fiche} maj={maj} />
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, margin: "0 0 8px" }}>{erreur}</p>}
-      <button onClick={creer} disabled={enCours} className="bouton-3d" style={{ width: "100%", padding: 10, borderRadius: 8, fontSize: 13, fontWeight: 700 }}>
-        {enCours ? "…" : "Créer la fiche"}
-      </button>
-    </div>
-  );
-}
+  const clic = (action) => (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); action(); };
+  const papiers = pancartes(vehicules).slice(0, 3).map((v) => {
+    const p = pancarte(v, maintenant);
+    return { id: v.id, href: `${PAGE}/${v.id}`, genre: "pancarte", ...p, texte: `${p.nom}, ${p.pied[0]}, en stock depuis ${p.numero}`, onClick: clic(() => montrer(v)) };
+  });
+  const plusVieux = stock[0];
 
-// Champs de la fiche (hors véhicule) — partagés avec la fiche détaillée
-export function ChampsFiche({ fiche, maj, coutantModifiable = true }) {
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
-        <div>
-          <label style={labelStyle}>Coûtant d'achat (avant taxes)</label>
-          <input inputMode="decimal" value={fiche.coutantAchat} onChange={maj("coutantAchat")} disabled={!coutantModifiable} placeholder="0,00" style={champStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>Prix demandé</label>
-          <input inputMode="decimal" value={fiche.prixDemande} onChange={maj("prixDemande")} placeholder="0,00" style={champStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>Date d'achat</label>
-          <input type="date" max="9999-12-31" value={fiche.dateAchat} onChange={maj("dateAchat")} disabled={!coutantModifiable} style={champStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>Kilométrage</label>
-          <input inputMode="numeric" value={fiche.kilometrage} onChange={maj("kilometrage")} style={champStyle} />
+      <div className="conteneur-page-large veh-tete" style={{ margin: "0 auto", padding: "12px 16px 0" }}>
+        <BandeauPhoto decor="vente" titre="Véhicules à vendre" phrase={phraseVehicules(vehicules, maintenant)} papiers={papiers}>
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" onClick={ajouter}><Icone nom="plus" taille={17} />Nouveau véhicule</button>
+            <Link className="bouton-bandeau second" href="/secretaire/inventaire"><Icone nom="chevronGauche" taille={18} />Inventaire</Link>
+          </div>
+        </BandeauPhoto>
+      </div>
+      <div className="conteneur-page-large veh" style={{ padding: "12px 16px 40px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+        <div className="factures-cartes"><div className="grille">
+          <CarteBarres icone="vehicule" teinte={E.A_VENDRE.couleur} titre="En stock" valeur={n.stock} note={n.prepare ? `dont ${n.prepare} en préparation` : n.stock ? "tous prêts" : "aucun"} onClick={() => changerVue("STOCK", "", true)} barres={n.etats.map((b) => ({ ...b, titre: `${b.titre} : ${b.total}` }))} />
+          <CarteBarres icone="balance" teinte="#d98b1c" titre="Coûtant en stock" valeur={montantRond(n.coutant)} note={plusVieux ? `le plus ancien : ${texteDuree(joursEnStock(plusVieux, maintenant))}` : "rien d'immobilisé"} aide="Ce que ces véhicules t'ont coûté : l'achat et les bons faits dessus. Les barres : depuis quand ils sont là." barres={n.ages} />
+          <CarteBarres icone="tendance" teinte="#2f8f4f" titre="Profit au prix demandé" valeur={n.profit === null ? "—" : montantRond(n.profit)} note={n.avecPrix === n.stock ? "si tout se vend" : `${n.stock - n.avecPrix} sans prix`} barres={n.profits} />
+          <CarteBarres icone="crochet" teinte="#7c5cc4" titre="Vendus en un an" valeur={n.vendus} note={n.vendus ? `${montantRond(n.profitAnnee)} de profit` : "aucun"} actif={vue === "VENDUS"} onClick={() => changerVue(vue === "VENDUS" ? "STOCK" : "VENDUS", "", true)} barres={n.mois.map((m) => ({ ...m, couleur: "#7c5cc4", titre: `${m.cle} : ${m.total}` }))} />
+        </div></div>
+        {(acces.factures || alignement) && (
+          <nav className="gestion" aria-label="Achats et grand livre">
+            {acces.factures && <Link href="/gerant/comptabilite/comptes-a-payer?nouvelle=1" title="Au poste « Achat de véhicule à vendre »"><Icone nom="document" taille={16} />Entrer une facture d&apos;achat</Link>}
+            {alignement && <button type="button" aria-pressed={livres} onClick={() => setLivres(!livres)}><Icone nom={ecart ? "alerte" : "balance"} taille={16} />{ecart ? `Écart de ${argent(Math.abs(alignement.ecart))} avec les livres` : "Égal au grand livre"}</button>}
+          </nav>
+        )}
+        {livres && alignement && <AlignementVehicules alignement={alignement} ecart={ecart} />}
+
+        <div ref={grille} className={`factures-grille bons-grille${aCote ? "" : " sans-apercu"}`} style={{ scrollMarginTop: 64 }}>
+          <section className="factures-liste bons-liste" aria-label={vue === "STOCK" ? "Véhicules en stock" : "Véhicules vendus"}>
+            <div className="barre-liste">
+              <div className="vues-bons" role="group" aria-label="Affichage">
+                <button type="button" aria-pressed={vue === "STOCK"} onClick={() => changerVue("STOCK")}>En stock<span>{stock.length}</span></button>
+                <button type="button" aria-pressed={vue === "VENDUS"} onClick={() => changerVue("VENDUS")}>Vendus<span>{vendus.length}</span></button>
+              </div>
+              <ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Modèle, NIV, acheteur…" label="Chercher un véhicule" />
+            </div>
+            {etats.length > 1 && (
+              <div className="puces dus categories" role="group" aria-label="Où ils en sont">
+                {etats.map(([e, nb]) => <button key={e} type="button" aria-pressed={etat === e} onClick={() => setEtat(etat === e ? "" : e)}><i style={{ background: E[e].couleur }} /><span>{E[e].nom}</span><b>{nb}</b>{etat === e && <em aria-hidden="true">✕</em>}</button>)}
+              </div>
+            )}
+            {montres.map((v) => {
+              const e = etatVente(v), profit = profitDe(v), choisi = aCote && !nouveau && affiche?.id === v.id, tard = dort(v, maintenant);
+              return (
+                <button key={v.id} type="button" id={`vehicule-${v.id}`} className="veh-rang" onClick={() => ouvrir(v)} aria-current={choisi || undefined}>
+                  <span className="im"><ImageVehicule v={v} /></span>
+                  <span className="quoi"><b>{libelleVehicule(v.vehicule) || `Véhicule ${v.numero}`}</b><small>{[v.numero, v.kilometrage != null && `${nombre(v.kilometrage, 0)} km`, v.vente && `vendu à ${v.vente.client.nom}`].filter(Boolean).join(" · ")}</small></span>
+                  <span className="etat"><em style={{ "--c": E[e].couleur }}>{E[e].nom}</em><small className={tard ? "danger" : undefined}>{v.vente ? dateFacture(v.vente.dateEmission, maintenant) : joursEnStock(v, maintenant) ? `depuis ${texteDuree(joursEnStock(v, maintenant))}` : "arrivé aujourd'hui"}</small></span>
+                  <span className="prix"><b>{prixDe(v) > 0 ? montantRond(prixDe(v)) : "Sans prix"}</b><small className={profit < 0 ? "danger" : undefined}>{profit === null ? `coûtant ${montantRond(coutantDe(v))}` : <>{profit < 0 ? "perte" : "profit"} {montantRond(Math.abs(profit))}<i>, {nombre(Math.abs(margeDe(v)), 0)} %</i></>}</small></span>
+                </button>
+              );
+            })}
+            {!montres.length && (
+              <div className="vide">
+                <span style={{ background: "color-mix(in srgb, var(--success) 16%, transparent)" }}><Icone nom={mots.length ? "loupe" : "vehicule"} taille={26} couleur="var(--success)" /></span>
+                <p>{mots.length ? `Rien ne correspond à « ${recherche.trim()} ».` : vue === "STOCK" ? "Aucun véhicule en stock. Ajoute le premier avec « Nouveau véhicule »." : "Aucun véhicule vendu pour l'instant."}</p>
+              </div>
+            )}
+            {ailleurs > 0 && <button type="button" className="inv-plus" onClick={() => changerVue(vue === "STOCK" ? "VENDUS" : "STOCK")}>{pluriel(ailleurs, "autre")} {vue !== "STOCK" ? "en stock" : ailleurs > 1 ? "vendus" : "vendu"}</button>}
+          </section>
+          {nouveau ? <NouveauVehicule ouvert={ouvert} onFermer={fermer} />
+            : affiche && <ApercuVehicule key={affiche.id} v={affiche} ouvert={ouvert} peutBon={acces.bons} maintenant={maintenant} onFermer={fermer} />}
         </div>
       </div>
-      <label style={labelStyle}>Acheté de</label>
-      <input value={fiche.provenance} onChange={maj("provenance")} placeholder="Vendeur, encan, échange…" disabled={!coutantModifiable} style={champStyle} />
-      <label style={labelStyle}>Description (équipement, état…)</label>
-      <textarea value={fiche.description} onChange={maj("description")} rows={3} style={{ ...champStyle, resize: "vertical" }} />
     </>
   );
 }
 
-const champStyle = {
-  width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const labelStyle = { display: "block", fontSize: 11, color: "var(--text-muted)", marginBottom: 3 };
-
 // Coûtant des véhicules en stock comparé au compte 1250 du grand livre, avec
 // l'alignement contre 3010 Soldes d'ouverture (lib/vehiculesAVendre.js)
-function AlignementVehicules({ alignement }) {
+function AlignementVehicules({ alignement, ecart }) {
   const router = useRouter();
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
-  const aligne = Math.abs(alignement.ecart) < 0.005;
 
   async function aligner() {
     if (!window.confirm(`Passer une écriture de ${argent(Math.abs(alignement.ecart))} entre 1250 Véhicules à vendre et 3010 Soldes d'ouverture ?`)) return;
     setErreur("");
     setEnCours(true);
-    const res = await fetch("/api/vehicules-a-vendre/aligner", { method: "POST" });
-    setEnCours(false);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || "Erreur.");
-      return;
+    try {
+      await envoyer("/api/vehicules-a-vendre/aligner");
+      router.refresh();
+    } catch (e) {
+      setErreur(e.message);
+    } finally {
+      setEnCours(false);
     }
-    router.refresh();
   }
 
   return (
-    <div style={{
-      background: aligne ? "rgba(111,169,107,0.10)" : "rgba(201,162,39,0.12)",
-      border: `1px solid ${aligne ? "var(--success)" : "#C9A227"}`,
-      borderRadius: 10, padding: 12, marginBottom: 12, fontSize: 12.5,
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <span>Coûtant des véhicules en stock</span><strong>{argent(alignement.valeurStock)}</strong>
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 2 }}>
-        <span>Grand livre — 1250 Véhicules à vendre</span><strong>{argent(alignement.soldeGL)}</strong>
-      </div>
-      <p style={{ margin: "8px 0 0", fontWeight: 700 }}>
-        {aligne ? "✅ Véhicules alignés avec le grand livre" : `⚠️ Écart de ${argent(alignement.ecart)}`}
-      </p>
-      {!aligne && (
+    <section className="veh-livres" aria-label="Comparaison avec le grand livre">
+      <dl>
+        <div><dt>Coûtant des véhicules en stock</dt><dd>{argent(alignement.valeurStock)}</dd></div>
+        <div><dt>Grand livre, 1250 Véhicules à vendre</dt><dd>{argent(alignement.soldeGL)}</dd></div>
+      </dl>
+      {ecart ? (
         <>
-          <p style={{ margin: "4px 0 8px", color: "var(--text-muted)" }}>
-            Pour les véhicules déjà à l'entreprise avant la comptabilité : l'alignement passe une écriture entre 1250 et 3010 Soldes d'ouverture, sans toucher au bénéfice. Un achat payé par l'entreprise se saisit plutôt dans les comptes à payer (poste « Achat de véhicule à vendre »).
-          </p>
-          <button onClick={aligner} disabled={enCours} className="bouton-3d" style={{ padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700 }}>
-            {enCours ? "…" : "Aligner les véhicules sur le grand livre"}
-          </button>
+          <p>Pour un véhicule déjà à l&apos;entreprise avant la comptabilité, aligne : une écriture entre 1250 et 3010 Soldes d&apos;ouverture, sans toucher au bénéfice. Un achat payé par l&apos;entreprise se saisit plutôt dans les comptes à payer, au poste « Achat de véhicule à vendre ».</p>
+          <button type="button" onClick={aligner} disabled={enCours}>{enCours ? "Un instant…" : `Aligner (${argent(Math.abs(alignement.ecart))})`}</button>
         </>
-      )}
-      {erreur && <p style={{ color: "var(--danger)", margin: "6px 0 0" }}>{erreur}</p>}
-    </div>
+      ) : <p>Les deux sont égaux.</p>}
+      {erreur && <p className="refus" role="alert">{erreur}</p>}
+    </section>
   );
 }

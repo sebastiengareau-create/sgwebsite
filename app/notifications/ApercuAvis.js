@@ -8,25 +8,8 @@ import Link from "next/link";
 import { TYPES_NOTIFICATIONS } from "@/lib/typesNotifications";
 import { actionAvis, estUrgent, lignesAvis, pourquoi, quandLong, texteAvis, titreAvis, visuelAvis } from "@/lib/notificationsVisuel";
 import { depuis } from "../components/Cloche";
+import Panneau from "../components/PanneauApercu";
 import { Icone } from "../components/StyleSection";
-import { usePanneauApercu } from "../components/usePanneauApercu";
-
-export function Panneau({ ouvert, onFermer, titre, sous, label, couleur, badge, children }) {
-  const { cadre, fermer, superpose } = usePanneauApercu(ouvert, onFermer);
-  return (
-    <>
-      {superpose && <div className="facture-voile" onClick={onFermer} />}
-      <aside ref={cadre} className={`facture-apercu bon-apercu ntf-apercu${ouvert ? " ouvert" : ""}`} aria-label={label || titre} style={{ "--c": couleur }} {...(superpose ? { role: "dialog", "aria-modal": true } : {})}>
-        <header>
-          <div><h2>{titre}</h2>{sous && <span>{sous}</span>}</div>
-          {badge}
-          <button ref={fermer} type="button" className="fermer" onClick={onFermer} aria-label="Fermer">✕</button>
-        </header>
-        {children}
-      </aside>
-    </>
-  );
-}
 
 // n : l'avis ; reglages : { coupees, rolesDe(type), changer(type), voirRegles } au
 // niveau 4, sinon null

@@ -4,8 +4,8 @@
 // notifications, et à la cloche pour tous
 
 import { useState } from "react";
+import Panneau from "../components/PanneauApercu";
 import { Icone } from "../components/StyleSection";
-import { Panneau } from "./ApercuAvis";
 import { Destinataires, envoyer } from "./pieces";
 
 const MAX = 500;

@@ -2470,4 +2470,97 @@ test("notifications cédulées : prochain départ, fréquence et destinataires",
   assert.match(N.destinatairesCedulee(c({ tous: false, employeIds: ["parti"] }), gens), /^Personne/);
 });
 
+test("rappels d'entretien : un client, un courriel ; ce que les rappels ont donné", async () => {
+  const R = await import("../lib/rappelsVisuel.js");
+  const midi = new Date("2027-01-15T17:00:00Z");
+  const v = (id, client, derniereVisite, etat = "PRET") => ({ id, client: { id: client, nom: client }, derniereVisite, etat });
+  const clients = R.parClient([v("v1", "Roy", "2025-07-15T15:00:00Z"), v("v2", "Lavoie", "2026-06-10T15:00:00Z", "SANS_COURRIEL"), v("v3", "Roy", "2026-07-01T15:00:00Z")]);
+  assert.deepEqual(clients.map((c) => [c.nom, c.vehicules.length, R.vueDuClient(c)]), [["Roy", 2, "RELANCER"], ["Lavoie", 1, "JOINDRE"]]);
+  assert.equal(R.moisSansVisite(clients[0], midi), 18);
+  assert.deepEqual([R.textePlusDe(7), R.textePlusDe(12), R.textePlusDe(18), R.textePlusDe(30)], ["7 mois", "1 an", "1 an et 6 mois", "2 ans"]);
+  // Chaque client dans une seule tranche, selon le délai réglé
+  const tranches = R.tranchesAttente(clients, 6, midi);
+  assert.deepEqual(tranches.map((t) => [t.titre, t.total]), [["6 à 8 mois", 1], ["9 à 11 mois", 0], ["12 à 17 mois", 0], ["18 mois et plus", 1]]);
+  const bilan = R.resultatRappels([{ le: "2027-01-03T15:00:00Z", visite: { id: "b" } }, { le: "2026-12-03T15:00:00Z", rdv: { id: "r" } }, { le: "2026-12-04T15:00:00Z" }]);
+  assert.deepEqual(bilan, { total: 3, revenus: 2, attente: 1, taux: 67 });
+  assert.equal(R.resultatRappels([]).taux, null);
+  assert.deepEqual(R.rappelsParMois([{ le: "2027-01-03T15:00:00Z" }, { le: "2026-12-03T15:00:00Z" }, { le: "2027-01-01T02:00:00Z" }], midi).map((m) => m.total), [0, 0, 0, 0, 2, 1]); // le 31 au soir, au Québec
+  const phrase = (plus) => R.phraseRappels({ prets: [clients[0]], autres: [], delai: 6, auto: false, courriel: true, maintenant: midi, ...plus });
+  assert.equal(phrase({}), "Un rappel prêt à envoyer : Roy, aucune visite depuis 1 an et 6 mois.");
+  assert.match(phrase({ auto: true }), /^Un rappel partira tout seul en journée/);
+  assert.match(phrase({ prets: clients }), /^2 rappels prêts à envoyer\. Le plus ancien : Roy/);
+  assert.match(phrase({ courriel: false }), /pas configurés/);
+  assert.match(phrase({ prets: [], autres: [clients[1]] }), /^1 client à appeler/);
+  assert.match(phrase({ prets: [] }), /^Tout le monde est revenu/);
+  assert.deepEqual(R.texteEnvoi({ envoyes: 2, echecs: [] }), { texte: "2 rappels envoyés.", alerte: false });
+  assert.deepEqual(R.texteEnvoi({ envoyes: 0, echecs: [{ a: "Roy" }] }), { texte: "Aucun rappel envoyé. Refusé : Roy.", alerte: true });
+});
+
+test("textos : où en est une conversation, les plus pressantes, la semaine", async () => {
+  const T = await import("../lib/textosVisuel.js");
+  const midi = new Date("2027-01-15T17:00:00Z");
+  const c = (clientNom, direction, statut, nonLus = 0) => ({ clientNom, telephone: "+14505550123", nonLus, dernier: { direction, statut, creeLe: "2027-01-15T15:12:00Z" } });
+  const tous = [c("Livré", "SORTANT", "LIVRE"), c("Échec", "SORTANT", "ECHEC"), c("Lu", "ENTRANT", "RECU"), c("À lire", "ENTRANT", "RECU", 2), c("Envoyé", "SORTANT", "ENVOYE")];
+  assert.deepEqual(tous.map(T.etatConversation), ["LIVRE", "ECHEC", "RECU", "A_LIRE", "ENVOYE"]);
+  assert.deepEqual(T.conversationsPressantes(tous).map((x) => x.clientNom), ["À lire", "Échec", "Livré", "Lu", "Envoyé"]);
+  assert.match(T.nomConversation(c(null, "ENTRANT", "RECU")), /450.+555.+0123/);
+  assert.match(T.phraseTextos(tous, { nonLus: 2, maintenant: midi }), /^2 réponses à lire, la dernière de À lire \(.+\)\. Le texto à Échec n'est pas parti\.$/);
+  assert.equal(T.phraseTextos([tous[0]], { nonLus: 0, maintenant: midi }), "Toutes les réponses sont lues.");
+  const s = T.semaineTextos([{ direction: "ENTRANT", creeLe: "2027-01-15T15:00:00Z" }, { direction: "SORTANT", creeLe: "2027-01-14T15:00:00Z", employeNom: "Léa" }, { direction: "SORTANT", creeLe: "2027-01-14T15:00:00Z" }, { direction: "SORTANT", creeLe: "2026-12-01T15:00:00Z" }], midi);
+  assert.deepEqual([s.recus.total, s.envoyes.total, s.envoyes.tousSeuls], [1, 2, 1]);
+  assert.equal(T.noteEnvoyes(s.envoyes), "dont 1 automatique");
+});
+
+test("jobs en déplacement et mes tâches : panneaux, étapes, prochain geste", async () => {
+  const D = await import("../lib/deplacementsVisuel.js");
+  const midi = new Date("2027-01-15T17:00:00Z");
+  const e = (id, bon, nom, statut, plus) => ({ id, statut, avisPar: [], employe: { nom }, bon: { id: bon, client: { nom: `Client ${bon}` } }, envoyeLe: "2027-01-15T13:00:00Z", vuLe: null, termineLe: null, ...plus });
+  const envois = [e("1", "a", "Léa Roy", "ENVOYE"), e("2", "b", "Marc Côté", "EN_ROUTE"), e("3", "b", "Ali Ben", "VU"), e("4", "c", "Léa Roy", "TERMINE", { termineLe: "2027-01-15T14:00:00Z" })];
+  // Un panneau par bon en cours, celui sur la route d'abord, avec toute l'équipe
+  assert.deepEqual(D.panneauxDeRoute(envois).map((p) => [p.bon.id, p.equipe]), [["b", ["Marc", "Ali"]], ["a", ["Léa"]]]);
+  assert.match(D.phraseDeplacements(envois, midi).replace(/[\u00a0\u202f]/g, " "), /^Marc Côté est en déplacement\. Léa Roy n'a pas encore vu le bon envoyé à 8 h/);
+  assert.match(D.phraseDeplacements([], midi), /^Personne en déplacement/);
+  assert.equal(D.nomEtape(envois[0]), "Pas avisé");
+  assert.equal(D.nomEtape({ ...envois[0], smsStatut: "ENVOYE" }), "Pas encore vu");
+  const n = D.chiffresDeplacements(envois, midi);
+  assert.deepEqual([n.pasVus, n.vus, n.enRoute, n.surPlace, n.termines, n.parJour.at(-1).total], [1, 1, 1, 0, 1, 1]);
+  assert.deepEqual(D.etapesEnvoi(envois[1], midi).map((x) => [x.fait, x.ici]), [[true, false], [true, false], [false, true], [false, false], [false, false]]);
+  assert.ok(D.etapesEnvoi(envois[3], midi).every((x) => x.fait && !x.ici));
+  assert.equal(D.itineraire({}), null);
+  assert.match(D.itineraire({ adresse: "12, rue Foch", ville: "Chambly" }), /destination=12%2C%20rue%20Foch%2C%20Chambly$/);
+  // Celui qu'il fait déjà, puis les plus tôt ; les finis n'y sont pas
+  const taches = D.ordonnerTaches([e("x", "a", "L", "VU"), e("y", "b", "L", "VU", { bon: { id: "b", client: { nom: "Tôt" }, datePrevue: "2027-01-16T14:00:00Z" } }), e("z", "c", "L", "SUR_PLACE"), envois[3]]);
+  assert.deepEqual(taches.map((t) => t.id), ["z", "y", "x"]);
+  assert.equal(D.phraseTaches(taches), "Tu es chez Client c. 2 autres ensuite.");
+  assert.equal(D.phraseTaches([], 1), "Tout est fait : 1 job terminée aujourd'hui.");
+  assert.deepEqual(["ENVOYE", "VU", "EN_ROUTE", "SUR_PLACE"].map((s) => D.PROCHAINE[s].statut), ["EN_ROUTE", "EN_ROUTE", "SUR_PLACE", "TERMINE"]);
+});
+
+test("véhicules à vendre : état, profit, durée en stock, chiffres", async () => {
+  const V = await import("../lib/vehiculesVenteVisuel.js");
+  const net = (t) => t.replace(/[\u00a0\u202f]/g, " "), midi = new Date("2027-01-15T17:00:00Z");
+  const v = (id, plus) => ({ id, numero: id, prixDemande: 0, coutant: 10000, bonsOuverts: 0, dateAchat: "2026-12-15T12:00:00Z", creeLe: "2026-12-15T12:00:00Z", vente: null, vehicule: { marque: "Jayco", modele: id, annee: 2019 }, ...plus });
+  const vente = (statut, plus) => ({ statut, prixVente: 25000, coutantVehicule: 20000, dateEmission: "2027-01-10T12:00:00Z", client: { nom: "Roy" }, ...plus });
+  const tous = [v("A", { prixDemande: 12500 }), v("B", { bonsOuverts: 1, prixDemande: 9000 }), v("C", { dateAchat: "2026-05-01T12:00:00Z" }), v("D", { vente: vente("PAYEE") }), v("E", { vente: vente("IMPAYEE") }), v("F", { vente: vente("PAYEE", { dateEmission: "2025-06-01T12:00:00Z" }) })];
+  assert.deepEqual(tous.map(V.etatVente), ["A_VENDRE", "PREPARER", "SANS_PRIX", "VENDU", "A_ENCAISSER", "VENDU"]);
+  assert.deepEqual([V.profitDe(tous[0]), V.margeDe(tous[0]), V.profitDe(tous[1]), V.profitDe(tous[2]), V.profitDe(tous[3])], [2500, 20, -1000, null, 5000]);
+  assert.equal(V.joursEnStock(tous[0], midi), 31);
+  assert.equal(V.joursEnStock(tous[3], midi), 26); // jusqu'à la vente
+  assert.deepEqual([V.dort(tous[0], midi), V.dort(tous[2], midi), V.dort(tous[3], midi)], [false, true, false]);
+  assert.deepEqual([0, 1, 12, 150, 800].map(V.texteDuree), ["aujourd'hui", "1 jour", "12 jours", "5 mois", "2 ans"]);
+  assert.deepEqual(V.ordonnerVehicules(tous).map((x) => x.id), ["C", "A", "B", "E", "D", "F"]);
+  assert.deepEqual([V.prixPancarte(tous[0]), V.prixPancarte(tous[2]), V.prixPancarte(tous[3])].map(net), ["12 500 $", "Prix à mettre", "Vendu"]);
+  const n = V.chiffresVente(tous, midi);
+  assert.deepEqual([n.stock, n.prepare, n.coutant, n.profit, n.avecPrix, n.vendus, n.profitAnnee], [3, 1, 30000, 1500, 2, 2, 10000]);
+  assert.deepEqual(n.ages.map((a) => a.total), [20000, 0, 10000]);
+  assert.equal(n.ages.reduce((s, a) => s + a.nb, 0), n.stock);
+  assert.equal(n.mois.at(-1).total, 2);
+  assert.equal(net(V.phraseVehicules(tous, midi)), "3 véhicules en stock, 30 000 $ de coûtant. La vente à Roy est à encaisser.");
+  assert.match(net(V.phraseVehicules(tous.slice(0, 3), midi)), /2019 Jayco C n'a pas encore de prix\.$/);
+  assert.equal(V.phraseVehicules([], midi), "Aucun véhicule en stock.");
+  assert.equal(net(V.phraseVehicule(tous[0], midi)), "En stock depuis 31 jours. Au prix demandé, il resterait 2 500 $ de profit.");
+  assert.equal(net(V.phraseVehicule({ ...tous[1], bonsOuverts: 0 }, midi)), "En stock depuis 31 jours. Au prix demandé, il partirait à perte de 1 000 $.");
+  assert.match(net(V.phraseVehicule(tous[4], midi)), /^Vendu à Roy le .+, 5 000 \$ de profit\. Reste à encaisser\.$/);
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);

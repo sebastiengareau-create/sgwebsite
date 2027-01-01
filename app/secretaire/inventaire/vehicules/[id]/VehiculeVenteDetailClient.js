@@ -1,447 +1,153 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+// La fiche d'un véhicule à vendre : sa pancarte en tête, puis celles de deux
+// autres ; ses quatre chiffres ; à droite, sa photo et la suite à lui donner ; à
+// gauche, son compte, sa vente et ses renseignements. Modifier, vendre ou
+// ouvrir un bon prennent la place du dossier (Formulaires.js). Calculs et
+// textes : lib/vehiculesVenteVisuel.js ; styles : .emp-fiche, .veh-*.
+
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { Icone, TEINTES, CarteChiffre, Pastille, TitrePanneau, BoutonAction, LigneDetail, stylePanneau } from "../../../../components/StyleSection";
-import ChampsVehicule from "../../../../components/ChampsVehicule";
-import { ChampAdresse, ChampVille, ChampCodePostal, remplisseurAdresse } from "../../../../components/ChampsAdresse";
-import SelectProvince from "../../../../components/SelectProvince";
-import { PROVINCE_DEFAUT } from "@/lib/adresse";
-import SelecteurCompteMode, { compteParDefaut } from "../../../../components/SelecteurCompteMode";
-import { ChampsFiche } from "../VehiculesVenteClient";
-import { libelleVehicule } from "@/lib/vehicules";
-import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
-import { correspondRecherche } from "@/lib/recherche";
+import { useRouter } from "next/navigation";
+import { dateFacture } from "@/lib/facturesVisuel";
 import { argent, nombre } from "@/lib/format";
+import { LABEL_MODE_PAIEMENT } from "@/lib/modesPaiement";
+import { ETATS_VENTE, coutantDe, dort, etatVente, joursEnStock, margeDe, montantRond, nomCourt, pancarte, phraseVehicule, prixDe, profitDe, texteDuree } from "@/lib/vehiculesVenteVisuel";
+import BandeauPhoto from "../../../../components/BandeauPhoto";
+import CarteBarres from "../../../../components/CarteBarres";
+import { CarteLignes, Tete } from "../../../../components/CarteDossier";
+import { envoyer } from "../../../../components/PanneauApercu";
+import { Icone } from "../../../../components/StyleSection";
+import { CompteVehicule, PhotoVente, gestesVehicule } from "../ApercuVehicule";
+import { Encaisser, ModifierVehicule, NouveauBon, Vendre } from "./Formulaires";
 
-const dateFr = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" }) : "");
-const versChamp = (n) => (n ? String(n) : "");
+const PAGE = "/secretaire/inventaire/vehicules", FORMULAIRE = "fiche-vehicule";
 
-async function appeler(url, method, body) {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, data };
-}
-
-export default function VehiculeVenteDetailClient({ vv, coutant, clients, comptesTresorerie, tpsTaux, tvqTaux, peutCreerBon, estGerant }) {
+// vv, voisins : presenterVehicule (lib/tableauVehiculesVente.js) ; faire : le
+// formulaire à ouvrir en arrivant ; heure : celle du serveur
+export default function VehiculeVenteDetailClient({ vv, voisins, clients, comptesTresorerie, taux, peutBon, estGerant, faire, heure }) {
   const router = useRouter();
-  const vente = vv.factureVente;
-  const [modeEdition, setModeEdition] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const [avertissement, setAvertissement] = useState("");
+  const maintenant = new Date(heure), vente = vv.vente, e = ETATS_VENTE[etatVente(vv)];
+  const permis = { modifier: true, bon: peutBon && !vente, vendre: !vente && !vv.bonsOuverts, encaisser: vente?.statut === "IMPAYEE" };
+  const [partie, setPartie] = useState(permis[faire] ? faire : null);
+  const [message, setMessage] = useState(null); // { texte, alerte }
+  const [enCours, setEnCours] = useState(false);
+  const haut = useRef(null);
 
-  const prix = vente ? vente.prixVente : vv.prixDemande;
-  const profit = prix - coutant;
-  const margePct = prix > 0 ? (profit / prix) * 100 : 0;
-  const bonsOuverts = vv.bons.filter((b) => !b.facture);
-
-  async function supprimer() {
-    if (!window.confirm(`Supprimer la fiche ${vv.numero} ? À faire seulement pour une fiche entrée par erreur.`)) return;
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}`, "DELETE");
-    if (!ok) return setErreur(data.erreur || "Erreur.");
-    router.push("/secretaire/inventaire/vehicules");
+  const montrer = () => requestAnimationFrame(() => haut.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function ouvrir(quoi) {
+    setMessage(null);
+    setPartie(quoi);
+    montrer();
+  }
+  function fait(texte, alerte) {
+    setPartie(null);
+    setMessage({ texte, alerte: !!alerte });
     router.refresh();
+    montrer();
   }
-
-  const [formulaire, setFormulaire] = useState(null); // null | "bon" | "vendre"
-  const couleurProfil = vente ? "var(--success)" : "var(--accent)";
-  const actions = !vente ? [
-    peutCreerBon && { cle: "bon", icone: "outils", label: "Nouveau bon de travail" },
-    { cle: "vendre", icone: "crochet", label: "Vendre ce véhicule", vert: true },
-  ].filter(Boolean) : [];
-
-  return (
-    <div className="conteneur-page">
-      <Link href="/secretaire/inventaire/vehicules" style={{ fontSize: 12, color: "var(--text-muted)", textDecoration: "none" }}>← Retour aux véhicules à vendre</Link>
-
-      {/* Carte du véhicule */}
-      <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 18, padding: "20px 20px 20px 24px", marginTop: 10, marginBottom: 14 }}>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, background: couleurProfil }} />
-        <span style={{ position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: couleurProfil, opacity: 0.08 }} />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: vente ? TEINTES.vert.fond : TEINTES.ambre.fond, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Icone nom="vehicule" taille={28} couleur={vente ? TEINTES.vert.couleur : TEINTES.ambre.couleur} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.01em" }}>{libelleVehicule(vv.vehicule) || "Véhicule"}</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2, overflowWrap: "anywhere" }}>
-              <span style={{ fontFamily: "monospace", fontWeight: 700 }}>{vv.numero}</span>
-              {vv.vehicule.plaque && <> · Plaque {vv.vehicule.plaque}</>}
-              {vv.vehicule.niv && <> · NIV {vv.vehicule.niv}</>}
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-              {vente
-                ? <Pastille couleur="var(--success)" fond="var(--success-fond)">Vendu</Pastille>
-                : <Pastille couleur={TEINTES.ambre.couleur} fond={TEINTES.ambre.fond}>En stock</Pastille>}
-              {vv.kilometrage != null && <Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>{vv.kilometrage.toLocaleString("fr-CA")} km</Pastille>}
-              {bonsOuverts.length > 0 && <Pastille couleur="var(--avertissement)" fond="var(--avertissement-fond)">{bonsOuverts.length} bon{bonsOuverts.length > 1 ? "s" : ""} à facturer</Pastille>}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12.5, fontWeight: 700 }}>{erreur}</p>}
-      {avertissement && <p style={{ color: "var(--accent-ombre)", fontSize: 12.5 }}>⚠️ {avertissement}</p>}
-
-      <div className="grille-trois" style={{ marginBottom: 20 }}>
-        <CarteChiffre titre={vente ? "Coûtant (figé)" : "Coûtant total"} montant={argent(coutant)} teinte="var(--bleu)" note={`Achat ${argent(vv.coutantAchat)} + ${vv.bons.length} bon${vv.bons.length !== 1 ? "s" : ""}`} />
-        <CarteChiffre titre={vente ? "Vendu" : "Prix demandé"} montant={argent(prix)} teinte="var(--accent)" note={vente ? `Facture ${vente.numero}, avant taxes` : "Avant taxes"} />
-        <CarteChiffre
-          titre={vente ? "Profit réel" : "Profit prévu"} montant={argent(profit)}
-          couleur={profit >= 0 ? "var(--success)" : "var(--danger)"} teinte={profit >= 0 ? "var(--success)" : "var(--danger)"}
-          note={prix > 0 ? `${nombre(margePct, 0)} % du prix` : "Aucun prix saisi"}
-        />
-      </div>
-
-      {actions.length > 0 && formulaire === null && (
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${actions.length}, 1fr)`, gap: 8, marginBottom: 16 }}>
-          {actions.map((a) => (
-            <BoutonAction
-              key={a.cle} icone={a.icone} onClick={() => setFormulaire(a.cle)}
-              couleur={a.vert ? "#fff" : "var(--accent-ombre)"} fond={a.vert ? "var(--success)" : "var(--surface)"} bordure={a.vert ? "var(--success)" : "var(--accent)"}
-            >
-              {a.label}
-            </BoutonAction>
-          ))}
-        </div>
-      )}
-      {!vente && formulaire === "bon" && <NouveauBon vv={vv} onFermer={() => setFormulaire(null)} />}
-      {!vente && formulaire === "vendre" && (
-        <Vendre vv={vv} clients={clients} comptesTresorerie={comptesTresorerie} tpsTaux={tpsTaux} tvqTaux={tvqTaux} bonsOuverts={bonsOuverts} setAvertissement={setAvertissement} onFermer={() => setFormulaire(null)} />
-      )}
-
-      {vente && <FactureVente vv={vv} comptesTresorerie={comptesTresorerie} estGerant={estGerant} setErreur={setErreur} setAvertissement={setAvertissement} />}
-
-      <div style={stylePanneau}>
-        <TitrePanneau icone="calculatrice" teinte={TEINTES.bleu} titre="Coûtant et profit" sousTitre="Chaque bon relié est facturé sans taxes ; sa facture est payée en ajoutant son montant au coûtant du véhicule." />
-        <Ligne premiere label={`Coûtant d'achat${vv.dateAchat ? ` (${dateFr(vv.dateAchat)})` : ""}`} valeur={argent(vv.coutantAchat)} />
-        {vv.bons.map((b) => (
-          <Ligne
-            key={b.id}
-            label={<Link href={`/bons/${b.id}`} style={{ color: "var(--text)", fontWeight: 700, textDecoration: "none" }}>Bon #{b.numero}{b.problemes[0] ? <span style={{ color: "var(--text-muted)", fontWeight: 400 }}> — {b.problemes[0].description}</span> : ""}</Link>}
-            valeur={b.facture ? argent(b.facture.totalFacture) : <Pastille couleur="var(--avertissement)" fond="var(--avertissement-fond)">À facturer</Pastille>}
-          />
-        ))}
-        <Ligne label={vente ? "Coûtant total (figé à la vente)" : "Coûtant total"} valeur={argent(coutant)} gras />
-        <Ligne label={vente ? `Vendu (facture ${vente.numero}, avant taxes)` : "Prix demandé"} valeur={argent(prix)} />
-        {prix > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: profit >= 0 ? "var(--success-fond)" : "var(--danger-fond)", marginTop: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: profit >= 0 ? "var(--success)" : "var(--danger)" }}>{vente ? "Profit réel" : "Profit prévu"}</span>
-            <span style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: profit >= 0 ? "var(--success)" : "var(--danger)" }}>{argent(profit)} · {nombre(margePct, 0)} %</span>
-          </div>
-        )}
-      </div>
-
-      {modeEdition ? (
-        <EditionFiche vv={vv} vendu={!!vente} onFermer={() => setModeEdition(false)} />
-      ) : (
-        <div style={stylePanneau}>
-          <TitrePanneau icone="presse" teinte={TEINTES.ambre} titre="Fiche" />
-          <LigneDetail label="Kilométrage" valeur={vv.kilometrage != null ? `${vv.kilometrage.toLocaleString("fr-CA")} km` : null} premiere />
-          <LigneDetail label="Acheté de" valeur={vv.provenance || null} />
-          <LigneDetail label="Date d'achat" valeur={dateFr(vv.dateAchat) || null} />
-          {vv.description && <p style={{ fontSize: 13.5, whiteSpace: "pre-wrap", margin: "8px 0 0", padding: "10px 12px", borderRadius: 12, background: "var(--bg)" }}>{vv.description}</p>}
-          <div style={{ display: "grid", gridTemplateColumns: !vente && vv.bons.length === 0 ? "1fr 1fr" : "1fr", gap: 8, marginTop: 12 }}>
-            <BoutonAction icone="crayon" onClick={() => setModeEdition(true)}>Modifier</BoutonAction>
-            {!vente && vv.bons.length === 0 && <BoutonAction icone="poubelle" couleur="var(--danger)" onClick={supprimer}>Supprimer</BoutonAction>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Ligne({ label, valeur, gras, premiere }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, fontSize: 13.5, padding: "9px 2px", borderTop: premiere ? "none" : "1px solid var(--border)", fontWeight: gras ? 800 : 400 }}>
-      <span style={{ color: gras ? "var(--text)" : "var(--text-muted)", minWidth: 0 }}>{label}</span>
-      <span style={{ flexShrink: 0, fontWeight: gras ? 800 : 700, fontVariantNumeric: "tabular-nums" }}>{valeur}</span>
-    </div>
-  );
-}
-
-function NouveauBon({ vv, onFermer }) {
-  const router = useRouter();
-  const [taches, setTaches] = useState("");
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-
-  async function creer() {
-    setErreur("");
+  async function agir(question, action, suite) {
+    if (question && !window.confirm(question)) return;
     setEnCours(true);
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}/bons`, "POST", { problemes: taches.split("\n") });
-    setEnCours(false);
-    if (!ok) return setErreur(data.erreur || "Erreur.");
-    router.push(`/bons/${data.id}`);
-  }
-
-  return (
-    <div style={stylePanneau}>
-      <TitrePanneau icone="outils" titre="Nouveau bon de travail" sousTitre="Facturé sans taxes ; son montant s'ajoute au coûtant du véhicule." />
-      <label style={labelStyle}>Tâches (une par ligne)</label>
-      <textarea value={taches} onChange={(e) => setTaches(e.target.value)} rows={4} autoFocus placeholder={"Inspection complète\nRéparer la fuite du toit"} style={{ ...champStyle, resize: "vertical" }} />
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, margin: "0 0 8px" }}>{erreur}</p>}
-      <div style={grille2}>
-        <button onClick={creer} disabled={enCours || !taches.trim()} className="bouton-3d" style={boutonPrincipal}>{enCours ? "…" : "Créer le bon"}</button>
-        <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onFermer}>Annuler</BoutonAction>
-      </div>
-    </div>
-  );
-}
-
-function EditionFiche({ vv, vendu, onFermer }) {
-  const router = useRouter();
-  const [vehicule, setVehicule] = useState(vv.vehicule);
-  const [fiche, setFiche] = useState({
-    coutantAchat: versChamp(vv.coutantAchat),
-    prixDemande: versChamp(vv.prixDemande),
-    dateAchat: vv.dateAchat ? new Date(vv.dateAchat).toISOString().slice(0, 10) : "",
-    provenance: vv.provenance || "",
-    kilometrage: vv.kilometrage != null ? String(vv.kilometrage) : "",
-    description: vv.description || "",
-  });
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const maj = (champ) => (e) => setFiche((f) => ({ ...f, [champ]: e.target.value }));
-
-  async function sauvegarder() {
-    setErreur("");
-    setEnCours(true);
-    // Vendu : le véhicule et le coûtant sont figés par la facture de vente
-    const body = vendu
-      ? { prixDemande: fiche.prixDemande, kilometrage: fiche.kilometrage, description: fiche.description }
-      : { ...fiche, vehicule };
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}`, "PATCH", body);
-    setEnCours(false);
-    if (!ok) return setErreur(data.erreur || "Erreur.");
-    onFermer();
-    router.refresh();
-  }
-
-  return (
-    <div style={stylePanneau}>
-      <TitrePanneau icone="crayon" titre="Modifier la fiche" />
-      {!vendu && <ChampsVehicule valeur={vehicule} onChange={setVehicule} sansKilometrage />}
-      <ChampsFiche fiche={fiche} maj={maj} coutantModifiable={!vendu} />
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, margin: "0 0 8px" }}>{erreur}</p>}
-      <div style={grille2}>
-        <button onClick={sauvegarder} disabled={enCours} className="bouton-3d" style={boutonPrincipal}>{enCours ? "…" : "Enregistrer"}</button>
-        <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onFermer}>Annuler</BoutonAction>
-      </div>
-    </div>
-  );
-}
-
-function Vendre({ vv, clients, comptesTresorerie, tpsTaux, tvqTaux, bonsOuverts, setAvertissement, onFermer }) {
-  const router = useRouter();
-  const [rechercheClient, setRechercheClient] = useState("");
-  const [clientId, setClientId] = useState("");
-  const [nouveau, setNouveau] = useState({ clientNom: "", clientTelephone: "", clientCourriel: "", clientAdresse: "", clientVille: "", clientProvince: PROVINCE_DEFAUT, clientCodePostal: "" });
-  const champNouveau = (champ) => (v) => setNouveau((n) => ({ ...n, [champ]: v }));
-  const remplirAdresse = remplisseurAdresse({
-    ville: nouveau.clientVille,
-    setAdresse: champNouveau("clientAdresse"),
-    setVille: champNouveau("clientVille"),
-    setProvince: champNouveau("clientProvince"),
-    setCodePostal: champNouveau("clientCodePostal"),
-  });
-  const [prixVente, setPrixVente] = useState(versChamp(vv.prixDemande));
-  const [note, setNote] = useState("");
-  const [payee, setPayee] = useState(true);
-  const [compteTresorerieId, setCompteTresorerieId] = useState(compteParDefaut(comptesTresorerie));
-  const [modePaiement, setModePaiement] = useState("CHEQUE");
-  const [reference, setReference] = useState("");
-  const [doublon, setDoublon] = useState(false);
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-
-  const prix = Number(prixVente.replace(",", ".").replace(/\s/g, "")) || 0;
-  const tps = Math.round(prix * tpsTaux) / 100;
-  const tvq = Math.round(prix * tvqTaux) / 100;
-  const q = rechercheClient.trim().toLowerCase();
-  const suggestions = q ? clients.filter((c) => correspondRecherche(q, c.nom, c.numero) || c.telephone?.includes(q)).slice(0, 8) : [];
-  const clientChoisi = clients.find((c) => c.id === clientId);
-
-  async function vendre(confirmerDoublon = false) {
-    setErreur("");
-    setEnCours(true);
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}/vente`, "POST", {
-      prixVente, note, confirmerDoublon,
-      ...(clientId ? { clientId } : nouveau),
-      ...(payee && { payee: true, compteTresorerieId, modePaiement, reference }),
-    });
-    setEnCours(false);
-    if (!ok) {
-      setDoublon(!!data.doublonPossible);
-      return setErreur(data.erreur || "Erreur.");
+    setMessage(null);
+    try {
+      suite(await action());
+    } catch (err) {
+      setMessage({ texte: err.message, alerte: true });
+    } finally {
+      setEnCours(false);
     }
-    if (data.avertissementComptable) setAvertissement(`Vente enregistrée, mais aucune écriture comptable créée : ${data.avertissementComptable}.`);
-    router.refresh();
   }
+  const supprimer = () => agir(`Supprimer la fiche ${vv.numero} ? À faire seulement pour une fiche entrée par erreur.`, () => envoyer(`/api/vehicules-a-vendre/${vv.id}`, "DELETE"), () => { router.push(PAGE); router.refresh(); });
+  const impayer = () => agir(null, () => envoyer(`/api/vehicules-a-vendre/${vv.id}/vente`, "PATCH", { statut: "IMPAYEE" }), (d) => fait(d.avertissementComptable ? `Remise à encaisser, mais l'écriture comptable n'a pas suivi : ${d.avertissementComptable}.` : "Vente remise à encaisser.", d.avertissementComptable));
+  const annulerVente = () => agir(`Annuler la vente ${vente.numero} ? La facture et ses écritures comptables sont retirées définitivement, et le véhicule revient en stock.`, () => envoyer(`/api/vehicules-a-vendre/${vv.id}/vente`, "DELETE"), () => fait("Vente annulée : le véhicule est de retour en stock."));
+
+  const papiers = [vv, ...voisins].map((v) => { const p = pancarte(v, maintenant); return { id: v.id, href: `${PAGE}/${v.id}`, genre: "pancarte", ...p, texte: `${p.nom}, ${p.pied[0]}` }; });
+  const profit = profitDe(vv), jours = joursEnStock(vv, maintenant), bons = Math.round((coutantDe(vv) - vv.coutantAchat) * 100) / 100;
+  const gestes = gestesVehicule(vv, peutBon).map((g) => ({ ...g, ouvre: g.href.includes("?faire=") }));
+  const bouton = (g, classe) => (g.ouvre
+    ? <button key={g.cle} type="button" className={classe} onClick={() => ouvrir(g.cle)}><Icone nom={g.icone} taille={17} />{g.nom}</button>
+    : <Link key={g.cle} className={classe} href={g.href} {...(g.dehors && { target: "_blank", rel: "noopener" })}><Icone nom={g.icone} taille={17} />{g.nom}</Link>);
+  const annuler = () => setPartie(null);
 
   return (
-    <div style={{ ...stylePanneau, border: "1.5px solid var(--success)" }}>
-      <TitrePanneau icone="crochet" teinte={TEINTES.vert} titre="Facture de vente" sousTitre="Le coûtant du véhicule sera figé à l'émission." />
-      {bonsOuverts.length > 0 && (
-        <p style={{ fontSize: 12.5, color: "var(--avertissement)", fontWeight: 700, margin: "0 0 10px", padding: "8px 12px", borderRadius: 12, background: "var(--avertissement-fond)" }}>
-          ⚠️ {bonsOuverts.length > 1 ? "Des bons ne sont" : "Un bon n'est"} pas encore facturé{bonsOuverts.length > 1 ? "s" : ""} ({bonsOuverts.map((b) => `#${b.numero}`).join(", ")}) : facture-{bonsOuverts.length > 1 ? "les" : "le"} d'abord pour qu'ils comptent dans le coûtant.
-        </p>
-      )}
-
-      <label style={labelStyle}>Acheteur</label>
-      {clientChoisi ? (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", ...champStyle }}>
-          <span>{clientChoisi.nom}{clientChoisi.telephone ? ` · ${clientChoisi.telephone}` : ""}</span>
-          <button onClick={() => setClientId("")} aria-label="Changer d'acheteur" title="Changer d'acheteur" style={{ background: "none", border: "none", cursor: "pointer", display: "inline-flex" }}><Icone nom="bloque" taille={16} couleur="var(--text-muted)" /></button>
+    <div className="conteneur-page-large emp-fiche fiche-cartes veh-fiche">
+      <BandeauPhoto decor="vente" titre={nomCourt(vv)} phrase={phraseVehicule(vv, maintenant)} papiers={papiers}>
+        <div className="rangee">
+          {/* key : deux boutons distincts, sinon le clic sur Modifier enverrait aussitôt le formulaire */}
+          {partie === "modifier" ? <button key="enregistrer" type="submit" form={FORMULAIRE} className="bouton-bandeau" disabled={enCours}><Icone nom="crochet" taille={17} />{enCours ? "Un instant…" : "Enregistrer"}</button>
+            : <button key="modifier" type="button" className="bouton-bandeau" onClick={() => ouvrir("modifier")}><Icone nom="crayon" taille={16} />Modifier<span className="long">la fiche</span></button>}
+          <Link className="bouton-bandeau second" href={PAGE}><Icone nom="chevronGauche" taille={18} /><span>Véhicules</span></Link>
         </div>
-      ) : (
-        <>
-          <input value={rechercheClient} onChange={(e) => setRechercheClient(e.target.value)} placeholder="Client existant (nom, téléphone)…" style={champStyle} />
-          {suggestions.length > 0 && (
-            <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginTop: -4, marginBottom: 8 }}>
-              {suggestions.map((c) => (
-                <button key={c.id} onClick={() => { setClientId(c.id); setRechercheClient(""); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: "1px solid var(--border)", color: "var(--text)", fontSize: 12.5, cursor: "pointer" }}>
-                  {c.nom}{c.telephone ? ` · ${c.telephone}` : ""}
-                </button>
-              ))}
-            </div>
+      </BandeauPhoto>
+      <div ref={haut} className="suite">
+        {message && <p className={`rap-message${message.alerte ? " alerte" : ""}`} role="status"><Icone nom={message.alerte ? "alerte" : "crochet"} taille={16} /><span>{message.texte}</span></p>}
+        {partie === "modifier" ? <ModifierVehicule id={FORMULAIRE} {...{ vv, enCours, setEnCours }} onAnnuler={annuler} onFait={() => fait("Fiche enregistrée.")} />
+          : partie === "vendre" ? <Vendre {...{ vv, clients, comptesTresorerie, taux }} onAnnuler={annuler} onFait={fait} />
+          : partie === "bon" ? <NouveauBon vv={vv} onAnnuler={annuler} />
+          : partie === "encaisser" ? <Encaisser {...{ vv, comptesTresorerie }} onAnnuler={annuler} onFait={fait} />
+          : (
+            <>
+              <div className="factures-cartes"><div className="grille">
+                <CarteBarres icone="balance" teinte="#d98b1c" titre={vente ? "Coûtant à la vente" : "Coûtant"} valeur={montantRond(coutantDe(vv))} note={bons > 0 ? `dont ${montantRond(bons)} de travaux` : "l'achat seulement"} barres={[{ cle: "achat", total: vv.coutantAchat, couleur: "#d98b1c", titre: `Achat : ${argent(vv.coutantAchat)}` }, { cle: "bons", total: bons, couleur: "#2563a8", titre: `Bons : ${argent(bons)}` }]} />
+                <CarteBarres icone="etiquette" teinte="#2563a8" titre={vente ? "Vendu" : "Prix demandé"} valeur={prixDe(vv) > 0 ? montantRond(prixDe(vv)) : "—"} note={prixDe(vv) > 0 ? "avant taxes" : "à mettre"} onClick={vente ? undefined : () => ouvrir("modifier")} barres={[{ cle: "coutant", total: coutantDe(vv), couleur: "#d98b1c", titre: "Coûtant" }, { cle: "prix", total: prixDe(vv), couleur: "#2563a8", titre: "Prix" }]} />
+                <CarteBarres icone="tendance" teinte={profit < 0 ? "#c0392b" : "#2f8f4f"} titre={profit < 0 ? "Perte" : vente ? "Profit" : "Profit prévu"} valeur={profit === null ? "—" : montantRond(Math.abs(profit))} note={profit === null ? "selon le prix" : `${nombre(Math.abs(margeDe(vv)), 0)} % du prix`} barres={[{ cle: "profit", total: Math.abs(profit || 0), couleur: profit < 0 ? "#c0392b" : "#2f8f4f", titre: "Profit" }]} />
+                <CarteBarres icone="calendrier" teinte={dort(vv, maintenant) ? "#c0392b" : "#7c5cc4"} titre={vente ? "Resté en stock" : "En stock"} valeur={texteDuree(jours).replace("aujourd'hui", "1 jour")} note={vente ? `vendu le ${dateFacture(vente.dateEmission, maintenant)}` : `depuis le ${dateFacture(vv.dateAchat || vv.creeLe, maintenant)}`} barres={[]} />
+              </div></div>
+              <div className="nbon-grille">
+                <aside className="facture-apercu bon-apercu ntf-apercu nbon-apercu veh-apercu" aria-label="Sur la pelouse" style={{ "--c": e.couleur }}>
+                  <header><div><h2>{vv.numero}</h2><span>{prixDe(vv) > 0 ? `${montantRond(prixDe(vv))}, avant taxes` : "Prix à mettre"}</span></div><span className={`facture-statut ${e.classe}`}><Icone nom={e.icone} taille={13} />{e.nom}</span></header>
+                  <div className="corps">
+                    <PhotoVente v={vv} />
+                    {vv.description && <section><p className="veh-description">{vv.description}</p></section>}
+                  </div>
+                  <div className="pied">
+                    {bouton(gestes[0], "principal")}
+                    {gestes.length > 1 && <div className="autres">{gestes.slice(1).map((g) => bouton(g))}</div>}
+                  </div>
+                </aside>
+                <div>
+                  <div className="paires">
+                    <div>
+                      <section className="bon-carte"><Tete icone="calculatrice" titre="Ce qu'il coûte et rapporte" /><CompteVehicule v={vv} />
+                        {!vente && <p className="rien">Un bon fait dessus se facture sans taxes, et son montant s&apos;ajoute au coûtant.</p>}
+                      </section>
+                    </div>
+                    <div>
+                      {vente && (
+                        <section className="bon-carte">
+                          <Tete icone="document" titre={`Facture ${vente.numero}`} />
+                          <dl>
+                            <div><dt>Acheteur</dt><dd><Link href={`/secretaire/clients/${vente.client.id}`}>{vente.client.nom}</Link></dd></div>
+                            <div><dt>Prix de vente</dt><dd>{argent(vente.prixVente)}</dd></div>
+                            <div><dt>TPS</dt><dd>{argent(vente.tpsMontant)}</dd></div>
+                            <div><dt>TVQ</dt><dd>{argent(vente.tvqMontant)}</dd></div>
+                            <div><dt>Total</dt><dd>{argent(vente.totalAvecTaxes)}</dd></div>
+                            {vente.statut === "PAYEE" && <div><dt>Payée</dt><dd>{[`le ${dateFacture(vente.datePaiement, maintenant)}`, LABEL_MODE_PAIEMENT[vente.modePaiement] || vente.modePaiement, vente.compteTresorerie?.nom, vente.referenceVersement && `réf. ${vente.referenceVersement}`].filter(Boolean).join(", ")}</dd></div>}
+                          </dl>
+                          {vente.note && <p className="rien">{vente.note}</p>}
+                        </section>
+                      )}
+                      <CarteLignes icone="vehicule" titre="Le véhicule" partie="modifier" onModifier={() => ouvrir("modifier")} lignes={[
+                        ["NIV", vv.vehicule.niv], ["Plaque", vv.vehicule.plaque], ["Kilométrage", vv.kilometrage != null ? `${nombre(vv.kilometrage, 0)} km` : null],
+                        ["Provenance", vv.provenance], ["Date d'achat", vv.dateAchat ? dateFacture(vv.dateAchat, maintenant) : null],
+                      ].filter(([nom, valeur]) => valeur || !vente || nom === "Kilométrage")} />
+                    </div>
+                  </div>
+                  {vente ? (
+                    <div className="compte">
+                      <p>{vente.statut === "PAYEE" ? "Vendu et payé." : "Une vente défaite remet le véhicule en stock."}</p>
+                      {vente.statut === "PAYEE" && <button type="button" className="bon-bouton" onClick={impayer} disabled={enCours}><Icone nom="echange" taille={16} />Marquer impayée</button>}
+                      {estGerant && <button type="button" className="bon-bouton danger" onClick={annulerVente} disabled={enCours}><Icone nom="poubelle" taille={16} />Annuler la vente</button>}
+                    </div>
+                  ) : !vv.bons.length && (
+                    <div className="compte"><p>Entré par erreur ? Tant qu&apos;il n&apos;a pas de bon, sa fiche peut s&apos;effacer.</p><button type="button" className="bon-bouton danger" onClick={supprimer} disabled={enCours}><Icone nom="poubelle" taille={16} />Supprimer</button></div>
+                  )}
+                </div>
+              </div>
+            </>
           )}
-          <div style={{ fontSize: 11, color: "var(--text-muted)", margin: "0 0 6px" }}>… ou un nouveau client :</div>
-          <input value={nouveau.clientNom} onChange={(e) => setNouveau((n) => ({ ...n, clientNom: e.target.value }))} placeholder="Nom" style={champStyle} />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <input value={nouveau.clientTelephone} onChange={(e) => setNouveau((n) => ({ ...n, clientTelephone: e.target.value }))} placeholder="Téléphone" style={champStyle} />
-            <input value={nouveau.clientCourriel} onChange={(e) => setNouveau((n) => ({ ...n, clientCourriel: e.target.value }))} placeholder="Courriel" style={champStyle} />
-          </div>
-          <ChampAdresse valeur={nouveau.clientAdresse} onChange={champNouveau("clientAdresse")} onChoisir={remplirAdresse.onChoisir} placeholder="Adresse" style={champStyle} />
-          <ChampVille valeur={nouveau.clientVille} onChange={champNouveau("clientVille")} codePostal={nouveau.clientCodePostal} placeholder="Ville" style={champStyle} />
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 8 }}>
-            <SelectProvince valeur={nouveau.clientProvince} onChange={champNouveau("clientProvince")} style={champStyle} />
-            <ChampCodePostal valeur={nouveau.clientCodePostal} onChange={champNouveau("clientCodePostal")} onSecteur={remplirAdresse.onSecteur} placeholder="Code postal" style={champStyle} />
-          </div>
-        </>
-      )}
-
-      <label style={labelStyle}>Prix de vente (avant taxes)</label>
-      <input inputMode="decimal" value={prixVente} onChange={(e) => setPrixVente(e.target.value)} style={champStyle} />
-      <Ligne premiere label={`TPS (${tpsTaux} %)`} valeur={argent(tps)} />
-      <Ligne label={`TVQ (${tvqTaux} %)`} valeur={argent(tvq)} />
-      <TotalEncadre label="Total (taxes incluses)" montant={prix + tps + tvq} />
-
-      <label style={{ ...labelStyle, marginTop: 10 }}>Note sur la facture (garantie, conditions…)</label>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} style={{ ...champStyle, resize: "vertical" }} />
-
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "4px 0 8px" }}>
-        <input type="checkbox" checked={payee} onChange={(e) => setPayee(e.target.checked)} /> Payée maintenant
-      </label>
-      {payee && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
-          <SelecteurCompteMode comptes={comptesTresorerie} compteTresorerieId={compteTresorerieId} setCompteTresorerieId={setCompteTresorerieId} modePaiement={modePaiement} setModePaiement={setModePaiement} />
-          <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="No de chèque ou de transaction (optionnel)" style={{ ...champStyle, marginBottom: 0 }} />
-        </div>
-      )}
-
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 12, margin: "0 0 8px" }}>{erreur}</p>}
-      <div style={grille2}>
-        <button
-          onClick={() => { if (window.confirm(`Émettre la facture de vente de ${argent(prix + tps + tvq)} (taxes incluses) ? Le coûtant du véhicule sera figé.`)) vendre(doublon); }}
-          disabled={enCours || prix <= 0 || (!clientId && !nouveau.clientNom.trim())}
-          className="bouton-3d" style={boutonPrincipal}
-        >
-          {enCours ? "…" : doublon ? "Confirmer : autre client" : "Émettre la facture"}
-        </button>
-        <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={onFermer}>Annuler</BoutonAction>
       </div>
     </div>
   );
 }
-
-function FactureVente({ vv, comptesTresorerie, estGerant, setErreur, setAvertissement }) {
-  const router = useRouter();
-  const vente = vv.factureVente;
-  const [afficherPaiement, setAfficherPaiement] = useState(false);
-  const [compteTresorerieId, setCompteTresorerieId] = useState(compteParDefaut(comptesTresorerie));
-  const [modePaiement, setModePaiement] = useState("CHEQUE");
-  const [reference, setReference] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
-  async function changerStatut(statut) {
-    setErreur("");
-    setEnCours(true);
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}/vente`, "PATCH", { statut, compteTresorerieId, modePaiement, reference });
-    setEnCours(false);
-    if (!ok) return setErreur(data.erreur || "Erreur.");
-    if (data.avertissementComptable) setAvertissement(`Statut mis à jour, mais l'écriture comptable n'a pas suivi : ${data.avertissementComptable}.`);
-    setAfficherPaiement(false);
-    router.refresh();
-  }
-
-  async function annuler() {
-    if (!window.confirm(`Annuler la vente ${vente.numero} ? La facture et ses écritures comptables sont retirées définitivement, et le véhicule revient en stock.`)) return;
-    setEnCours(true);
-    const { ok, data } = await appeler(`/api/vehicules-a-vendre/${vv.id}/vente`, "DELETE");
-    setEnCours(false);
-    if (!ok) return setErreur(data.erreur || "Erreur.");
-    router.refresh();
-  }
-
-  return (
-    <div style={stylePanneau}>
-      <TitrePanneau
-        icone="document" teinte={TEINTES.vert} titre={`Facture de vente #${vente.numero}`}
-        sousTitre={`${dateFr(vente.dateEmission)} · ${vente.client.nom}`}
-        droite={vente.statut === "PAYEE"
-          ? <Pastille couleur="var(--success)" fond="var(--success-fond)">Payée</Pastille>
-          : <Pastille couleur="var(--danger)" fond="var(--danger-fond)">Impayée</Pastille>}
-      />
-      <Ligne premiere label="Prix de vente" valeur={argent(vente.prixVente)} />
-      <Ligne label="TPS" valeur={argent(vente.tpsMontant)} />
-      <Ligne label="TVQ" valeur={argent(vente.tvqMontant)} />
-      <TotalEncadre label="Total (taxes incluses)" montant={vente.totalAvecTaxes} />
-      {vente.statut === "PAYEE" && (
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "10px 0 0" }}>
-          Payée le {dateFr(vente.datePaiement)}{vente.modePaiement ? ` — ${LABEL_MODE_PAIEMENT[vente.modePaiement] || vente.modePaiement}` : ""}{vente.compteTresorerie ? ` · ${vente.compteTresorerie.nom}` : ""}{vente.referenceVersement ? ` · réf. ${vente.referenceVersement}` : ""}
-        </p>
-      )}
-
-      {(() => {
-        const boutons = [
-          <BoutonAction key="imprimer" href={`/secretaire/inventaire/vehicules/${vv.id}/facture`} icone="imprimante" target="_blank" style={{ gridColumn: "1 / -1" }}>Imprimer la facture</BoutonAction>,
-          vente.statut === "IMPAYEE"
-            ? (!afficherPaiement && <BoutonAction key="payer" icone="crochet" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={() => setAfficherPaiement(true)}>Marquer payée</BoutonAction>)
-            : <BoutonAction key="impayer" icone="bloque" couleur="var(--text-muted)" onClick={() => changerStatut("IMPAYEE")} disabled={enCours}>Marquer impayée</BoutonAction>,
-          estGerant && <BoutonAction key="annuler" icone="poubelle" couleur="var(--danger)" onClick={annuler} disabled={enCours}>Annuler la vente</BoutonAction>,
-        ].filter(Boolean);
-        // « Imprimer » sur toute la largeur, les autres côte à côte dessous
-        return <div style={{ display: "grid", gridTemplateColumns: boutons.length > 1 ? "1fr 1fr" : "1fr", gap: 8, marginTop: 12 }}>{boutons}</div>;
-      })()}
-      {afficherPaiement && (
-        <div style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 12, padding: 12, marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-          <SelecteurCompteMode comptes={comptesTresorerie} compteTresorerieId={compteTresorerieId} setCompteTresorerieId={setCompteTresorerieId} modePaiement={modePaiement} setModePaiement={setModePaiement} />
-          <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="No de chèque ou de transaction (optionnel)" style={{ ...champStyle, marginBottom: 0 }} />
-          <div style={grille2}>
-            <button onClick={() => changerStatut("PAYEE")} disabled={enCours || !compteTresorerieId} className="bouton-3d" style={boutonPrincipal}>✓ Encaisser</button>
-            <BoutonAction icone="bloque" couleur="var(--text-muted)" onClick={() => setAfficherPaiement(false)}>Annuler</BoutonAction>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TotalEncadre({ label, montant }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 12, background: "rgba(232,163,61,0.16)", marginTop: 8 }}>
-      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent-ombre)" }}>{label}</span>
-      <span style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{argent(montant)}</span>
-    </div>
-  );
-}
-
-const grille2 = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 };
-const boutonPrincipal = { padding: 11, borderRadius: 12, fontSize: 13.5, fontWeight: 700 };
-const champStyle = {
-  width: "100%", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border)",
-  background: "var(--bg)", color: "var(--text)", fontSize: 13, marginBottom: 8, boxSizing: "border-box",
-};
-const labelStyle = { display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 4 };

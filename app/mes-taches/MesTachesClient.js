@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { STATUTS_ENVOI } from "@/lib/statutsEnvoi";
-import { dateCourteQuebec, heureQuebec } from "@/lib/regroupementDates";
-import ActivationNotifications from "../components/ActivationNotifications";
-import BandeauSection from "../components/BandeauSection";
-import { Icone, TEINTES, CarteChiffre, Pastille, TitreGroupe, TitrePanneau, BoutonAction, stylePanneau } from "../components/StyleSection";
+// Mes tâches : les bons qu'on m'a envoyés en déplacement, celui en cours
+// d'abord, avec un seul gros bouton par étape. Sur le téléphone avant tout : la
+// première tâche est ouverte, les autres se déplient. Textes :
+// lib/deplacementsVisuel.js.
 
-// Prochaine étape proposée à l'employé selon où en est l'envoi
-const PROCHAINE = {
-  ENVOYE: { statut: "EN_ROUTE", label: "Je pars (en route)", icone: "vehicule" },
-  VU: { statut: "EN_ROUTE", label: "Je pars (en route)", icone: "vehicule" },
-  EN_ROUTE: { statut: "SUR_PLACE", label: "Je suis arrivé", icone: "epingle" },
-  SUR_PLACE: { statut: "TERMINE", label: "Tâche terminée", icone: "crochet" },
-};
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { COULEURS_ENVOI, PROCHAINE, adresseClient, enDeplacement, itineraire, nomVehicule, ordonnerTaches, phraseTaches } from "@/lib/deplacementsVisuel";
+import { heureCourte, quandLong } from "@/lib/notificationsVisuel";
+import { STATUTS_ENVOI } from "@/lib/statutsEnvoi";
+import ActivationNotifications from "../components/ActivationNotifications";
+import BandeauPhoto from "../components/BandeauPhoto";
+import { envoyer } from "../components/PanneauApercu";
+import { Icone } from "../components/StyleSection";
 
 const CLE_PARTAGE = "partage_gps_actif";
 const INTERVALLE_ENVOI = 20000; // ms entre deux paquets envoyés au serveur
@@ -127,152 +127,98 @@ function usePartagePosition(envoiId) {
   return { actif, etat, demarrer: () => changer(true), arreter: () => changer(false) };
 }
 
-export default function MesTachesClient({ envois, clePublique }) {
+export default function MesTachesClient({ envois, clePublique, heure }) {
   const router = useRouter();
+  const maintenant = new Date(heure);
   const [occupe, setOccupe] = useState(null);
   const [erreur, setErreur] = useState("");
-
-  const actifs = envois.filter((e) => PROCHAINE[e.statut]);
-  const termines = envois.filter((e) => e.statut === "TERMINE");
-  const enDeplacement = actifs.find((e) => e.statut === "EN_ROUTE") || actifs.find((e) => e.statut === "SUR_PLACE");
-  const partage = usePartagePosition(enDeplacement?.id || null);
+  const taches = ordonnerTaches(envois), termines = envois.filter((e) => e.statut === "TERMINE");
+  const [ouverte, setOuverte] = useState(taches[0]?.id);
+  const partage = usePartagePosition(taches.find(enDeplacement)?.id || null);
 
   async function avancer(envoi) {
-    const etape = PROCHAINE[envoi.statut];
+    const { statut } = PROCHAINE[envoi.statut];
     setErreur("");
     setOccupe(envoi.id);
-    const res = await fetch(`/api/envois/${envoi.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ statut: etape.statut }),
-    });
-    setOccupe(null);
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setErreur(data.erreur || `Erreur (code ${res.status}).`);
-      return;
+    try {
+      await envoyer(`/api/envois/${envoi.id}`, "PATCH", { statut });
+      if (statut === "EN_ROUTE") partage.demarrer();
+      if (statut === "TERMINE") {
+        if (taches.length === 1) partage.arreter();
+        setOuverte(taches.find((t) => t.id !== envoi.id)?.id);
+      }
+      router.refresh();
+    } catch (e) {
+      setErreur(e.message);
+    } finally {
+      setOccupe(null);
     }
-    if (etape.statut === "EN_ROUTE") partage.demarrer();
-    if (etape.statut === "TERMINE" && actifs.length === 1) partage.arreter();
-    router.refresh();
   }
 
-  const enDeplacementCompte = actifs.filter((e) => e.statut === "EN_ROUTE" || e.statut === "SUR_PLACE").length;
+  const papiers = taches.slice(0, 3).map((e) => ({
+    id: e.id, href: `#tache-${e.id}`, genre: "route", entete: STATUTS_ENVOI[e.statut].label, numero: `Bon ${e.bon.numero}`, nom: e.bon.client.nom, detail: e.bon.client.ville || nomVehicule(e.bon.vehicule), pied: [e.bon.datePrevue ? heureCourte(e.bon.datePrevue) : "", ""],
+    texte: `Bon ${e.bon.numero}, ${e.bon.client.nom}`, onClick: () => setOuverte(e.id),
+  }));
+  const [premiere] = taches;
 
   return (
-    <div className="conteneur-page">
-      <BandeauSection icone="📲" titre="Mes tâches" sousTitre="Les bons qui t'ont été envoyés. Indique où tu en es à chaque étape." />
-
-      <div className="grille-trois" style={{ marginBottom: 20 }}>
-        <CarteChiffre titre="À faire" montant={String(actifs.length)} teinte="var(--accent)" couleur={actifs.length > 0 ? "var(--accent-ombre)" : "var(--text)"} note={actifs.length > 0 ? "Bons envoyés, pas encore terminés" : "Rien en attente"} />
-        <CarteChiffre titre="En déplacement" montant={String(enDeplacementCompte)} teinte="#9A7FC7" note="En route ou sur place" />
-        <CarteChiffre titre="Terminées aujourd'hui" montant={String(termines.length)} teinte="var(--success)" couleur={termines.length > 0 ? "var(--success)" : "var(--text)"} note="Depuis minuit" />
-      </div>
-
-      <ActivationNotifications clePublique={clePublique} />
-
-      <div style={{ ...stylePanneau, border: `1.5px solid ${partage.actif ? "var(--success)" : "var(--border)"}` }}>
-        <TitrePanneau
-          icone="epingle" teinte={partage.actif ? TEINTES.vert : TEINTES.neutre}
-          titre={partage.actif ? "Position partagée avec le bureau" : "Partage de position arrêté"}
-          sousTitre={partage.etat || "Démarre automatiquement quand tu pars vers un client."}
-          droite={partage.actif
-            ? <Pastille couleur="var(--success)" fond="var(--success-fond)">Actif</Pastille>
-            : <Pastille couleur="var(--text-muted)" fond="var(--surface-alt)">Arrêté</Pastille>}
-        />
-        {partage.actif && (
-          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 12px", padding: "8px 12px", borderRadius: 12, background: "var(--bg)" }}>
-            Garde cette page ouverte pendant le déplacement : si tu changes d'application ou que l'écran se verrouille, le suivi s'interrompt jusqu'à ton retour.
-          </p>
-        )}
-        {partage.actif
-          ? <BoutonAction icone="bloque" couleur="var(--danger)" onClick={partage.arreter} style={{ width: "100%" }}>Arrêter le partage</BoutonAction>
-          : <BoutonAction icone="epingle" couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={partage.demarrer} style={{ width: "100%" }}>Partager ma position</BoutonAction>}
-      </div>
-
-      {erreur && <p style={{ color: "var(--danger)", fontSize: 13, fontWeight: 700 }}>{erreur}</p>}
-
-      <TitreGroupe couleur="var(--accent)" droite={<Pastille couleur="var(--accent-ombre)" fond="rgba(232,163,61,0.16)">{actifs.length}</Pastille>}>À faire</TitreGroupe>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
-        {actifs.map((e) => <CarteEnvoi key={e.id} envoi={e} occupe={occupe === e.id} onAvancer={() => avancer(e)} />)}
-        {actifs.length === 0 && <p style={{ ...stylePanneau, color: "var(--text-muted)", fontSize: 13.5, textAlign: "center" }}>Aucune tâche en attente. 👍</p>}
-      </div>
-
-      {termines.length > 0 && (
-        <div style={{ marginBottom: 24 }}>
-          <TitreGroupe couleur="var(--success)" droite={<Pastille couleur="var(--success)" fond="var(--success-fond)">{termines.length}</Pastille>}>Terminées aujourd'hui</TitreGroupe>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {termines.map((e) => <CarteEnvoi key={e.id} envoi={e} />)}
+    <div className="conteneur-page-large mt" style={{ margin: "0 auto", padding: "12px 16px 40px" }}>
+      <BandeauPhoto decor="deplacements" titre="Mes tâches" phrase={phraseTaches(taches, termines.length)} papiers={papiers}>
+        {premiere && (
+          <div className="rangee">
+            <button type="button" className="bouton-bandeau" disabled={!!occupe} onClick={() => avancer(premiere)}><Icone nom={PROCHAINE[premiere.statut].icone} taille={17} />{PROCHAINE[premiere.statut].nom}</button>
+            {itineraire(premiere.bon.client) && <a className="bouton-bandeau second" href={itineraire(premiere.bon.client)} target="_blank" rel="noreferrer"><Icone nom="epingle" taille={16} />Itinéraire</a>}
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CarteEnvoi({ envoi, occupe, onAvancer }) {
-  const { bon } = envoi;
-  const statut = STATUTS_ENVOI[envoi.statut];
-  const etape = PROCHAINE[envoi.statut];
-  const adresse = [bon.client.adresse, bon.client.ville, bon.client.codePostal].filter(Boolean).join(", ");
-  const vehicule = bon.vehicule && [bon.vehicule.annee, bon.vehicule.marque, bon.vehicule.modele].filter(Boolean).join(" ");
-  const contacts = [
-    adresse && { cle: "itin", href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adresse)}`, icone: "epingle", label: "Itinéraire" },
-    bon.client.telephone && { cle: "tel", href: `tel:${bon.client.telephone}`, icone: "telephone", label: "Appeler" },
-  ].filter(Boolean);
-
-  return (
-    <div style={{ position: "relative", overflow: "hidden", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: "14px 14px 14px 18px", opacity: etape ? 1 : 0.75 }}>
-      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: statut.color }} />
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 15, fontWeight: 800 }}>Bon #{bon.numero}</span>
-        <Pastille couleur={statut.color} fond="var(--surface-alt)">{statut.label}</Pastille>
-      </div>
-      <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{bon.client.nom}</div>
-      {vehicule && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{vehicule}{bon.vehicule.plaque ? ` · ${bon.vehicule.plaque}` : ""}</div>}
-      {bon.datePrevue && (
-        <div style={{ marginTop: 6 }}>
-          <Pastille couleur={TEINTES.bleu.couleur} fond={TEINTES.bleu.fond}>{dateCourteQuebec(bon.datePrevue)} à {heureQuebec(bon.datePrevue)}</Pastille>
-        </div>
-      )}
-      {adresse && <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 6 }}>{adresse}</div>}
-      {contacts.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${contacts.length}, 1fr)`, gap: 8, marginTop: 10 }}>
-          {contacts.map((c) => (
-            c.cle === "itin"
-              ? <a key={c.cle} href={c.href} target="_blank" rel="noreferrer" style={styleLienAction}><Icone nom={c.icone} taille={16} couleur="var(--text)" />{c.label}</a>
-              : <BoutonAction key={c.cle} href={c.href} icone={c.icone}>{c.label}</BoutonAction>
-          ))}
-        </div>
-      )}
-      {bon.problemes.length > 0 && (
-        <div style={{ marginTop: 10, padding: "4px 12px", borderRadius: 12, background: "var(--bg)" }}>
-          {bon.problemes.map((p, i) => (
-            <div key={p.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: i === 0 ? "none" : "1px solid var(--border)", fontSize: 13.5 }}>
-              <span style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, background: TEINTES.ambre.fond, color: TEINTES.ambre.couleur, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{i + 1}</span>
-              <span style={{ paddingTop: 2 }}>{p.description}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {envoi.message && (
-        <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8, padding: "8px 12px", borderRadius: 12, background: "rgba(232,163,61,0.12)" }}>
-          <strong style={{ color: "var(--accent-ombre)" }}>Note du bureau :</strong> « {envoi.message} »
-        </div>
-      )}
-      <div style={{ display: "grid", gridTemplateColumns: etape ? "1fr 1fr" : "1fr", gap: 8, marginTop: 12 }}>
-        <BoutonAction href={`/bons/${bon.id}`} icone="presse">Voir la fiche</BoutonAction>
-        {etape && (
-          <BoutonAction icone={etape.icone} couleur="#fff" fond="var(--success)" bordure="var(--success)" onClick={onAvancer} disabled={occupe}>
-            {occupe ? "…" : etape.label}
-          </BoutonAction>
         )}
+      </BandeauPhoto>
+      <div className="bandes">
+        <div className={`ntf-activation${partage.actif ? " oui" : ""} mt-partage`}>
+          <Icone nom="epingle" taille={18} />
+          <p><b>{partage.actif ? "Ta position est partagée avec le bureau." : "Ta position n'est pas partagée."}</b> {partage.actif ? "Garde cette page ouverte : sinon le suivi s'arrête jusqu'à ton retour." : "Le partage commence tout seul quand tu pars."}{partage.etat && <span role="status">{partage.etat}</span>}</p>
+          <button type="button" onClick={partage.actif ? partage.arreter : partage.demarrer}>{partage.actif ? "Arrêter" : "Partager"}</button>
+        </div>
+        <ActivationNotifications clePublique={clePublique} bande />
       </div>
+      {erreur && <p className="rap-message alerte" role="alert"><Icone nom="alerte" taille={16} /><span>{erreur}</span></p>}
+
+      <div className="mt-taches">
+        {taches.map((e) => <Tache key={e.id} e={e} maintenant={maintenant} ouverte={ouverte === e.id} occupe={occupe === e.id} onOuvrir={() => setOuverte(ouverte === e.id ? null : e.id)} onAvancer={() => avancer(e)} />)}
+      </div>
+      {!taches.length && (
+        <div className="mt-vide"><span><Icone nom="crochet" taille={28} /></span><p>Aucun bon en attente.</p></div>
+      )}
+      {termines.length > 0 && (
+        <section className="mt-faites" aria-label="Terminées aujourd'hui">
+          <h2>Terminées aujourd&apos;hui <span>{termines.length}</span></h2>
+          {termines.map((e) => <Link key={e.id} href={`/bons/${e.bon.id}`}><Icone nom="crochet" taille={18} /><span><b>{e.bon.client.nom}</b><small>Bon {e.bon.numero}{e.bon.vehicule && `, ${nomVehicule(e.bon.vehicule)}`}</small></span><small>{heureCourte(e.termineLe)}</small></Link>)}
+        </section>
+      )}
     </div>
   );
 }
 
-const styleLienAction = {
-  display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 8px", borderRadius: 12,
-  fontSize: 13.5, fontWeight: 700, color: "var(--text)", background: "var(--surface)", border: "1px solid var(--border)", textDecoration: "none",
-};
+function Tache({ e, maintenant, ouverte, occupe, onOuvrir, onAvancer }) {
+  const { client, vehicule, problemes, numero, datePrevue } = e.bon, suite = PROCHAINE[e.statut], adresse = adresseClient(client);
+  return (
+    <article id={`tache-${e.id}`} className={`mt-tache${ouverte ? " ouverte" : ""}`} style={{ "--c": COULEURS_ENVOI[e.statut] }}>
+      <button type="button" className="tete" aria-expanded={ouverte} onClick={onOuvrir}>
+        <span><b>{client.nom}</b><small>{[client.ville, datePrevue && quandLong(datePrevue, maintenant)].filter(Boolean).join(", ") || `Bon ${numero}`}</small></span>
+        <em>{enDeplacement(e) && <i />}{STATUTS_ENVOI[e.statut].label}</em>
+      </button>
+      <div className="dedans">
+        {e.message && <p className="note"><b>Note du bureau</b>{e.message}</p>}
+        <dl>
+          <div><dt>Adresse</dt><dd>{adresse || "Aucune à sa fiche"}</dd></div>
+          {vehicule && <div><dt>Véhicule</dt><dd>{nomVehicule(vehicule)}{vehicule.plaque && `, ${vehicule.plaque}`}</dd></div>}
+          {problemes.length > 0 && <div><dt>À faire</dt><dd><ul className="dep-travaux">{problemes.map((p) => <li key={p.id}>{p.description}</li>)}</ul></dd></div>}
+        </dl>
+        <div className="outils">
+          {itineraire(client) && <a href={itineraire(client)} target="_blank" rel="noreferrer"><Icone nom="epingle" taille={17} />Itinéraire</a>}
+          {client.telephone && <a href={`tel:${client.telephone.replace(/[^\d+]/g, "")}`}><Icone nom="telephone" taille={17} />Appeler</a>}
+          <Link href={`/bons/${e.bon.id}`}><Icone nom="presse" taille={17} />Le bon</Link>
+        </div>
+        <button type="button" className="suite" onClick={onAvancer} disabled={occupe}><Icone nom={suite.icone} taille={20} />{occupe ? "Un instant…" : suite.nom}</button>
+      </div>
+    </article>
+  );
+}

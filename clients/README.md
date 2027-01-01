@@ -170,7 +170,17 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   vérification du lot) ; relevés d'emploi préparés à partir des paies, fichier .BLK pour
   RE Web (`lib/releveEmploi.js`, `/gerant/paie/releves-emploi`) et copie de
   travail en PDF pour les dossiers (`lib/pdfReleveEmploi.js`)),
-  Jobs en déplacement, **Productivité par employés** (la journée de
+  **Jobs en déplacement** (`/gerant/jobs-deplacement`,
+  `lib/deplacementsVisuel.js`, vérifié par `npm run test:garage`) : en tête, un
+  panneau de route par bon en cours (le client, la ville, qui y va) ; quatre
+  cartes (pas encore partis, en déplacement, terminés, joignables par
+  notification) ; les envois en cours ou fermés, ou la **carte** des positions ;
+  à côté, l'envoi choisi et ses étapes — aviser, voir le trajet, annuler — ou
+  « Envoyer un bon » (le bon, puis à qui). L'employé les reçoit dans **Mes
+  tâches** (`/mes-taches`), faite pour le téléphone : une carte par job, avec
+  Itinéraire, Appeler et Le bon, et un seul gros bouton selon où il en est (Je
+  pars, Je suis arrivé, C'est terminé),
+  **Productivité par employés** (la journée de
   l'équipe et la rentabilité de chacun, actif par défaut,
   `lib/productivite.js` ; `/gerant/rapports`, données
   `lib/tableauProductivite.js`, règles et textes
@@ -1173,7 +1183,11 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   prêt » à la facturation du bon (avec le lien de paiement en ligne s'il
   reste un solde), rappel la veille du rendez-vous à l'heure choisie, et
   réponses des clients dans la page Textos (`/textos`, accès « Clients »,
-  conversations par numéro, avis à l'atelier). Un client qui répond ARRET
+  avis à l'atelier ; `lib/textosVisuel.js`, vérifié par
+  `npm run test:garage`) : en tête, les téléphones des conversations les plus
+  pressantes (à lire, puis non livrées) ; quatre cartes (à lire, reçus et
+  envoyés en 7 jours, non livrés) ; une conversation par numéro, et à côté son
+  fil avec la réponse, ou un nouveau texto à un client cherché par son nom. Un client qui répond ARRET
   (ou STOP) ne reçoit plus rien jusqu'à RETOUR (ou START). Réponses de
   Twilio signées (`/api/twilio/entrant`, `/api/twilio/statut`). Sans le
   module, le texto prérempli part du téléphone, gratuit (`lib/textos.js`).
@@ -1362,8 +1376,16 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   facture émise le …, envoyée par courriel s'il y a lieu — ou ✋ manuelle ;
   pour un nouveau contrat, la facture des N mois d'avance puis « payé
   d'avance jusqu'au … » : la facture suivante n'est émise qu'au mois N + 1.
-  Tableau de bord : revenu mensuel récurrent, à recevoir,
-  en retard, encaissé du mois, liste « À faire ». **Lien avec la
+  Tableau de bord (`/abonnements`, `lib/abonnementsVisuel.js`, vérifié par
+  `npm run test:abonnements`) : en tête, les factures à recevoir, la plus en
+  retard d'abord ; quatre cartes (revenu par mois, à recevoir, en retard,
+  encaissé ce mois-ci) ; des tuiles vers les autres pages ; puis **À faire**, du
+  plus pressant au moins pressant (alertes du parc, factures en retard, périodes
+  à facturer, factures jamais envoyées, ententes pas signées, réglages), les
+  abonnements **actifs** ou **arrêtés**, et la recherche. À côté
+  (`ApercuAbo.js`), la facture choisie — l'envoyer, la rappeler, son PDF — ou
+  l'abonnement : son forfait, sa facturation, son entente, ses dernières
+  factures, « Facturer la période ». **Lien avec la
   comptabilité** (`/abonnements/comptabilite`, `lib/abonnementsCompta.js`,
   moteur commun `lib/lienCompta.js`) : option du forfait
   (`module_abonnements_comptabilite`, réglage `abo_comptabilite`) —
@@ -1873,7 +1895,9 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
-  Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus et Notifications) : une image réaliste
+  Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus, Notifications,
+  Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre et
+  Abonnements) : une image réaliste
   de la situation, environ 220 pixels de haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :
@@ -1938,6 +1962,15 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   médianes), sa garantie, son crédit. Un seul gros bouton : ouvrir son bon,
   voir le bon, encaisser ou préparer le rappel. **Le rappel d'entretien se
   lit au complet avant de partir** : rien n'est envoyé sans un dernier clic.
+  **Rappels d'entretien** (`/secretaire/clients/rappels`,
+  `lib/rappelsVisuel.js`, vérifié par `npm run test:garage`, données
+  `lib/tableauRappels.js`) : en tête, les cartes de rappel des clients vus il y a
+  le plus longtemps ; quatre cartes (à relancer, à appeler faute de courriel,
+  rappelés en un an, revenus après un rappel) ; un seul courriel par client,
+  tous ses véhicules ensemble. À cocher, puis « Relire et envoyer » les montre un
+  à un avant l'envoi. « Déjà joint » sort quelqu'un de la liste sans rien
+  envoyer, et s'annule. Le délai, le lien et l'envoi automatique se règlent à
+  côté.
   Le nouveau bon et le nouveau rendez-vous s'ouvrent avec le client déjà
   choisi (`?client=<id>`).
 - **Fournisseurs** (`/gerant/fournisseurs`, `lib/fournisseurVisuel.js`,
@@ -2134,8 +2167,12 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   imprimer les étiquettes des pièces reçues, ajuster le stock, changer le
   prix, corriger la fiche, prendre ou reprendre la photo. Sous
   les cartes, une rangée de **tuiles** : la recherche chez les fournisseurs
-  (`rechercheFournisseursInventaire`), les véhicules à vendre
-  (`vehiculesAVendre`), commandes, étiquettes, kit, rapports, catégories
+  (`rechercheFournisseursInventaire`), les **véhicules à vendre**
+  (`vehiculesAVendre`, `/secretaire/inventaire/vehicules`,
+  `lib/vehiculesVenteVisuel.js`, vérifié par `npm run test:garage` : pancartes
+  en tête avec le prix, coûtant et profit prévu, depuis quand chacun est là — en
+  rouge passé six mois —, en stock ou vendus ; sur sa fiche, vendre, encaisser,
+  nouveau bon et modifier), commandes, étiquettes, kit, rapports, catégories
   (gérant) ; au téléphone, deux rangées qui glissent de côté (`.gestion`,
   comme dans les autres pages). L'écart avec le grand livre ne s'affiche en haut que
   s'il y en a un (`AlignementInventaire.js`).

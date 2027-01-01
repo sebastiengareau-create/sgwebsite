@@ -46,7 +46,7 @@ export default async function MesTaches() {
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
-      <MesTachesClient envois={envois} clePublique={await clePubliqueVapid()} />
+      <MesTachesClient envois={envois} clePublique={await clePubliqueVapid()} heure={new Date().toISOString()} />
     </div>
   );
 }

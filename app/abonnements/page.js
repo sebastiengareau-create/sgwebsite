@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import EnTete from "../components/EnTete";
-import { aujourdhuiQuebec, dateMidi, resume, periodeDue, revenuMensuel, arrondi } from "@/lib/abonnementsCalculs";
+import { CLIENT } from "@/lib/client";
+import { ajouterMois, aujourdhuiQuebec, dateMidi, resume } from "@/lib/abonnementsCalculs";
 import { lireReglagesAboAuto, dernierResultatAboAuto } from "@/lib/abonnementsAuto";
-import { lireReglagesAbo } from "@/lib/abonnements";
+import { courrielFacturation, lireReglagesAbo } from "@/lib/abonnements";
 import { exigerAccesAbo, simple } from "./acces";
 import TableauBordClient from "./TableauBordClient";
 import { lireReglagesInterac, declarationsGestion } from "@/lib/interac";
@@ -13,22 +14,23 @@ import { alertesInstallation } from "@/lib/parcCalculs";
 export default async function TableauBordAbonnements() {
   const session = await exigerAccesAbo();
   const aujourdhui = aujourdhuiQuebec();
-  const debutMois = dateMidi(`${aujourdhui.slice(0, 7)}-01`);
-  const [abonnements, factures, encaisse, auto, dernierAuto, reglages] = await Promise.all([
+  const debutMois = `${aujourdhui.slice(0, 7)}-01`;
+  const [abonnements, factures, paiements, auto, dernierAuto, reglages] = await Promise.all([
     prisma.abonnement.findMany({
       include: {
-        client: { select: { id: true, nom: true, courriel: true } },
+        client: { select: { id: true, nom: true, courriel: true, telephone: true } },
         lignes: { orderBy: { ordre: "asc" } },
         ententes: { select: { statut: true }, orderBy: { creeLe: "desc" } },
+        factures: { select: { id: true, numero: true, statut: true, total: true, montantPaye: true, dateEmission: true, dateEcheance: true }, orderBy: { dateEmission: "desc" }, take: 4 },
       },
       orderBy: [{ statut: "asc" }, { client: { nom: "asc" } }],
     }),
     prisma.factureAbonnement.findMany({
-      where: { OR: [{ statut: "IMPAYEE" }, { dateEmission: { gte: debutMois } }] },
-      include: { client: { select: { id: true, nom: true } } },
+      where: { OR: [{ statut: "IMPAYEE" }, { dateEmission: { gte: dateMidi(debutMois) } }] },
+      include: { client: { select: { id: true, nom: true, courriel: true, telephone: true } }, lignes: { orderBy: { ordre: "asc" } }, abonnement: { select: { id: true, titre: true, contactCourriel: true } } },
       orderBy: { dateEcheance: "asc" },
     }),
-    prisma.paiementAbonnement.aggregate({ where: { date: { gte: debutMois }, facture: { statut: { not: "ANNULEE" } } }, _sum: { montant: true } }),
+    prisma.paiementAbonnement.findMany({ where: { date: { gte: dateMidi(ajouterMois(debutMois, -5, 1)) }, facture: { statut: { not: "ANNULEE" } } }, select: { date: true, montant: true } }),
     lireReglagesAboAuto(),
     dernierResultatAboAuto(),
     lireReglagesAbo(),
@@ -37,14 +39,16 @@ export default async function TableauBordAbonnements() {
   // Parc des installations : les alertes graves, dans « À faire »
   const maintenant = new Date();
   const alertesParc = installations ? installations.flatMap((i) => alertesInstallation(i, maintenant)).filter((a) => a.niveau === "danger").map((a) => a.texte) : [];
-  const chiffres = { ...resume(abonnements, factures, aujourdhui), encaisseMois: arrondi(encaisse._sum.montant || 0) };
-  const dus = abonnements.filter((a) => periodeDue(a, aujourdhui)).map((a) => a.id);
-  const pasEnvoyees = factures.filter((f) => f.statut === "IMPAYEE" && !f.envoyeeLe).length;
   return (
     <div>
       <EnTete nom={session.nom} role={session.role} />
       <TableauBordClient
-        {...simple({ abonnements: abonnements.map((a) => ({ ...a, revenuMensuel: revenuMensuel(a) })), factures: factures.filter((f) => f.statut === "IMPAYEE"), chiffres, dus, pasEnvoyees, auto, dernierAuto, aujourdhui, taxes: reglages.taxes, modalites: Boolean(reglages.modalites), interac: { actif: interacReglages.actif, donnees: interacDonnees }, alertesParc })}
+        {...simple({
+          abonnements, paiements, auto, dernierAuto, aujourdhui, alertesParc, chiffres: resume(abonnements, factures, aujourdhui),
+          factures: factures.filter((f) => f.statut === "IMPAYEE").map((f) => ({ ...f, a: courrielFacturation(f) })),
+          taxes: reglages.taxes, modalites: Boolean(reglages.modalites), interac: { actif: interacReglages.actif, donnees: interacDonnees },
+          courriel: Boolean(process.env.RESEND_API_KEY), parc: Boolean(CLIENT.parcInstallations),
+        })}
       />
     </div>
   );

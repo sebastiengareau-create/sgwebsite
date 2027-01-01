@@ -473,7 +473,7 @@ test("fournisseurs : textes des cartes et phrase du bandeau", () => {
     assert.deepEqual([a, c, e].map((x) => quandDue(x, maintenant).alerte), ["danger", "attention", null]);
     assert.deepEqual([a, b, demain, d, f].map((x) => resteCourt(x, maintenant)), ["5 j de retard", "Aujourd'hui", "Demain", "Dans 20 jours", "Sans échéance"]);
     assert.deepEqual([a, demain, c, d, f, g].map((x) => tt(etatDepense(x, maintenant).texte)), ["5 jours de retard", "Due demain", "Dans 6 jours", "Due le 20 déc.", "Sans échéance", "Payée"]);
-    assert.deepEqual([a, demain, d, f].map((x) => tt(texteDelai(x, maintenant))), ["Due le 25 nov., 5 jours de retard", "Due le 1 déc., demain", "Due le 20 déc., dans 20 jours", "Sans échéance"]);
+    assert.deepEqual([a, demain, d, f].map((x) => tt(texteDelai(x, maintenant))), ["Due le 25 nov., 5 jours de retard", "Due le 1er déc., demain", "Due le 20 déc., dans 20 jours", "Sans échéance"]);
     assert.equal(tt(texteDelai(dep("j", { statut: "PAYEE", dateEcheance: le(-9), datePaiement: le(-8) }), maintenant)), "Payée le 22 nov., 1 jour en retard");
     assert.equal(tt(texteDelai(g, maintenant)), "Payée le 28 nov."); // payée d'avance
   });

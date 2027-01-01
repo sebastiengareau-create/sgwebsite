@@ -1,4 +1,4 @@
-# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité, Productivité, Notifications)
+# Images des bandeaux (Bons, Factures, Soumissions, Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Vue d'ensemble, Horodateur, Feuilles de temps, Paie, Comptabilité, Productivité, Notifications, Rappels d'entretien, Textos, Jobs en déplacement, Véhicules à vendre)
 
 Scènes 3D faites pour l'appli (`scripts/decors-bandeaux.py`, Blender) ; le
 décor et les objets viennent de Poly Haven (https://polyhaven.com), licence
@@ -60,6 +60,10 @@ image au cadran vide et au fond transparent (`productivite-chrono.webp`,
 (`app/gerant/rapports/BandeauProductivite.js`).
 Le babillard de liège des Notifications, ses punaises, ses feuilles et la
 cloche de laiton sont modelés dans le script.
+Les cartes et le calendrier des Rappels d'entretien (`rappels`), les téléphones
+et la tasse des Textos (`textos`), les panneaux de route des Jobs en déplacement
+et de Mes tâches (`deplacements`) et les pancartes des Véhicules à vendre
+(`vente`) aussi.
 Les piles de pneus de l'Entreposage, les rayonnages et les étiquettes aussi
 (`pneus-vr` : le motorisé derrière, au lieu des rayonnages) ; `pneus-pile.webp`,
 au fond transparent, est posée par l'appli à chaque place prise du plan
