@@ -442,6 +442,16 @@ a { color: inherit; }
 .bandeau-photo .papier.casier .pied-etiquette { display: flex; align-items: baseline; justify-content: space-between; gap: 0.4em; margin: auto 0.75em 0.6em; padding-top: 0.32em; border-top: 1.5px solid #20262f; white-space: nowrap; }
 .bandeau-photo .papier.casier .pied-etiquette b { font-size: 1.2em; font-weight: 800; }
 .bandeau-photo .papier.casier .pied-etiquette span { font-size: 1em; font-weight: 600; color: #4a5462; }
+/* Avis épinglé au babillard (Notifications) : la punaise est en haut ; le genre
+   sur une bande de sa couleur */
+.bandeau-photo .papier.avis { --c: #a86f05; padding: 2.6em 0.85em 0.6em; gap: 0.25em; }
+.bandeau-photo .papier.avis.clients { --c: #6a4cb0; } .bandeau-photo .papier.avis.atelier { --c: #2f63b5; } .bandeau-photo .papier.avis.argent { --c: #27803f; }
+.bandeau-photo .papier.avis:is(.logements, .copro) { --c: #17777a; } .bandeau-photo .papier.avis.parc { --c: #56606f; } .bandeau-photo .papier.avis.urgent { --c: #c23a32; }
+.bandeau-photo .papier.avis .haut { align-items: center; margin: 0 0 0.15em; padding: 0.24em 0.55em; border: 0; border-radius: 0.3em; background: var(--c); }
+.bandeau-photo .papier.avis .haut > * { color: #fff; font-weight: 800; } .bandeau-photo .papier.avis .haut > span { overflow: hidden; text-overflow: ellipsis; } .bandeau-photo .papier.avis .haut b { font-weight: 600; }
+.bandeau-photo .papier.avis strong { font-size: 1.26em; line-height: 1.16; -webkit-line-clamp: 3; }
+.bandeau-photo .papier.avis .detail { line-height: 1.25; -webkit-line-clamp: 3; }
+.bandeau-photo .papier.avis:has(strong + .detail) strong { -webkit-line-clamp: 2; }
 /* Écran du terminal ou du téléphone, calendrier, calculatrice */
 .bandeau-photo .ecran { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; color: #dfe9f7; text-align: center; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .bandeau-photo .ecran.ecran span { font-size: 0.82em; }
@@ -4881,4 +4891,63 @@ button.fdt-rang:hover { background: var(--surface-alt); }
   .pn-rack { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pn-rangee { padding-inline: 8px; }
   .pn-liste .tete { display: none; } .pn-liste > button:not(.inv-plus) { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 3px 10px; } .pn-liste .quoi { display: none; } .pn-liste .use { grid-column: 3; text-align: right; } .pn-liste .use u { width: 60px; margin-left: auto; } .pn-liste .fin { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; } .pn-liste .qui img { display: none; }
   .pn-envoi .saison { flex-wrap: wrap; } .pn-envoi .saison > span { flex-basis: 100%; } .pn-envoi .pn-bouton { width: 100%; }
+}
+
+/* ---------- Notifications (/notifications) ----------
+   Un avis par rang, son genre en couleur (--c, lib/notificationsVisuel.js) ;
+   à côté, l'avis, le message à l'équipe ou une notification cédulée. */
+/* ses deux boutons de front */
+@container (min-width: 1150px) { .ntf-tete .bandeau-photo .texte { padding-right: 0; } }
+@media (max-width: 480px) { .ntf-tete .rangee { gap: 0 6px; } .ntf-tete .rangee .bouton-bandeau { flex: 1 0 auto; justify-content: center; gap: 6px; padding: 0 9px; font-size: 13px; } }
+.ntf .mois .rond { width: 9px; height: 9px; border-radius: 9px; background: var(--c); }
+.ntf > .refus { margin: 0 0 12px; padding: 10px 14px; border-radius: 11px; background: var(--danger-fond); color: var(--danger); font-size: 13px; font-weight: 600; }
+.ntf-activation { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 9px 9px 9px 14px; border: 1px solid color-mix(in srgb, var(--avertissement) 45%, var(--border)); border-radius: 12px; background: var(--avertissement-fond); font-size: 13px; line-height: 1.4; }
+.ntf-activation.oui { padding-block: 5px; border-color: var(--border); background: var(--surface); color: var(--text-muted); } .ntf-activation.oui svg { color: var(--success); } .ntf-activation.oui b { color: var(--text); }
+.ntf-activation svg { flex-shrink: 0; } .ntf-activation p { flex: 1; min-width: 0; margin: 0; } .ntf-activation p span { display: block; font-weight: 600; color: var(--text); }
+.ntf-activation button { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; } .ntf-activation button.oui { min-height: 42px; border: 0; background: var(--fond-marque); color: #fff; }
+.ntf-rang { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+.ntf-rang:hover, .ntf-cedule:hover { background: var(--surface-alt); }
+.ntf-rang .ic { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 11px; background: color-mix(in srgb, var(--c) 15%, var(--surface)); color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.ntf-rang.neuf .ic { background: var(--c); color: #fff; }
+.ntf-rang .dit { min-width: 0; } .ntf-rang b { display: block; font-size: 14px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; } .ntf-rang.neuf b { font-weight: 700; }
+.ntf-rang small { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-muted); }
+.ntf-rang em { display: inline-block; margin-right: 7px; padding: 1px 7px; border-radius: 99px; background: var(--danger-fond); color: var(--danger); font-size: 11.5px; font-style: normal; font-weight: 700; }
+.ntf-rang .quand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .ntf-rang .quand i { width: 9px; height: 9px; border-radius: 9px; background: #d64545; }
+@media (min-width: 1280px) { :is(.ntf-rang, .ntf-cedule)[aria-current] { background: color-mix(in srgb, var(--marque) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--marque); } }
+.ntf-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; } .ntf-titre > div { flex: 1 1 240px; min-width: 0; } .ntf-titre h2 { margin: 0; font-size: 16px; } .ntf-titre p { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.ntf-retour { min-height: 42px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.ntf-cedule { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 3px 12px; align-items: center; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+.ntf-cedule > span { min-width: 0; } .ntf-cedule b { display: block; font-size: 14px; } .ntf-cedule small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-muted); }
+.ntf-cedule .heure { grid-row: 1 / span 3; padding: 8px 0; border-radius: 10px; background: color-mix(in srgb, #7c5cc4 15%, var(--surface)); font-size: 15px; font-weight: 800; text-align: center; white-space: nowrap; } .ntf-cedule.pause > :is(.heure, span:nth-child(2), .qui) { opacity: 0.55; }
+.ntf-cedule > :not(.heure) { grid-column: 2; } .ntf-cedule .qui b { font-size: 13px; font-weight: 600; }
+.ntf-cedule .depart { justify-self: start; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--success-fond); } .ntf-cedule .depart.pas { background: var(--bg); color: var(--text-muted); }
+@container (min-width: 640px) { .ntf-cedule { grid-template-columns: 74px minmax(0, 1.2fr) minmax(0, 1fr) 168px; } .ntf-cedule .heure { grid-row: auto; } .ntf-cedule > :not(.heure) { grid-column: auto; } }
+.ntf .av { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 99px; background: linear-gradient(160deg, color-mix(in srgb, var(--q) 88%, #fff), color-mix(in srgb, var(--q) 84%, #000)); color: #fff; font-size: 14px; font-style: normal; font-weight: 700; } .ntf .av img { width: 100%; height: 100%; border-radius: 99px; object-fit: cover; }
+.ntf-membre { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13.5px; } .ntf-membre b { display: block; font-size: 14px; } .ntf-membre small { font-size: 12.5px; color: var(--text-muted); }
+.ntf-membre .appareils { grid-column: 2 / -1; display: grid; gap: 3px; } .ntf-membre .appareils > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; } .ntf-membre .appareils svg { color: var(--success); }
+.ntf-membre button { display: inline-flex; align-items: center; gap: 6px; grid-column: 3; grid-row: 1; min-height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .ntf-membre button:hover { border-color: var(--marque); }
+@container (min-width: 640px) { .ntf-membre { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.5fr) 118px; } .ntf-membre .appareils { grid-column: 3; grid-row: 1; } .ntf-membre button { grid-column: 4; justify-content: center; } }
+.ntf-regle { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 6px 12px; align-items: start; padding: 12px 14px; border-top: 1px solid var(--border); } .ntf-regle .ic { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--c); }
+.ntf-regle b { display: block; font-size: 14px; } .ntf-regle small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); } .ntf-regle .toujours { display: flex; gap: 6px; } .ntf-regle .toujours svg { flex-shrink: 0; margin-top: 1px; } .ntf-regle .ntf-puces { margin-top: 8px; }
+.ntf-regle > :is(label, em) { grid-column: 2; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; font-size: 13px; font-style: normal; } .ntf-regle > label { font-weight: 700; cursor: pointer; } .ntf-regle > em { color: var(--text-muted); } .ntf-regle input { width: 20px; height: 20px; margin: 0; accent-color: var(--marque); }
+@container (min-width: 640px) { .ntf-regle { grid-template-columns: 36px minmax(0, 1fr) 132px; } .ntf-regle > :is(label, em) { grid-column: 3; } }
+.ntf-puces { display: flex; flex-wrap: wrap; gap: 6px; } .ntf-puces.choix { margin-top: 8px; padding: 9px; border-radius: 11px; background: var(--bg); font-size: 13px; }
+.ntf-puce { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .ntf-puce[aria-pressed="true"] { border-color: var(--marque); background: color-mix(in srgb, var(--marque) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--marque); font-weight: 700; } .ntf-puce svg { color: var(--marque); }
+.ntf-contenu { display: flex; gap: 13px; padding: 16px; } .ntf-contenu .ic { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 12px; background: var(--c); }
+.ntf-contenu :is(p, ul) { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; } .ntf-contenu li + li { margin-top: 3px; } .ntf-contenu li:first-child { font-weight: 700; } .ntf-contenu .sans { font-size: 13.5px; color: var(--text-muted); }
+.ntf-quand { display: flex; align-items: center; gap: 7px; margin: 0; padding: 0 16px 13px; font-size: 13px; color: var(--text-muted); } .ntf-quand span { margin-left: -7px; }
+.ntf-apercu section { padding: 12px 16px; border-top: 1px solid var(--border); } .ntf-apercu h3 { margin: 0 0 4px; font-size: 13px; } .ntf-apercu section p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); } .ntf-apercu section .coupe { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 600; color: var(--text); }
+.ntf-apercu section .ntf-liens { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; } .ntf-liens button { padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.ntf-second { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ntf-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; } .ntf-form .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 13px; padding: 15px 16px; }
+.ntf-form label, .ntf-form legend { font-size: 13px; font-weight: 700; } .ntf-form label i { font-style: normal; font-weight: 400; color: var(--text-muted); } .ntf-form legend { padding: 0; margin-bottom: 7px; } .ntf-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ntf-form .champ { display: block; margin-top: 5px; min-height: 42px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 400; resize: vertical; } .ntf-form .deux { display: grid; grid-template-columns: 134px minmax(0, 1fr); gap: 10px; } .ntf-form small { margin-top: -8px; font-size: 12.5px; color: var(--text-muted); }
+.ntf-form .pied { flex-shrink: 0; display: grid; gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); } .ntf-form .pied > p:not(.refus, .ntf-fait) { margin: 0; font-size: 13.5px; font-weight: 600; } .ntf-apercu .ntf-form .autres { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .ntf-form .danger { border: 0 !important; background: var(--danger) !important; color: #fff !important; }
+.ntf-fait { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--success-fond); font-size: 13px; font-weight: 600; } .ntf-mot { display: flex; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--bg); font-size: 12.5px; line-height: 1.4; } .ntf-mot svg { flex-shrink: 0; margin-top: 1px; }
+/* trois cartes : la dernière prend toute la largeur tant qu'elles ne tiennent pas de front */
+.ntf .trois .carte:nth-child(3):last-child { grid-column: 1 / -1; }
+@container (min-width: 960px) { .ntf .trois .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ntf .trois .carte:nth-child(3):last-child { grid-column: auto; } }
+@media (max-width: 760px) {
+  .ntf .gestion { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; } .ntf .gestion > * { flex-shrink: 0; }
+  .ntf .vues-bons { width: 100%; } .ntf-rang { align-items: start; } .ntf-rang small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }

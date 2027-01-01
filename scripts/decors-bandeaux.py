@@ -6,7 +6,8 @@
 # (app/gerant/feuilles-temps/BandeauFeuilles.js) ; Paie
 # (app/gerant/paie/BandeauPaie.js) ; Comptabilité
 # (app/gerant/comptabilite/BandeauCompta.js) ; Productivité
-# (app/gerant/rapports/BandeauProductivite.js) ; Entreposage de pneus.
+# (app/gerant/rapports/BandeauProductivite.js) ; Entreposage de pneus ;
+# Notifications.
 # Scènes 3D rendues par Blender (Cycles) ; décor d'atelier, bois et objets de
 # Poly Haven (CC0, voir public/bandeaux/SOURCES.md), téléchargés au besoin.
 # Les Bons ont deux décors : l'auto au capot ouvert (bons) et, pour la
@@ -32,6 +33,8 @@
 # (productivite-chrono, cadran vide), que l'appli pend aux crochets. Pour voir
 # la scène avec ses chronomètres : --montre 1. Rendues avec --qualite 72 (200
 # pour le chronomètre).
+# Les Notifications une : les avis épinglés au babillard, à côté de la cloche du
+# comptoir. Rendues avec --qualite 72.
 # L'Entreposage de pneus deux : des piles étiquetées devant les rayonnages
 # (pneus) ou un motorisé (pneus-vr) ; et une pile à part (pneus-pile), que
 # l'appli pose à chaque place du plan. Rendues avec --qualite 32.
@@ -49,7 +52,7 @@ import concurrent.futures, json, math, os, random, subprocess, sys, tempfile, ur
 
 ARGS = sys.argv[1:]
 OBJETS = os.environ.get("DECORS_OBJETS") or os.path.join(tempfile.gettempdir(), "decors-bandeaux")
-SCENES = {"pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
+SCENES = {"notifications": (4, 2), "pneus": (4, 2), "pneus-vr": (4, 2), "pneus-pile": (0, None), "compta": (0, None), "compta-vr": (0, None), "compta-livres": (0, None), "compta-pieces": (0, None), "paie": (4, 2), "paie-vr": (4, 2), "feuilles": (4, 2), "feuilles-vr": (4, 2), "bons": (4, 2), "bons-vr": (4, 2), "factures": (3, 2), "soumissions": (3, 2), "payer": (4, 2), "inventaire": (3, 2), "inventaire-vr": (3, 2), "fournisseurs": (3, 2), "fournisseurs-vr": (3, None), "fournisseurs-boites": (3, None), "clients": (3, 2), "clients-vr": (3, 2), "calendrier": (4, 2), "calendrier-vr": (4, 2), "employes": (4, 2), "ensemble": (0, 0), "ensemble-vr": (0, 0), "horodateur": (4, 2), "horodateur-vr": (4, 2), "productivite": (0, None), "productivite-vr": (0, None), "productivite-chrono": (0, None)}  # papiers : large, étroit
 L, H, L_ETROIT = 1380, 220, 1100  # taille affichée ; l'image fait le double
 
 
@@ -1177,6 +1180,100 @@ def clients():
         PAPIERS.append(rectangle(q, el * pxm, eh * pxm, .0004))
         a = q @ T((0, eh * pxm / 2 - .0052, .0032))
         tournee([(0, -.0032), (.0062, -.0032), (.0068, -.0024), (.0068, .002), (.0062, .003), (0, .003)][::-1], aimant, a @ R(90, 0, 0))
+    lampe((-.35, -.95, .80), (.22, 0, 0), .30, option("--lampe", 25), (1, .93, .84))
+    lampe((1.0, -.9, .25), (.2, 0, 0), .5, 4, (.80, .88, 1))
+
+
+# ---------- Notifications : les avis épinglés au babillard ----------
+def liege():
+    """Le liège : des grains serrés, clairs et foncés, et des creux."""
+    m = matiere("liege", (.45, .27, .13), .9, reflet=.15)
+    arbre, base = m.node_tree, None
+    noeud, lier = arbre.nodes.new, arbre.links.new
+    place = noeud("ShaderNodeTexCoord").outputs["Object"]
+    grains = noeud("ShaderNodeTexVoronoi")
+    grains.inputs["Scale"].default_value, grains.inputs["Randomness"].default_value = 620, 1
+    taches = noeud("ShaderNodeTexNoise")
+    taches.inputs["Scale"].default_value, taches.inputs["Detail"].default_value, taches.inputs["Roughness"].default_value = 210, 6, .7
+    for n in (grains, taches):
+        lier(place, n.inputs["Vector"])
+    gris = noeud("ShaderNodeRGBToBW")
+    lier(grains.outputs["Color"], gris.inputs[0])
+    teinte = noeud("ShaderNodeValToRGB")
+    for k, (pos, c) in enumerate(((.1, "#6f4526"), (.4, "#a06f43"), (.9, "#bb8a5b"))):
+        e = teinte.color_ramp.elements[k] if k < 2 else teinte.color_ramp.elements.new(pos)
+        e.position, e.color = pos, (*hexa(c), 1)
+    lier(gris.outputs[0], teinte.inputs[0])
+    creux = noeud("ShaderNodeValToRGB")
+    creux.color_ramp.elements[0].position, creux.color_ramp.elements[0].color = .34, (.25, .16, .09, 1)
+    creux.color_ramp.elements[1].position = .47
+    lier(taches.outputs[0], creux.inputs[0])
+    melange = noeud("ShaderNodeMix")
+    melange.data_type, melange.blend_type = "RGBA", "MULTIPLY"
+    entrees = [e for e in melange.inputs if e.type == "RGBA"]
+    next(e for e in melange.inputs if e.name == "Factor" and e.type == "VALUE").default_value = .8
+    lier(teinte.outputs[0], entrees[0])
+    lier(creux.outputs[0], entrees[1])
+    lier(next(s_ for s_ in melange.outputs if s_.type == "RGBA"), arbre.nodes["Principled BSDF"].inputs["Base Color"])
+    relief = noeud("ShaderNodeBump")
+    relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = .55, .0012
+    lier(taches.outputs[0], relief.inputs["Height"])
+    lier(relief.outputs[0], arbre.nodes["Principled BSDF"].inputs["Normal"])
+    return m
+
+
+def punaise(pose, m):
+    """Une punaise, vue d'un peu plus haut : sa collerette, sa taille, sa tête."""
+    tournee([(0, 0), (.0044, 0), (.0049, -.0006), (.0046, -.0016), (.0026, -.0024), (.0022, -.0060), (.0026, -.0080), (.0042, -.0090), (.0045, -.0100), (.0041, -.0108), (0, -.0111)], m, pose)
+
+
+def babillard():
+    atelier(150, option("--ciel", .55))
+    pxm = .00064  # mètres par pixel, au babillard
+    d = 1.7
+    camera((.05, -d, .05), (0, 0, 0), 2 * math.atan(L / 2 * pxm / d), d, 4)
+    X = lambda x: (x - L / 2) * pxm
+    Z = lambda y: (H / 2 - y) * pxm
+    maille([(-2, 0, -1), (2, 0, -1), (2, 0, 1), (-2, 0, 1)], [(0, 1, 2, 3)], liege())
+    laiton = matiere("laiton", (.80, .56, .22), .16, 1)
+    sombre = matiere("fonte", (.016, .017, .019), .42, .6)
+    # la cloche du comptoir : sa potence vissée au mur, la cloche, sa corde
+    cx, zh = X(852 if ETROIT else 676), Z(34)
+    boite((.030, .006, .062), sombre, .0022, T((cx, -.003, zh - .004)))
+    for dz in (.018, -.026):
+        tournee([(0, -.0025), (.0030, -.0020), (.0036, 0)], laiton, T((cx, -.0060, zh + dz)))
+    bras = [(cx, -.004, zh - .006), (cx, -.030, zh + .006), (cx, -.056, zh + .010), (cx, -.072, zh + .004)]
+    for p, q in zip(bras, bras[1:]):
+        cylindre(p, q, .0042, sombre)
+    yc, zc, k = -.066, zh - .004, .86
+    profil = [(0, 0), (.007, .0002), (.0135, -.003), (.0185, -.010), (.0215, -.021), (.0238, -.036), (.0275, -.049), (.0345, -.060), (.0385, -.0645), (.0385, -.0672), (.0358, -.0672), (.030, -.060), (.0245, -.049), (.020, -.030), (.0150, -.012), (0, -.006)]
+    tournee(profil[::-1], laiton, T((cx, yc, zc)) @ R(90, 0, 0) @ Matrix.Scale(k, 4), 96)
+    for z_, r_ in ((-.0395, .0250), (-.0430, .0262)):  # deux filets
+        anneau(r_ * k, .0006, laiton, T((cx, yc, zc + z_ * k)) @ R(90, 0, 0))
+    cylindre((cx, yc, zc), (cx, yc, zc - .057), .0016, sombre)
+    tournee([(0, -.0075), (.0055, -.005), (.0075, 0), (.0055, .005), (0, .0075)], laiton, T((cx, yc, zc - .059)) @ R(90, 0, 0))
+    corde = matiere("corde", (.50, .37, .21), .95, reflet=.1)
+    for j in range(34):  # deux brins tordus
+        a = j * .95
+        for s_ in (0, math.pi):
+            p = lambda b, z_: (cx + .0016 * math.cos(b + s_), yc + .0016 * math.sin(b + s_), zc - .064 - z_)
+            cylindre(p(a, j * .0013), p(a + .95, (j + 1) * .0013), .0018, corde, 10)
+    tournee([(0, -.005), (.0045, -.003), (.0054, 0), (.0045, .003), (0, .005)], corde, T((cx, yc, zc - .1105)) @ R(90, 0, 0))
+    # les avis : un papier souple chacun, sa punaise
+    if ETROIT:
+        places, l, h = [(1020, 113, -1.1), (1256, 110, .9)], 192, 184
+    else:
+        places, l, h = [(834, 111, -1.2), (986, 114, .8), (1138, 110, -.5), (1290, 113, 1.1)], 138, 168
+    teintes = ("#c0392b", "#2563a8", "#d8a12c", "#2f8f4f")
+    for i, (x, y, incline) in enumerate(places):
+        if i >= N:
+            break
+        pose = T((X(x), -.0012, Z(y))) @ R(0, incline, 0) @ R(90, 0, 0)
+        PAPIERS.append(feuille(l * pxm, h * pxm, pose, .0045, 21 + i * 4))
+        punaise(pose @ T((0, h * pxm / 2 - .0062, .0004)) @ R(-90, 0, 0) @ R(14, 0, -10 + 7 * i), matiere(f"punaise{i}", hexa(teintes[i]), .25, vernis=.6))
+    # les punaises libres, là où il n'y a pas d'avis
+    for i, (x, y, incline) in enumerate(places[N:], N):
+        punaise(T((X(x), -.0002, Z(y - h / 2 + 12))) @ R(14, 0, -10 + 7 * i), matiere(f"punaise{i}", hexa(teintes[i]), .25, vernis=.6))
     lampe((-.35, -.95, .80), (.22, 0, 0), .30, option("--lampe", 25), (1, .93, .84))
     lampe((1.0, -.9, .25), (.2, 0, 0), .5, 4, (.80, .88, 1))
 
@@ -2464,7 +2561,7 @@ def entrepot_pneus():
         lampe((2.6, 2.6, 3.0), (2.2, fond_y, 0), 2, 260, (1, .93, .84))
 
 
-{"pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
+{"notifications": babillard, "pneus": entrepot_pneus, "pneus-vr": entrepot_pneus, "pneus-pile": pile_seule, "compta": comptoir, "compta-vr": comptoir, "compta-livres": comptoir, "compta-pieces": comptoir, "paie": coffre, "paie-vr": coffre, "feuilles": feuilles_temps, "feuilles-vr": feuilles_temps, "bons": bons, "bons-vr": bons, "factures": factures, "soumissions": soumissions, "payer": payer, "inventaire": inventaire, "inventaire-vr": inventaire, "fournisseurs": fournisseurs, "fournisseurs-vr": fournisseurs, "fournisseurs-boites": fournisseurs, "clients": clients, "clients-vr": clients, "calendrier": places, "calendrier-vr": places, "employes": vestiaire, "ensemble": bord, "ensemble-vr": bord, "horodateur": pointeuse, "horodateur-vr": pointeuse, "productivite": coffret, "productivite-vr": coffret, "productivite-chrono": coffret}[SCENE]()
 if ETROIT:
     sc.render.use_border = sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = X0 / L, 1, 0, 1
@@ -2495,4 +2592,4 @@ if "--coins" not in ARGS:  # --coins : les coins seulement, sans rendre l'image
         if SCENE.startswith(("bons", "calendrier", "ensemble", "horodateur")):  # l'atelier, un peu plus clair et plus vif
             for reglage, force in ((ImageEnhance.Brightness, 1.1), (ImageEnhance.Contrast, 1.08), (ImageEnhance.Color, 1.15)):
                 image = reglage(image).enhance(force)
-        image.save(SORTIE, quality=82, method=6)
+        image.save(SORTIE, quality=40 if SCENE == "notifications" else 82, method=6)  # les grains du liège pèsent lourd

@@ -27,8 +27,9 @@ async function enregistrer(abonnement) {
 
 // Activation des notifications sur ce téléphone (voir lib/notifications.js)
 // — page Notifications et « Mes tâches ». Obligatoires : une fois activées,
-// pas de bouton pour les désactiver
-export default function ActivationNotifications({ clePublique }) {
+// pas de bouton pour les désactiver. bande : sur une ligne, à la largeur de la
+// page (.ntf-activation, globals.css)
+export default function ActivationNotifications({ clePublique, bande = false }) {
   // "…" | "non-supporte" | "ios-installer" | "refuse" | "inactif" | "actif"
   const [etat, setEtat] = useState("…");
   const [info, setInfo] = useState("");
@@ -88,6 +89,25 @@ export default function ActivationNotifications({ clePublique }) {
 
   const teinte = actif ? TEINTES.vert : { couleur: "var(--avertissement)", fond: "var(--avertissement-fond)" };
 
+  const dit = {
+    actif: "Tes notifications arrivent sur ce téléphone, même l'app fermée.",
+    inactif: "Active-les pour être averti sur ce téléphone, même l'app fermée.",
+    refuse: "Bloquées pour ce site : autorise les notifications dans les réglages du navigateur, puis reviens ici.",
+    "ios-installer": "Sur iPhone : touche Partager (□↑) puis « Sur l'écran d'accueil », ouvre l'app depuis l'icône, et reviens ici.",
+    "non-supporte": "Ce navigateur ne permet pas les notifications — utilise Chrome (Android) ou Safari (iPhone).",
+  }[etat];
+
+  if (bande) {
+    return (
+      <div className={`ntf-activation${actif ? " oui" : ""}`}>
+        <Icone nom={actif ? "crochet" : "telephone"} taille={18} />
+        <p><b>{actif ? "Cet appareil reçoit les avis." : "Cet appareil ne reçoit pas les avis."}</b> {actif ? "Même l'appli fermée." : dit}{info && <span role="status">{info}</span>}</p>
+        {etat === "inactif" && <button type="button" className="oui" disabled={occupe} onClick={activer}>{occupe ? "Un instant…" : "Activer"}</button>}
+        {actif && <button type="button" disabled={occupe} onClick={tester}>Tester</button>}
+      </div>
+    );
+  }
+
   return (
     <div style={{ background: "var(--surface)", border: `1.5px solid ${teinte.couleur}`, borderRadius: 18, padding: 16, marginBottom: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -97,11 +117,7 @@ export default function ActivationNotifications({ clePublique }) {
         <div style={{ flex: "1 1 180px", minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 800 }}>{actif ? "Notifications activées" : "Notifications désactivées"}</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
-            {etat === "actif" && "Tes notifications arrivent sur ce téléphone, même l'app fermée."}
-            {etat === "inactif" && "Active-les pour être averti sur ce téléphone, même l'app fermée."}
-            {etat === "refuse" && "Bloquées pour ce site : autorise les notifications dans les réglages du navigateur, puis reviens ici."}
-            {etat === "ios-installer" && "Sur iPhone : touche Partager (□↑) puis « Sur l'écran d'accueil », ouvre l'app depuis l'icône, et reviens ici."}
-            {etat === "non-supporte" && "Ce navigateur ne permet pas les notifications — utilise Chrome (Android) ou Safari (iPhone)."}
+            {dit}
           </div>
         </div>
         {etat === "inactif" && (

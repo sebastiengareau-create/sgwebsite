@@ -1273,12 +1273,31 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   `instrumentation.js`) et navigateur (`/api/plantages`) — la page, la sorte
   d'erreur, le nombre de fois et quand, jamais un nom, un montant, un
   courriel, un identifiant ni un jeton ; lu par le parc des installations.
-- **Notifications** (page `/notifications`) : n'y paraissent, dans « Ce que
-  je veux recevoir » et « Qui reçoit quoi », que les types d'avis qui ont un
-  sens dans l'installation — sections présentes et modules actifs
-  (`offertSi`, `typesOfferts`, `lib/typesNotifications.js`) : l'Immobilier
-  n'y voit ni bons, ni soumissions, ni pièces du garage, mais ses demandes
-  de locataires, baux à surveiller et rappels de mémos.
+- **Notifications** (`/notifications`, `lib/notificationsVisuel.js`, vérifié
+  par `npm run test:garage`) : sur le modèle des Bons de commande. En tête, le
+  **bandeau photo** (`BandeauPhoto.js`) — un babillard de liège et la cloche
+  du comptoir : un avis pas encore lu par feuille épinglée, les urgents
+  d'abord, puis les plus récents (`avisPressants`) ; un clic l'ouvre ; tout
+  lu, le babillard est vide —, la phrase et deux boutons, « Message à
+  l'équipe » et « Tout marquer lu ». Dessous, une ligne dit si cet appareil
+  reçoit les avis, avec « Activer » ou « Tester »
+  (`ActivationNotifications`, réglage `bande`). **Quatre cartes** : pas
+  encore lus, reçus en 7 jours, notifications activées dans l'équipe,
+  prochain rappel (un employé : ses avis et ses appareils). Des **tuiles** :
+  cédulées, qui les a activées, qui reçoit quoi — ou « Ce que je veux
+  recevoir ». La **liste** des avis, jour par jour, avec une couleur par genre
+  (clients, bons et pièces, logements, argent, équipe…), la recherche et les
+  pas lus. À côté, l'**aperçu** (`ApercuAvis.js`, `?voir=`) : le texte au
+  complet, pourquoi on le reçoit, le bouton qui mène au bon, à la facture ou
+  au bail, et « Garder à lire ». Ouvrir un avis le marque lu. Au même endroit
+  s'écrivent un message à l'équipe (`MessageEquipe.js`) et une notification
+  cédulée, avec son prochain départ (`Cedulees.js`). **Qui reçoit quoi** : un
+  rôle touché est enregistré tout de suite. N'y paraissent que les types
+  d'avis qui ont un sens dans l'installation — sections présentes et modules
+  actifs (`offertSi`, `typesOfferts`, `modulesDesTypes`,
+  `lib/typesNotifications.js`) : l'Immobilier n'y voit ni bons, ni
+  soumissions, ni pièces du garage, mais ses demandes de locataires, baux à
+  surveiller et rappels de mémos.
 - **Abonnements** (module, inactif par défaut, `/abonnements`, accès
   « Abonnements » ; calculs dans `lib/abonnementsCalculs.js`, vérifiés par
   `npm run test:abonnements` ; serveur `lib/abonnements.js`) : facturation
@@ -1854,7 +1873,7 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   depuis un an). Calculs vérifiés par `npm run test:garage`. Recherche
   commune aux Soumissions, Bons et Comptes à payer : `BarreListe.js`.
   **Bandeau photo** (`BandeauPhoto.js`, Bons, Soumissions, Factures,
-  Comptes à payer, Inventaire, Fournisseurs, Clients et Calendrier) : une image réaliste
+  Comptes à payer, Inventaire, Fournisseurs, Clients, Calendrier, Employés, Pneus et Notifications) : une image réaliste
   de la situation, environ 220 pixels de haut, où les vraies données de l'installation sont imprimées sur les
   papiers ; un clic sur un papier ouvre sa fiche. Une image par nombre de
   papiers (`public/bandeaux/`, sources et façon de les refaire :

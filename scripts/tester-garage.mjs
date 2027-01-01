@@ -2389,4 +2389,85 @@ test("fiche d'un employé : la phrase du bandeau et le prénom de chacun", async
   assert.deepEqual(avecPrenoms([{ nom: "Marc Roy", actif: true }, { nom: "Marc Dufour", actif: true }, { nom: "Luc Roy", actif: true }]).map((x) => x.prenom), ["Marc R.", "Marc D.", "Luc"]);
 });
 
+test("notifications : chaque type a son genre, l'avis sans son émoji et ce que fait son bouton", async () => {
+  const { TYPES_NOTIFICATIONS, modulesDesTypes, typesOfferts } = await import("../lib/typesNotifications.js");
+  const N = await import("../lib/notificationsVisuel.js");
+  for (const type of Object.keys(TYPES_NOTIFICATIONS)) {
+    const v = N.visuelAvis(type);
+    assert.ok(v.court !== "Avis" && v.un && v.plusieurs && v.couleur, type);
+    assert.match(N.pourquoi(type), /^Cet avis va (à : |aux ).+\.$/, type);
+  }
+  assert.equal(N.visuelAvis("ANCIEN_TYPE").icone, "cloche");
+  // Tous les modules dont dépend un type sont lus par la page
+  const modules = modulesDesTypes();
+  assert.ok(["module_paie", "module_quarts", "module_immobilier"].every((m) => modules.includes(m)));
+  const contexte = (actifs) => ({ sectionPresente: () => true, modules: Object.fromEntries(actifs.map((m) => [m, "actif"])) });
+  assert.ok(typesOfferts(contexte(["module_paie", "module_quarts"])).includes("PAIE_A_REVOIR"));
+  assert.ok(!typesOfferts(contexte(["module_paie"])).includes("PAIE_A_REVOIR"));
+
+  assert.equal(N.titreAvis({ titre: "📦 Pièces reçues — bon #12" }), "Pièces reçues — bon #12");
+  assert.equal(N.titreAvis({ titre: "⏰ 🍽️ Début du dîner" }), "Début du dîner");
+  assert.equal(N.titreAvis({ titre: "3 pièces sous le seuil" }), "3 pièces sous le seuil");
+  assert.equal(N.titreAvis({ titre: "#4 approuvée" }), "#4 approuvée");
+  const urgent = { titre: "🚨 URGENT — Réparation R-004 demandée par Léa" };
+  assert.ok(N.estUrgent(urgent) && !N.estUrgent({ titre: "Urgences du jour" }));
+  assert.equal(N.titreAvis(urgent), "Réparation R-004 demandée par Léa");
+  assert.deepEqual(N.lignesAvis({ corps: "Marie Roy · Kia Forte\nFreins" }), ["Marie Roy", "Kia Forte", "Freins"]);
+  assert.deepEqual(N.lignesAvis({ corps: null }), []);
+  assert.equal(N.actionAvis("/bons/abc"), "Ouvrir le bon");
+  assert.equal(N.actionAvis("/immobilier/baux/abc"), "Voir le bail");
+  assert.equal(N.actionAvis("/immobilier?memo=abc"), "Ouvrir le mémo");
+  assert.equal(N.actionAvis("/ailleurs"), "Ouvrir");
+  assert.equal(N.actionAvis(null), null);
+  assert.equal(N.pourquoi("BON_TERMINE", ["Gérant", "Secrétaire"]), "Cet avis va aux rôles cochés : Gérant, Secrétaire.");
+  assert.equal(N.pourquoi("STOCK_BAS", []), "Cet avis ne va à aucun rôle pour l'instant.");
+});
+
+test("notifications : avis au babillard, phrase, sept derniers jours et appareils", async () => {
+  const N = await import("../lib/notificationsVisuel.js");
+  const net = (t) => t.replace(/[\u00a0\u202f]/g, " "), maintenant = new Date("2027-01-12T15:00:00Z"); // 10 h au Québec
+  const a = (id, type, creeLe, plus) => ({ id, type, titre: id, lue: false, creeLe, ...plus });
+  const avis = [
+    a("1", "TEXTO_RECU", "2027-01-12T14:30:00Z"), a("2", "TEXTO_RECU", "2027-01-12T13:05:00Z"), a("3", "BON_TERMINE", "2027-01-11T20:00:00Z", { lue: true }),
+    a("4", "DEMANDE_IMMO", "2027-01-11T14:00:00Z", { titre: "🚨 URGENT — Fuite" }), a("5", "STOCK_BAS", "2027-01-12T02:00:00Z"),
+  ];
+  assert.deepEqual(N.avisPressants(avis).map((n) => n.id), ["4", "1", "2", "5"]);
+  assert.equal(net(N.phraseAvis(avis, { maintenant })), "4 avis pas encore lus : 2 textos, une demande de locataire et du stock bas. Un est urgent.");
+  assert.match(N.phraseAvis(avis, { total: 9, maintenant }), /^9 avis pas encore lus : .+ et 5 autres\./);
+  assert.equal(N.phraseAvis(avis.slice(0, 1), { maintenant }), "Un avis pas encore lu : un texto.");
+  assert.equal(net(N.phraseAvis([avis[2]], { maintenant })), "Tout est lu. Dernier avis hier à 15 h.");
+  assert.match(N.phraseAvis([], { maintenant }), /^Rien au babillard/);
+  assert.equal(net(N.quandCourt(avis[1].creeLe, maintenant)), "8 h 05");
+  assert.equal(N.quandCourt(avis[4].creeLe, maintenant), "hier"); // 21 h la veille au Québec
+  const jours = N.recusParJour(avis, maintenant);
+  assert.deepEqual(jours.map((j) => j.total), [0, 0, 0, 0, 0, 3, 2]);
+  assert.equal(jours.at(-1).cle, "2027-01-12");
+  assert.equal(N.nomAppareil("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17.0 Safari/604.1"), "iPhone, Safari");
+  assert.equal(N.nomAppareil("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537 Edg/120"), "Windows, Edge");
+  assert.equal(N.nomAppareil(null), "Appareil inconnu");
+});
+
+test("notifications cédulées : prochain départ, fréquence et destinataires", async () => {
+  const N = await import("../lib/notificationsVisuel.js");
+  const net = (t) => t.replace(/[\u00a0\u202f]/g, " "), vendredi = new Date("2027-01-15T15:30:00Z"); // 10 h 30
+  const c = (plus) => ({ titre: "Break", heure: "10:00", frequence: "SEMAINE", jours: [], date: null, actif: true, tous: true, roles: [], employeIds: [], dernierEnvoi: null, ...plus });
+  const quand = (x) => { const p = N.prochainDepart(c(x), vendredi); return p && net(N.texteDepart(p, vendredi)); };
+  assert.equal(quand({}), "lundi 18 janvier à 10 h"); // passé aujourd'hui, pas la fin de semaine
+  assert.equal(quand({ heure: "12:15" }), "aujourd'hui à 12 h 15");
+  assert.equal(quand({ frequence: "QUOTIDIEN" }), "demain à 10 h");
+  assert.equal(quand({ frequence: "JOURS", jours: ["ven"] }), "vendredi 22 janvier à 10 h");
+  assert.equal(quand({ frequence: "UNE_FOIS", date: "2027-01-15" }), null);
+  assert.equal(quand({ frequence: "UNE_FOIS", date: "2027-02-02" }), "mardi 2 février à 10 h");
+  assert.equal(quand({ actif: false }), null);
+  const p = N.prochaineCedulee([c({ id: "a" }), c({ id: "b", heure: "15:00" }), c({ id: "c", heure: "11:00", actif: false })], vendredi);
+  assert.equal(p.cedulee.id, "b");
+  assert.equal(N.prochaineCedulee([], vendredi), null);
+  assert.deepEqual(N.departsDeLaSemaine([c({}), c({ frequence: "QUOTIDIEN" })], vendredi).map((j) => j.total), [2, 1, 1, 2, 2, 2, 2]);
+  assert.equal(N.frequenceCedulee(c({ frequence: "JOURS", jours: ["ven", "lun"] }), vendredi), "Lun, Ven");
+  assert.equal(N.frequenceCedulee(c({ frequence: "UNE_FOIS", date: "2027-01-16" }), vendredi), "Une seule fois, demain");
+  const gens = { roles: [{ cle: "GERANT", nom: "Gérant" }], equipe: [{ id: "1", nom: "Léa Roy" }] };
+  assert.equal(N.destinatairesCedulee(c({ tous: false, roles: ["GERANT"], employeIds: ["1"] }), gens), "Gérant, Léa Roy");
+  assert.match(N.destinatairesCedulee(c({ tous: false, employeIds: ["parti"] }), gens), /^Personne/);
+});
+
 console.log(`\n${reussis} test${reussis > 1 ? "s" : ""} réussi${reussis > 1 ? "s" : ""}${process.exitCode ? " — des tests ont échoué" : ""}.`);
