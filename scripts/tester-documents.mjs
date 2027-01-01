@@ -6,6 +6,7 @@
 //
 // Aucune base de données n'est lue.
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
 
 register("data:text/javascript," + encodeURIComponent(`
@@ -82,6 +83,18 @@ test("documents : dates lisibles", () => {
   assert.equal(quandLisible("2026-11-30T14:00:00Z", maintenant), "hier");
   assert.equal(quandLisible("2026-11-28T15:00:00Z", maintenant), "il y a 3 jours");
   assert.equal(quandLisible("2026-10-01T14:00:00Z", maintenant), "le 1er octobre");
+});
+
+// Un mois seul s'écrit « 2026-12 » ou « 12/2026 » selon l'appareil : le relire
+// avec split("-") fait planter la page sur une tablette
+test("dates : aucun mois écrit par Intl puis relu", () => {
+  const fautifs = ["app", "lib"].flatMap((d) => readdirSync(new URL(`../${d}`, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${d}/${f}`))
+    .filter((f) => (readFileSync(new URL(`../${f}`, import.meta.url), "utf8").match(/\{[^{}]*month: ?"2-digit"[^{}]*\}/g) || []).some((o) => !/day:/.test(o)));
+  assert.deepEqual(fautifs, []);
+  const format = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, "format");
+  Object.defineProperty(Intl.DateTimeFormat.prototype, "format", { configurable: true, get() { return () => "01/2027"; } });
+  try { assert.deepEqual(barresMois(envois, (e) => e.nbEnvoyes, "#000", maintenant).map((b) => b.cle), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]); }
+  finally { Object.defineProperty(Intl.DateTimeFormat.prototype, "format", format); }
 });
 
 console.log(`\n${reussis} tests réussis${process.exitCode ? " — des tests ont échoué" : ""}.`);
