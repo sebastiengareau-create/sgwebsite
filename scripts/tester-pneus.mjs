@@ -244,6 +244,8 @@ test("l'étiquette d'un jeu, à sa place ou sur le véhicule", () => {
   assert.ok(!t.genre.includes(" long"));
   assert.deepEqual(t.pied, [ici.numero, V.piedEtiquette(ici, e, JANVIER)]);
   assert.match(t.texte, /place A-07/);
+  assert.equal(V.jourCourt("2027-01-01T17:00:00Z"), "1er janv.");
+  assert.equal(V.jourCourt("2027-01-12T17:00:00Z"), "12 janv.");
   const pose = V.etiquetteJeu({ ...ici, statut: "POSE", emplacement: null }, e, JANVIER);
   assert.equal(pose.nom, "Posé");
   assert.ok(!pose.texte.includes("place"));
