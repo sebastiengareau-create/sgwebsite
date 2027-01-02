@@ -59,14 +59,14 @@ export function ecranLecture(A, racine) {
       sous = '<b class="direct">En direct</b>' + (s ? "Ensuite à " + heure(s.d) + " : " + esc(s.titre) : "");
       jauge = avancement(p, t); gauche = p ? heure(p.d) : ""; droite = p ? heure(p.f) : "";
     } else {
-      const pos = saut ? borner(L.pos + saut, 0, L.duree || 1e9) : L.pos;
+      const pos = saut ? L.cible(L.pos + saut) : L.pos;
       tete = m.reprise ? m.emission.titre : m.parent ? m.parent.nom : m.video.nom;
       sous = m.reprise ? "Reprise · " + heure(m.emission.d) : m.parent ? "Saison " + m.video.saison + ", épisode " + m.video.num + " · " + esc(m.video.nom) : m.video.duree ? duree(m.video.duree) : "";
       jauge = L.duree ? pos / L.duree : 0; gauche = chrono(pos); droite = L.duree ? "-" + chrono(L.duree - pos) : "";
     }
     const v = L.info && L.info.h ? L.info : null;
     n.innerHTML = '<div class="l-tete">' + (m.chaine ? logo(m.chaine) : "") + "<div><h1>" + esc(tete) + "</h1><p>" + (m.chaine ? '<span class="l-nom">' + m.chaine.num + " " + esc(m.chaine.nom) + "</span>" : "") + sous + '</p></div><div class="l-image">' + (v ? v.l + " × " + v.h + "<small>" + qualite(v.l, v.h) + (v.ips ? " · " + Math.round(v.ips) + " images/s" : "") + "</small>" : "") + "</div></div>"
-      + '<div class="l-jauge"><span>' + gauche + '</span><div class="jauge' + (m.direct ? "" : " video") + '"' + (m.direct ? "" : ' data-a="jauge"') + '><i style="width:' + jauge * 100 + '%"></i></div><span>' + droite + "</span></div>"
+      + '<div class="l-jauge"><span>' + gauche + '</span><div class="jauge' + (m.direct ? "" : " video" + (iBtn < 0 ? " vise" : "")) + '"' + (m.direct ? "" : ' data-a="jauge"') + '><i style="width:' + borner(jauge, 0, 1) * 100 + '%">' + (saut ? "<b>" + gauche + "</b>" : "") + '</i></div><span>' + droite + "</span></div>"
       + '<div class="l-boutons">' + boutons().map((b, i) => '<div class="bouton' + (i === iBtn ? " vise" : "") + '" data-a="btn:' + i + '">' + b.icone + "<span>" + b.nom + "</span></div>").join("") + "</div>";
   }
   function dessinerListe() {
@@ -99,10 +99,12 @@ export function ecranLecture(A, racine) {
     montrer(4500);
   }
   // Avance et recul : les appuis s'additionnent, puis la vidéo saute une seule fois
-  function sauter(s) {
-    saut += s;
+  function sauter(sens, vite) {
+    const loin = Math.abs(saut);
+    // À la minute près dans une reprise ; de plus en plus loin quand on insiste
+    saut += sens * (loin >= 600 || (vite && L.media.reprise) ? 300 : vite || L.media.reprise || loin > 90 ? 60 : sens < 0 ? 10 : 30);
     clearTimeout(finSaut);
-    finSaut = setTimeout(() => { const v = L.pos + saut; saut = 0; L.chercher(v); dessiner(); }, 450);
+    finSaut = setTimeout(() => { const v = L.pos + saut; saut = 0; L.chercher(v); dessiner(); }, L.media.reprise ? 900 : 450);
     montrer();
   }
   function garderPosition(fini) {
@@ -181,11 +183,12 @@ export function ecranLecture(A, racine) {
         else if (t === "droite") { const p = A.perso.precedente; if (p && A.parId[p.id]) { A.jouerChaine(A.parId[p.id], p.cat); montrer(4500); } }
       } else {
         if (t === "ok" || t === "lecture") { L.basculer(); montrer(); }
-        else if (t === "gauche") sauter(saut < -60 ? -60 : -10);
-        else if (t === "droite") sauter(saut > 90 ? 60 : 30);
-        else if (t === "arriere") sauter(-60);
-        else if (t === "avance") sauter(60);
-        else if (t === "haut" || t === "bas") { iBtn = 0; montrer(8000); }
+        else if (t === "gauche") sauter(-1);
+        else if (t === "droite") sauter(1);
+        else if (t === "arriere") sauter(-1, true);
+        else if (t === "avance") sauter(1, true);
+        else if (t === "haut") montrer(8000); // sur la barre : gauche et droite y avancent
+        else if (t === "bas") { iBtn = 0; montrer(8000); }
       }
       return true;
     },

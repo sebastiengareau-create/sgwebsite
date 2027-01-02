@@ -26,10 +26,14 @@ process.on("exit", () => php.kill());
 
 // Sept parcours indépendants, menés en même temps : chacun a son serveur et
 // son navigateur (ses propres données).
+// L'horloge des essais part toujours de 10 minutes après l'heure : l'émission en
+// cours ne change pas au beau milieu d'un parcours.
+const decalage = 600000 - Date.now() % 3600000;
 async function parcours(groupe, etapes) {
-  const s = await demarrerFauxServeur(0);
+  const s = await demarrerFauxServeur(0, { decalage });
   const contexte = await nav.newContext({ viewport: { width: 1920, height: 1080 } });
   await contexte.addInitScript((s) => { window.KT_SITE = s; }, SITE);
+  await contexte.addInitScript((d) => { const vrai = Date.now; Date.now = () => vrai() + d; }, decalage);
   const page = await contexte.newPage();
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.stack || e.message));
@@ -115,7 +119,12 @@ const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue,
     await touche("Enter"); await voir(".l-barre", "Depuis le début"); await touche("Enter");
     await page.waitForTimeout(300);
     assert.ok(s.journal.some((u) => /^\/timeshift\/essai\/1234\/60\/\d{4}-\d\d-\d\d:\d\d-00\/5020\./.test(decodeURIComponent(u))), "adresse de reprise");
-    await voir(".l-barre", "Reprise"); await touche("Escape"); await touche("Escape"); await voir(".g-chaines", "Chaîne 21");
+    await voir(".l-barre", "Reprise"); const demandes = () => s.journal.filter((u) => u.startsWith("/timeshift/")).map((u) => decodeURIComponent(u).split("/").slice(4, 6)), minute = (i) => Number(demandes().slice(i)[0][1].slice(-2));
+    // L'émission dure depuis 10 minutes : on avance de 3, puis au plus loin, puis on recule de 1
+    await touche("Escape", 1); await touche("ArrowUp"); await voir(".l-jauge .vise", ""); await touche("ArrowDown"); assert.equal(await page.locator(".l-jauge .vise").count(), 0); await touche("ArrowUp"); assert.equal(await page.locator(".l-jauge .vise").count(), 1);
+    await touche("ArrowRight", 3); await voir(".l-jauge .vise b", "3:00"); await photo("reprise-avancer"); await page.waitForTimeout(1100); assert.deepEqual([minute(-1), demandes().slice(-1)[0][0]], [3, "57"]); await joue(); assert.ok((await etat()).pos >= 180);
+    await touche("ArrowRight", 15); await page.waitForTimeout(1100); assert.equal(minute(-1), 9); await joue(); await touche("ArrowLeft"); await page.waitForTimeout(1100); assert.equal(minute(-1), 8); await joue();
+    await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".g-chaines", "Chaîne 21");
     assert.equal((await etat()).direct, true);
   });
   await etape("Flux qui tombe : relancé tout seul", async () => {

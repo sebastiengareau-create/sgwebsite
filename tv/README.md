@@ -106,7 +106,9 @@ jouait en dernier, un film là où on l'a laissé).
   d'avant, gauche ouvre la liste, OK ouvre la barre (depuis le début, revoir,
   favoris, langue, sous-titres, image), avec l'heure en haut à droite et la
   résolution exacte de l'image au-dessus des boutons, le temps qu'elle est là.
-- **Film** : gauche −10 s, droite +30 s (les appuis s'additionnent), OK pause.
+- **Film, épisode et reprise** : gauche −10 s, droite +30 s (1 minute dans une
+  reprise ; les appuis s'additionnent et vont de plus en plus loin), OK pause, haut
+  choisit la barre, bas les boutons.
 
 ## À savoir dans le code
 
@@ -117,6 +119,10 @@ jouait en dernier, un film là où on l'a laissé).
   masqué. Dates du fournisseur : `added` (film), `last_modified` (série, bouge quand
   un épisode s'ajoute), `releaseDate` ou `year`, sinon l'année entre parenthèses
   dans le titre. Un titre sans date va à la fin.
+- **Reprise** (`src/lecteur.js`) : le fournisseur l'envoie en TS continu, sans durée ;
+  ExoPlayer ne peut pas y sauter et repart au début. Chaque saut redemande donc
+  l'émission à partir d'une autre minute (`/timeshift/…/<minutes>/<début>/`), et une
+  coupure la reprend à la minute où elle était.
 - **Suivi** (`src/suivi.js`) : `get_series` ne donne pas le nombre d'épisodes, il
   faut `get_series_info` série par série. Demandé seulement pour les affiches à
   l'écran, deux à la fois, puis gardé (IndexedDB, 800 séries et celles suivies) ;

@@ -12,7 +12,7 @@ import { qualite, chercher, fenetre, duree, chrono, heure, jourRelatif, maintena
 // lecteur.js touche à l'écran : on lui en donne un faux
 globalThis.window = {}; globalThis.document = { getElementById: () => null };
 if (!globalThis.navigator) globalThis.navigator = { userAgent: "" };
-const { formatsAEssayer } = await import("../src/lecteur.js");
+const { formatsAEssayer, minuteReprise } = await import("../src/lecteur.js");
 
 let n = 0;
 const test = async (nom, f) => { try { await f(); n++; console.log("✓ " + nom); } catch (e) { console.error("✗ " + nom + "\n  " + e.message); process.exitCode = 1; } };
@@ -179,6 +179,9 @@ await test("Suivi d’une série : à voir, prochain épisode, nouveau en ligne"
     { episodea1: { vu: true, s: 60, d: 900, le: 9 }, episodea2: vu(2) }, { episodea1: vu(9), episodea2: vu(2) }, // un vieux qu'on réécoute
   ].map(dit), [[4, "a1"], [3, "a2"], [3, "a2"], [3, "b1"], [1, "b1"], [0, null], [3, null], [2, "a1"], [2, "a3"]]);
   assert.deepEqual([aPlat(undefined), prochain([], {}), restants([], {})], [[], null, 0]);
+});
+await test("Reprise : sauter à la minute près, jamais plus loin que ce qui est diffusé", () => {
+  assert.deepEqual([[-50, 3600], [0, 3600], [650 + 60, 3600], [610 - 60, 3600], [9999, 3600], [1800, 600], [60, 30]].map((x) => minuteReprise(x[0], x[1])), [0, 0, 12, 9, 59, 9, 0]);
 });
 await test("Qualité de l’image", () => assert.deepEqual([[3840, 2160], [1920, 800], [1440, 1080], [1280, 720], [720, 576]].map(([a, b]) => qualite(a, b)), ["4K", "Full HD", "Full HD", "HD", "SD"]));
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

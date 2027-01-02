@@ -1,4 +1,8 @@
 {
+  "0.6.2": [
+    "Émission en rattrapage : avance et recule avec droite et gauche, à la minute près",
+    "La barre de lecture se choisit avec haut, et montre où tu vas arriver"
+  ],
   "0.6.1": [
     "Guide : un trait et un triangle montrent la chaîne en cours de lecture",
     "Retour tenu une demi-seconde : l’émission revient en plein écran, de partout"

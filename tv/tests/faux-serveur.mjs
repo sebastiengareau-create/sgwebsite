@@ -17,7 +17,8 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 const b64 = (t) => Buffer.from(t).toString("base64");
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", mp4: "video/mp4", webm: "video/webm", woff2: "font/woff2", m3u8: "application/vnd.apple.mpegurl", m4s: "video/mp4" };
 
-export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
+export function demarrerFauxServeur(port = 8099, { enTs = false, decalage = 0 } = {}) {
+  const heure = () => Date.now() + decalage; // celle que le fournisseur dit avoir
   const journal = [], panne = { flux: 0 }, ajouts = {}; // ajouts : épisodes de plus, { série: nombre }
   const flux = mkdtempSync(join(tmpdir(), "kt-flux-"));
   execFileSync("ffmpeg", ["-v", "error", "-i", join(racine, "src/demo.webm"), "-c", "copy", "-f", "hls", "-hls_time", "2", "-hls_segment_type", "fmp4", "-hls_playlist_type", "vod", join(flux, "v.m3u8")]);
@@ -34,7 +35,7 @@ export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
   const cats = (n, nom) => Array.from({ length: n }, (_, i) => ({ category_id: String(i + 1), category_name: `${nom} ${i + 1}`, parent_id: 0 }));
   const chaines = Array.from({ length: 3000 }, (_, i) => ({ num: i + 1, name: i === 1 ? "Télé <b>Québec</b> & cie" : `FR: Chaîne ${i + 1}`, stream_type: "live", stream_id: 5000 + i, stream_icon: i % 3 ? "" : "/absent.png", category_id: String((i % 20) + 1), tv_archive: i % 4 ? 0 : 1, tv_archive_duration: i % 4 ? "0" : "3" }));
   function horaire(id) {
-    const debut = Math.floor(Date.now() / 3600000) * 3600 - 72 * 3600;
+    const debut = Math.floor(heure() / 3600000) * 3600 - 72 * 3600;
     if (id % 7 === 0) return { epg_listings: [] };
     return { epg_listings: Array.from({ length: 120 }, (_, i) => { const d = debut + i * 3600; return { id: i, title: b64(`Émission ${i} du ${id}`), description: b64("Résumé à l’essai, avec des accents."), start: new Date((d - 18000) * 1000).toISOString().slice(0, 19).replace("T", " "), end: new Date((d - 14400) * 1000).toISOString().slice(0, 19).replace("T", " "), ...(id % 2 ? { start_timestamp: String(d), stop_timestamp: String(d + 3600) } : {}) }; }) };
   }
@@ -46,7 +47,7 @@ export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
     if (p === "/player_api.php") {
       if (q.get("username") === "expire") return json({ user_info: { auth: 1, status: "Expired", exp_date: "1600000000" }, server_info: {} });
       if (q.get("username") !== "essai" || q.get("password") !== "1234") return json({ user_info: { auth: 0 } });
-      const t = Math.floor(Date.now() / 1000);
+      const t = Math.floor(heure() / 1000);
       switch (q.get("action")) {
         case null: return json({ user_info: { username: "essai", auth: 1, status: "Active", exp_date: String(t + 90 * 86400), is_trial: "0", active_cons: "0", max_connections: "1", allowed_output_formats: ["m3u8", "ts"] }, server_info: { timezone: "America/Toronto", timestamp_now: t, time_now: new Date((t - 18000) * 1000).toISOString().slice(0, 19).replace("T", " ") } });
         case "get_live_categories": return json(cats(20, "Groupe"));

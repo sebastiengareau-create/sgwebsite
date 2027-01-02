@@ -232,7 +232,14 @@ A.jouerChaine = (ch, cat) => {
   A.sauver();
   A.lecteur.jouer({ direct: true, chaine: ch, urls: urls((f) => A.source.urlDirect(ch, f)) });
 };
-A.jouerReprise = (ch, p) => A.lecteur.jouer({ reprise: true, chaine: ch, emission: p, duree: p.f - p.d, urls: urls((f) => A.source.urlReprise(ch, p.vrai || p, f)) });
+A.jouerReprise = (ch, p) => {
+  const v = p.vrai || p;
+  A.lecteur.jouer({
+    reprise: true, chaine: ch, emission: p, duree: v.f - v.d,
+    depuis: (minute) => urls((f) => A.source.urlReprise(ch, { d: v.d + minute * 60, f: v.f }, f)),
+    limite: () => Math.min(v.f, maintenant()) - v.d,
+  });
+};
 A.jouerVideo = (v, position, parent) => A.lecteur.jouer({ video: v, parent, position, duree: v.duree, urls: [A.source.urlVideo(v)] });
 A.cleVideo = (v) => v.type + v.id;
 A.favori = (ch) => {
