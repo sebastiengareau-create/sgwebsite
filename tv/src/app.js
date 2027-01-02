@@ -5,7 +5,7 @@ import { ecouterTouches } from "./touches.js";
 import { stockage, cache } from "./stockage.js";
 import { creerXtream } from "./xtream.js";
 import { creerDemo } from "./demo.js";
-import { creerGuide } from "./guide.js";
+import { creerGuide, emissionA } from "./guide.js";
 import { creerLecteur, formatsAEssayer } from "./lecteur.js";
 import { esc, maintenant, borner, heure, accorder, fenetre } from "./outils.js";
 import { classer, reporter } from "./classement.js";
@@ -232,13 +232,33 @@ A.jouerChaine = (ch, cat) => {
   A.sauver();
   A.lecteur.jouer({ direct: true, chaine: ch, urls: urls((f) => A.source.urlDirect(ch, f)) });
 };
-A.jouerReprise = (ch, p) => {
+// differe : en regardant la chaîne, on a reculé ou fait pause ; la suite s'enchaîne
+A.jouerReprise = (ch, p, position, differe) => {
   const v = p.vrai || p;
   A.lecteur.jouer({
-    reprise: true, chaine: ch, emission: p, duree: v.f - v.d,
+    reprise: true, differe: !!differe, position: position || 0, chaine: ch, emission: p, duree: v.f - v.d,
     depuis: (minute) => urls((f) => A.source.urlReprise(ch, { d: v.d + minute * 60, f: v.f }, f)),
-    limite: () => Math.min(v.f, maintenant()) - v.d,
+    limite: () => Math.min(p.f, maintenant()) - p.d,
   });
+};
+// Heure de ce qu'on voit en ce moment, en direct comme en différé
+A.instant = () => {
+  const L = A.lecteur, m = L.media;
+  return m.direct ? (L.etat === "pause" ? L.pauseLe : maintenant()) - L.retard : m.emission.d + L.pos;
+};
+// L'émission d'une chaîne à une heure donnée ; sans horaire, une demi-heure à son nom
+A.emissionDe = (ch, t) => {
+  const p = emissionA(A.emissions(ch.id), t), d = Math.floor(t / 1800) * 1800, dec = A.reglages.decalageGuide * 3600;
+  return p || { d, f: d + 1800, titre: ch.nom, texte: "", sansHoraire: true, vrai: { d: d - dec, f: d + 1800 - dec } };
+};
+// Reculer dans le direct : le rattrapage du fournisseur, qui a une ou deux minutes de retard
+A.PRES = 90;
+A.cibleTele = (ch, t) => { const n = maintenant(), c = Math.max(t, n - ch.reprise * 86400 + 120); return n - c < A.PRES ? n : c; };
+A.allerA = (ch, t) => {
+  const c = A.cibleTele(ch, t);
+  if (maintenant() - c < A.PRES) return A.jouerChaine(ch);
+  const p = A.emissionDe(ch, c), minutes = Math.floor((p.f - p.d) / 60);
+  A.jouerReprise(ch, p, Math.max(0, Math.min(Math.round((c - p.d) / 60), minutes - 1)) * 60, true);
 };
 A.jouerVideo = (v, position, parent) => A.lecteur.jouer({ video: v, parent, position, duree: v.duree, urls: [A.source.urlVideo(v)] });
 A.cleVideo = (v) => v.type + v.id;
@@ -349,8 +369,8 @@ window.addEventListener("resize", mesurer);
 let reprendre = null;
 document.addEventListener("visibilitychange", () => {
   const m = A.lecteur.media;
-  if (document.hidden) { if (m) { reprendre = Object.assign({}, m, { position: A.lecteur.pos }); if (A.ecran.garderPosition) A.ecran.garderPosition(); A.lecteur.arreter(); } }
-  else if (reprendre) { A.lecteur.jouer(reprendre); reprendre = null; }
+  if (document.hidden) { if (m) { reprendre = Object.assign({}, m, { position: A.lecteur.pos, attend: m.direct && m.chaine.reprise && A.lecteur.etat === "pause" ? A.instant() : 0 }); if (A.ecran.garderPosition) A.ecran.garderPosition(); A.lecteur.arreter(); } }
+  else if (reprendre) { const r = reprendre; reprendre = null; if (r.attend) A.allerA(r.chaine, r.attend - 30); else A.lecteur.jouer(r); } // télé endormie pendant une pause : on reprend là
 });
 setInterval(() => { if (A.ecran && A.ecran.minute) A.ecran.minute(); verifierRappels(); if (A.perso) A.suivi.minute(); A.maj.minute(); }, 20000);
 

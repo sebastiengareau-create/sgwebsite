@@ -116,7 +116,7 @@ const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue,
     assert.deepEqual([...new Set(s.journal.slice(avant).filter((u) => u.startsWith("/live")))], ["/live/essai/1234/5020.m3u8"]);
   });
   await etape("Reprise : depuis le début, puis revenir au direct", async () => {
-    await touche("Enter"); await voir(".l-barre", "Depuis le début"); await touche("Enter");
+    await touche("Enter"); await voir(".l-barre", "Depuis le début"); await touche("ArrowRight"); await touche("Enter");
     await page.waitForTimeout(300);
     assert.ok(s.journal.some((u) => /^\/timeshift\/essai\/1234\/60\/\d{4}-\d\d-\d\d:\d\d-00\/5020\./.test(decodeURIComponent(u))), "adresse de reprise");
     await voir(".l-barre", "Reprise"); const demandes = () => s.journal.filter((u) => u.startsWith("/timeshift/")).map((u) => decodeURIComponent(u).split("/").slice(4, 6)), minute = (i) => Number(demandes().slice(i)[0][1].slice(-2));
@@ -126,6 +126,31 @@ const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue,
     await touche("ArrowRight", 15); await page.waitForTimeout(1100); assert.equal(minute(-1), 9); await joue(); await touche("ArrowLeft"); await page.waitForTimeout(1100); assert.equal(minute(-1), 8); await joue();
     await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".g-chaines", "Chaîne 21");
     assert.equal((await etat()).direct, true);
+  });
+  await etape("Direct : reculer, avancer jusqu’au direct, pause courte et longue", async () => {
+    const reprises = () => s.journal.filter((u) => u.startsWith("/timeshift/")).map((u) => decodeURIComponent(u).split("/").slice(4, 6)), avant = reprises().length;
+    const pauseFinie = async (secondes) => { await touche("Enter"); await touche("Enter"); await page.waitForFunction(() => window.KT_APPLI.lecteur.etat === "pause"); await voir(".l-barre", "En pause"); await page.evaluate((x) => { const v = Date.now; Date.now = () => v() + x * 1000; }, secondes); };
+    const reculDe = (min) => { const [duree, debut] = reprises().slice(-1)[0]; return [Number(debut.slice(-2)), Number(duree)].join() === [10 - min, 50 + min].join(); };
+    await touche("Enter"); await joue();
+    // Haut, de la barre aux boutons, puis sur la barre ; 2 minutes au premier appui, 1 de plus ensuite
+    await touche("Enter"); await touche("ArrowUp"); assert.equal(await page.locator(".l-jauge .vise").count(), 1);
+    await touche("ArrowLeft", 3); assert.match(await page.textContent(".l-jauge .vise b"), /^\d+ h 0?6$/); await photo("direct-reculer"); await page.waitForTimeout(1100);
+    assert.ok(reculDe(4), JSON.stringify(reprises().slice(-1))); await joue(); await voir(".l-barre", "En différé"); await photo("direct-differe");
+    await touche("ArrowRight", 2); await page.waitForTimeout(1100); assert.ok(reculDe(2)); await joue();
+    await touche("ArrowRight", 3); await voir(".l-jauge b", "En direct"); await page.waitForTimeout(1100); assert.equal((await etat()).direct, true); await joue();
+    // Pause courte : le même flux continue. Longue : le rattrapage, un peu avant l'arrêt
+    const n = reprises().length; assert.equal(n, avant + 2);
+    await pauseFinie(20); await photo("direct-pause"); await touche("Enter"); await joue(); assert.equal((await etat()).direct, true); assert.equal(reprises().length, n);
+    await touche("Escape"); await pauseFinie(300); await touche("Enter"); await page.waitForTimeout(300); assert.equal(reprises().length, n + 1); await joue();
+    assert.ok([9, 10].includes(Number(reprises().slice(-1)[0][1].slice(-2))), "là où on était"); await voir(".l-barre", "En différé");
+    await touche("ArrowDown"); await touche("ArrowRight"); await touche("Enter"); await joue(); assert.equal((await etat()).direct, true);
+    // Fin d'une émission en différé : la suivante s'enchaîne, depuis son début
+    await page.evaluate(() => { const A = window.KT_APPLI, c = A.lecteur.media.chaine; A.allerA(c, A.emissionDe(c, A.instant()).d - 300); }); await joue(); assert.deepEqual(reprises().slice(-1)[0][1].slice(-2), "55");
+    await page.evaluate(() => { const A = window.KT_APPLI, L = A.lecteur; L.pos = L.duree - 5; L.etat = "fin"; A.ecran.lecteurChange("etat"); });
+    await page.waitForTimeout(300); assert.ok(reculDe(10), JSON.stringify(reprises().slice(-1))); await joue(); await page.evaluate(() => window.KT_APPLI.jouerChaine(window.KT_APPLI.lecteur.media.chaine)); await joue();
+    // Sans rattrapage : pause seulement, et on le dit
+    await touche("PageDown"); await joue(); await touche("Enter"); await touche("ArrowUp"); await voir("body", "n’offre pas le rattrapage");
+    await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".g-chaines", "Chaîne 21"); await touche("ArrowDown"); // de la 20 à la 21
   });
   await etape("Flux qui tombe : relancé tout seul", async () => {
     s.panne.flux = 2; await touche("ArrowDown"); await touche("Enter"); await joue(); assert.equal((await etat()).ch, 22);

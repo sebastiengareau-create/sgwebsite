@@ -103,9 +103,13 @@ jouait en dernier, un film là où on l'a laissé).
   épisode s'ajoute. OK tenu sur un épisode, une saison, la fiche
   ou la pochette : vu, non vu, vu jusqu'ici ; sur « À suivre » : toutes les séries suivies.
 - **Plein écran** : haut et bas changent de chaîne, droite revient à la chaîne
-  d'avant, gauche ouvre la liste, OK ouvre la barre (depuis le début, revoir,
-  favoris, langue, sous-titres, image), avec l'heure en haut à droite et la
+  d'avant, gauche ouvre la liste, OK ouvre la barre (pause, depuis le début,
+  revoir, favoris, langue, sous-titres, image), avec l'heure en haut à droite et la
   résolution exacte de l'image au-dessus des boutons, le temps qu'elle est là.
+- **Pause et recul en direct** : OK deux fois met en pause. De la barre, haut choisit
+  la barre de temps ; gauche recule (2 minutes, puis 1 de plus par appui), droite
+  avance jusqu'au direct. Les touches ⏯, ⏪ et ⏩ font la même chose. Reculer demande
+  une chaîne avec rattrapage (↺ dans le guide). Ouvrir le guide ramène au direct.
 - **Film, épisode et reprise** : gauche −10 s, droite +30 s (1 minute dans une
   reprise ; les appuis s'additionnent et vont de plus en plus loin), OK pause, haut
   choisit la barre, bas les boutons.
@@ -123,6 +127,12 @@ jouait en dernier, un film là où on l'a laissé).
   ExoPlayer ne peut pas y sauter et repart au début. Chaque saut redemande donc
   l'émission à partir d'une autre minute (`/timeshift/…/<minutes>/<début>/`), et une
   coupure la reprend à la minute où elle était.
+- **Pause et recul en direct** (`A.allerA`, `src/app.js`) : rien n'est enregistré sur
+  l'appareil ; reculer, c'est passer au rattrapage du fournisseur (`media.differe`),
+  où les émissions s'enchaînent (`finReprise`, `src/ecrans/lecture.js`) jusqu'à
+  rejoindre le direct. Une pause de moins de 2 minutes continue le même flux ;
+  au-delà, ou si le fournisseur a coupé, on reprend au rattrapage 30 s avant l'arrêt
+  (sans rattrapage : retour au direct, et l'appli le dit).
 - **Suivi** (`src/suivi.js`) : `get_series` ne donne pas le nombre d'épisodes, il
   faut `get_series_info` série par série. Demandé seulement pour les affiches à
   l'écran, deux à la fois, puis gardé (IndexedDB, 800 séries et celles suivies) ;

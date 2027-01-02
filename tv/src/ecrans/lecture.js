@@ -11,19 +11,22 @@ const LIGNES = 11;
 export function ecranLecture(A, racine) {
   const L = A.lecteur;
   let barre = false, iBtn = -1, cacher = null, liste = false, iCh = 0, debCh = 0, chaines = [];
-  let saut = 0, finSaut = null, garde = 0, pret = false;
+  let saut = 0, finSaut = null, relance = 0, garde = 0, pret = false;
   const q = (s) => racine.querySelector(s);
 
   function boutons() {
     const m = L.media, b = [];
-    if (!m.direct) b.push({ nom: L.etat === "pause" ? "Lecture" : "Pause", icone: L.etat === "pause" ? IC.lecture : IC.pause, agir: () => L.basculer() });
+    b.push({ nom: L.etat === "pause" ? "Lecture" : "Pause", icone: L.etat === "pause" ? IC.lecture : IC.pause, agir: pauser });
     if (m.direct) {
       const p = emissionA(A.emissions(m.chaine.id), maintenant());
       if (p && m.chaine.reprise) b.push({ nom: "Depuis le début", icone: IC.debut, agir() { A.jouerReprise(m.chaine, p); montrer(); } });
       if (m.chaine.reprise) b.push({ nom: "Revoir", icone: IC.revoir, agir: () => ouvrirReprises(A, m.chaine) });
       const f = A.perso.favoris.indexOf(m.chaine.id) >= 0;
       b.push({ nom: f ? "Favorite" : "Favoris", icone: f ? IC.etoile : IC.etoileVide, agir() { A.favori(m.chaine); dessiner(); } });
-    } else if (m.reprise) b.push({ nom: "Revenir au direct", icone: IC.lecture, agir() { A.jouerChaine(m.chaine); montrer(); } });
+    } else if (m.reprise) {
+      b.push({ nom: "Revenir au direct", icone: IC.lecture, agir() { iBtn = 0; A.jouerChaine(m.chaine); montrer(); } });
+      if (m.differe && !m.emission.sansHoraire) b.push({ nom: "Depuis le début", icone: IC.debut, agir: () => L.chercher(0) });
+    }
     else if (suivantEpisode()) b.push({ nom: "Épisode suivant", icone: IC.debut, agir: () => passerAuSuivant() });
     const p = L.pistes();
     if (p.audio.length > 1) b.push({ nom: "Langue", icone: IC.audio, agir: () => choisirPiste("audio", "Langue", p.audio) });
@@ -51,22 +54,25 @@ export function ecranLecture(A, racine) {
     // L'heure en haut à droite, le temps que la barre est à l'écran
     q(".l-horloge").innerHTML = barre && m ? "<span>" + heure(maintenant()) + "</span>" : "";
     if (!barre || !m) return;
-    let tete, sous, jauge, gauche, droite;
-    const t = maintenant();
-    if (m.direct) {
-      const l = A.emissions(m.chaine.id), p = emissionA(l, t), s = suivante(l, t);
+    let tete, sous, jauge, gauche, droite, bulle;
+    const t = maintenant(), sur = surBarre();
+    if (tele()) {
+      const ici = saut ? A.cibleTele(m.chaine, A.instant() + saut) : A.instant(), l = A.emissions(m.chaine.id);
+      const p = emissionA(l, ici) || (m.direct && !sur ? null : A.emissionDe(m.chaine, ici)), s = m.direct && suivante(l, t), loin = t - ici;
       tete = p ? p.titre : m.chaine.nom;
-      sous = '<b class="direct">En direct</b>' + (s ? "Ensuite à " + heure(s.d) + " : " + esc(s.titre) : "");
-      jauge = avancement(p, t); gauche = p ? heure(p.d) : ""; droite = p ? heure(p.f) : "";
+      sous = L.etat === "pause" ? "<b>En pause</b>" + (loin >= 60 ? ", " + duree(loin) + " derrière le direct" : "")
+        : m.direct && !saut ? '<b class="direct">En direct</b>' + (s ? "Ensuite à " + heure(s.d) + " : " + esc(s.titre) : "")
+          : loin < A.PRES ? '<b class="direct">En direct</b>' : "<b>En différé</b> de " + duree(loin);
+      jauge = avancement(p, ici); gauche = p ? heure(p.d) : ""; droite = p ? heure(p.f) : ""; bulle = loin < A.PRES ? "En direct" : heure(ici);
     } else {
       const pos = saut ? L.cible(L.pos + saut) : L.pos;
       tete = m.reprise ? m.emission.titre : m.parent ? m.parent.nom : m.video.nom;
       sous = m.reprise ? "Reprise · " + heure(m.emission.d) : m.parent ? "Saison " + m.video.saison + ", épisode " + m.video.num + " · " + esc(m.video.nom) : m.video.duree ? duree(m.video.duree) : "";
-      jauge = L.duree ? pos / L.duree : 0; gauche = chrono(pos); droite = L.duree ? "-" + chrono(L.duree - pos) : "";
+      jauge = L.duree ? pos / L.duree : 0; gauche = chrono(pos); droite = L.duree ? "-" + chrono(L.duree - pos) : ""; bulle = gauche;
     }
     const v = L.info && L.info.h ? L.info : null;
     n.innerHTML = '<div class="l-tete">' + (m.chaine ? logo(m.chaine) : "") + "<div><h1>" + esc(tete) + "</h1><p>" + (m.chaine ? '<span class="l-nom">' + m.chaine.num + " " + esc(m.chaine.nom) + "</span>" : "") + sous + '</p></div><div class="l-image">' + (v ? v.l + " × " + v.h + "<small>" + qualite(v.l, v.h) + (v.ips ? " · " + Math.round(v.ips) + " images/s" : "") + "</small>" : "") + "</div></div>"
-      + '<div class="l-jauge"><span>' + gauche + '</span><div class="jauge' + (m.direct ? "" : " video" + (iBtn < 0 ? " vise" : "")) + '"' + (m.direct ? "" : ' data-a="jauge"') + '><i style="width:' + borner(jauge, 0, 1) * 100 + '%">' + (saut ? "<b>" + gauche + "</b>" : "") + '</i></div><span>' + droite + "</span></div>"
+      + '<div class="l-jauge"><span>' + gauche + '</span><div class="jauge' + (m.direct && !sur ? "" : " video") + (sur ? " vise" : "") + '"' + (m.direct && !m.chaine.reprise ? "" : ' data-a="jauge"') + '><i style="width:' + borner(jauge, 0, 1) * 100 + '%">' + (saut ? "<b>" + bulle + "</b>" : "") + '</i></div><span>' + droite + "</span></div>"
       + '<div class="l-boutons">' + boutons().map((b, i) => '<div class="bouton' + (i === iBtn ? " vise" : "") + '" data-a="btn:' + i + '">' + b.icone + "<span>" + b.nom + "</span></div>").join("") + "</div>";
   }
   function dessinerListe() {
@@ -98,13 +104,40 @@ export function ecranLecture(A, racine) {
     A.jouerChaine(l[(i + pas + l.length) % l.length]);
     montrer(4500);
   }
+  // Télé : en direct, ou en différé de la même chaîne
+  const tele = () => L.media.direct || L.media.differe;
+  // La barre est choisie : en direct, gauche et droite servent déjà à autre chose
+  const surBarre = () => (L.media.direct ? iBtn === -2 : iBtn < 0);
+  const sansRecul = () => A.avis("Cette chaîne n’offre pas le rattrapage : on peut la mettre en pause, mais pas reculer", "", 5000);
+  function pauser() {
+    const m = L.media, longue = maintenant() - L.pauseLe >= 120;
+    if (L.etat === "pause" && m.direct && (L.perdu || longue)) {
+      if (m.chaine.reprise) A.allerA(m.chaine, A.instant() - 30); // un peu avant, pour ne rien manquer
+      else { L.relancer(); A.avis("Cette chaîne n’offre pas le rattrapage : retour au direct", "", 5000); }
+    } else L.basculer();
+    montrer();
+  }
   // Avance et recul : les appuis s'additionnent, puis la vidéo saute une seule fois
   function sauter(sens, vite) {
-    const loin = Math.abs(saut);
-    // À la minute près dans une reprise ; de plus en plus loin quand on insiste
-    saut += sens * (loin >= 600 || (vite && L.media.reprise) ? 300 : vite || L.media.reprise || loin > 90 ? 60 : sens < 0 ? 10 : 30);
+    const loin = Math.abs(saut), m = L.media;
+    if (m.direct) {
+      if (!m.chaine.reprise) return sansRecul();
+      iBtn = -2;
+      // Le rattrapage suit le direct de près : on recule d'au moins 2 minutes
+      saut = !saut ? (sens < 0 ? -120 : 0) : saut + sens * (loin >= 600 ? 300 : 60);
+      if (saut > -120) saut = 0;
+    } else {
+      // À la minute près dans une reprise ; de plus en plus loin quand on insiste
+      iBtn = -1;
+      saut += sens * (loin >= 600 || (vite && m.reprise && !m.differe) ? 300 : vite || m.reprise || loin > 90 ? 60 : sens < 0 ? 10 : 30);
+    }
     clearTimeout(finSaut);
-    finSaut = setTimeout(() => { const v = L.pos + saut; saut = 0; L.chercher(v); dessiner(); }, L.media.reprise ? 900 : 450);
+    finSaut = setTimeout(() => {
+      const s = saut;
+      saut = 0;
+      if (s && L.media === m) { if (tele()) { const v = A.instant() + s; iBtn = -1; A.allerA(m.chaine, v); } else L.chercher(L.pos + s); }
+      dessiner();
+    }, m.chaine ? 900 : 450);
     montrer();
   }
   function garderPosition(fini) {
@@ -117,6 +150,15 @@ export function ecranLecture(A, racine) {
     if (avant && avant.vu) pos[c].vu = true;
     if (m.parent && pos[c] !== avant) A.suivi.regarde(m.parent);
     A.sauver();
+  }
+  // Fin du flux d'une reprise : l'émission est finie, ou le fournisseur n'avait pas
+  // encore la suite quand on l'a demandée
+  function finReprise(m) {
+    const p = m.emission, t = p.d + L.pos, finie = t >= p.f - 60, ici = finie ? p.f : t;
+    if (finie && !m.differe) return sortir();
+    if (maintenant() - ici < 150 || ici - relance < 20 && ici >= relance) { A.jouerChaine(m.chaine); A.avis("De retour en direct"); return dessiner(); }
+    relance = ici;
+    if (m.differe) A.allerA(m.chaine, ici); else L.chercher(L.pos);
   }
   function sortir() {
     const m = L.media;
@@ -143,12 +185,14 @@ export function ecranLecture(A, racine) {
     minute: dessiner,
     lecteurChange(type) {
       if (!pret || !L.media) return;
-      if (type === "temps") { if (L.media.video && maintenant() - garde > 15) { garde = maintenant(); garderPosition(); } if (barre && !L.media.direct) dessinerBarre(); return; }
+      if (type === "temps") { if (L.media.video && maintenant() - garde > 15) { garde = maintenant(); garderPosition(); } if (barre && !L.media.direct && !(L.media.differe && saut)) dessinerBarre(); return; }
       if (type === "etat" && L.etat === "fin") {
+        if (L.media.reprise) return finReprise(L.media);
         if (L.media.video && suivantEpisode()) return passerAuSuivant();
         if (L.media.video) garderPosition(true);
         return sortir();
       }
+      if (type === "etat" && L.etat === "erreur" && L.media.differe) { A.jouerChaine(L.media.chaine); A.avis("Le fournisseur n’a pas ce moment en rattrapage : retour au direct", "", 6000); }
       dessiner();
     },
     touche(t) {
@@ -167,26 +211,32 @@ export function ecranLecture(A, racine) {
       if (t === "chaine+" && m.chaine) zapper(1);
       else if (t === "chaine-" && m.chaine) zapper(-1);
       else if (L.etat === "erreur" && t === "ok") L.relancer();
+      else if (t === "lecture") pauser();
+      else if (t === "arriere") sauter(-1, true);
+      else if (t === "avance") sauter(1, true);
       else if (iBtn >= 0 && barre && t !== "arret") {
         const b = boutons();
         if (t === "gauche" || t === "droite") { iBtn = borner(iBtn + (t === "gauche" ? -1 : 1), 0, b.length - 1); montrer(); }
         else if (t === "ok") { const x = b[iBtn]; montrer(); if (x) x.agir(); }
-        else if (t === "haut") { iBtn = -1; montrer(); }
+        else if (t === "haut") { if (m.direct && !m.chaine.reprise) sansRecul(); else { iBtn = m.direct ? -2 : -1; montrer(8000); } }
         else if (t === "retour") { iBtn = -1; barre = false; dessiner(); }
-      } else if (t === "retour" || t === "arret") { if (barre && t === "retour" && L.etat === "lecture" && m.direct) { barre = false; dessiner(); } else sortir(); }
+      } else if (t === "retour" || t === "arret") { if (barre && t === "retour" && L.etat === "lecture" && tele()) { barre = false; iBtn = -1; dessiner(); } else sortir(); }
       else if (t === "options" || t === "info") { iBtn = 0; montrer(8000); }
-      else if (m.direct) {
+      else if (m.direct && iBtn === -2 && barre) {
+        if (t === "gauche" || t === "droite") sauter(t === "gauche" ? -1 : 1);
+        else if (t === "ok") pauser();
+        else if (t === "bas") { iBtn = 0; montrer(8000); }
+        else if (t === "haut") montrer(8000);
+      } else if (m.direct) {
         if (t === "haut") zapper(1);
         else if (t === "bas") { if (barre) { iBtn = 0; montrer(8000); } else zapper(-1); }
         else if (t === "ok") { iBtn = 0; montrer(8000); }
         else if (t === "gauche") { chaines = A.chainesDe(A.catLecture || "toutes"); iCh = Math.max(0, chaines.map((c) => c.id).indexOf(m.chaine.id)); debCh = Math.max(0, iCh - 4); liste = true; barre = false; dessiner(); }
         else if (t === "droite") { const p = A.perso.precedente; if (p && A.parId[p.id]) { A.jouerChaine(A.parId[p.id], p.cat); montrer(4500); } }
       } else {
-        if (t === "ok" || t === "lecture") { L.basculer(); montrer(); }
+        if (t === "ok") pauser();
         else if (t === "gauche") sauter(-1);
         else if (t === "droite") sauter(1);
-        else if (t === "arriere") sauter(-1, true);
-        else if (t === "avance") sauter(1, true);
         else if (t === "haut") montrer(8000); // sur la barre : gauche et droite y avancent
         else if (t === "bas") { iBtn = 0; montrer(8000); }
       }
@@ -197,7 +247,7 @@ export function ecranLecture(A, racine) {
       const m = a.split(":");
       if (m[0] === "btn") { const b = boutons()[Number(m[1])]; montrer(); if (b) b.agir(); }
       else if (m[0] === "aller") { iCh = Number(m[1]); liste = false; A.jouerChaine(chaines[iCh]); montrer(4500); }
-      else if (m[0] === "jauge" && e && L.duree) { const r = q(".l-jauge .jauge").getBoundingClientRect(); L.chercher(L.duree * borner((e.clientX - r.left) / r.width, 0, 1)); montrer(); }
+      else if (m[0] === "jauge" && e && (L.duree || tele())) { const r = q(".l-jauge .jauge").getBoundingClientRect(); const x = borner((e.clientX - r.left) / r.width, 0, 1), p = tele() && A.emissionDe(L.media.chaine, A.instant()); if (p) A.allerA(L.media.chaine, p.d + x * (p.f - p.d)); else L.chercher(L.duree * x); montrer(); }
     },
   };
 }
