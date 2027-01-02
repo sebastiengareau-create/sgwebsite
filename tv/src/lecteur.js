@@ -18,7 +18,7 @@ export function formatsAEssayer(reglage, offerts, plateforme) {
 export function creerLecteur(change) {
   const choisir = creerMoteurs(signal);
   let moteur = null, essais = 0, attente = null, garde = null, rect = [0, 0, 1, 1];
-  const L = { media: null, etat: "arret", pos: 0, duree: 0, erreur: null, info: null, mode: "ajuste" };
+  const L = { media: null, dernier: null, etat: "arret", pos: 0, duree: 0, erreur: null, info: null, mode: "ajuste" };
 
   function signal(type, d) {
     if (!L.media) return;
@@ -68,7 +68,7 @@ export function creerLecteur(change) {
   }
   // media : { urls, direct, position, duree, … ce que l'écran veut montrer }
   // Une seule connexion à la fois : le flux d'avant est toujours fermé d'abord.
-  L.jouer = (media) => { L.arreter(); L.media = media; L.pos = media.position || 0; L.duree = media.duree || 0; essais = 0; demarrer(); };
+  L.jouer = (media) => { L.arreter(); L.media = L.dernier = media; L.pos = media.position || 0; L.duree = media.duree || 0; essais = 0; demarrer(); };
   L.arreter = () => {
     clearTimeout(attente); clearTimeout(garde);
     if (moteur) moteur.arreter();

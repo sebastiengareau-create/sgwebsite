@@ -131,8 +131,21 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         String nom = nomTouche(e.getKeyCode());
         if (nom == null) return super.dispatchKeyEvent(e);
+        if (nom.equals("retour")) { toucheRetour(e); return true; }
         if (e.getAction() == KeyEvent.ACTION_DOWN && (e.getRepeatCount() == 0 || nom.startsWith("chaine"))) touche(nom);
         return true;
+    }
+
+    // Retour agit en relâchant ; tenu une demi-seconde, il ramène le plein écran
+    private boolean retourEnfonce;
+    private void toucheRetour(KeyEvent e) {
+        boolean bas = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (bas && e.getRepeatCount() == 0) { retourEnfonce = true; return; }
+        if (!retourEnfonce) return;
+        boolean tenu = e.getEventTime() - e.getDownTime() >= 500;
+        if (bas && !tenu) return;
+        retourEnfonce = false;
+        if (!e.isCanceled()) touche(tenu ? "plein" : "retour");
     }
 
     // Touche Accueil : la page l'apprend (visibilitychange) et ferme le flux, ce

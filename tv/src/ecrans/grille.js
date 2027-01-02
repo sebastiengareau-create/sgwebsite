@@ -4,7 +4,7 @@ import { esc, heure, jourRelatif, duree, maintenant, fenetre, accorder, borner, 
 import { casesGrille, caseA, avancement } from "../guide.js";
 import { IC } from "../icones.js";
 import { TRIS, creerPorteur, reporter } from "../classement.js";
-import { logo, optionsChaine, choisirTri, panneauMontrer, lignesCategorie, ouvrirReprises } from "./commun.js";
+import { logo, numero, enLecture, optionsChaine, choisirTri, panneauMontrer, lignesCategorie, ouvrirReprises } from "./commun.js";
 
 const LARGE = 2 * HEURE, REM = 94 / LARGE, LIGNES = 9, CATS = 13;
 const demie = (t) => Math.floor(t / (30 * MIN)) * 30 * MIN;
@@ -109,10 +109,9 @@ export function ecranGuide(A, racine) {
     const t = maintenant(), actif = zone === "grille" && !A.dansMenu;
     debCh = fenetre(iCh, LIGNES, chaines.length, debCh);
     const vues = chaines.slice(debCh, debCh + LIGNES);
-    const joue = A.lecteur.media && A.lecteur.media.direct ? A.lecteur.media.chaine.id : null;
     accorder(q(".g-chaines"), vues.map((ch, n) => ({
-      cle: ch.id, data: "chaine:" + (debCh + n), style: "top:" + n * 4.5 + "rem", classe: "g-ch" + (debCh + n === iCh ? (zone === "deplacer" ? " porte" : " ligne") : "") + (joue === ch.id ? " joue" : ""),
-      html: '<span class="num">' + ch.num + "</span>" + logo(ch) + '<span class="nom">' + esc(ch.nom) + "</span>" + (zone === "deplacer" && debCh + n === iCh ? IC.deplacer : "") + (A.perso.favoris.indexOf(ch.id) >= 0 ? IC.etoile : "") + (ch.reprise ? IC.revoir : ""),
+      cle: ch.id, data: "chaine:" + (debCh + n), style: "top:" + n * 4.5 + "rem", classe: "g-ch" + (debCh + n === iCh ? (zone === "deplacer" ? " porte" : " ligne") : "") + (enLecture(A, ch) ? " joue" : ""),
+      html: numero(ch, enLecture(A, ch)) + logo(ch) + '<span class="nom">' + esc(ch.nom) + "</span>" + (zone === "deplacer" && debCh + n === iCh ? IC.deplacer : "") + (A.perso.favoris.indexOf(ch.id) >= 0 ? IC.etoile : "") + (ch.reprise ? IC.revoir : ""),
     })));
     accorder(q(".g-rangs"), vues.map((ch, n) => {
       const rang = debCh + n, cs = cases(ch), vise = actif && rang === iCh ? caseA(cs, ici()) : -1, recu = A.emissions(ch.id);

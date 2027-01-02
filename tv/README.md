@@ -81,9 +81,12 @@ fichiers. LG et Samsung n'ont pas cette mise à jour. Pour une boutique d'applis
 
 ## Télécommande
 
-Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
+Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne ;
+**Retour tenu** ramène en plein écran, de n'importe où, ce qui joue (ou ce qui
+jouait en dernier, un film là où on l'a laissé).
 
-- **Guide** : gauche → catégories → menu ; chaîne +/− saute une page ; avance et
+- **Guide** : la chaîne qui joue a un trait à gauche et un triangle sous son
+  numéro ; gauche → catégories → menu ; chaîne +/− saute une page ; avance et
   recul changent de jour ; un numéro ouvre la chaîne ; OK sur une émission à
   venir note un rappel. Options d'une chaîne : favori, déplacer (elle suit les
   flèches, OK la dépose, Retour annule), masquer, classer. Options d'une

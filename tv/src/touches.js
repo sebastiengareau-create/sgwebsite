@@ -1,5 +1,6 @@
 // Touches de toutes les télécommandes ramenées aux mêmes noms.
-// OK tenu une demi-seconde donne « options », comme la touche Menu.
+// Tenus une demi-seconde, OK donne « options », comme la touche Menu, et Retour
+// « plein » : l'émission en plein écran. Un appui court agit en relâchant.
 const PAR_NOM = {
   ArrowUp: "haut", ArrowDown: "bas", ArrowLeft: "gauche", ArrowRight: "droite",
   Backspace: "retour", Escape: "retour", GoBack: "retour", XF86Back: "retour",
@@ -13,38 +14,44 @@ const PAR_CODE = {
   412: "arriere", 417: "avance", 458: "guide", 457: "info", 10073: "guide",
   403: "options", 404: "guide", 405: "info", 406: "options",
 };
-const LONG = 500;
+const LONG = 500, TENUES = { ok: "options", retour: "plein" };
+
+const nomDe = (e) => (e.key === "Enter" || e.keyCode === 13 ? "ok" : PAR_NOM[e.key] || PAR_CODE[e.keyCode]);
 
 export function ecouterTouches(agir) {
-  let minuterie = null, longue = false;
+  let tenue = null, minuterie = null; // touche enfoncée ; sans minuterie, son appui long est fait
   document.addEventListener("keydown", (e) => {
     const saisie = document.activeElement && document.activeElement.tagName === "INPUT";
-    const nom = PAR_NOM[e.key] || PAR_CODE[e.keyCode];
+    const nom = nomDe(e);
     if (saisie) {
       // Dans un champ : seulement entrer, sortir et changer de champ
       const t = e.key === "Enter" || e.keyCode === 13 || e.keyCode === 65376 ? "fini" : e.keyCode === 65385 || (nom === "retour" && e.key !== "Backspace" && e.keyCode !== 8) ? "annule" : nom === "haut" || nom === "bas" ? nom : null;
       if (t) { e.preventDefault(); agir(t, e); }
       return;
     }
-    if (e.key === "Enter" || e.keyCode === 13) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (TENUES[nom]) {
       e.preventDefault();
-      if (!minuterie && !longue) minuterie = setTimeout(() => { minuterie = null; longue = true; agir("options", e); }, LONG);
+      if (tenue === nom) return; // la touche se répète
+      clearTimeout(minuterie);
+      tenue = nom;
+      minuterie = setTimeout(() => { minuterie = null; agir(TENUES[nom], e); }, LONG);
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (nom) { e.preventDefault(); agir(nom, e); return; }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); agir("chiffre", e, e.key); return; }
     if (e.key && e.key.length === 1) agir("lettre", e, e.key);
   });
   document.addEventListener("keyup", (e) => {
-    if (e.key !== "Enter" && e.keyCode !== 13) return;
-    if (minuterie) { clearTimeout(minuterie); minuterie = null; agir("ok", e); }
-    longue = false;
+    const nom = nomDe(e);
+    if (!tenue || nom !== tenue) return;
+    tenue = null;
+    if (minuterie) { clearTimeout(minuterie); minuterie = null; agir(nom, e); }
   });
   // Touches que le navigateur de la télé ne transmet pas (Android : retour, menu, chaînes)
   window.KT_TOUCHE = (nom) => {
     const a = document.activeElement;
-    if (a && a.tagName === "INPUT") { if (nom === "retour") agir("annule"); return; }
+    if (a && a.tagName === "INPUT") { if (nom === "retour") agir("annule"); if (nom !== "plein") return; a.blur(); }
     agir(nom);
   };
 }

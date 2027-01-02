@@ -1,4 +1,8 @@
 {
+  "0.6.1": [
+    "Guide : un trait et un triangle montrent la chaîne en cours de lecture",
+    "Retour tenu une demi-seconde : l’émission revient en plein écran, de partout"
+  ],
   "0.6.0": [
     "Séries : le nombre d’épisodes qu’il te reste à voir, sur chaque pochette",
     "« À suivre » : ton prochain épisode, ou le nouveau dès qu’il est en ligne",

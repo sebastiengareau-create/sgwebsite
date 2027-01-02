@@ -77,7 +77,8 @@ small { font-size: 1.35rem; color: var(--doux); }
 .nom { flex: 1; margin-left: .8rem; max-height: 3.4rem; overflow: hidden; }
 .g-ch .ic { width: 1.4rem; height: 1.4rem; margin-left: .4rem; color: var(--accent); }
 .g-ch.porte { background: var(--accent); color: #06110f; font-weight: 600; } .g-ch.porte .num, .g-ch.porte .ic { color: inherit; }
-.g-ch.ligne { background: #33444c; } .g-ch.joue .num { color: var(--accent); font-weight: 600; }
+.g-ch.ligne { background: #33444c; }
+.joue { box-shadow: inset .5rem 0 0 var(--accent); } .joue .num { color: var(--accent); font-weight: 700; } .joue .num .ic { display: block; width: 1.5rem; height: 1.5rem; margin: .3rem 0 0 -.3rem; } .vise.joue .num { color: #0b6f66; }
 .g-rang { position: absolute; left: 0; width: 100%; height: 4.3rem; }
 .case { position: absolute; top: 0; height: 4.3rem; padding: 0 1rem; display: flex; align-items: center; background: var(--case); font: 500 1.55rem/1.2 "Barlow Semi", sans-serif; overflow: hidden; }
 .case span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .case .ic { width: 1.5rem; height: 1.5rem; color: var(--accent); margin-left: .5rem; }

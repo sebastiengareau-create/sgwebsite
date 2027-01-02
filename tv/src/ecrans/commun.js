@@ -39,6 +39,10 @@ export const lignesCategorie = (A, c, perso, porter, apres) => [
 ];
 
 // cat : la catégorie ouverte ; deplacer : commence le déplacement dans le guide
+// La chaîne qui joue : un trait à gauche et un triangle sous son numéro
+export const enLecture = (A, ch) => { const L = A.lecteur, m = L.media; return !!(m && m.direct && m.chaine.id === ch.id && L.etat !== "erreur"); };
+export const numero = (ch, joue) => '<span class="num">' + ch.num + (joue ? IC.lecture : "") + "</span>";
+
 export function optionsChaine(A, ch, cat, deplacer, apres) {
   const fav = A.perso.favoris.indexOf(ch.id);
   const lignes = [{ nom: fav >= 0 ? "Retirer des favoris" : "Ajouter aux favoris", icone: fav >= 0 ? IC.etoileVide : IC.etoile, agir() { A.favori(ch); apres(); } }];

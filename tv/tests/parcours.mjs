@@ -34,7 +34,7 @@ async function parcours(groupe, etapes) {
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.stack || e.message));
   const touche = async (t, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(t); await page.waitForTimeout(40); } };
-  const long = async () => { await page.keyboard.down("Enter"); await page.waitForTimeout(650); await page.keyboard.up("Enter"); };
+  const long = async (t = "Enter") => { await page.keyboard.down(t); await page.waitForTimeout(650); await page.keyboard.up(t); };
   // Choisit dans le panneau ouvert la ligne qui contient ce texte
   const choisir = async (texte) => {
     await touche("ArrowUp", 8);
@@ -71,7 +71,19 @@ const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue,
     await voir(".g-info h1", "Émission 72"); await joue();
     await touche("ArrowDown"); await voir(".g-info", "Télé <b>Québec</b> & cie");
     assert.equal((await etat()).ch, 1);
+    const enCours = () => page.$$eval(".g-ch.joue", (l) => l.map((e) => e.querySelectorAll(".num .ic").length + " " + e.querySelector(".num").textContent)); // pas celle qu'on vise
+    assert.deepEqual(await enCours(), ["1 1"]);
+    await touche("Enter"); await joue(); await touche("ArrowLeft"); await photo("liste-en-cours"); assert.deepEqual(await page.$$eval(".l-ch.joue .num", (l) => l.map((e) => e.textContent)), ["2"]);
+    await touche("Backspace", 2); await voir(".g-chaines", "Chaîne 1"); assert.deepEqual(await enCours(), ["1 2"]); await photo("guide-en-cours-vise");
+    await touche("ArrowUp"); await touche("Enter"); await joue(); await touche("Backspace", 2); await voir(".g-info h1", "Émission 72"); await touche("ArrowDown");
     await photo("guide-serveur");
+  });
+  await etape("Retour tenu : le plein écran, du guide, d’un panneau, du menu et des films", async () => {
+    const plein = async (ch) => { await long("Backspace"); await joue(); const e = await etat(); assert.deepEqual([e.nom, e.ch], ["lecture", ch]); assert.equal(await page.locator(".panneau, .ouverte.l-liste, .ouvert#menu").count(), 0); };
+    await plein(1); await touche("ArrowLeft"); await voir(".l-liste.ouverte", "Chaîne 1"); await plein(1); // la liste se ferme, on reste là
+    await page.waitForTimeout(100); await touche("Backspace"); await voir(".g-chaines", "Chaîne 1"); await touche("ArrowDown", 3); await long(); await voir(".panneau", "favoris"); await plein(1);
+    await touche("Backspace", 2); await touche("ArrowLeft", 2); await voir("#menu.ouvert", "Films"); await touche("ArrowDown"); await touche("Enter"); await voir(".v-titre", "Films"); assert.equal((await etat()).etat, "arret"); await plein(1);
+    await touche("Backspace", 2); await voir(".g-info h1", "Émission 72"); await touche("ArrowDown"); assert.equal((await etat()).nom, "guide");
   });
   await etape("Guide : une chaîne sur 3000 ne charge que l’horaire à l’écran", async () => {
     const avant = s.journal.length;
@@ -119,7 +131,7 @@ const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue,
     assert.equal(await page.evaluate(() => window.KT_APPLI.perso.masquees.length), 1);
   });
 };
-const videos = async ({ page, etape, touche, voir, etat, joue, photo }) => {
+const videos = async ({ page, etape, touche, long, voir, etat, joue, photo }) => {
   await etape("Films : fiche, lecture, reprise à la bonne place", async () => {
     await touche("ArrowLeft", 2); await touche("ArrowDown"); await touche("Enter"); await voir(".v-carte", "Film 1");
     await touche("ArrowRight", 2); await touche("ArrowDown"); await touche("Enter"); await voir(".v-fiche", "Une histoire d’essai");
@@ -128,6 +140,7 @@ const videos = async ({ page, etape, touche, voir, etat, joue, photo }) => {
     await touche("Enter"); assert.equal((await etat()).etat, "pause"); await photo("film"); await touche("Enter");
     await page.evaluate(() => { window.KT_APPLI.perso.positions.film8 = { s: 2520, d: 5400 }; });
     await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".v-fiche h1", "Film 8");
+    await long("Backspace"); await joue(); assert.equal((await etat()).video, "Film 8"); await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".v-fiche h1", "Film 8"); // Retour tenu : on y revient
     await touche("Backspace"); await touche("Backspace");
   });
   await etape("Séries : saisons, épisodes", async () => {

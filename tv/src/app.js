@@ -146,6 +146,7 @@ function poserListes(l) {
 }
 A.ouvrirCompte = async (c) => {
   A.lecteur.arreter();
+  A.lecteur.dernier = null;
   A.oublierEcrans();
   A.compte = c;
   A.source = creerSource(c);
@@ -283,8 +284,25 @@ function verifierRappels() {
   });
 }
 
+// Retour tenu, de n'importe où : ce qui joue, ou jouait en dernier, en plein écran
+A.pleinEcran = () => {
+  const m = A.lecteur.media || A.lecteur.dernier;
+  if (!m) return;
+  A.fermerCouche();
+  if (A.nom === "lecture") return A.ecran.degager();
+  if (!A.lecteur.media) {
+    const p = m.video && (A.perso.positions[A.cleVideo(m.video)] || {}), d = A.perso.derniere;
+    if (m.video && !(p.vu && !p.s)) A.jouerVideo(m.video, p.s || 0, m.parent);
+    else if (m.chaine) A.jouerChaine(m.chaine);
+    else if (d && A.parId[d.id]) A.jouerChaine(A.parId[d.id], d.cat); // film fini : la dernière chaîne
+    else return;
+  }
+  A.aller("lecture");
+};
+
 // --- Télécommande, souris et toucher ---
 function touche(t, e, c) {
+  if (t === "plein") return A.pleinEcran();
   if (A.couche) { if (t !== "chiffre" && t !== "lettre") A.couche.touche(t); return; }
   if (A.dansMenu) {
     if (t === "haut" || t === "bas") { A.iMenu = borner(A.iMenu + (t === "haut" ? -1 : 1), 0, MENU.length - 1); dessinerMenu(); }

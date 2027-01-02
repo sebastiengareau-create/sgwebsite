@@ -3,7 +3,7 @@
 import { esc, heure, duree, chrono, qualite, maintenant, borner, fenetre, accorder } from "../outils.js";
 import { emissionA, suivante, avancement } from "../guide.js";
 import { IC } from "../icones.js";
-import { logo, ouvrirReprises } from "./commun.js";
+import { logo, numero, enLecture, ouvrirReprises } from "./commun.js";
 
 const IMAGES = [["ajuste", "Image d’origine"], ["zoom", "Agrandie (coupe les bords)"], ["etire", "Étirée à l’écran"]];
 const LIGNES = 11;
@@ -78,7 +78,7 @@ export function ecranLecture(A, racine) {
     n.firstChild.textContent = A.nomCategorie(A.catLecture);
     accorder(n.lastChild, vues.map((c, k) => {
       const p = emissionA(A.emissions(c.id), t);
-      return { cle: c.id, data: "aller:" + (debCh + k), classe: "l-ch" + (debCh + k === iCh ? " vise" : ""), html: '<span class="num">' + c.num + "</span>" + logo(c) + "<span><b>" + esc(c.nom) + "</b><small>" + esc(p ? p.titre : "") + '</small><span class="jauge"><i style="width:' + avancement(p, t) * 100 + '%"></i></span></span>' };
+      return { cle: c.id, data: "aller:" + (debCh + k), classe: "l-ch" + (debCh + k === iCh ? " vise" : "") + (enLecture(A, c) ? " joue" : ""), html: numero(c, enLecture(A, c)) + logo(c) + "<span><b>" + esc(c.nom) + "</b><small>" + esc(p ? p.titre : "") + '</small><span class="jauge"><i style="width:' + avancement(p, t) * 100 + '%"></i></span></span>' };
     }));
     A.guide.demander(vues);
   }
@@ -134,6 +134,7 @@ export function ecranLecture(A, racine) {
       L.cadre(0, 0, 1, 1);
       montrer(4500);
     },
+    degager() { liste = barre = false; iBtn = -1; dessiner(); },
     fermer() { pret = false; clearTimeout(cacher); clearTimeout(finSaut); },
     numero(ch) { A.jouerChaine(ch, "toutes"); montrer(); },
     guideRecu: dessiner,
