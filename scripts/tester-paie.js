@@ -1,6 +1,6 @@
 // Vérifie le moteur de paie (lib/paie.js) contre les exemples chiffrés du
-// guide TP-1015.F (2026-01) de Revenu Québec, annexes 1 à 3, et les
-// valeurs de 2027 publiées dans le guide T4127 (124e édition).
+// guide TP-1015.F (2026-01 et 2027-01) de Revenu Québec, annexes 1 à 3, et
+// les valeurs de 2027 du guide T4127 (124e édition).
 //
 //   node scripts/tester-paie.js
 //
@@ -399,17 +399,52 @@ test("Vacances — taux de la fiche gardé s'il est plus élevé ; sans date d'e
   assert.equal(sansDate.selonAnciennete, false);
 });
 
-// ---- 2027 : T4127, 124e édition (le guide TP-1015.F de 2027 n'est pas encore publié) ----
-test("2027 — table incomplète tant que l'impôt du Québec n'est pas publié", () => {
+// ---- 2027 : TP-1015.F (2027-01) et T4127, 124e édition ----
+test("2027 — table complète ; 2028 pas encore connue", () => {
   const t = tauxPourAnnee(2027);
   assert.equal(t.anneeTaux, 2027);
-  assert.equal(t.tauxAJour, false);
-  assert.ok(t.aConfirmer.QC, "impôt du Québec à confirmer");
-  assert.ok(!t.aConfirmer.RRQ && !t.aConfirmer.RQAP && !t.aConfirmer.AE && !t.aConfirmer.FED, "parties publiées");
+  assert.equal(t.tauxAJour, true);
+  assert.deepEqual(t.aConfirmer, {});
   assert.equal(tauxPourAnnee(2026).tauxAJour, true);
-  assert.deepEqual(tauxPourAnnee(2026).aConfirmer, {});
   assert.equal(tauxPourAnnee(2028).anneeTaux, 2027);
   assert.equal(tauxPourAnnee(2028).tauxAJour, false);
+});
+// 4 100 $ aux deux semaines, 200 $ de RPA par paie, 21 830 $ au TP-1015.3.
+// Le guide retire aussi 975 $ de crédits de fonds de travailleurs (six premiers
+// cas) : ici, l'impôt sans ces achats, comme pour 2026.
+test("2027, annexe 1 — 18 premières paies : H 57,50 $, CSA 39,65 $, revenu de 98 874,10 $", () => {
+  const r = calculerPaie(4100, "BIHEBDOMADAIRE", {}, 2027, annexe1);
+  egal(r.detail.H, 57.50, "H");
+  egal(r.detail.CSA, 39.65, "CSA");
+  egal(r.detail.revenuQcRegulier, 98874.10, "I");
+  egal(r.impotQuebec, 497.23, "(11 952,88 $ + 975 $) ÷ 26");
+});
+test("2027, annexe 1 — 19e, 22e et 4 dernières paies", () => {
+  const r19 = calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4496.76, gains: 73800 }, 2027, annexe1);
+  egal(r19.detail.CSA, 66.23, "CSA, 19e paie");
+  egal(r19.detail.revenuQcRegulier, 98183.02, "I, 19e paie");
+  const r22 = calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4611.60, rrq2: 376, gains: 86100 }, 2027, annexe1);
+  egal(r22.detail.CSA, 52, "CSA, 22e paie");
+  egal(r22.impotQuebec, 494.88, "A, 22e paie");
+  egal(calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4611.60, rrq2: 428, gains: 90200 }, 2027, annexe1).impotQuebec, 504.76, "A, 4 dernières paies");
+});
+test("2027, annexe 2 — rétroactif de 4 000 $ : 676,49 $ d'impôt du Québec", () => {
+  const r = calculerPaie(5500, "HEBDOMADAIRE", {}, 2027, { boni: 4000, deductionsPeriode: 500, deductionsBoni: 400 });
+  egal(r.detail.H, 28.75, "H");
+  egal(r.detail.revenuQcRegulier, 70534.36, "P × (G – F – H – CSA)");
+  egal(r.detail.impotQuebecBoni, 676.49, "A sur le rétroactif");
+});
+test("2027, annexe 3 — RRQ des 19e, 20e et 22e paies", () => {
+  const r19 = calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4496.76, gains: 73800 }, 2027);
+  egal(r19.rrqEmploye, 114.84, "C, 19e");
+  egal(r19.rrq2Employe, 48, "C2, 19e");
+  egal(calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4611.60, rrq2: 48, gains: 77900 }, 2027).rrq2Employe, 164, "C2, 20e");
+  egal(calculerPaie(4100, "BIHEBDOMADAIRE", { rrq: 4611.60, rrq2: 376, gains: 86100 }, 2027).rrq2Employe, 52, "C2, 22e");
+});
+test("2027 — normes du travail et CNESST jusqu'à 106 000 $ ; gratification sous 19 549 $ : 7 %", () => {
+  egal(calculerPaie(5000, "BIHEBDOMADAIRE", { gains: 103000 }, 2027).cntEmployeur, 1.80, "0,06 % des 3 000 $ restants");
+  egal(calculerPaie(5000, "BIHEBDOMADAIRE", { gains: 103000 }, 2027, { tauxCnesst: 2 }).cnesstEmployeur, 60, "2 % des 3 000 $ restants");
+  egal(calculerPaie(1340, "HEBDOMADAIRE", {}, 2027, { boni: 1000 }).detail.impotQuebecBoni, 70, "7 % de 1 000 $");
 });
 test("2027 — RRQ : 6,30 % jusqu'au MGA de 76 700 $, maximum 4 611,60 $ ; RRQ2 maximum 428 $", () => {
   egal(calculerPaie(4000, "BIHEBDOMADAIRE", {}, 2027).rrqEmploye, 243.52, "C");

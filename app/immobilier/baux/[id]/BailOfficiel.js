@@ -12,7 +12,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TEINTES } from "../../../components/StyleSection";
-import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, URL_FORMULAIRE_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL } from "@/lib/bailTal";
+import { ficheBailTal, texteFiche, manquesFiche, URL_BAIL_TAL, URL_FORMULAIRE_TAL, CATEGORIE_BAIL_TAL, JOURS_CONSERVATION_TAL, formulaireBailValide } from "@/lib/bailTal";
 import { dateLisible, nomsLocataires } from "@/lib/immobilierCalculs";
 import { TEINTE_IMMO, Section, BoutonTexte, Erreur, champStyle, labelStyle, boutonPrincipal, aujourdhui, lien } from "../../ui";
 
@@ -57,10 +57,9 @@ const titreEtape = { fontSize: 14, fontWeight: 800, margin: "0 0 4px", display: 
 const numero = { width: 22, height: 22, borderRadius: 999, background: "var(--accent)", color: "#221f18", fontSize: 12.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 const texte = { fontSize: 13, margin: "0 0 10px", lineHeight: 1.5 };
 
-// Formulaire de la Régie du logement : valide pour les baux conclus jusqu'au
-// 31 décembre 2026 (FORMULAIRE_BAIL, lib/pdfBailFormulaire.js)
-const VALIDE_JUSQUAU = "2026-12-31";
-const formulaireEchu = () => new Date().toISOString().slice(0, 10) > VALIDE_JUSQUAU;
+// Le formulaire rempli par l'appli n'est offert que tant qu'il est valide
+// (FORMULAIRE_BAIL_VALIDE_JUSQUAU, lib/bailTal.js)
+const formulaireEchu = () => !formulaireBailValide(aujourdhui());
 
 export default function BailOfficiel({ bail, officiel, locateur }) {
   const { document: doc, reconduction, origine } = officiel;
@@ -121,7 +120,7 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
         sousTitre="Aucun bail signé ici"
         droite={<BoutonTexte onClick={() => setDepot((v) => !v)}>{depot ? "Annuler" : "Préparer ou déposer"}</BoutonTexte>}
       >
-        <p style={{ ...texte, margin: 0 }}>Remplis le bail sur la plateforme du TAL (ou fais remplir le formulaire par l'appli), ou dépose le bail déjà signé (PDF, ou papier numérisé) pour le garder ici et le montrer au locataire.</p>
+        <p style={{ ...texte, margin: 0 }}>Remplis le bail sur la plateforme du TAL{formulaireEchu() ? "" : " (ou fais remplir le formulaire par l'appli)"}, ou dépose le bail déjà signé (PDF, ou papier numérisé) pour le garder ici et le montrer au locataire.</p>
         {depot && <PreparerOuDeposer bail={bail} officiel={officiel} locateur={locateur} onFini={() => setDepot(false)} />}
       </Section>
     );
@@ -136,12 +135,14 @@ export default function BailOfficiel({ bail, officiel, locateur }) {
         <p style={{ ...titreEtape, marginTop: 16 }}><span style={numero}>3</span> Déposer le bail signé</p>
         <Depot bail={bail} />
       </div>
-      <details style={{ ...etape, marginBottom: 0 }}>
-        <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
-        <div style={{ marginTop: 12 }}>
-          <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} />
-        </div>
-      </details>
+      {formulaireEchu() ? <AncienFormulaire /> : (
+        <details style={{ ...etape, marginBottom: 0 }}>
+          <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
+          <div style={{ marginTop: 12 }}>
+            <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} />
+          </div>
+        </details>
+      )}
     </Section>
   );
 }
@@ -166,16 +167,27 @@ function PlateformeTal({ bail }) {
   );
 }
 
+// Depuis le 1er janvier 2027 : seul le formulaire du TAL vaut pour un nouveau bail
+function AncienFormulaire() {
+  return (
+    <p style={{ ...texte, fontSize: 12.5, color: "var(--text-muted)", margin: "0 2px" }}>
+      Le formulaire que l'appli remplissait n'est plus valide pour un bail conclu depuis le 1er janvier 2027 : le nouveau formulaire s'obtient seulement auprès du TAL (en ligne, ou sur papier).
+    </p>
+  );
+}
+
 function PreparerOuDeposer({ bail, officiel, locateur, onFini }) {
   return (
     <div style={{ marginTop: 12 }}>
       <div style={etape}><PlateformeTal bail={bail} /></div>
-      <details style={etape}>
-        <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
-        <div style={{ marginTop: 12 }}>
-          <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} onFini={onFini} />
-        </div>
-      </details>
+      {!formulaireEchu() && (
+        <details style={etape}>
+          <summary style={{ ...titreEtape, cursor: "pointer", margin: 0 }}>Autre choix : bail rempli par l'appli et signé en ligne</summary>
+          <div style={{ marginTop: 12 }}>
+            <FormulaireRempli bail={bail} officiel={officiel} locateur={locateur} onFini={onFini} />
+          </div>
+        </details>
+      )}
       <div style={{ ...etape, marginBottom: 0 }}>
         <p style={titreEtape}>Ou déposer un bail déjà signé</p>
         <Depot bail={bail} onFini={onFini} />
@@ -218,9 +230,7 @@ function FormulaireRempli({ bail, officiel, locateur, onFini }) {
         Locateur : <strong>{(locateur.fiche?.locateurs || []).map((l) => l.nom).filter(Boolean).join(" et ") || "à inscrire"}</strong>
         {" · "}<Link href="/immobilier/locateur" style={{ ...lien, fontWeight: 700 }}>Fiche du locateur (adresse, téléphones…)</Link>
       </p>
-      {formulaireEchu()
-        ? <p style={{ ...texte, color: "var(--danger)", fontWeight: 700 }}>Ce formulaire (Régie du logement) n'est plus valide pour un bail conclu après le 31 décembre 2026 : utilise la plateforme du TAL, plus haut.</p>
-        : <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)" }}>Formulaire de la Régie du logement : valide pour les baux conclus jusqu'au 31 décembre 2026.</p>}
+      <p style={{ ...texte, fontSize: 12, color: "var(--text-muted)" }}>Formulaire de la Régie du logement : valide pour les baux conclus jusqu'au 31 décembre 2026.</p>
       {alertes.length > 0 && (
         <ul style={{ fontSize: 12.5, color: "var(--danger)", fontWeight: 600, margin: "0 0 10px 18px", padding: 0 }}>
           {alertes.map((a) => <li key={a}>{a.replace(/^[A-H] · /, "").replace("sur la plateforme du TAL", "en ligne")}</li>)}

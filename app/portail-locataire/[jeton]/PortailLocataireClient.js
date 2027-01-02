@@ -151,7 +151,7 @@ function ReponseAvis({ bail, jeton, nomLocataire }) {
   const limite = ajouterMois(bail.avisEnvoyeLe, 1);
   const options = [
     { code: "ACCEPTE", label: `J'accepte (nouveau loyer de ${argent(bail.nouveauLoyer ?? bail.loyer)})` },
-    { code: "REFUSE", label: "Je refuse et je reste", detail: "Le propriétaire pourra demander au Tribunal administratif du logement de fixer le loyer." },
+    { code: "REFUSE", label: "Je refuse et je reste", detail: "Le propriétaire pourra demander au Tribunal administratif du logement de fixer le loyer. Exception : si la section F de votre bail s'applique (immeuble construit ou transformé depuis cinq ans ou moins), refuser oblige à quitter à la fin du bail." },
     { code: "QUITTE", label: "Je quitte à la fin du bail", detail: `Le ${dateLisible(bail.dateFin)}.` },
   ];
   async function repondre() {
@@ -176,7 +176,7 @@ function ReponseAvis({ bail, jeton, nomLocataire }) {
       <div style={{ display: "grid", gap: 8, marginBottom: 12 }} role="radiogroup">
         {options.map((c) => (
           <label key={c.code} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 11, borderRadius: 12, cursor: "pointer", background: "var(--bg)", border: `1.5px solid ${choix === c.code ? "var(--marque)" : "var(--border)"}` }}>
-            <input type="radio" name={`avis-${bail.id}`} checked={choix === c.code} onChange={() => setChoix(c.code)} style={{ width: 19, height: 19, marginTop: 1, accentColor: "var(--marque)" }} />
+            <input type="radio" name={`avis-${bail.id}`} checked={choix === c.code} onChange={() => setChoix(c.code)} style={{ width: 19, height: 19, marginTop: 1, flexShrink: 0, accentColor: "var(--marque)" }} />
             <span>
               <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{c.label}</span>
               {c.detail && <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)" }}>{c.detail}</span>}

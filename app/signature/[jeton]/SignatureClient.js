@@ -9,7 +9,7 @@ const DATE_HEURE = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "lo
 
 const REPONSES = (avis) => [
   { code: "ACCEPTE", label: "J'accepte la modification", detail: avis ? `Nouveau loyer de ${argent(avis.nouveauLoyer)} par mois à compter du ${DATE.format(new Date(avis.debut))}.` : null },
-  { code: "REFUSE", label: "Je refuse la modification et je reste", detail: "Le propriétaire pourra demander au Tribunal administratif du logement de fixer le loyer." },
+  { code: "REFUSE", label: "Je refuse la modification et je reste", detail: "Le propriétaire pourra demander au Tribunal administratif du logement de fixer le loyer. Exception : si la section F de votre bail s'applique (immeuble construit ou transformé depuis cinq ans ou moins), refuser oblige à quitter à la fin du bail." },
   { code: "QUITTE", label: "Je quitte le logement à la fin du bail", detail: avis ? `Le ${DATE.format(new Date(avis.finBail))}.` : null },
 ];
 
@@ -158,7 +158,7 @@ export default function SignatureClient({ jeton, mode, demande, document, partie
             <div style={{ display: "grid", gap: 8, marginBottom: 14 }} role="radiogroup">
               {choix.map((c) => (
                 <label key={c.code} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 12, borderRadius: 12, cursor: "pointer", background: "var(--surface)", border: `1.5px solid ${reponseAvis === c.code ? "var(--accent)" : "var(--border)"}` }}>
-                  <input type="radio" name="reponse" checked={reponseAvis === c.code} onChange={() => setReponseAvis(c.code)} style={{ width: 20, height: 20, marginTop: 1, accentColor: "var(--accent)" }} />
+                  <input type="radio" name="reponse" checked={reponseAvis === c.code} onChange={() => setReponseAvis(c.code)} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0, accentColor: "var(--accent)" }} />
                   <span>
                     <span style={{ display: "block", fontSize: 15, fontWeight: 700 }}>{c.label}</span>
                     {c.detail && <span style={{ display: "block", fontSize: 12.5, color: "var(--text-muted)" }}>{c.detail}</span>}

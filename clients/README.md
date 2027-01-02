@@ -749,7 +749,19 @@ start`), avec une base locale seulement. Nouveau profil : l'ajouter à
   une reconduction ne demande pas de nouveau formulaire ; nouveau bail sans
   bail officiel signé : dans « À faire » jusqu'à 90 jours après son début,
   la plateforme ne le gardant que 90 jours ; l'ancien bail généré par l'appli
-  devient un aide-mémoire),
+  devient un aide-mémoire) — **seul choix depuis le 1er janvier 2027** : le
+  formulaire rempli par l'appli n'est plus valide pour un bail conclu après
+  le 31 décembre 2026 (`FORMULAIRE_BAIL_VALIDE_JUSQUAU`,
+  `formulaireBailValide`, `lib/bailTal.js`), il n'est donc plus offert et le
+  serveur le refuse ; ceux déjà préparés ou signés s'ouvrent toujours. Le
+  nouveau formulaire se vend au TAL : on ne le reproduit pas ;
+  **avis de modification du bail** avec le **texte obligatoire** du
+  règlement (annexe I, `lib/avisModificationTexte.js`, version du 1er
+  janvier 2027), mot à mot sur la page « Vos droits et recours », et la part
+  de la hausse pour des services à la personne au besoin ; un avis déjà
+  envoyé garde son texte quand le locataire le signe
+  (`valeurs.texteObligatoire`) — chaque décembre, vérifier sur
+  tal.gouv.qc.ca si ce texte change,
   **signature électronique** du bail, de la réponse à l'avis de modification
   et de tout PDF déposé : lien personnel par courriel (`/signature/<jeton>`),
   signature au doigt avec consentement, IP et empreinte SHA-256 ; le

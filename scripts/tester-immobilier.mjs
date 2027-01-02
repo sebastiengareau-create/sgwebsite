@@ -31,7 +31,9 @@ const {
   logementsALouer, annonceParDefaut, validerDemande, ordreCandidats, resumeCandidats, datesNouveauBail, disponibiliteLisible, faitsAnnonce,
 } = await import("../lib/relocationCalculs.js");
 const { piecesParDefaut, piecesPourSortie, comparerAEntree, dommagesDepuisEntree, avancement, normaliserPieces } = await import("../lib/etatsLieuxCalculs.js");
-const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL } = await import("../lib/bailTal.js");
+const { ficheBailTal, texteFiche, manquesFiche, dateCases, estReconduction, loyerPlusBas12Mois, debutFormulaire, URL_FORMULAIRE_TAL, formulaireBailValide } = await import("../lib/bailTal.js");
+const { texteObligatoireAvis, VERSION_TEXTE_AVIS } = await import("../lib/avisModificationTexte.js");
+const { TYPES_DOCUMENTS_GENERES } = await import("../lib/pdfImmobilier.js");
 const { donneesFormulaire, separerAdresse, casesDate, bailFormulaire } = await import("../lib/pdfBailFormulaire.js");
 const { PDFDocument } = await import("pdf-lib");
 const { taxesIncluses, partagerTaxes, lireTaxesFacture, partSuggeree, statutAutomatique, statutApresFacture, STATUTS_AUTO } = await import("../lib/taxesTravaux.js");
@@ -469,6 +471,30 @@ test("Formulaire de bail : adresse, dates et cases", () => {
   assert.equal(d.electriciteLocateur, false);
 });
 
+test("Formulaire de bail rempli par l'appli : plus valide pour un bail conclu en 2027", () => {
+  assert.equal(formulaireBailValide("2026-12-31"), true);
+  assert.equal(formulaireBailValide(jour("2026-12-31")), true);
+  assert.equal(formulaireBailValide("2027-01-01"), false);
+  assert.equal(formulaireBailValide(jour("2027-01-01")), false);
+});
+
+test("Avis de modification : texte obligatoire de 2027, avis d'avant reproduit tel quel", async () => {
+  const lignes = texteObligatoireAvis(VERSION_TEXTE_AVIS);
+  const tout = lignes.map((l) => l.texte).join(" ");
+  assert.match(tout, /choix entre trois réponses :/);
+  assert.match(tout, /d'un logement situé dans une coopérative d'habitation a été cochée selon la restriction applicable;/, "modifié le 1er janvier 2027");
+  assert.match(tout, /au moins égale à celle demandée par le locateur dans l'avis/);
+  assert.equal(texteObligatoireAvis("2001-01-01"), null);
+  const b = { ...bailFormulaireEssai(), numero: "BAIL-1" };
+  const v = { nouveauLoyer: 1260, dateAvis: jour("2027-08-01"), duree: "12", autresModifications: "" };
+  const entreprise = { nomEntreprise: "Gestion Exemple inc." };
+  const avis = TYPES_DOCUMENTS_GENERES.AVIS_MODIFICATION.fonction;
+  const ancien = await avis(b, entreprise, v);
+  const nouveau = await avis(b, entreprise, { ...v, texteObligatoire: VERSION_TEXTE_AVIS });
+  assert.ok(nouveau.length > ancien.length + 500, "texte obligatoire imprimé seulement dans les nouveaux avis");
+  assert.equal((await PDFDocument.load(nouveau)).getPageCount(), 2, "l'avis, puis les droits et le coupon-réponse");
+});
+
 test("Formulaire de bail : PDF de 8 pages, annexe si le texte déborde", async () => {
   const pdf = await bailFormulaire(bailFormulaireEssai(), { nomEntreprise: "Gestion Exemple inc." }, {});
   assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
@@ -538,7 +564,6 @@ test("Bail officiel du TAL : adresse de départ du formulaire", () => {
 
 // ---------- Modèles de lettres (lib/modelesImmo.js) ----------
 const { valeursModele, remplirModeleImmo, aCompleter, validerModele, MODELES_DEPART, CHAMPS_MODELE } = await import("../lib/modelesImmo.js");
-const { TYPES_DOCUMENTS_GENERES } = await import("../lib/pdfImmobilier.js");
 const bailModele = {
   id: "b1", loyer: 1250, jourPaiement: 1, dateDebut: jour("2026-07-01"), dateFin: jour("2027-06-30"),
   logement: { numero: "201", type: "LOGEMENT", immeuble: { nom: "Le Richelieu", adresse: "145 rue du Quai", ville: "Saint-Jean-sur-Richelieu", codePostal: "J3B 6X2" } },

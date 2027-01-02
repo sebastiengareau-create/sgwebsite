@@ -13,6 +13,7 @@ import EnTeteFiche, { phraseCompte, actionsContact } from "../../EnTeteFiche";
 import { champStyle, BoutonEnvoyer } from "../../ui";
 import { remplirModeleImmo, valeursModele, aCompleter } from "@/lib/modelesImmo";
 import BailOfficiel from "./BailOfficiel";
+import { formulaireBailValide } from "@/lib/bailTal";
 import {
   Retour, Section, Formulaire, BoutonTexte, BoutonSupprimer, PastilleCode, PastilleEtat, Vide, aujourdhui, useApi, Erreur, LigneMouvement,
   ChampsFormulaire, boutonPrincipal, FormulaireBail, FormulaireDocument, ListeDocuments, champsPaiement, champsCharge, Solde, nomLogement, lien,
@@ -381,7 +382,7 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
   const { appeler, enCours, erreur, setErreur } = useApi();
   // Rappel et mise en demeure : seulement s'il y a un montant en retard (pas un loyer pas encore échu)
   const enRetard = etatCompte(bail).enRetard;
-  const offerts = TYPES_GENERES.filter((t) => (!t.actif || bail.statut === "ACTIF") && (!t.retard || enRetard > 0.005) && (t.code !== "AVIS_MODIFICATION" || bail.dateFin) && (!t.logement || bail.logement.type === "LOGEMENT"));
+  const offerts = TYPES_GENERES.filter((t) => (!t.actif || bail.statut === "ACTIF") && (!t.retard || enRetard > 0.005) && (t.code !== "AVIS_MODIFICATION" || bail.dateFin) && (!t.logement || (bail.logement.type === "LOGEMENT" && formulaireBailValide(aujourdhui()))));
   const maj = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const fin = bail.dateFin ? dateCourte(bail.dateFin) : "";
   const choisir = (code) => {
@@ -414,6 +415,7 @@ function GenerateurDocuments({ bail, envoi, bienvenue = {}, contactEntreprise = 
       { nom: "duree", label: "Durée du bail reconduit (mois)", type: "nombre" },
       { nom: "dateAvis", label: "Date de l'avis", type: "date" },
       { nom: "autresModifications", label: "Autre modification (facultatif)", type: "long", lignes: 2 },
+      { nom: "servicesPersonne", label: "Dont services à la personne ($ ou %)" },
     ],
     AVIS_ACCES: [
       { nom: "motif", label: "Motif", type: "choix", options: MOTIFS },
