@@ -7,3 +7,4 @@ android/local.properties
 android/app/src/main/assets/
 *.keystore
 *.jks
+*.p12

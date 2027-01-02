@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private FrameLayout racine;
     private WebView page;
     private Lecteur lecteur;
+    private MiseAJour maj;
 
     @Override
     protected void onCreate(Bundle etat) {
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
         racine.setBackgroundColor(Color.BLACK);
         setContentView(racine);
         lecteur = new Lecteur(this, racine, this::evenement);
+        maj = new MiseAJour(this, this::evenement);
         ouvrirPage();
     }
 
@@ -148,6 +150,13 @@ public class MainActivity extends Activity {
         page.onResume();
     }
 
+    // Les réglages d'une télé s'ouvrent souvent par-dessus l'appli, sans l'arrêter
+    @Override
+    protected void onResume() {
+        super.onResume();
+        maj.retour();
+    }
+
     @Override
     protected void onDestroy() {
         lecteur.liberer();
@@ -166,6 +175,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cadre(double x, double y, double l, double h) { runOnUiThread(() -> lecteur.cadre(x, y, l, h)); }
         @JavascriptInterface public void image(String mode) { runOnUiThread(() -> lecteur.image(mode)); }
         @JavascriptInterface public void piste(String genre, String id) { runOnUiThread(() -> lecteur.piste(genre, id)); }
+        @JavascriptInterface public String site() { return BuildConfig.SITE; }
+        @JavascriptInterface public void installer(String empreinte) { runOnUiThread(() -> maj.installer(empreinte)); }
+        @JavascriptInterface public void permettreInstallation() { runOnUiThread(() -> maj.ouvrirPermission()); }
         @JavascriptInterface public void quitter() { runOnUiThread(() -> finishAndRemoveTask()); }
         @JavascriptInterface public void eveil(boolean oui) {
             runOnUiThread(() -> {

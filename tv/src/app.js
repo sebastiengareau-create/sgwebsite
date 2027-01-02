@@ -8,6 +8,7 @@ import { creerDemo } from "./demo.js";
 import { creerGuide } from "./guide.js";
 import { creerLecteur, formatsAEssayer } from "./lecteur.js";
 import { esc, maintenant, borner, heure, accorder, fenetre } from "./outils.js";
+import { creerMaj } from "./maj.js";
 import { IC, MARQUE } from "./icones.js";
 import { ecranConnexion } from "./ecrans/connexion.js";
 import { ecranGuide } from "./ecrans/grille.js";
@@ -56,18 +57,22 @@ function dessinerMenu() {
   menu.className = (montre ? "" : "cache") + (A.dansMenu ? " ouvert" : "");
   if (!montre) return;
   menu.innerHTML = '<div class="m-marque">' + MARQUE + "</div>" + MENU.map((m, i) =>
-    '<div class="m-lien' + (m[0] === A.nom ? " ici" : "") + (A.dansMenu && i === A.iMenu ? " vise" : "") + '" data-a="menu:' + i + '">' + IC[m[0]] + "<span>" + m[1] + "</span></div>").join("");
+    '<div class="m-lien' + (m[0] === A.nom ? " ici" : "") + (A.dansMenu && i === A.iMenu ? " vise" : "") + '" data-a="menu:' + i + '">' + IC[m[0]] + (m[0] === "reglages" && A.maj.prete ? '<i class="m-point"></i>' : "") + "<span>" + m[1] + "</span></div>").join("");
 }
+A.dessinerMenu = dessinerMenu;
+A.maj = creerMaj(A);
 A.entrerMenu = () => { A.dansMenu = true; A.iMenu = Math.max(0, MENU.map((m) => m[0]).indexOf(A.nom)); dessinerMenu(); if (A.ecran.dessiner) A.ecran.dessiner(); };
 const quitterMenu = () => { A.dansMenu = false; dessinerMenu(); if (A.ecran.dessiner) A.ecran.dessiner(); };
 
 // --- Panneau de côté : options, pistes, émissions à revoir, confirmations ---
-// { titre, sousTitre, lignes: [{ nom, detail, icone, coche, section, agir }], choisi, fermer }
+// { titre, sousTitre, lignes: [{ nom, detail, icone, coche, section, texte, agir }], choisi, fermer }
+// section et texte : lignes à lire, que les flèches sautent
 A.panneau = (p) => {
   A.fermerCouche();
   const visibles = 11;
   let i = p.choisi || 0, debut = 0;
-  while (p.lignes[i] && p.lignes[i].section) i++;
+  const fixe = (l) => l && (l.section || l.texte);
+  while (fixe(p.lignes[i])) i++;
   const noeud = document.createElement("div");
   noeud.className = "panneau";
   noeud.innerHTML = '<div class="p-tete"><h2>' + esc(p.titre) + "</h2>" + (p.sousTitre ? "<p>" + esc(p.sousTitre) + "</p>" : "") + '</div><div class="p-lignes"></div>';
@@ -75,8 +80,8 @@ A.panneau = (p) => {
   const dessiner = () => {
     debut = fenetre(i, visibles, p.lignes.length, debut);
     accorder(liste, p.lignes.slice(debut, debut + visibles).map((l, n) => ({
-      cle: debut + n, data: l.section ? "" : "couche:" + (debut + n), classe: l.section ? "p-section" : "p-ligne" + (debut + n === i ? " vise" : ""),
-      html: l.section ? esc(l.section) : (l.icone || "") + "<span><b>" + esc(l.nom) + "</b>" + (l.detail ? "<small>" + esc(l.detail) + "</small>" : "") + "</span>" + (l.coche ? IC.coche : ""),
+      cle: debut + n, data: fixe(l) ? "" : "couche:" + (debut + n), classe: l.section ? "p-section" : l.texte ? "p-texte" : "p-ligne" + (debut + n === i ? " vise" : ""),
+      html: l.section || l.texte ? esc(l.section || l.nom) : (l.icone || "") + "<span><b>" + esc(l.nom) + "</b>" + (l.detail ? "<small>" + esc(l.detail) + "</small>" : "") + "</span>" + (l.coche ? IC.coche : ""),
     })));
   };
   const choisir = (n) => { const l = p.lignes[n]; A.fermerCouche(); if (l && l.agir) l.agir(); };
@@ -88,7 +93,7 @@ A.panneau = (p) => {
       if (t === "haut" || t === "bas") {
         const pas = t === "haut" ? -1 : 1;
         let n = i + pas;
-        while (p.lignes[n] && p.lignes[n].section) n += pas;
+        while (fixe(p.lignes[n])) n += pas;
         if (p.lignes[n]) { i = n; dessiner(); } else if (t === "haut") { debut = 0; dessiner(); }
       } else if (t === "ok") choisir(i);
       else if (t === "retour" || t === "gauche" || t === "options") A.fermerCouche();
@@ -99,12 +104,12 @@ A.panneau = (p) => {
 A.fermerCouche = () => { const c = A.couche; A.couche = null; if (c) c.fermer(); };
 
 let finAvis = null;
-A.avis = (texte, icone) => {
+A.avis = (texte, icone, duree) => {
   let n = document.querySelector(".avis");
   if (!n) { n = document.createElement("div"); n.className = "avis"; n.setAttribute("role", "status"); couches.appendChild(n); }
   n.innerHTML = (icone || "") + "<span>" + esc(texte) + "</span>";
   clearTimeout(finAvis);
-  finAvis = setTimeout(() => { if (n.parentNode) n.parentNode.removeChild(n); }, 3500);
+  finAvis = setTimeout(() => { if (n.parentNode) n.parentNode.removeChild(n); }, duree || 3500);
 };
 A.demanderQuitter = () => A.panneau({
   titre: "Quitter kontrolshop tv ?",
@@ -276,7 +281,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (m) { reprendre = Object.assign({}, m, { position: A.lecteur.pos }); if (A.ecran.garderPosition) A.ecran.garderPosition(); A.lecteur.arreter(); } }
   else if (reprendre) { A.lecteur.jouer(reprendre); reprendre = null; }
 });
-setInterval(() => { if (A.ecran && A.ecran.minute) A.ecran.minute(); verifierRappels(); }, 20000);
+setInterval(() => { if (A.ecran && A.ecran.minute) A.ecran.minute(); verifierRappels(); A.maj.minute(); }, 20000);
 
 mesurer();
 preparerPlateforme();

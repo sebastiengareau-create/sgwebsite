@@ -45,8 +45,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }
       - run: npm ci && npm run construire
+      # Secrets KT_CLE_BASE64 et KT_CLE_MOT_DE_PASSE : la clé permanente (tv/README.md).
+      # Sans eux, l'.apk est signé d'une clé jetable (un essai, pas une publication).
+      - name: Clé de publication
+        env: { CLE: "${{ secrets.KT_CLE_BASE64 }}" }
+        run: |
+          if [ -z "$CLE" ]; then echo "::warning::Secret KT_CLE_BASE64 absent : .apk d'essai seulement"; exit 0; fi
+          (umask 077; echo "$CLE" | base64 -d -i > "$RUNNER_TEMP/cle.p12")
+          echo "KT_CLE_FICHIER=$RUNNER_TEMP/cle.p12" >> "$GITHUB_ENV"
       - run: gradle assembleRelease lintDebug
         working-directory: tv/android
+        env:
+          KT_CLE_NOM: kontrolshop-tv
+          KT_CLE_MOT_DE_PASSE: ${{ secrets.KT_CLE_MOT_DE_PASSE }}
+      - name: Signée de la clé permanente
+        if: env.KT_CLE_FICHIER != ''
+        run: |
+          outil=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$outil/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256 digest" | tr a-f A-F | grep -q "$(cat android/empreinte.txt)"
       - run: npx --yes -p @webos-tools/cli@3.2.6 ares-package dist/lg -o dist
       - uses: actions/upload-artifact@v4
         with:

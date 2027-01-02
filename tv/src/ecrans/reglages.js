@@ -46,6 +46,10 @@ export function ecranReglages(A, racine) {
   }
   const ouvrir = (c) => { A.avis("Ouverture de " + c.nom + "…"); A.ouvrirCompte(c).catch((e) => A.aller("connexion", { compte: c, erreur: e.message })); };
 
+  function chercherVersion() {
+    A.avis("Vérification…");
+    A.maj.verifier().then((m) => { dessiner(); if (m) A.maj.proposer(); else A.avis("Tu as la dernière version", IC.coche); }, () => A.avis("kontrolshop.com ne répond pas. Réessaie plus tard."));
+  }
   function lignes() {
     const v = A.categoriesVues().length;
     return [{ section: "Abonnements" }]
@@ -59,7 +63,10 @@ export function ecranReglages(A, racine) {
         { section: "Lecture" },
         { nom: "À l’ouverture", valeur: DEMARRAGES[A.reglages.demarrage], agir: () => choix("À l’ouverture", "demarrage", DEMARRAGES) },
         { nom: "Format des chaînes", valeur: FORMATS[A.reglages.format], agir: () => choix("Format des chaînes", "format", FORMATS) },
-      ]);
+      ])
+      .concat(A.maj.offerte ? [{ section: "Application" }, A.maj.prete
+        ? { nom: "Installer la version " + A.maj.prete.version, valeur: "Tu as la " + A.maj.version, icone: IC.etoile, agir: A.maj.proposer }
+        : { nom: "Chercher une nouvelle version", valeur: "Tu as la " + A.maj.version, agir: chercherVersion }] : []);
   }
   function dessiner() {
     if (!pret) return;

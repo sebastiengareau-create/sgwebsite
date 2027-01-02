@@ -8,11 +8,14 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'com.kontrolshop.tv'
-        minSdk 23 // Fire OS 6 (Android 7.1) et plus, Android TV 6 et plus
+        minSdk 24 // Fire OS 6 (Android 7.1) et plus, Android TV 7 et plus
         targetSdk 35
         versionName tv.version
         versionCode n[0] * 10000 + n[1] * 100 + n[2]
+        // D'où viennent les mises à jour (tv.json et tv.apk) ; KT_SITE pour un essai
+        buildConfigField 'String', 'SITE', '"' + (System.getenv('KT_SITE') ?: 'https://www.kontrolshop.com/') + '"'
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         // Clé de publication : variables d'environnement, jamais dans le dépôt
         if (System.getenv('KT_CLE_FICHIER')) publication {
@@ -43,4 +46,5 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer:$media3"
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-ui:$media3"
+    implementation 'androidx.core:core:1.8.0' // FileProvider, la version que media3 apporte déjà
 }

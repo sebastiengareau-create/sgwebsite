@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
 import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
+import { plusRecente, lireAnnonce } from "../src/versions.js";
 import { chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
 // lecteur.js touche à l'écran : on lui en donne un faux
 globalThis.window = {}; globalThis.document = { getElementById: () => null };
@@ -119,5 +120,11 @@ await test("Recherche, fenêtre de liste et textes d’heure", () => {
   assert.equal(heure(t), "20 h 05");
   assert.deepEqual([jourRelatif(t, t), jourRelatif(t - 86400, t), jourRelatif(t + 3 * 86400, t)], ["Aujourd’hui", "Hier", "Mardi 5 janvier"]);
   assert.ok(maintenant() > 1.7e9);
+});
+await test("Mise à jour : versions comparées, annonce incomplète ignorée", () => {
+  assert.deepEqual([plusRecente("0.10.0", "0.9.3"), plusRecente("1.0.0", "1.0.0"), plusRecente("0.2.0", "0.2.1")], [true, false, false]);
+  const r = { version: "0.3.0", sha256: "a".repeat(64), nouveautes: ["Un", 2] };
+  assert.deepEqual(lireAnnonce(r, "0.2.0").nouveautes, ["Un", "2"]);
+  for (const x of [null, {}, { ...r, sha256: "x" }, { ...r, version: "3" }, { ...r, version: "0.2.0" }]) assert.equal(lireAnnonce(x, "0.2.0"), null);
 });
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

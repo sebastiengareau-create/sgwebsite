@@ -1,10 +1,11 @@
 {
   "name": "kontrolshop-tv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "construire": "node construire.mjs",
+    "publier": "node publier.mjs",
     "essayer": "node construire.mjs && node tests/faux-serveur.mjs --web",
     "test": "node --no-warnings tests/calculs.mjs",
     "test:parcours": "node construire.mjs && node tests/parcours.mjs"

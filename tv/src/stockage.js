@@ -22,6 +22,9 @@ export const stockage = {
   },
   reglages: () => Object.assign({}, REGLAGES, lire("reglages", {})),
   regler: (c, v) => { const r = stockage.reglages(); r[c] = v; ecrire("reglages", r); },
+  // Dernière version de l'appli déjà offerte (src/maj.js)
+  majVue: () => lire("maj", null),
+  garderMajVue: (v) => ecrire("maj", v),
   // Par abonnement : favoris, catégories masquées, reprises, rappels
   perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], positions: {}, rappels: [], derniere: null }, lire("perso:" + id, {})),
   garderPerso: (id, p) => ecrire("perso:" + id, p),

@@ -8,7 +8,8 @@ données ni des profils de `lib/client.js`.
 L'appli est un **lecteur** : elle ne fournit ni chaîne ni abonnement, n'en
 suggère aucun, et le dit à la connexion et dans les Réglages. C'est ce que les
 boutiques d'applications demandent ; à garder ainsi. Les accès du client restent
-sur sa télé (`src/stockage.js`) : aucun serveur de kontrolshop n'est appelé.
+sur sa télé (`src/stockage.js`). Le seul appel à kontrolshop est la lecture de
+`kontrolshop.com/tv.json` (y a-t-il une nouvelle version ?), sans rien envoyer.
 
 ## Une appli, un lecteur vidéo par télé
 
@@ -17,7 +18,7 @@ la vidéo change (`src/moteurs.js`), et joue **derrière** la page :
 
 | Télé | Lecteur | Ce qui s'installe | État |
 |---|---|---|---|
-| Fire TV (Fire OS), Android TV, Google TV | ExoPlayer (`android/`) | `.apk` | essayé sur une Android TV 9 virtuelle, à essayer sur une vraie clé |
+| Fire TV (Fire OS), Android TV, Google TV | ExoPlayer (`android/`) | `.apk` | essayé sur un Fire TV Stick 4K Max avec un vrai abonnement (janv. 2027) |
 | LG webOS 4 et plus (2018) | balise `<video>` | `.ipk` (`dist/lg`) | emballé, à essayer sur une télé |
 | Samsung Tizen 4 et plus (2018) | AVPlay | `.wgt` (`dist/samsung`) | à signer et à essayer sur une télé |
 | Fire TV Stick sous **Vega OS** (4K Select, HD 2026) | à faire | paquet Vega | ces clés ne prennent pas d'`.apk` |
@@ -47,10 +48,34 @@ et l'`.ipk` se téléchargent au bas de la page de l'exécution (onglet Actions)
 - **LG** : appli « Developer Mode » sur la télé, puis `ares-install`.
 - **Samsung** : mode développeur, puis Tizen Studio avec un certificat Samsung.
 
-Sans la clé de publication, l'`.apk` est signé d'une clé jetable : pour passer à
-une version bâtie ailleurs, désinstaller l'ancienne. Pour publier, `gradle assembleRelease`
-avec `KT_CLE_FICHIER`, `KT_CLE_NOM` et `KT_CLE_MOT_DE_PASSE` — une seule clé
-pour toujours, gardée hors du dépôt.
+## Clé permanente et nouvelle version
+
+Une télé n'accepte une mise à jour que si elle est signée de **la même clé**. Une
+seule clé pour toujours, `kontrolshop-tv.p12`, gardée par le propriétaire hors du
+dépôt (public) ; perdue, chacun devrait désinstaller l'appli et rentrer ses accès.
+`android/empreinte.txt` est son empreinte, publique. GitHub signe avec deux secrets
+du dépôt (Settings → Secrets and variables → Actions) : `KT_CLE_BASE64` (la clé en
+base64) et `KT_CLE_MOT_DE_PASSE`. Sans eux, ou sur un ordinateur sans
+`KT_CLE_FICHIER`, `KT_CLE_NOM` (`kontrolshop-tv`) et `KT_CLE_MOT_DE_PASSE`,
+l'`.apk` est signé d'une clé jetable : pour un essai seulement.
+
+Sortir une version :
+
+1. augmenter `version` dans `package.json` (et `npm install`), écrire ses
+   nouveautés dans `nouveautes.json` (lues par le client, à l'écran) ;
+2. bâtir l'`.apk` signé (GitHub, ou `gradle assembleRelease` avec la clé) ;
+3. `npm run publier -- app-release.apk ../../kontrolshop.com` : vérifie la version,
+   la clé et l'adresse, puis pose `tv.apk` et `tv.json` dans le dépôt du site ;
+4. publier le site (pousser sur `main` de kontrolshop.com).
+
+Sur Fire TV et Android TV, l'appli lit `tv.json` à l'ouverture, puis une fois par
+jour (`src/maj.js`) : offerte une seule fois par version et jamais par-dessus une
+émission, ensuite un point rouge sur Réglages → Installer la version. Le fichier
+est téléchargé, son empreinte SHA-256 comparée à celle de `tv.json`, puis ouvert
+dans l'installateur de la télé (`MiseAJour.java`), après une permission donnée une
+fois. Essai : bâtir avec `KT_SITE=http://10.0.2.2:8098/` et y servir les deux
+fichiers. LG et Samsung n'ont pas cette mise à jour. Pour une boutique d'applis
+(Amazon, Google), retirer `REQUEST_INSTALL_PACKAGES` et cette mise à jour.
 
 ## Télécommande
 

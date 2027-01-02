@@ -106,7 +106,7 @@ function moteurHtml(signal) {
 function moteurAndroid(signal) {
   const n = window.KT_NATIF;
   let pistes = { audio: [], texte: [] };
-  window.KT_EVENEMENT = (type, d) => { if (type === "pistes") pistes = d; else signal(type, d); };
+  window.KT_EVENEMENT = (type, d) => { if (type === "maj") { if (window.KT_MAJ) window.KT_MAJ(d); } else if (type === "pistes") pistes = d; else signal(type, d); };
   return {
     jouer: (url, o) => { pistes = { audio: [], texte: [] }; n.jouer(url, !!o.direct, Math.round((o.position || 0) * 1000)); },
     arreter: () => n.arreter(), pause: () => n.pause(), reprendre: () => n.reprendre(),
