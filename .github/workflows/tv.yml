@@ -1,0 +1,57 @@
+# kontrolshop tv (dossier tv/) : vérifie l'appli, puis bâtit l'.apk (Fire TV,
+# Android TV) et l'.ipk (LG), à télécharger au bas de la page de l'exécution.
+name: kontrolshop tv
+
+on:
+  push:
+    branches-ignore: ["client/**"]
+    paths: ["tv/**", ".github/workflows/tv.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tv-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: tv
+
+jobs:
+  verifier:
+    name: Calculs et parcours
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm run test:parcours
+
+  batir:
+    name: Applis à installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - run: npm ci && npm run construire
+      - run: gradle assembleRelease lintDebug
+        working-directory: tv/android
+      - run: npx --yes -p @webos-tools/cli@3.2.6 ares-package dist/lg -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kontrolshop-tv
+          path: |
+            tv/android/app/build/outputs/apk/release/app-release.apk
+            tv/dist/*.ipk
+          if-no-files-found: error

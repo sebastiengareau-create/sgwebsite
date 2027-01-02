@@ -1,0 +1,50 @@
+// Tout reste sur la télé : rien n'est envoyé à kontrolshop.
+const P = "kontrolshoptv:";
+const lire = (c, d) => { try { const v = localStorage.getItem(P + c); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const ecrire = (c, v) => { try { localStorage.setItem(P + c, JSON.stringify(v)); } catch (e) { /* mémoire pleine : on continue sans garder */ } };
+
+export const REGLAGES = { format: "auto", demarrage: "guide", decalageGuide: 0 };
+
+export const stockage = {
+  comptes: () => lire("comptes", []),
+  compteActif: () => lire("actif", null),
+  choisirCompte: (id) => ecrire("actif", id),
+  garderCompte(c) {
+    const l = stockage.comptes().filter((x) => x.id !== c.id);
+    l.push(c);
+    ecrire("comptes", l);
+  },
+  retirerCompte(id) {
+    ecrire("comptes", stockage.comptes().filter((c) => c.id !== id));
+    try { localStorage.removeItem(P + "perso:" + id); } catch (e) { /* rien */ }
+    cache.retirer(id);
+    if (stockage.compteActif() === id) ecrire("actif", null);
+  },
+  reglages: () => Object.assign({}, REGLAGES, lire("reglages", {})),
+  regler: (c, v) => { const r = stockage.reglages(); r[c] = v; ecrire("reglages", r); },
+  // Par abonnement : favoris, catégories masquées, reprises, rappels
+  perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], positions: {}, rappels: [], derniere: null }, lire("perso:" + id, {})),
+  garderPerso: (id, p) => ecrire("perso:" + id, p),
+};
+
+// Liste des chaînes gardée d'une fois à l'autre : le guide s'ouvre tout de
+// suite, puis se met à jour derrière (trop grosse pour localStorage)
+function base() {
+  return new Promise((ok, non) => {
+    if (!window.indexedDB) return non();
+    const r = indexedDB.open("kontrolshoptv", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("listes");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = non;
+  });
+}
+const faire = (mode, f) => base().then((b) => new Promise((ok) => {
+  const r = f(b.transaction("listes", mode).objectStore("listes"));
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => ok(null);
+})).catch(() => null);
+export const cache = {
+  lire: (id) => faire("readonly", (s) => s.get(id)),
+  garder: (id, v) => faire("readwrite", (s) => s.put(v, id)),
+  retirer: (id) => faire("readwrite", (s) => s.delete(id)),
+};

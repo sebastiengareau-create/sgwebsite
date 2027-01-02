@@ -1,0 +1,14 @@
+{
+  "id": "com.kontrolshop.tv",
+  "version": "VERSION",
+  "vendor": "kontrolshop",
+  "type": "web",
+  "main": "index.html",
+  "title": "kontrolshop tv",
+  "icon": "icone.png",
+  "largeIcon": "icone-grande.png",
+  "bgColor": "#11171a",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

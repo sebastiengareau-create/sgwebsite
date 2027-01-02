@@ -1,0 +1,1 @@
+-keepclassmembers class com.kontrolshop.tv.** { @android.webkit.JavascriptInterface <methods>; }

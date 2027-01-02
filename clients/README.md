@@ -16,6 +16,10 @@ la variable Railway `NEXT_PUBLIC_CLIENT`.
 | Démo Copropriété | `demo-copropriete` | `client/template` | — |
 | Démo Immobilier | `demo-immobilier` | `client/template` | — |
 
+**kontrolshop tv** (lecteur IPTV pour Fire TV et télés intelligentes) n'est pas
+une déclinaison de ce code : c'est une appli à part, dans `tv/`
+([tv/README.md](../tv/README.md)).
+
 ## Démos des 5 déclinaisons (vente)
 
 Les démos vivent toutes dans le **projet Railway du modèle de base** : un

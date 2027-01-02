@@ -1,0 +1,123 @@
+// Vérifie ce qui ne demande pas d'écran : adresse et réponses des
+// fournisseurs, horaire, grille, adresses des flux, recherche.
+//   npm run test:tv (à la racine) ou npm test (dans tv/)
+import assert from "node:assert/strict";
+import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
+import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
+import { chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
+// lecteur.js touche à l'écran : on lui en donne un faux
+globalThis.window = {}; globalThis.document = { getElementById: () => null };
+if (!globalThis.navigator) globalThis.navigator = { userAgent: "" };
+const { formatsAEssayer } = await import("../src/lecteur.js");
+
+let n = 0;
+const test = async (nom, f) => { try { await f(); n++; console.log("✓ " + nom); } catch (e) { console.error("✗ " + nom + "\n  " + e.message); process.exitCode = 1; } };
+const b64 = (t) => Buffer.from(t).toString("base64");
+
+await test("Adresse : avec ou sans http, barre de trop, lien complet du fournisseur", () => {
+  assert.equal(lireAdresse("serveur.com:8080/").serveur, "http://serveur.com:8080");
+  assert.equal(lireAdresse(" HTTPS://Serveur.com ").serveur, "https://serveur.com");
+  assert.deepEqual(lireAdresse("http://a.tv:80/get.php?username=jo&password=p%40s&type=m3u_plus"), { serveur: "http://a.tv", utilisateur: "jo", motDePasse: "p@s" });
+  assert.equal(lireAdresse("http://a.tv/c/player_api.php").serveur, "http://a.tv/c");
+  for (const x of ["", "pas une adresse", "http://"]) assert.throws(() => lireAdresse(x), { code: "adresse" });
+});
+await test("Titres en base64, en accents, ou en texte nu", () => {
+  assert.equal(decoder64(b64("Téléjournal à 22 h")), "Téléjournal à 22 h");
+  assert.equal(decoder64("Hockey du samedi"), "Hockey du samedi");
+  for (const t of ["News", "Film", "Info", "Cops", "Télé"]) assert.equal(decoder64(t), t);
+  assert.equal(decoder64(null), "");
+});
+await test("Compte : refusé, expiré, désactivé, mauvais serveur, valide", () => {
+  assert.throws(() => lireCompte({ user_info: { auth: 0 } }), { code: "refuse" });
+  assert.throws(() => lireCompte({ user_info: { auth: 1, status: "Expired" } }), { code: "expire" });
+  assert.throws(() => lireCompte({ user_info: { auth: 1, status: "Active", exp_date: "1000" } }), { code: "expire" });
+  assert.throws(() => lireCompte({ user_info: { auth: 1, status: "Banned" } }), { code: "inactif" });
+  assert.throws(() => lireCompte([]), { code: "reponse" });
+  const c = lireCompte({ user_info: { auth: "1", status: "Active", exp_date: null, max_connections: "2", allowed_output_formats: ["ts"] } });
+  assert.deepEqual([c.expire, c.connexions, c.formats], [0, 2, ["ts"]]);
+});
+await test("Chaînes : liste ou objet, nombres en texte, reprise en jours", () => {
+  const l = lireChaines({ 0: { stream_id: 7, name: " A ", num: "3", tv_archive: "1", tv_archive_duration: "5", stream_icon: "logo.png" }, 1: { name: "sans id" }, 2: { stream_id: "8", tv_archive: 0, tv_archive_duration: "5" } });
+  assert.equal(l.length, 2);
+  assert.deepEqual([l[0].id, l[0].nom, l[0].num, l[0].reprise, l[0].logo], ["7", "A", 3, 5, ""]);
+  assert.equal(l[1].reprise, 0);
+  assert.deepEqual(lireChaines(null), []);
+});
+await test("Horaire : heure du serveur, ordre, doublons et chevauchements", () => {
+  const dec = decalageServeur({ time_now: "2027-01-02 15:00:07", timestamp_now: Date.UTC(2027, 0, 2, 20, 0, 5) / 1000 });
+  assert.equal(dec, -18000);
+  const l = lireGuide({ epg_listings: [
+    { start: "2027-01-02 21:00:00", end: "2027-01-02 22:00:00", title: b64("Deux") },
+    { start: "2027-01-02 20:00:00", end: "2027-01-02 21:10:00", title: b64("Un") },
+    { start: "2027-01-02 20:00:00", end: "2027-01-02 21:00:00", title: b64("Un") },
+    { start: "x", end: "y", title: "brisé" },
+  ] }, dec);
+  assert.deepEqual(l.map((p) => p.titre), ["Un", "Deux"]);
+  assert.equal(l[0].d, Date.UTC(2027, 0, 3, 1) / 1000);
+  assert.equal(l[0].f, l[1].d);
+  assert.equal(debutReprise(l[0].d, dec), "2027-01-02:20-00");
+});
+await test("Adresses des flux : direct, reprise, film, épisode ; caractères spéciaux", () => {
+  const s = creerXtream({ serveur: "http://a.tv:8080", utilisateur: "jo", motDePasse: "p/1", infos: { decalage: -18000 } }, null);
+  const ch = { id: "12", reprise: 2 }, d = Date.UTC(2027, 0, 3, 1) / 1000;
+  assert.equal(s.urlDirect(ch, "ts"), "http://a.tv:8080/live/jo/p%2F1/12.ts");
+  assert.equal(s.urlReprise(ch, { d, f: d + 3600 }, "m3u8"), "http://a.tv:8080/timeshift/jo/p%2F1/60/2027-01-02:20-00/12.m3u8");
+  assert.equal(s.urlVideo({ type: "film", id: "5", ext: "mkv" }), "http://a.tv:8080/movie/jo/p%2F1/5.mkv");
+  assert.equal(s.urlVideo({ type: "episode", id: "6", ext: "mp4" }), "http://a.tv:8080/series/jo/p%2F1/6.mp4");
+  assert.equal(s.revoyable(ch, { d }, d + 3600), true);
+  assert.equal(s.revoyable(ch, { d }, d + 3 * 86400), false);
+});
+await test("Connexion : chaque panne a son message", async () => {
+  const avec = (e) => creerXtream({ serveur: "http://a", utilisateur: "a", motDePasse: "b" }, () => Promise.reject(e)).connecter();
+  await assert.rejects(avec({}), { code: "injoignable" });
+  await assert.rejects(avec({ statut: 403 }), { code: "refuse" });
+  await assert.rejects(avec({ statut: 404 }), { code: "reponse" });
+  await assert.rejects(avec({ illisible: true }), { code: "reponse" });
+});
+await test("Horaire absent : l’horaire court prend la relève et reste choisi", async () => {
+  const vus = [];
+  const s = creerXtream({ serveur: "http://a", utilisateur: "a", motDePasse: "b" }, async (u) => { const a = /action=(\w+)/.exec(u)[1]; vus.push(a); if (a === "get_simple_data_table") throw { statut: 404 }; return { epg_listings: [{ start_timestamp: 10, stop_timestamp: 20, title: "x" }] }; });
+  assert.equal((await s.guide({ id: 1 })).length, 1);
+  await s.guide({ id: 2 });
+  assert.deepEqual(vus, ["get_simple_data_table", "get_short_epg", "get_short_epg"]);
+});
+await test("Série : saisons et épisodes remis en ordre", () => {
+  const s = lireDetailSerie({ info: {}, episodes: { 2: [{ id: 3, season: 2, episode_num: 1 }], 1: [{ id: 2, season: 1, episode_num: 2, info: [] }, { id: 1, season: 1, episode_num: 1 }] } }, { id: "9", nom: "S" });
+  assert.deepEqual(s.saisons.map((x) => x.episodes.map((e) => e.id)), [["1", "2"], ["3"]]);
+});
+await test("Grille : sans trou, coupée à la fenêtre, et la bonne case sous l’heure", () => {
+  const l = [{ d: 0, f: 50 }, { d: 50, f: 80 }, { d: 100, f: 200 }];
+  const c = casesGrille(l, 20, 120);
+  assert.deepEqual(c.map((x) => [x.d, x.f, !!x.p]), [[20, 50, true], [50, 80, true], [80, 100, false], [100, 120, true]]);
+  assert.equal(caseA(c, 60), 1);
+  assert.equal(caseA(c, 500), 3);
+  assert.deepEqual(casesGrille(null, 0, 10), [{ d: 0, f: 10, p: null }]);
+  assert.equal(emissionA(l, 80), null);
+});
+await test("Horaire demandé trois chaînes à la fois, une seule fois chacune", async () => {
+  let encours = 0, max = 0, total = 0;
+  const g = creerGuide({ guide: async () => { total++; max = Math.max(max, ++encours); await new Promise((r) => setTimeout(r, 2)); encours--; return [{ d: 1, f: 2 }]; } }, () => {});
+  const ch = Array.from({ length: 10 }, (_, i) => ({ id: "c" + i }));
+  g.demander(ch); g.demander(ch);
+  await new Promise((r) => setTimeout(r, 60));
+  g.demander(ch);
+  assert.deepEqual([max, total, g.lire("c9").length, g.lire("x")], [3, 10, 1, null]);
+});
+await test("Formats : TS d’abord sur Fire TV et Samsung, selon ce que le fournisseur offre", () => {
+  assert.deepEqual(formatsAEssayer("auto", [], "android"), ["ts", "m3u8"]);
+  assert.deepEqual(formatsAEssayer("auto", ["ts"], "lg"), ["ts"]);
+  assert.deepEqual(formatsAEssayer("m3u8", ["ts", "m3u8", "rtmp"], "android"), ["m3u8", "ts"]);
+  assert.deepEqual(formatsAEssayer("auto", ["rtmp"], "web"), ["m3u8", "ts"]);
+});
+await test("Recherche, fenêtre de liste et textes d’heure", () => {
+  const l = [{ nom: "FR: Télé-Québec HD" }, { nom: "Québec Sport" }, { nom: "Autre" }];
+  assert.deepEqual(chercher(l, "quebec").map((x) => x.nom), ["Québec Sport", "FR: Télé-Québec HD"]);
+  assert.deepEqual(chercher(l, "  "), []);
+  assert.deepEqual([fenetre(0, 5, 100, 0), fenetre(5, 5, 100, 0), fenetre(99, 5, 100, 0), fenetre(2, 5, 3, 0)], [0, 2, 95, 0]);
+  assert.deepEqual([duree(2520), duree(6120), duree(3600), chrono(3723), chrono(63)], ["42 min", "1 h 42", "1 h", "1:02:03", "1:03"]);
+  const t = new Date(2027, 0, 2, 20, 5).getTime() / 1000;
+  assert.equal(heure(t), "20 h 05");
+  assert.deepEqual([jourRelatif(t, t), jourRelatif(t - 86400, t), jourRelatif(t + 3 * 86400, t)], ["Aujourd’hui", "Hier", "Mardi 5 janvier"]);
+  assert.ok(maintenant() > 1.7e9);
+});
+console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

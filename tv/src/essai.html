@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>kontrolshop tv</title>
+<meta name="claude:search" content="Démonstration interactive de kontrolshop tv, un lecteur IPTV pour Fire TV et télés intelligentes, dans le genre de TiviMate. Une télé et sa télécommande à l’écran : guide horaire, chaînes, reprises, films, séries et recherche, avec des chaînes inventées. Fond anthracite, accents turquoise.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<style>
+/* En px : le rem est celui de la télé */
+html, body { overflow: auto; height: auto; min-height: 100%; background: #06090a; }
+body { font-size: 16px; color: #eef2f1; }
+.tele { position: relative; width: 100%; max-width: calc((100vh - 290px) * 16 / 9); min-width: min(100%, 560px); margin: 0 auto; background: #000; }
+.tele:before { content: ""; display: block; padding-top: 56.25%; }
+#scene { font-size: 1.6rem; }
+@media (max-height: 500px) { .tele { max-width: calc(100vh * 16 / 9); min-width: 0; } }
+.couche { display: none; } @media (max-width: 600px) and (orientation: portrait) { .couche { display: block; margin-top: 12px; text-align: center; } }
+.manette { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 20px 36px; padding: 20px 16px 8px; }
+.croix { position: relative; width: 184px; height: 184px; border-radius: 50%; background: #1a2327; }
+button { border: 0; background: #1a2327; color: #eef2f1; font: 500 16px Barlow, sans-serif; cursor: pointer; touch-action: manipulation; }
+button:active { background: #18b3a6; color: #04211e; } button:focus-visible { outline: 3px solid #f1f5f2; outline-offset: 2px; }
+.croix button { position: absolute; width: 60px; height: 60px; border-radius: 50%; background: none; font-size: 20px; }
+.croix button:active { background: #18b3a6; }
+.croix [data-t=haut] { left: 62px; top: 0; } .croix [data-t=bas] { left: 62px; bottom: 0; } .croix [data-t=gauche] { left: 0; top: 62px; } .croix [data-t=droite] { right: 0; top: 62px; }
+.croix .ok { left: 60px; top: 60px; width: 64px; height: 64px; background: #f1f5f2; color: #10181a; font-weight: 700; }
+.autres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 250px; } .autres button { height: 48px; border-radius: 10px; }
+.note { max-width: 62ch; margin: 0 auto; padding: 8px 20px 28px; color: #9fb0b5; line-height: 1.5; text-align: center; }
+</style>
+</head>
+<body>
+<div class="tele"><div id="scene">
+  <video id="video" playsinline muted></video>
+  <div id="ecran"></div>
+  <nav id="menu" aria-label="Menu"></nav>
+  <div id="couches"></div>
+</div></div>
+<div class="couche">Tourne ton téléphone de côté pour agrandir la télé.</div>
+<div class="manette" aria-label="Télécommande">
+  <div class="croix">
+    <button data-t="haut" aria-label="Haut">▲</button><button data-t="gauche" aria-label="Gauche">◀</button>
+    <button class="ok" data-t="ok">OK</button>
+    <button data-t="droite" aria-label="Droite">▶</button><button data-t="bas" aria-label="Bas">▼</button>
+  </div>
+  <div class="autres">
+    <button data-t="retour">Retour</button><button data-t="options">Options</button>
+    <button data-t="chaine+">Chaîne +</button><button data-t="chaine-">Chaîne −</button>
+    <button data-t="guide">Guide</button><button data-t="lecture">Lecture / pause</button>
+  </div>
+</div>
+<p class="note">Chaînes, émissions, films et séries inventés. Sers-toi de la télécommande, touche directement l’écran, ou prends les flèches, Entrée et Échap d’un clavier. Un vrai abonnement se branche dans l’appli installée sur la télé, pas ici.</p>
+<script>window.KT_DEMO = true;</script>
+<script src="app.js"></script>
+<script>
+document.querySelector(".manette").addEventListener("click", function (e) { var t = e.target.getAttribute("data-t"); if (t) window.KT_TOUCHE(t); });
+</script>
+</body>
+</html>

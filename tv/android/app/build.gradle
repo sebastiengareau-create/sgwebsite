@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+def tv = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json'))
+def n = tv.version.tokenize('.')*.toInteger()
+
+android {
+    namespace 'com.kontrolshop.tv'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.kontrolshop.tv'
+        minSdk 23 // Fire OS 6 (Android 7.1) et plus, Android TV 6 et plus
+        targetSdk 35
+        versionName tv.version
+        versionCode n[0] * 10000 + n[1] * 100 + n[2]
+    }
+    signingConfigs {
+        // Clé de publication : variables d'environnement, jamais dans le dépôt
+        if (System.getenv('KT_CLE_FICHIER')) publication {
+            storeFile file(System.getenv('KT_CLE_FICHIER'))
+            storePassword System.getenv('KT_CLE_MOT_DE_PASSE')
+            keyAlias System.getenv('KT_CLE_NOM')
+            keyPassword System.getenv('KT_CLE_MOT_DE_PASSE')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'
+            // Sans la clé de publication : clé jetable, pour un essai seulement
+            signingConfig signingConfigs.findByName('publication') ?: signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // La page est bâtie par construire.mjs : l'oublier donnerait une appli vide
+    tasks.configureEach { t -> if (t.name == 'preBuild') t.doFirst {
+        if (!file('src/main/assets/index.html').exists()) throw new GradleException('Lance d’abord « npm run construire » dans tv/')
+    } }
+}
+
+dependencies {
+    def media3 = '1.8.0'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "kontrolshop-tv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "construire": "node construire.mjs",
+    "essayer": "node construire.mjs && node tests/faux-serveur.mjs --web",
+    "test": "node --no-warnings tests/calculs.mjs",
+    "test:parcours": "node construire.mjs && node tests/parcours.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.2.0",
+    "@fontsource/barlow-semi-condensed": "^5.2.0",
+    "hls.js": "^1.7.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
