@@ -22,7 +22,7 @@ export function ecranRecherche(A, racine) {
     const m = A.perso.masquees;
     res = [];
     const ajouter = (titre, l, genre) => { if (l.length) { res.push({ section: titre }); l.forEach((x) => res.push({ genre, x })); } };
-    ajouter("Chaînes", chercher(A.chaines.filter((c) => m.indexOf(c.cat) < 0), texte, 20), "chaine");
+    ajouter("Chaînes", chercher(A.chaines.filter((c) => m.indexOf(c.cat) < 0 && !A.estCachee(c)), texte, 20), "chaine");
     ajouter("Films", chercher(films || [], texte, 20), "video");
     ajouter("Séries", chercher(series || [], texte, 20), "video");
     i = res.length ? 1 : 0; deb = 0;

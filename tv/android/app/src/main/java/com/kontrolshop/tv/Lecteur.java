@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -158,7 +159,9 @@ final class Lecteur implements Player.Listener {
     @Override public void onVideoSizeChanged(VideoSize t) {
         if (t.height == 0) return;
         image.setAspectRatio(t.width * t.pixelWidthHeightRatio / t.height);
-        try { signal.dire("info", new JSONObject().put("l", t.width).put("h", t.height)); } catch (JSONException e) { /* nombres seulement */ }
+        Format f = exo.getVideoFormat();
+        double ips = f != null && f.frameRate > 0 ? f.frameRate : 0; // le flux ne le dit pas toujours
+        try { signal.dire("info", new JSONObject().put("l", t.width).put("h", t.height).put("ips", ips)); } catch (JSONException e) { /* nombres seulement */ }
     }
 
     @Override public void onPlayerError(PlaybackException e) {

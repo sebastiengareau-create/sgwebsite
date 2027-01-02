@@ -72,7 +72,7 @@ export function creerLecteur(change) {
   L.arreter = () => {
     clearTimeout(attente); clearTimeout(garde);
     if (moteur) moteur.arreter();
-    L.media = null; L.etat = "arret"; L.pos = 0; L.duree = 0; L.erreur = null;
+    L.media = null; L.etat = "arret"; L.pos = 0; L.duree = 0; L.erreur = null; L.info = null;
     garderEveille(false);
   };
   L.relancer = () => { if (L.media) { essais = 0; demarrer(); } };

@@ -37,8 +37,10 @@ function moteurHtml(signal) {
   const v = document.getElementById("video");
   let hls = null, tour = 0, actif = false, scene = -1, debut = 0;
   const dire = (t, d) => { if (actif) signal(t, d); };
+  const taille = () => { if (v.videoHeight) dire("info", { l: v.videoWidth, h: v.videoHeight }); };
   v.addEventListener("waiting", () => dire("etat", "chargement"));
-  v.addEventListener("playing", () => { dire("etat", "lecture"); dire("info", { l: v.videoWidth, h: v.videoHeight }); });
+  v.addEventListener("playing", () => { dire("etat", "lecture"); taille(); });
+  v.addEventListener("resize", taille);
   v.addEventListener("pause", () => { if (!v.ended) dire("etat", "pause"); });
   v.addEventListener("ended", () => dire("etat", "fin"));
   v.addEventListener("timeupdate", () => {
@@ -128,6 +130,12 @@ function moteurSamsung(signal) {
   const essai = (f) => { try { return f(); } catch (e) { return null; } };
   const etat = () => essai(() => av.getState());
   const poser = () => essai(() => av.setDisplayRect(rect[0], rect[1], rect[2], rect[3]));
+  function taille() {
+    (essai(() => av.getCurrentStreamInfo()) || []).forEach((t) => {
+      const x = t.type === "VIDEO" && essai(() => JSON.parse(t.extra_info));
+      if (x && Number(x.Height)) signal("info", { l: Number(x.Width), h: Number(x.Height) });
+    });
+  }
   return {
     jouer(url, o) {
       this.arreter();
@@ -148,7 +156,7 @@ function moteurSamsung(signal) {
         });
         av.prepareAsync(si(() => {
           duree = o.direct ? 0 : av.getDuration();
-          const partir = () => { av.play(); signal("etat", "lecture"); };
+          const partir = () => { av.play(); signal("etat", "lecture"); taille(); };
           if (o.position) av.seekTo(o.position * 1000, partir, partir); else partir();
         }), si(() => signal("erreur", {})));
       } catch (e) { signal("erreur", {}); }

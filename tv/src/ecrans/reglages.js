@@ -1,5 +1,6 @@
 import { esc, borner, dateLongue, fenetre, accorder } from "../outils.js";
 import { stockage } from "../stockage.js";
+import { TRIS } from "../classement.js";
 import { IC, MARQUE } from "../icones.js";
 
 const FORMATS = { auto: "Automatique (conseillé)", ts: "MPEG-TS", m3u8: "HLS" };
@@ -22,9 +23,31 @@ export function ecranReglages(A, racine) {
     const m = A.perso.masquees;
     A.panneau({
       titre: "Catégories", sousTitre: "Coche celles à montrer dans le guide", choisi,
-      lignes: [{ nom: m.length ? "Tout montrer" : "Tout masquer", agir() { A.perso.masquees = m.length ? [] : A.categories.map((c) => c.id); A.sauver(); categories(0); } }]
-        .concat(A.categories.map((c, n) => ({ nom: c.nom, coche: m.indexOf(c.id) < 0, agir() { const x = m.indexOf(c.id); if (x >= 0) m.splice(x, 1); else m.push(c.id); A.sauver(); categories(n + 1); } }))),
+      lignes: [{ nom: m.length ? "Tout montrer" : "Tout masquer", agir() { A.perso.masquees = m.length ? [] : A.categories.map((c) => c.id); A.sauverListes(); categories(0); } }]
+        .concat(A.categories.map((c, n) => ({ nom: c.nom, coche: m.indexOf(c.id) < 0, agir() { const x = m.indexOf(c.id); if (x >= 0) m.splice(x, 1); else m.push(c.id); A.sauverListes(); categories(n + 1); } }))),
       fermer: dessiner,
+    });
+  }
+  const cachees = () => A.chaines.filter(A.estCachee);
+  function chainesMasquees(choisi) {
+    const l = cachees();
+    if (!l.length) return A.avis("Aucune chaîne masquée. Dans le guide, tiens OK sur une chaîne pour la masquer.", "", 6000);
+    A.panneau({
+      titre: "Chaînes masquées", sousTitre: "OK pour remettre une chaîne dans le guide", choisi: Math.min(choisi, l.length), fermer: dessiner,
+      lignes: [{ nom: "Tout remettre", agir() { A.perso.cachees = []; A.sauverListes(); dessiner(); A.avis("Toutes les chaînes sont de retour", IC.coche); } }]
+        .concat(l.map((c, n) => ({ nom: c.num + " " + c.nom, detail: A.nomCategorie(c.cat), icone: IC.masquer, agir() { A.cacher(c, false); dessiner(); A.avis(c.nom + " est de retour dans le guide", IC.coche); if (cachees().length) chainesMasquees(n + 1); } }))),
+    });
+  }
+  // Pour toutes les catégories, sauf celles ordonnées à la main et les favoris
+  function classement() {
+    const l = ["fournisseur", "numero", "nom"];
+    A.panneau({
+      titre: "Classement des chaînes", sousTitre: "Tes favoris et les catégories où tu as déplacé des chaînes gardent ton ordre.", choisi: l.indexOf(A.perso.tri),
+      lignes: l.map((t) => ({ nom: TRIS[t], coche: t === A.perso.tri, agir() {
+        const avant = A.perso.tris, apres = {};
+        Object.keys(avant).forEach((c) => { if (c === "favoris" || avant[c] === "perso") apres[c] = avant[c]; });
+        A.perso.tri = t; A.perso.tris = apres; A.sauverListes(); dessiner();
+      } })),
     });
   }
   function etatCompte(c) {
@@ -58,6 +81,8 @@ export function ecranReglages(A, racine) {
         { nom: "Ajouter un abonnement", icone: IC.plus, agir: () => A.aller("connexion") },
         { section: "Guide" },
         { nom: "Catégories", valeur: v + " sur " + A.categories.length + " affichées", agir: () => categories(0) },
+        { nom: "Chaînes masquées", valeur: String(cachees().length || "Aucune"), agir: () => chainesMasquees(1) },
+        { nom: "Classement des chaînes", valeur: TRIS[A.perso.tri], agir: classement },
         { nom: "Décaler l’horaire", valeur: nomDecalage(A.reglages.decalageGuide), agir: choisirDecalage },
         { nom: "Mettre à jour les chaînes et l’horaire", agir() { A.avis("Mise à jour…"); A.guide.vider(); A.actualiser().then(() => A.avis("Chaînes à jour", IC.coche), () => A.avis("Le fournisseur ne répond pas")); } },
         { section: "Lecture" },

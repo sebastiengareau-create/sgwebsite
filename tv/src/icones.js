@@ -18,6 +18,9 @@ export const IC = {
   image: t('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h10M9.500 9.500L7 12l2.500 2.500M14.500 9.500L17 12l-2.500 2.500"/>'),
   debut: t('<path d="M6 5v14M19 5.500v13L9.500 12z"/>'),
   coche: t('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
+  deplacer: t('<path d="M12 4v16M8 7.500L12 3.500l4 4M8 16.500l4 4 4-4"/>'),
+  masquer: t('<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6zM4.500 19.500l15-15"/>'),
+  trier: t('<path d="M4 7h16M4 12h11M4 17h6"/>'),
   plus: t('<path d="M12 5v14M5 12h14"/>'),
 };
 export const K = '<svg class="k" viewBox="478 240 240 292" aria-hidden="true"><path d="M632 254A162 162 0 0 1 632 520" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="7" stroke-linecap="round" stroke-dasharray="5 15"/><rect x="493" y="267" width="47" height="240" rx="4" fill="currentColor"/><path d="M551 409l25-26 110 104-32 31z" fill="currentColor"/><path class="aiguille" d="M560 370L660 286" stroke-width="22" stroke-linecap="round"/><circle class="aiguille" cx="540" cy="387" r="17.500" fill="none" stroke-width="17"/></svg>';

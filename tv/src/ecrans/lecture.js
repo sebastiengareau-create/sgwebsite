@@ -1,6 +1,6 @@
 // Plein écran : la vidéo seule, la barre d'infos en bas au besoin, et la
 // liste des chaînes à gauche.
-import { esc, heure, duree, chrono, maintenant, borner, fenetre, accorder } from "../outils.js";
+import { esc, heure, duree, chrono, qualite, maintenant, borner, fenetre, accorder } from "../outils.js";
 import { emissionA, suivante, avancement } from "../guide.js";
 import { IC } from "../icones.js";
 import { logo, ouvrirReprises } from "./commun.js";
@@ -48,6 +48,8 @@ export function ecranLecture(A, racine) {
   function dessinerBarre() {
     const n = q(".l-barre"), m = L.media;
     n.className = "l-barre" + (barre && m ? " ouverte" : "");
+    // L'heure en haut à droite, le temps que la barre est à l'écran
+    q(".l-horloge").innerHTML = barre && m ? "<span>" + heure(maintenant()) + "</span>" : "";
     if (!barre || !m) return;
     let tete, sous, jauge, gauche, droite;
     const t = maintenant();
@@ -62,8 +64,8 @@ export function ecranLecture(A, racine) {
       sous = m.reprise ? "Reprise · " + heure(m.emission.d) : m.parent ? "Saison " + m.video.saison + ", épisode " + m.video.num + " · " + esc(m.video.nom) : m.video.duree ? duree(m.video.duree) : "";
       jauge = L.duree ? pos / L.duree : 0; gauche = chrono(pos); droite = L.duree ? "-" + chrono(L.duree - pos) : "";
     }
-    const q0 = L.info && L.info.h ? (L.info.h >= 2000 ? "4K" : L.info.h >= 1000 ? "Full HD" : L.info.h >= 700 ? "HD" : "SD") : "";
-    n.innerHTML = '<div class="l-tete">' + (m.chaine ? logo(m.chaine) : "") + "<div><h1>" + esc(tete) + "</h1><p>" + (m.chaine ? '<span class="l-nom">' + m.chaine.num + " " + esc(m.chaine.nom) + "</span>" : "") + sous + '</p></div><div class="l-heure">' + heure(t) + (q0 ? "<small>" + q0 + "</small>" : "") + "</div></div>"
+    const v = L.info && L.info.h ? L.info : null;
+    n.innerHTML = '<div class="l-tete">' + (m.chaine ? logo(m.chaine) : "") + "<div><h1>" + esc(tete) + "</h1><p>" + (m.chaine ? '<span class="l-nom">' + m.chaine.num + " " + esc(m.chaine.nom) + "</span>" : "") + sous + '</p></div><div class="l-image">' + (v ? v.l + " × " + v.h + "<small>" + qualite(v.l, v.h) + (v.ips ? " · " + Math.round(v.ips) + " images/s" : "") + "</small>" : "") + "</div></div>"
       + '<div class="l-jauge"><span>' + gauche + '</span><div class="jauge' + (m.direct ? "" : " video") + '"' + (m.direct ? "" : ' data-a="jauge"') + '><i style="width:' + jauge * 100 + '%"></i></div><span>' + droite + "</span></div>"
       + '<div class="l-boutons">' + boutons().map((b, i) => '<div class="bouton' + (i === iBtn ? " vise" : "") + '" data-a="btn:' + i + '">' + b.icone + "<span>" + b.nom + "</span></div>").join("") + "</div>";
   }
@@ -124,7 +126,7 @@ export function ecranLecture(A, racine) {
     ouvrir() {
       A.avantLecture = A.avant;
       liste = false; iBtn = -1; saut = 0;
-      racine.innerHTML = '<div class="l-etat"></div><div class="l-liste"><h2></h2><div></div></div><div class="l-barre"></div>';
+      racine.innerHTML = '<div class="l-etat"></div><div class="l-liste"><h2></h2><div></div></div><div class="l-barre"></div><div class="l-horloge"></div>';
       pret = true;
       L.cadre(0, 0, 1, 1);
       montrer(4500);

@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
 import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
+import { classer, deplacer, reporter } from "../src/classement.js";
 import { plusRecente, lireAnnonce } from "../src/versions.js";
-import { chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
+import { qualite, chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
 // lecteur.js touche à l'écran : on lui en donne un faux
 globalThis.window = {}; globalThis.document = { getElementById: () => null };
 if (!globalThis.navigator) globalThis.navigator = { userAgent: "" };
@@ -127,4 +128,13 @@ await test("Mise à jour : versions comparées, annonce incomplète ignorée", (
   assert.deepEqual(lireAnnonce(r, "0.2.0").nouveautes, ["Un", "2"]);
   for (const x of [null, {}, { ...r, sha256: "x" }, { ...r, version: "3" }, { ...r, version: "0.2.0" }]) assert.equal(lireAnnonce(x, "0.2.0"), null);
 });
+await test("Classement : numéro, nom, mon ordre, chaînes masquées gardées à leur place", () => {
+  const l = [["a", 3, "Télé 10"], ["b", 1, "Élan"], ["c", 2, "Télé 2"], ["d", 1, "abeille"]].map(([id, num, nom]) => ({ id, num, nom }));
+  const ids = (x) => x.map((c) => c.id).join("");
+  assert.deepEqual([ids(classer(l, "fournisseur")), ids(classer(l, "numero")), ids(classer(l, "nom")), ids(classer(l, "perso", ["c", "a"])), ids(classer(l, "perso"))], ["abcd", "bdca", "dbca", "cabd", "abcd"]);
+  assert.equal(ids(l), "abcd");
+  assert.deepEqual([deplacer([1, 2, 3, 4], 3, 0), deplacer([1, 2, 3, 4], 0, 2)], [[4, 1, 2, 3], [2, 3, 1, 4]]);
+  assert.deepEqual(reporter(["a", "x", "b", "c", "n"], ["c", "a", "b", "disparue", "n"]), ["c", "x", "a", "b", "n"]);
+});
+await test("Qualité de l’image", () => assert.deepEqual([[3840, 2160], [1920, 800], [1440, 1080], [1280, 720], [720, 576]].map(([a, b]) => qualite(a, b)), ["4K", "Full HD", "Full HD", "HD", "SD"]));
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

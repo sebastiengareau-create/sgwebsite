@@ -16,7 +16,7 @@ export const stockage = {
   },
   retirerCompte(id) {
     ecrire("comptes", stockage.comptes().filter((c) => c.id !== id));
-    try { localStorage.removeItem(P + "perso:" + id); } catch (e) { /* rien */ }
+    try { localStorage.removeItem(P + "perso:" + id); localStorage.removeItem(P + "ordres:" + id); } catch (e) { /* rien */ }
     cache.retirer(id);
     if (stockage.compteActif() === id) ecrire("actif", null);
   },
@@ -25,9 +25,12 @@ export const stockage = {
   // Dernière version de l'appli déjà offerte (src/maj.js)
   majVue: () => lire("maj", null),
   garderMajVue: (v) => ecrire("maj", v),
-  // Par abonnement : favoris, catégories masquées, reprises, rappels
-  perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], positions: {}, rappels: [], derniere: null }, lire("perso:" + id, {})),
+  // Par abonnement : favoris, catégories masquées, chaînes masquées (cachees), classement, reprises, rappels
+  perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], cachees: [], tri: "fournisseur", tris: {}, positions: {}, rappels: [], derniere: null }, lire("perso:" + id, {})),
   garderPerso: (id, p) => ecrire("perso:" + id, p),
+  // Ordre fait à la main, par catégorie : à part, car perso s'écrit à chaque chaîne
+  ordres: (id) => lire("ordres:" + id, {}),
+  garderOrdres: (id, o) => ecrire("ordres:" + id, o),
 };
 
 // Liste des chaînes gardée d'une fois à l'autre : le guide s'ouvre tout de

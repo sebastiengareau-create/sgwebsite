@@ -83,10 +83,14 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
 
 - **Guide** : gauche → catégories → menu ; chaîne +/− saute une page ; avance et
   recul changent de jour ; un numéro ouvre la chaîne ; OK sur une émission à
-  venir note un rappel.
+  venir note un rappel. Options d'une chaîne : favori, déplacer (elle suit les
+  flèches, OK la dépose, Retour annule), masquer, classer. Options d'une
+  catégorie : classer, choisir les chaînes à montrer, masquer. Le reste dans
+  Réglages → Guide : catégories, chaînes masquées, classement de départ.
 - **Plein écran** : haut et bas changent de chaîne, droite revient à la chaîne
   d'avant, gauche ouvre la liste, OK ouvre la barre (depuis le début, revoir,
-  favoris, langue, sous-titres, image).
+  favoris, langue, sous-titres, image), avec l'heure en haut à droite et la
+  résolution exacte de l'image au-dessus des boutons, le temps qu'elle est là.
 - **Film** : gauche −10 s, droite +30 s (les appuis s'additionnent), OK pause.
 
 ## À savoir dans le code
@@ -94,6 +98,10 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
 - **Horaire** (`src/guide.js`) : demandé chaîne par chaîne
   (`get_simple_data_table`, sinon `get_short_epg`), pour celles à l'écran
   seulement, trois à la fois. Pas de fichier XMLTV à télécharger.
+- **Classement** (`src/classement.js`) : fournisseur, numéro, nom ou « Mon ordre »,
+  par catégorie. Guide, zapping et liste du plein écran passent tous par
+  `A.chainesDe`. Déplacer ne change que la catégorie ouverte ; une chaîne ajoutée
+  ensuite par le fournisseur va à la fin, une masquée garde sa place.
 - **Une seule connexion** : beaucoup d'abonnements n'en permettent qu'une.
   `lecteur.js` ferme toujours un flux avant d'en ouvrir un autre, et le libère
   quand on quitte l'appli. La vidéo du coin du guide est la même que celle du

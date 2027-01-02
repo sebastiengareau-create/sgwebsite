@@ -76,6 +76,7 @@ small { font-size: 1.35rem; color: var(--doux); }
 .num { width: 3.2rem; flex: none; color: var(--doux); font: 500 1.35rem/1 "Barlow Semi", sans-serif; }
 .nom { flex: 1; margin-left: .8rem; max-height: 3.4rem; overflow: hidden; }
 .g-ch .ic { width: 1.4rem; height: 1.4rem; margin-left: .4rem; color: var(--accent); }
+.g-ch.porte { background: var(--accent); color: #06110f; font-weight: 600; } .g-ch.porte .num, .g-ch.porte .ic { color: inherit; }
 .g-ch.ligne { background: #33444c; } .g-ch.joue .num { color: var(--accent); font-weight: 600; }
 .g-rang { position: absolute; left: 0; width: 100%; height: 4.3rem; }
 .case { position: absolute; top: 0; height: 4.3rem; padding: 0 1rem; display: flex; align-items: center; background: var(--case); font: 500 1.55rem/1.2 "Barlow Semi", sans-serif; overflow: hidden; }
@@ -103,7 +104,9 @@ small { font-size: 1.35rem; color: var(--doux); }
 .l-pause .ic { width: 9rem; height: 9rem; }
 .l-barre { display: none; position: absolute; left: 0; right: 0; bottom: 0; padding: 9rem 5rem 3rem; background: linear-gradient(rgba(8,12,14,0), rgba(8,12,14,.9) 42%); } .l-barre.ouverte { display: block; }
 .l-tete { display: flex; align-items: center; } .l-tete > .logo { width: 9rem; height: 5.4rem; line-height: 5.4rem; font-size: 2.2rem; margin-right: 2rem; } .l-tete > div { flex: 1; min-width: 0; } .l-tete h1 { font-size: 3.2rem; line-height: 1.15; } .l-tete h1, .l-tete p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.l-nom { color: var(--doux); margin-right: 2rem; } .l-tete .l-heure { flex: none; font-size: 2.4rem; text-align: right; margin-left: 2rem; } .l-heure small { display: block; }
+.l-nom { color: var(--doux); margin-right: 2rem; } .l-tete .l-image { flex: none; font-size: 2.2rem; text-align: right; margin-left: 2rem; } .l-image small { display: block; }
+.l-horloge span { position: absolute; top: 2.5rem; right: 3rem; padding: .6rem 1.8rem; border-radius: .8rem; background: rgba(8,12,14,.72); font-size: 3.2rem; font-weight: 700; line-height: 1.2; } .avec-panneau .l-horloge span { right: 45rem; }
+.avec-panneau .l-barre { padding-right: 47rem; } .e-lecture ~ #couches .avis { top: 8.5rem; }
 .l-jauge { display: flex; align-items: center; margin: 1.6rem 0; color: var(--doux); } .l-jauge .jauge { flex: 1; margin: 0 1.6rem; } .l-jauge .video { height: .8rem; } .l-jauge span:empty { display: none; } .l-jauge span:empty + .jauge { margin-left: 0; }
 .l-boutons { white-space: nowrap; height: 4.4rem; }
 .l-barre .bouton { background: rgba(255,255,255,.14); } .l-barre .bouton.vise { background: var(--vise); }

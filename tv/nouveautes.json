@@ -1,4 +1,10 @@
 {
+  "0.3.0": [
+    "Classe les chaînes par numéro ou par nom, de A à Z",
+    "Déplace une chaîne : tiens OK sur son nom, puis Déplacer",
+    "Masque les chaînes que tu n’écoutes pas",
+    "En plein écran, l’heure et la résolution avec les options"
+  ],
   "0.2.0": [
     "L’appli te prévient quand une nouvelle version sort, et l’installe",
     "Les prochaines mises à jour gardent tes abonnements et tes favoris"

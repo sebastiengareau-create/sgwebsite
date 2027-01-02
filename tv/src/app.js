@@ -8,6 +8,7 @@ import { creerDemo } from "./demo.js";
 import { creerGuide } from "./guide.js";
 import { creerLecteur, formatsAEssayer } from "./lecteur.js";
 import { esc, maintenant, borner, heure, accorder, fenetre } from "./outils.js";
+import { classer } from "./classement.js";
 import { creerMaj } from "./maj.js";
 import { IC, MARQUE } from "./icones.js";
 import { ecranConnexion } from "./ecrans/connexion.js";
@@ -86,8 +87,9 @@ A.panneau = (p) => {
   };
   const choisir = (n) => { const l = p.lignes[n]; A.fermerCouche(); if (l && l.agir) l.agir(); };
   couches.appendChild(noeud);
+  scene.className = "avec-panneau";
   A.couche = {
-    fermer() { couches.removeChild(noeud); if (p.fermer) p.fermer(); },
+    fermer() { couches.removeChild(noeud); scene.className = ""; if (p.fermer) p.fermer(); },
     clic: (n) => choisir(Number(n)),
     touche(t) {
       if (t === "haut" || t === "bas") {
@@ -95,6 +97,11 @@ A.panneau = (p) => {
         let n = i + pas;
         while (fixe(p.lignes[n])) n += pas;
         if (p.lignes[n]) { i = n; dessiner(); } else if (t === "haut") { debut = 0; dessiner(); }
+      } else if (t === "chaine+" || t === "chaine-" || t === "avance" || t === "arriere") {
+        i = borner(i + (t === "chaine+" || t === "arriere" ? -visibles : visibles), 0, p.lignes.length - 1);
+        while (fixe(p.lignes[i]) && i < p.lignes.length - 1) i++;
+        while (fixe(p.lignes[i])) i--;
+        dessiner();
       } else if (t === "ok") choisir(i);
       else if (t === "retour" || t === "gauche" || t === "options") A.fermerCouche();
     },
@@ -118,6 +125,9 @@ A.demanderQuitter = () => A.panneau({
 
 // --- Abonnement ---
 A.sauver = () => { if (A.compte) stockage.garderPerso(A.compte.id, A.perso); };
+// Après tout changement aux favoris, aux chaînes masquées ou au classement
+let listesPretes = {};
+A.sauverListes = () => { listesPretes = {}; A.sauver(); };
 const creerSource = (c) => (c.demo ? creerDemo() : creerXtream(c, lireJson));
 // Vérifie un nouvel abonnement avant de l'enregistrer
 A.ajouterCompte = async (c) => {
@@ -130,6 +140,7 @@ function poserListes(l) {
   A.categories = l.categories;
   A.parId = {};
   l.chaines.forEach((c) => { A.parId[c.id] = c; });
+  listesPretes = {};
 }
 A.ouvrirCompte = async (c) => {
   A.lecteur.arreter();
@@ -137,6 +148,8 @@ A.ouvrirCompte = async (c) => {
   A.compte = c;
   A.source = creerSource(c);
   A.perso = stockage.perso(c.id);
+  A.ordres = stockage.ordres(c.id);
+  listesPretes = {};
   A.guide = creerGuide(A.source, (id) => { if (A.ecran && A.ecran.guideRecu) A.ecran.guideRecu(id); });
   stockage.choisirCompte(c.id);
   const garde = c.demo ? null : await cache.lire(c.id);
@@ -165,10 +178,32 @@ A.actualiser = async () => {
 
 // --- Chaînes ---
 A.categoriesVues = () => A.categories.filter((c) => A.perso.masquees.indexOf(c.id) < 0);
-A.chainesDe = (cat) => {
-  if (cat === "favoris") return A.perso.favoris.map((id) => A.parId[id]).filter(Boolean);
-  if (cat === "toutes") { const m = A.perso.masquees; return m.length ? A.chaines.filter((c) => m.indexOf(c.cat) < 0) : A.chaines; }
-  return A.chaines.filter((c) => c.cat === cat);
+A.estCachee = (ch) => A.perso.cachees.indexOf(ch.id) >= 0;
+A.triDe = (cat) => A.perso.tris[cat] || (cat === "favoris" ? "perso" : A.perso.tri);
+// Les chaînes d'une catégorie, classées, sans les masquées (avec : tout = true).
+// La liste rendue est gardée : ne pas la modifier.
+A.chainesDe = (cat, tout) => {
+  if (!tout && listesPretes[cat]) return listesPretes[cat];
+  const p = A.perso, m = p.masquees, cachees = {};
+  p.cachees.forEach((id) => { cachees[id] = true; });
+  let l = cat === "favoris" ? p.favoris.map((id) => A.parId[id]).filter(Boolean)
+    : A.chaines.filter((c) => (cat === "toutes" ? m.indexOf(c.cat) < 0 : c.cat === cat));
+  if (!tout) l = l.filter((c) => !cachees[c.id]);
+  l = classer(l, A.triDe(cat), cat === "favoris" ? null : A.ordres[cat]);
+  if (!tout) listesPretes[cat] = l;
+  return l;
+};
+A.trier = (cat, tri) => { A.perso.tris[cat] = tri; A.sauverListes(); };
+// Nouvel ordre d'une catégorie, en identifiants
+A.garderOrdre = (cat, ids) => {
+  if (cat === "favoris") A.perso.favoris = ids.concat(A.perso.favoris.filter((id) => ids.indexOf(id) < 0));
+  else { A.ordres[cat] = ids; stockage.garderOrdres(A.compte.id, A.ordres); }
+  A.trier(cat, "perso");
+};
+A.cacher = (ch, oui) => {
+  const l = A.perso.cachees, i = l.indexOf(ch.id);
+  if (oui && i < 0) l.push(ch.id); else if (!oui && i >= 0) l.splice(i, 1);
+  A.sauverListes();
 };
 A.nomCategorie = (id) => (id === "favoris" ? "Favoris" : id === "toutes" ? "Toutes les chaînes" : (A.categories.filter((c) => c.id === id)[0] || {}).nom || "");
 A.emissions = (id) => {
@@ -191,7 +226,7 @@ A.cleVideo = (v) => v.type + v.id;
 A.favori = (ch) => {
   const f = A.perso.favoris, i = f.indexOf(ch.id);
   if (i >= 0) f.splice(i, 1); else f.push(ch.id);
-  A.sauver();
+  A.sauverListes();
   A.avis(i >= 0 ? ch.nom + " retirée des favoris" : ch.nom + " ajoutée aux favoris", i >= 0 ? IC.etoileVide : IC.etoile);
 };
 
@@ -202,7 +237,7 @@ function composer(c) {
   numero = (numero + c).slice(-5);
   let n = document.querySelector(".numero");
   if (!n) { n = document.createElement("div"); n.className = "numero"; couches.appendChild(n); }
-  const trouver = () => A.chaines.filter((x) => x.num === Number(numero))[0];
+  const trouver = () => A.chaines.filter((x) => x.num === Number(numero) && !A.estCachee(x))[0];
   const ch = trouver();
   n.innerHTML = "<b>" + numero + "</b><span>" + esc(ch ? ch.nom : "") + "</span>";
   clearTimeout(finNumero);

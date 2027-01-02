@@ -12,7 +12,7 @@ const photos = process.argv.includes("--photos") ? process.argv[process.argv.ind
 const nav = await chromium.launch();
 let reussies = 0;
 
-// Trois parcours indépendants, menés en même temps : chacun a son serveur et
+// Quatre parcours indépendants, menés en même temps : chacun a son serveur et
 // son navigateur (ses propres données).
 async function parcours(groupe, etapes) {
   const s = await demarrerFauxServeur(0);
@@ -96,7 +96,7 @@ const direct = async ({ s, page, etape, touche, long, voir, etat, joue, photo })
     await touche("ArrowLeft"); await voir(".g-cats", "Favoris"); await photo("categories");
     await touche("PageUp", 3); await touche("Enter"); await voir(".g-ch", "Chaîne 22");
     assert.equal(await page.locator(".g-ch").count(), 1);
-    await touche("ArrowLeft"); await touche("ArrowDown", 2); await long(); await voir(".panneau", "Masquer"); await touche("Enter");
+    await touche("ArrowLeft"); await touche("ArrowDown", 2); await long(); await voir(".panneau", "Masquer cette"); await touche("ArrowDown", 2); await touche("Enter");
     assert.equal(await page.evaluate(() => window.KT_APPLI.perso.masquees.length), 1);
   });
 };
@@ -136,7 +136,54 @@ const reste = async ({ page, etape, touche, voir, etat, joue, photo }) => {
     await page.reload(); await voir(".avis", "expiré");
   });
 };
-const fins = await Promise.allSettled([parcours("direct", direct), parcours("videos", videos), parcours("reste", reste)]);
+const classement = async ({ page, etape, touche, long, voir, joue, photo }) => {
+  const noms = () => page.$$eval(".g-ch .nom", (l) => l.map((e) => e.textContent));
+  const choisir = async (texte) => {
+    await touche("ArrowUp", 8);
+    for (let n = 0; n < 14; n++) { if (await page.evaluate((x) => { const v = document.querySelector(".panneau .vise"); return !!v && v.textContent.includes(x); }, texte)) return touche("Enter"); await touche("ArrowDown"); }
+    throw new Error("Absent du panneau : " + texte);
+  };
+  await etape("Déplacer une chaîne, annuler, déposer", async () => {
+    const avant = await noms();
+    await touche("ArrowDown", 3); await long(); await choisir("Déplacer"); await voir(".g-info h1", "Place 4 sur 3000");
+    await touche("ArrowUp", 2); await voir(".g-info h1", "Place 2"); await photo("deplacer"); await touche("Backspace");
+    assert.deepEqual(await noms(), avant);
+    await long(); await choisir("Déplacer"); await touche("ArrowUp", 2); await touche("Enter");
+    assert.deepEqual((await noms()).slice(0, 4), [avant[0], avant[3], avant[1], avant[2]]);
+  });
+  await etape("Masquer une chaîne : partie du guide, l’ordre reste", async () => {
+    const avant = await noms();
+    await touche("ArrowDown"); await long(); await photo("options-chaine"); await choisir("Masquer cette chaîne");
+    assert.deepEqual((await noms()).slice(0, 3), [avant[0], avant[1], avant[3]]); await photo("masquee");
+  });
+  await etape("Classer par nom, puis revenir à mon ordre", async () => {
+    const moi = await noms();
+    await long(); await choisir("Classer"); await photo("classer"); await choisir("Par nom"); assert.notDeepEqual(await noms(), moi);
+    await touche("PageUp", 400); assert.deepEqual((await noms()).slice(0, 2), ["FR: Chaîne 1", "FR: Chaîne 3"]);
+    await long(); await choisir("Classer"); await choisir("Mon ordre"); await touche("PageUp", 2); assert.deepEqual(await noms(), moi);
+  });
+  await etape("Options d’une catégorie : chaînes à montrer", async () => {
+    await touche("ArrowLeft"); await touche("ArrowDown"); const nb = () => page.$eval(".g-cats .vise small", (e) => Number(e.textContent)); const n = await nb();
+    await long(); await choisir("Choisir les chaînes"); await touche("ArrowDown", 2); await touche("Enter"); await touche("ArrowDown"); await touche("Enter"); await photo("chaines-a-montrer"); await touche("Backspace");
+    assert.equal(await nb(), n - 2);
+  });
+  await etape("Rouvrir l’appli : ordre et chaînes masquées gardés ; les remettre", async () => {
+    await page.reload(); await voir(".g-chaines", "Chaîne 1");
+    assert.equal(await page.evaluate(() => window.KT_APPLI.perso.cachees.length), 3);
+    assert.equal((await page.evaluate(() => window.KT_APPLI.chainesDe("toutes").map((c) => c.num)))[1], 4);
+    await touche("ArrowLeft", 2); await touche("ArrowDown", 3); await touche("Enter"); await voir(".s-lignes", "Chaînes masquées"); await photo("reglages-classement");
+    await touche("ArrowDown", 3); await touche("Enter"); await voir(".panneau", "Tout remettre"); await touche("Enter"); await touche("Backspace"); 
+    assert.equal(await page.evaluate(() => window.KT_APPLI.perso.cachees.length), 2);
+  });
+  await etape("Plein écran : l’heure et la résolution, le temps des options", async () => {
+    await touche("ArrowLeft"); await touche("ArrowUp", 3); await touche("Enter"); await voir(".g-chaines", "Chaîne"); await touche("Enter"); await joue();
+    await touche("Enter"); await voir(".l-horloge", " h"); await voir(".l-image", " × "); await photo("plein-ecran-options");
+    await touche("Backspace"); await page.waitForTimeout(100);
+    assert.equal(await page.$eval(".l-horloge", (e) => e.textContent), ""); assert.equal(await page.isVisible(".l-image"), false);
+    await touche("Enter"); await touche("ArrowRight", 9); await touche("Enter"); await voir(".panneau", "Format de l’image"); await photo("plein-ecran-panneau");
+  });
+};
+const fins = await Promise.allSettled([parcours("direct", direct), parcours("videos", videos), parcours("reste", reste), parcours("classement", classement)]);
 await nav.close();
 const rates = fins.filter((f) => f.status === "rejected");
 rates.forEach((f) => console.error("✗ " + f.reason.message));

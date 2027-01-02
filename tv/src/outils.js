@@ -49,6 +49,9 @@ export function chrono(s) {
   return (h ? h + ":" + z2(m) : m) + ":" + z2(s % 60);
 }
 
+// « Full HD » d'après l'image reçue ; un film en 1920 × 800 est aussi en Full HD
+export const qualite = (l, h) => (l >= 3000 || h >= 2000 ? "4K" : l >= 1800 || h >= 1000 ? "Full HD" : l >= 1200 || h >= 700 ? "HD" : "SD");
+
 // Recherche : accents, majuscules et ponctuation confondus
 export const cle = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export function chercher(liste, texte, max = 30) {

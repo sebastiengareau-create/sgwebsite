@@ -3,7 +3,8 @@
 import { esc, heure, jourRelatif, duree, maintenant, fenetre, accorder, borner, MIN, HEURE } from "../outils.js";
 import { casesGrille, caseA, avancement } from "../guide.js";
 import { IC } from "../icones.js";
-import { logo, optionsChaine, ouvrirReprises } from "./commun.js";
+import { TRIS, deplacer, reporter } from "../classement.js";
+import { logo, optionsChaine, choisirTri, ouvrirReprises } from "./commun.js";
 
 const LARGE = 2 * HEURE, REM = 94 / LARGE, LIGNES = 9, CATS = 13;
 const demie = (t) => Math.floor(t / (30 * MIN)) * 30 * MIN;
@@ -11,7 +12,7 @@ const demie = (t) => Math.floor(t / (30 * MIN)) * 30 * MIN;
 const COIN = [1 - 42.667 / 120, 0, 42.667 / 120, 24 / 67.5];
 
 export function ecranGuide(A, racine) {
-  let zone = "grille", cats = [], iCat = 0, debCat = 0, cat = null;
+  let zone = "grille", avantDeplacer = 0, cats = [], iCat = 0, debCat = 0, cat = null;
   let chaines = [], iCh = 0, debCh = 0;
   let t0 = demie(maintenant()), curseur = 0; // curseur 0 : suit l'heure qu'il est
   let pret = false, attente = null;
@@ -22,8 +23,9 @@ export function ecranGuide(A, racine) {
 
   function chargerCats() {
     cats = [{ id: "favoris", nom: "Favoris" }, { id: "toutes", nom: "Toutes les chaînes" }].concat(A.categoriesVues());
-    const nb = {};
-    A.chaines.forEach((c) => { nb[c.cat] = (nb[c.cat] || 0) + 1; });
+    const nb = {}, cachees = {};
+    A.perso.cachees.forEach((id) => { cachees[id] = true; });
+    A.chaines.forEach((c) => { if (!cachees[c.id]) nb[c.cat] = (nb[c.cat] || 0) + 1; });
     cats.forEach((c) => { c.nb = c.id === "favoris" || c.id === "toutes" ? A.chainesDe(c.id).length : nb[c.id] || 0; });
     cats = cats.filter((c) => c.nb || c.id === "favoris");
   }
@@ -33,6 +35,43 @@ export function ecranGuide(A, racine) {
     chaines = A.chainesDe(id);
     iCh = Math.max(0, chaines.map((c) => c.id).indexOf(idChaine));
     debCh = 0;
+  }
+  // Chaîne masquée, favori retiré, autre classement : même chaîne si elle est encore là
+  function recharger() {
+    const id = chaines[iCh] && chaines[iCh].id, rang = iCh, vise = cats[iCat].id, deb = debCh;
+    chargerCats();
+    choisirCat(cats.some((c) => c.id === cat) ? cat : "toutes", id);
+    if (chaines[iCh] && chaines[iCh].id !== id) { iCh = borner(rang, 0, chaines.length - 1); debCh = deb; }
+    if (zone === "cats") iCat = Math.max(0, cats.map((c) => c.id).indexOf(vise));
+    dessiner();
+  }
+  // Déplacer : la chaîne suit les flèches, OK la dépose, Retour annule
+  const commencerDeplacement = () => { avantDeplacer = chaines; zone = "deplacer"; maintenantDirect(); dessiner(); };
+  const porter = (a) => { a = borner(a, 0, chaines.length - 1); chaines = deplacer(chaines, iCh, a); iCh = a; };
+  function deposer() {
+    zone = "grille";
+    A.garderOrdre(cat, reporter(A.chainesDe(cat, true).map((c) => c.id), chaines.map((c) => c.id)));
+    recharger();
+  }
+  function annulerDeplacement() { const id = chaines[iCh].id; zone = "grille"; chaines = avantDeplacer; iCh = Math.max(0, chaines.map((c) => c.id).indexOf(id)); }
+  const options = () => optionsChaine(A, chaines[iCh], cat, commencerDeplacement, recharger);
+  // Cocher les chaînes à montrer, plusieurs d'un coup
+  function chainesMontrees(c, choisi) {
+    const l = A.chainesDe(c.id, true), toutes = l.every((x) => !A.estCachee(x));
+    A.panneau({
+      titre: c.nom, sousTitre: "Coche les chaînes à montrer", choisi, fermer: recharger,
+      lignes: [{ nom: toutes ? "Tout masquer" : "Tout montrer", agir() {
+        const ids = {}; l.forEach((x) => { ids[x.id] = true; });
+        A.perso.cachees = A.perso.cachees.filter((id) => !ids[id]).concat(toutes ? l.map((x) => x.id) : []);
+        A.sauverListes(); chainesMontrees(c, 0);
+      } }].concat(l.map((x, n) => ({ nom: x.num + " " + x.nom, coche: !A.estCachee(x), agir() { A.cacher(x, !A.estCachee(x)); chainesMontrees(c, n + 1); } }))),
+    });
+  }
+  function optionsCategorie(c) {
+    const l = [{ nom: "Classer les chaînes", detail: TRIS[A.triDe(c.id)], icone: IC.trier, agir: () => choisirTri(A, c.id, recharger) }];
+    if (c.id !== "favoris") l.push({ nom: "Choisir les chaînes à montrer", icone: IC.coche, agir: () => chainesMontrees(c, 0) });
+    if (c.id !== "favoris" && c.id !== "toutes") l.push({ nom: "Masquer cette catégorie", detail: "Pour la revoir : Réglages, Catégories", icone: IC.masquer, agir() { A.perso.masquees.push(c.id); A.sauverListes(); recharger(); } });
+    A.panneau({ titre: c.nom, lignes: l });
   }
   function demander() {
     clearTimeout(attente);
@@ -46,6 +85,11 @@ export function ecranGuide(A, racine) {
       const c = cats[iCat];
       n.innerHTML = '<div class="g-chaine">Catégories</div><h1>' + esc(c.nom) + "</h1><p class=\"g-quand\">" + c.nb + (c.nb > 1 ? " chaînes" : " chaîne") + "</p>"
         + (c.id === "favoris" && !c.nb ? "<p>Pour ajouter une chaîne, tiens OK sur son nom dans le guide.</p>" : "");
+      return;
+    }
+    if (zone === "deplacer") {
+      n.innerHTML = '<div class="g-chaine">' + logo(ch) + "<span>" + esc(ch.nom) + '</span></div><h1>Place ' + (iCh + 1) + " sur " + chaines.length + '</h1><p class="g-quand">Dans ' + esc(A.nomCategorie(cat)) + "</p>"
+        + "<p>Haut et bas pour la déplacer, gauche pour la mettre en premier. Avance et recul sautent une page.</p><p><b>OK la dépose. Retour annule.</b></p>";
       return;
     }
     if (!ch) { n.innerHTML = "<h1>Aucune chaîne ici</h1><p>" + (cat === "favoris" ? "Tiens OK sur une chaîne pour l’ajouter à tes favoris." : "Choisis une autre catégorie.") + "</p>"; return; }
@@ -64,8 +108,8 @@ export function ecranGuide(A, racine) {
     const vues = chaines.slice(debCh, debCh + LIGNES);
     const joue = A.lecteur.media && A.lecteur.media.direct ? A.lecteur.media.chaine.id : null;
     accorder(q(".g-chaines"), vues.map((ch, n) => ({
-      cle: ch.id, data: "chaine:" + (debCh + n), style: "top:" + n * 4.5 + "rem", classe: "g-ch" + (debCh + n === iCh ? " ligne" : "") + (joue === ch.id ? " joue" : ""),
-      html: '<span class="num">' + ch.num + "</span>" + logo(ch) + '<span class="nom">' + esc(ch.nom) + "</span>" + (A.perso.favoris.indexOf(ch.id) >= 0 ? IC.etoile : "") + (ch.reprise ? IC.revoir : ""),
+      cle: ch.id, data: "chaine:" + (debCh + n), style: "top:" + n * 4.5 + "rem", classe: "g-ch" + (debCh + n === iCh ? (zone === "deplacer" ? " porte" : " ligne") : "") + (joue === ch.id ? " joue" : ""),
+      html: '<span class="num">' + ch.num + "</span>" + logo(ch) + '<span class="nom">' + esc(ch.nom) + "</span>" + (zone === "deplacer" && debCh + n === iCh ? IC.deplacer : "") + (A.perso.favoris.indexOf(ch.id) >= 0 ? IC.etoile : "") + (ch.reprise ? IC.revoir : ""),
     })));
     accorder(q(".g-rangs"), vues.map((ch, n) => {
       const rang = debCh + n, cs = cases(ch), vise = actif && rang === iCh ? caseA(cs, ici()) : -1, recu = A.emissions(ch.id);
@@ -172,17 +216,27 @@ export function ecranGuide(A, racine) {
       if (p.depart && A.reglages.demarrage === "chaine" && d && A.parId[d.id]) A.aller("lecture");
     },
     fermer() { pret = false; clearTimeout(attente); },
-    listesRecues() { const id = chaines[iCh] && chaines[iCh].id; chargerCats(); choisirCat(cats.some((c) => c.id === cat) ? cat : "toutes", id); dessiner(); },
+    listesRecues() { if (zone === "deplacer") return; const id = chaines[iCh] && chaines[iCh].id; chargerCats(); choisirCat(cats.some((c) => c.id === cat) ? cat : "toutes", id); dessiner(); },
     guideRecu(id) { if (pret && chaines.slice(debCh, debCh + LIGNES).some((c) => c.id === id)) { dessinerInfo(); dessinerGrille(); } },
     lecteurChange(t) { if (pret && t === "etat") { dessinerCoin(); dessinerGrille(); } },
     minute() { if (!curseur) t0 = demie(maintenant()); dessiner(); },
     numero(ch) { chargerCats(); choisirCat("toutes", ch.id); if (chaines[iCh] !== ch) return; regarder(); },
     touche(t) {
+      if (zone === "deplacer") {
+        if (t === "haut" || t === "bas") porter(iCh + (t === "haut" ? -1 : 1));
+        else if (t === "chaine+" || t === "arriere") porter(iCh - LIGNES);
+        else if (t === "chaine-" || t === "avance") porter(iCh + LIGNES);
+        else if (t === "gauche") porter(0);
+        else if (t === "ok") deposer();
+        else if (t === "retour") annulerDeplacement();
+        dessiner();
+        return true;
+      }
       if (zone === "cats") {
         if (t === "haut" || t === "bas") iCat = borner(iCat + (t === "haut" ? -1 : 1), 0, cats.length - 1);
         else if (t === "chaine+" || t === "chaine-") iCat = borner(iCat + (t === "chaine+" ? -CATS : CATS), 0, cats.length - 1);
         else if (t === "ok" || t === "droite") entrerCat();
-        else if (t === "options") { const c = cats[iCat]; if (c.id !== "favoris" && c.id !== "toutes") A.panneau({ titre: c.nom, lignes: [{ nom: "Masquer cette catégorie", detail: "Pour la revoir : Réglages, Catégories", agir() { A.perso.masquees.push(c.id); A.sauver(); chargerCats(); iCat = Math.min(iCat, cats.length - 1); if (cat === c.id) choisirCat("toutes"); dessiner(); } }] }); return true; }
+        else if (t === "options") { optionsCategorie(cats[iCat]); return true; }
         else if (t === "gauche" || t === "retour") return false;
         else return t !== "chiffre";
         dessiner();
@@ -197,7 +251,7 @@ export function ecranGuide(A, racine) {
       else if (t === "avance") { curseur = t0 + 24 * HEURE; t0 = demie(curseur); }
       else if (t === "arriere") { curseur = Math.max(ici() - 24 * HEURE, maintenant() - 7 * 24 * HEURE); t0 = demie(curseur); }
       else if (t === "ok" || t === "lecture") { ok(); return true; }
-      else if (t === "options" || t === "info") { if (chaines[iCh]) optionsChaine(A, chaines[iCh], dessiner); return true; }
+      else if (t === "options" || t === "info") { if (chaines[iCh]) options(); return true; }
       else if (t === "retour") { if (curseur) maintenantDirect(); else zone = "cats"; }
       else if (t === "guide") maintenantDirect();
       else return t !== "chiffre";
@@ -205,13 +259,14 @@ export function ecranGuide(A, racine) {
       return true;
     },
     clic(a) {
+      if (zone === "deplacer") { const x = a && a.split(":"); if (x && x[0] !== "cat") porter(Number(x[1])); return deposer(); }
       if (!a) { if (zone === "cats") { zone = "grille"; dessiner(); } else if (A.lecteur.media && A.lecteur.media.direct) A.aller("lecture"); return; }
       const m = a.split(":"), n = Number(m[1]);
       if (m[0] === "cat") { iCat = n; entrerCat(); return dessiner(); }
       const deja = zone === "grille" && n === iCh;
       zone = "grille";
       iCh = n;
-      if (m[0] === "chaine") { maintenantDirect(); if (deja) return optionsChaine(A, chaines[iCh], dessiner); return dessiner(); }
+      if (m[0] === "chaine") { maintenantDirect(); if (deja) return options(); return dessiner(); }
       const avant = deja && choisie();
       curseur = Number(m[2]);
       const c = choisie(), t = maintenant();
