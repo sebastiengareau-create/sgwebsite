@@ -7,7 +7,7 @@ import { nombre, z2, JOUR } from "./outils.js";
 export class ErreurXtream extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
-const MESSAGES = {
+export const MESSAGES = {
   adresse: "L’adresse du serveur n’est pas valide. Exemple : http://serveur.com:8080",
   injoignable: "Le serveur ne répond pas. Vérifie l’adresse et le port, puis la connexion Internet de la télé.",
   refuse: "Nom d’utilisateur ou mot de passe refusé par le fournisseur.",

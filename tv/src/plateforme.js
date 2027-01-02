@@ -5,6 +5,9 @@ export const PLATEFORME = window.KT_NATIF ? "android"
   : window.tizen && window.webapis ? "samsung"
     : window.webOS || window.PalmSystem || /Web0S|webOS/i.test(ua) ? "lg" : "web";
 
+// Le site de kontrolshop : mises à jour et connexion par téléphone
+export const site = () => (window.KT_NATIF && window.KT_NATIF.site ? window.KT_NATIF.site() : window.KT_SITE || "https://www.kontrolshop.com/");
+
 // Lecture d'une réponse JSON du fournisseur. XMLHttpRequest plutôt que fetch :
 // délai d'attente et annulation marchent aussi sur les vieilles télés.
 // Sur Android, la demande passe par l'appli (« /relais »), qui va chercher la

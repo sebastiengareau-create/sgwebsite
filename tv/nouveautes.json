@@ -1,4 +1,8 @@
 {
+  "0.5.0": [
+    "Connecte un abonnement avec ton téléphone : scanne le code, écris tes accès, c’est fait",
+    "Colle le lien complet de ton fournisseur, le reste se remplit tout seul"
+  ],
   "0.4.0": [
     "Classe les films par date de sortie ou d’ajout, les séries par dernier épisode ajouté",
     "Films et séries : déplace et masque des titres ou des catégories",

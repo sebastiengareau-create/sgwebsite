@@ -8,8 +8,9 @@ données ni des profils de `lib/client.js`.
 L'appli est un **lecteur** : elle ne fournit ni chaîne ni abonnement, n'en
 suggère aucun, et le dit à la connexion et dans les Réglages. C'est ce que les
 boutiques d'applications demandent ; à garder ainsi. Les accès du client restent
-sur sa télé (`src/stockage.js`). Le seul appel à kontrolshop est la lecture de
-`kontrolshop.com/tv.json` (y a-t-il une nouvelle version ?), sans rien envoyer.
+sur sa télé (`src/stockage.js`). Deux appels à kontrolshop.com seulement : lire
+`tv.json` (y a-t-il une nouvelle version ?) et, à l'écran de connexion, relever les
+accès entrés au téléphone, chiffrés de façon que le site ne puisse pas les lire.
 
 ## Une appli, un lecteur vidéo par télé
 
@@ -27,11 +28,12 @@ la vidéo change (`src/moteurs.js`), et joue **derrière** la page :
 
 ```
 npm install
-npm run construire       # dist/web, dist/essai, dist/samsung, dist/lg et android/…/assets
+npm run construire       # dist/web, dist/essai, dist/samsung, dist/lg, dist/site et android/…/assets
 npm run essayer          # faux fournisseur + appli : http://localhost:8099/appli/
                          # (-- --ts --journal : direct en TS continu et demandes reçues)
 npm test                 # calculs (aussi : npm run test:tv à la racine)
-npm run test:parcours    # l'appli conduite à la télécommande dans un navigateur
+npm run test:parcours    # l'appli conduite à la télécommande dans un navigateur (PHP requis ;
+                         # -- --seul telephone : un seul parcours)
 cd android && gradle assembleRelease   # app/build/outputs/apk/release/app-release.apk
 npx -p @webos-tools/cli ares-package dist/lg -o dist     # .ipk pour LG
 ```
@@ -65,7 +67,7 @@ Sortir une version :
    nouveautés dans `nouveautes.json` (lues par le client, à l'écran) ;
 2. bâtir l'`.apk` signé (GitHub, ou `gradle assembleRelease` avec la clé) ;
 3. `npm run publier -- app-release.apk ../../kontrolshop.com` : vérifie la version,
-   la clé et l'adresse, puis pose `tv.apk` et `tv.json` dans le dépôt du site ;
+   la clé et l'adresse, puis pose `tv.apk`, `tv.json` et `tv/` (page du téléphone) dans le dépôt du site ;
 4. publier le site (pousser sur `main` de kontrolshop.com).
 
 Sur Fire TV et Android TV, l'appli lit `tv.json` à l'ouverture, puis une fois par
@@ -106,6 +108,14 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
   masqué. Dates du fournisseur : `added` (film), `last_modified` (série, bouge quand
   un épisode s'ajoute), `releaseDate` ou `year`, sinon l'année entre parenthèses
   dans le titre. Un titre sans date va à la fin.
+- **Connexion par téléphone** (`src/jumelage.js`) : le code QR de l'écran de
+  connexion ouvre `kontrolshop.com/tv/#<clé publique de la télé>` ; la partie après
+  le « # » n'est jamais envoyée au site. La page (`src/telephone/`) chiffre les accès
+  (tweetnacl, `nacl.box`) et les dépose dans une boîte (`relais.php`) que la télé
+  relève aux 2,5 s, 10 minutes par code. La télé essaie les accès et répond : le
+  téléphone dit « C'est connecté » ou ce qui ne va pas. Le message est effacé dès la
+  réponse, sinon périmé après 10 minutes. Le relais garde ses fichiers dans le
+  dossier temporaire du serveur, hors du site ; aucune adresse IP, aucun témoin.
 - **Classement** (`src/classement.js`) : fournisseur, numéro, nom ou « Mon ordre »,
   par catégorie. Guide, zapping et liste du plein écran passent tous par
   `A.chainesDe`. Déplacer ne change que la catégorie ouverte ; une chaîne ajoutée
@@ -122,15 +132,19 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
   `system-images;android-28;android-tv;x86`), `npm run essayer -- --ts`, puis
   dans l'appli le serveur `http://10.0.2.2:8099`, `essai`, `1234`. Une version
   `assembleDebug` s'inspecte dans `chrome://inspect`.
+- **Émulateur sans accélération** (`-accel off`) : son processeur x86 simulé se trompe
+  dans `(2147483647 + 5) | 0`, donc dans tout chiffrement. Un vrai téléphone ne peut
+  pas y connecter l'appli ; une vraie télé, oui.
 - **Vieilles télés** : Chromium 53 à 56. Pas de `grid`, de `gap`, d'`inset`, de
   `fetch` ni de `padStart` ; le JavaScript est traduit par esbuild, pas le CSS.
 - **Démonstration** (`src/demo.js`) : chaînes, émissions et films inventés — ne
   jamais y mettre de vraies chaînes. Paysages : Poly Haven, CC0 (`alps_field`,
   `lakeside`, `snowy_field`, `rainforest_trail`). `dist/essai` est la même
   démonstration avec une télécommande à l'écran.
-- Polices Barlow (OFL) et hls.js (Apache 2.0).
+- Polices Barlow (OFL), hls.js (Apache 2.0), uqr (MIT) et tweetnacl
+  (domaine public).
 
 ## Pas encore là
 
 Listes M3U et horaire XMLTV, enregistrement, plusieurs chaînes à l'écran,
-contrôle parental, entrée des accès par téléphone (code QR), anglais, Vega OS.
+contrôle parental, anglais, Vega OS.

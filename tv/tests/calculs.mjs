@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, lireFilms, lireSeries, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
 import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
+import { creerJumelage, boite, chiffrer, dechiffrer, cleValide } from "../src/jumelage.js";
 import { classer, deplacer, reporter, creerPorteur } from "../src/classement.js";
 import { plusRecente, lireAnnonce } from "../src/versions.js";
 import { qualite, chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
@@ -157,6 +158,15 @@ await test("Déplacer : liste, affiches, premières places gardées", () => {
   const g = creerPorteur([0, 1, 2, 3, 4], 0, { page: 4, colonnes: 2 });
   g.touche("bas"); g.touche("droite"); assert.deepEqual([g.liste, g.i], [[1, 2, 3, 0, 4], 3]);
   g.touche("bas"); assert.equal(g.i, 3); assert.deepEqual([g.touche("ok"), g.touche("retour")], ["depose", "annule"]);
+});
+await test("Connexion par téléphone : seule la télé qui montre le code peut lire", () => {
+  const tele = creerJumelage(), autre = creerJumelage(), acces = { serveur: "http://a.com:8080", utilisateur: "é", motDePasse: "p&=\"ñ😀", nom: "" };
+  const m = chiffrer(acces, tele.cle);
+  assert.ok(cleValide(tele.cle) && /^[\w-]{80,4000}$/.test(m) && !m.includes(tele.cle));
+  assert.deepEqual([dechiffrer(m, tele.secret), dechiffrer(m, autre.secret), dechiffrer("x" + m.slice(1), tele.secret), dechiffrer("!", tele.secret)], [acces, null, null, null]);
+  assert.match(boite(tele.cle), /^[0-9a-f]{32}$/); assert.notEqual(boite(tele.cle), boite(autre.cle));
+  const long = (n) => chiffrer({ motDePasse: "a".repeat(n) }, tele.cle).length; // la longueur ne trahit rien
+  assert.equal(long(4), long(40)); assert.ok(chiffrer({ serveur: "s".repeat(400), utilisateur: "é".repeat(400), motDePasse: "é".repeat(400), nom: "é".repeat(100) }, tele.cle).length < 4000);
 });
 await test("Qualité de l’image", () => assert.deepEqual([[3840, 2160], [1920, 800], [1440, 1080], [1280, 720], [720, 576]].map(([a, b]) => qualite(a, b)), ["4K", "Full HD", "Full HD", "HD", "SD"]));
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

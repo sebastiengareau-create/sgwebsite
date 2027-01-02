@@ -5,7 +5,11 @@
 //   npm run test:parcours -- --seul rayons      un seul parcours
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
 import { demarrerFauxServeur } from "./faux-serveur.mjs";
+import { boite } from "../src/jumelage.js";
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)("playwright")); } catch (e) { ({ chromium } = createRequire("/opt/node22/lib/node_modules/")("playwright")); }
@@ -13,11 +17,19 @@ const photos = process.argv.includes("--photos") ? process.argv[process.argv.ind
 const nav = await chromium.launch();
 let reussies = 0;
 
-// Cinq parcours indépendants, menés en même temps : chacun a son serveur et
+// kontrolshop.com/tv/ : la vraie page du téléphone et le vrai relais, en PHP
+const portLibre = () => new Promise((ok) => { const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+const SITE = `http://127.0.0.1:${await portLibre()}/`;
+const php = spawn("php", ["-S", SITE.slice(7, -1), "-t", fileURLToPath(new URL("../dist/site", import.meta.url))], { stdio: "ignore" });
+php.on("error", () => { console.error("PHP est nécessaire (relais du téléphone)."); process.exit(1); });
+process.on("exit", () => php.kill());
+
+// Six parcours indépendants, menés en même temps : chacun a son serveur et
 // son navigateur (ses propres données).
 async function parcours(groupe, etapes) {
   const s = await demarrerFauxServeur(0);
   const contexte = await nav.newContext({ viewport: { width: 1920, height: 1080 } });
+  await contexte.addInitScript((s) => { window.KT_SITE = s; }, SITE);
   const page = await contexte.newPage();
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.stack || e.message));
@@ -36,11 +48,11 @@ async function parcours(groupe, etapes) {
   const etape = async (nom, f) => { try { await f(); assert.deepEqual(erreurs, []); reussies++; console.log("✓ " + nom); } catch (e) { console.error("✗ " + nom + "\n  " + e.message + "\n  " + JSON.stringify(await etat().catch(() => 0))); await photo("echec-" + groupe); throw new Error(nom); } };
 
   await page.goto(`http://localhost:${s.port}/appli/`);
-  if (groupe !== "direct") {
+  if (groupe !== "direct" && groupe !== "telephone") {
     await page.evaluate((port) => window.KT_APPLI.ajouterCompte({ id: "c1", nom: "Maison", serveur: `http://localhost:${port}`, utilisateur: "essai", motDePasse: "1234" }), s.port);
     await voir(".g-chaines", "Chaîne 1");
   }
-  try { await etapes({ s, page, etape, touche, long, choisir, voir, etat, joue, photo }); } finally { await contexte.close(); s.fermer(); }
+  try { await etapes({ s, contexte, page, etape, touche, long, choisir, voir, etat, joue, photo }); } finally { await contexte.close(); s.fermer(); }
 }
 
 const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue, photo }) => {
@@ -232,7 +244,55 @@ const rayons = async ({ s, page, etape, touche, long, choisir, voir, photo }) =>
     await page.reload(); await voir(".g-chaines", "Chaîne 1"); assert.deepEqual(await noms(), ["Groupe 3", "Groupe 1", "Groupe 2"]);
   });
 };
-const PARCOURS = { direct, videos, reste, classement, rayons };
+const telephone = async ({ s, page, etape, touche, voir, photo }) => {
+  const mobile = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const tel = await mobile.newPage(), defauts = [];
+  tel.on("pageerror", (e) => defauts.push(e.message)); tel.on("console", (m) => { if (m.type() === "error") defauts.push(m.text()); });
+  const photoTel = async (nom) => { if (photos) await tel.screenshot({ path: `${photos}/tel-${nom}.png`, fullPage: true }); };
+  const dit = (sel, texte) => tel.waitForFunction(([a, b]) => (document.querySelector(a) || {}).textContent?.includes(b), [sel, texte], { timeout: 15000 });
+  // Le code est lu à l'écran, comme par l'appareil photo
+  const scanner = async () => {
+    await page.addScriptTag({ path: createRequire(import.meta.url).resolve("jsqr") });
+    const image = (await page.screenshot()).toString("base64");
+    return page.evaluate(async (b) => {
+      const i = new Image(); i.src = "data:image/png;base64," + b; await i.decode();
+      const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+      const r = window.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); return r && r.data;
+    }, image);
+  };
+  let lien;
+  await etape("Téléphone : le code de la télé se scanne et ouvre la page", async () => {
+    await photo("connexion-code"); lien = await scanner();
+    assert.match(lien, /^http:\/\/127\.0\.0\.1:\d+\/tv\/#[\w-]{43}$/);
+    await tel.goto(SITE + "tv/"); await dit("h1", "Scanne le code"); await photoTel("sans-code");
+    await tel.goto(lien); await dit("h1", "Connecte ta télé"); await photoTel("formulaire");
+  });
+  await etape("Téléphone : accès refusés, dit sur la télé et sur le téléphone", async () => {
+    await tel.click("button"); await dit(".message", "adresse du serveur");
+    await tel.fill("[name=serveur]", `localhost:${s.port}`); await tel.click("button"); await dit(".message", "Entre le nom");
+    await tel.fill("[name=utilisateur]", "essai"); await tel.fill("[name=motDePasse]", "mauvais"); await tel.click("button");
+    await voir(".c-message", "refusé"); await photo("connexion-recu"); await dit(".message", "refusé"); await photoTel("refuse");
+  });
+  await etape("Téléphone : lien complet du fournisseur, puis les chaînes", async () => {
+    await tel.fill("[name=serveur]", `http://localhost:${s.port}/get.php?username=essai&password=1234&type=m3u_plus`);
+    await tel.fill("[name=nom]", "Chalet"); assert.deepEqual(await tel.$$eval("input", (l) => l.map((i) => i.value)), [`http://localhost:${s.port}`, "essai", "1234", "Chalet"]);
+    await tel.click("button"); await voir(".g-chaines", "Chaîne 1"); await dit("h1", "C’est connecté"); await photoTel("fini");
+    assert.equal(await page.evaluate(() => window.KT_APPLI.compte.nom), "Chalet"); assert.deepEqual(defauts, []);
+  });
+  await etape("Téléphone : rien de lisible au passage, message effacé, autre code à chaque fois", async () => {
+    const c = boite(lien.split("#")[1]), lire = (q, o) => fetch(SITE + "tv/relais.php?" + q, o).then(async (r) => [r.status, await r.json(), r.headers.get("access-control-allow-origin")]);
+    assert.deepEqual(await lire("c=" + c), [200, {}, "*"]);
+    const poster = (corps) => fetch(SITE + "tv/relais.php", { method: "POST", body: new URLSearchParams(corps) }).then((r) => r.status);
+    assert.deepEqual([await poster({ c: "../x", m: "a".repeat(90) }), await poster({ c, m: "<b>" }), await poster({ c, m: "a".repeat(4001) }), (await lire("c[]=1"))[0]], [400, 400, 400, 400]);
+    const un = "a".repeat(90), deux = "b".repeat(90);
+    await poster({ c, m: un }); assert.deepEqual((await lire(`c=${c}&suivi=1`))[1], {}); await poster({ c, m: deux });
+    await lire(`c=${c}&e=refuse&d=${un.slice(0, 20)}`); assert.deepEqual((await lire("c=" + c))[1], { m: deux }); // réponse à l'ancien : le nouveau reste
+    await lire(`c=${c}&e=refuse&d=${deux.slice(0, 20)}`); assert.deepEqual([(await lire("c=" + c))[1], (await lire(`c=${c}&suivi=1`))[1]], [{}, { e: "refuse" }]);
+    await page.evaluate(() => window.KT_APPLI.aller("connexion")); await touche("ArrowDown"); assert.notEqual(await scanner(), lien);
+  });
+  await mobile.close();
+};
+const PARCOURS = { direct, videos, reste, classement, rayons, telephone };
 const seul = process.argv.includes("--seul") ? process.argv[process.argv.indexOf("--seul") + 1] : null;
 const fins = await Promise.allSettled(Object.keys(PARCOURS).filter((n) => !seul || n === seul).map((n) => parcours(n, PARCOURS[n])));
 await nav.close();

@@ -1,0 +1,6 @@
+# kontrolshop tv, page du téléphone : jamais dans un cadre, ni dans les moteurs de recherche
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex"
+  Header set X-Frame-Options "DENY"
+  Header set Referrer-Policy "no-referrer"
+</IfModule>

@@ -1,5 +1,5 @@
 // Prépare une nouvelle version pour kontrolshop.com : vérifie l'.apk, puis pose
-// tv.apk et tv.json dans le dossier du site (dépôt kontrolshop.com), à publier.
+// tv.apk, tv.json et tv/ (page du téléphone) dans le dossier du site (dépôt kontrolshop.com), à publier.
 //
 //   npm run publier -- <chemin de app-release.apk> <dossier du site>
 //
@@ -7,7 +7,7 @@
 // les télés ne pourraient plus se mettre à jour. ANDROID_HOME requis.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, rmSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { plusRecente } from "./src/versions.js";
@@ -32,7 +32,12 @@ if (!execFileSync("unzip", ["-p", apk, "classes.dex"], { maxBuffer: 1e8 }).inclu
 const avant = existsSync(join(site, "tv.json")) ? JSON.parse(readFileSync(join(site, "tv.json"))).version : "0.0.0";
 if (!plusRecente(version, avant)) arret(`La version ${avant} est déjà sur le site : augmente celle de package.json.`);
 
+const telephone = join(ici, "dist/site/tv");
+if (!existsSync(telephone) || !readFileSync(join(telephone, "index.html"), "utf8").includes(`?v=${version}"`)) arret("Page du téléphone absente ou d'une autre version : npm run construire.");
+
 const sha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
 copyFileSync(apk, join(site, "tv.apk"));
+rmSync(join(site, "tv"), { recursive: true, force: true });
+cpSync(telephone, join(site, "tv"), { recursive: true });
 writeFileSync(join(site, "tv.json"), JSON.stringify({ version, sha256, nouveautes }, null, 2) + "\n");
-console.log(`kontrolshop tv ${version} (après ${avant}) prêt dans ${site} : tv.apk, tv.json`);
+console.log(`kontrolshop tv ${version} (après ${avant}) prêt dans ${site} : tv.apk, tv.json, tv/`);

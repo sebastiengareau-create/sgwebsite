@@ -1,4 +1,4 @@
-// Tout reste sur la télé : rien n'est envoyé à kontrolshop.
+// Tout reste sur la télé : kontrolshop ne reçoit rien qu'il puisse lire.
 const P = "kontrolshoptv:";
 const lire = (c, d) => { try { const v = localStorage.getItem(P + c); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const rayon = () => ({ masquees: [], cachees: [], tri: "fournisseur", tris: {} });

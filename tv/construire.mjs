@@ -3,6 +3,7 @@
 //   dist/samsung   dossier à emballer en .wgt (Tizen)
 //   dist/lg        dossier à emballer en .ipk (webOS)
 //   dist/essai     démonstration avec une télécommande à l'écran, à publier
+//   dist/site      page du téléphone pour kontrolshop.com/tv/
 //   android/app/src/main/assets   Fire TV et Android TV
 import { build } from "esbuild";
 import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
@@ -26,6 +27,16 @@ police("barlow", 500, "barlow"); police("barlow", 700, "barlow");
 police("barlow-semi-condensed", 500, "semi"); police("barlow-semi-condensed", 600, "semi");
 cpSync(d("src/demo.mp4"), join(web, "demo.mp4"));
 cpSync(d("src/demo.webm"), join(web, "demo.webm"));
+
+// Page du téléphone (connexion par code QR), posée sur kontrolshop.com/tv/ par publier.mjs
+const site = d("dist/site/tv");
+mkdirSync(join(site, "polices"), { recursive: true });
+await build({ ...commun, target: ["es2018"], entryPoints: ["src/telephone/telephone.js"], outfile: join(site, "telephone.js") });
+await build({ ...commun, target: ["es2018"], entryPoints: ["src/telephone/telephone.css"], outfile: join(site, "telephone.css"), external: ["*.woff2"] });
+writeFileSync(join(site, "index.html"), readFileSync(d("src/telephone/index.html"), "utf8").replace(/VERSION/g, version));
+cpSync(d("src/telephone/relais.php"), join(site, "relais.php"));
+cpSync(d("src/telephone/htaccess"), join(site, ".htaccess"));
+for (const p of ["500", "700"]) cpSync(join(web, `polices/barlow-${p}.woff2`), join(site, `polices/barlow-${p}.woff2`));
 
 const page = readFileSync(d("src/index.html"), "utf8");
 const poser = (dossier, tete = "") => writeFileSync(join(dossier, "index.html"), page.replace("<!--PLATEFORME-->", tete));
