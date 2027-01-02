@@ -20,6 +20,7 @@ export const IC = {
   coche: t('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
   deplacer: t('<path d="M12 4v16M8 7.500L12 3.500l4 4M8 16.500l4 4 4-4"/>'),
   masquer: t('<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6zM4.500 19.500l15-15"/>'),
+  suivre: t('<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 3.500h8M12 11v6M9 14h6"/>'),
   trier: t('<path d="M4 7h16M4 12h11M4 17h6"/>'),
   plus: t('<path d="M12 5v14M5 12h14"/>'),
 };

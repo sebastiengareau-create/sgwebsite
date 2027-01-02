@@ -1,4 +1,10 @@
 {
+  "0.6.0": [
+    "Séries : le nombre d’épisodes qu’il te reste à voir, sur chaque pochette",
+    "« À suivre » : ton prochain épisode, ou le nouveau dès qu’il est en ligne",
+    "Une série que tu écoutes est suivie toute seule",
+    "Tiens OK sur un épisode, une saison ou une série pour marquer comme vu ou non vu"
+  ],
   "0.5.0": [
     "Connecte un abonnement avec ton téléphone : scanne le code, écris tes accès, c’est fait",
     "Colle le lien complet de ton fournisseur, le reste se remplit tout seul"

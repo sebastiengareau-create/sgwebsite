@@ -108,15 +108,18 @@ export function ecranLecture(A, racine) {
   function garderPosition(fini) {
     const m = L.media;
     if (!m || !m.video) return;
-    const c = A.cleVideo(m.video), pos = A.perso.positions;
+    const c = A.cleVideo(m.video), pos = A.perso.positions, avant = pos[c];
     if (fini || (L.duree && L.pos > L.duree * 0.95)) pos[c] = { vu: true, le: maintenant() };
     else if (L.pos > 30) pos[c] = { s: Math.floor(L.pos), d: Math.floor(L.duree), le: maintenant() };
+    // Revoir un épisode ne le remet pas parmi ceux à voir
+    if (avant && avant.vu) pos[c].vu = true;
+    if (m.parent && pos[c] !== avant) A.suivi.regarde(m.parent);
     A.sauver();
   }
   function sortir() {
     const m = L.media;
     garderPosition();
-    if (m && m.video) { L.arreter(); return A.aller(A.avantLecture === "recherche" ? "recherche" : m.video.type === "film" ? "films" : "series", { revenir: m.parent || m.video }); }
+    if (m && m.video) { L.arreter(); return A.aller(A.avantLecture === "recherche" ? "recherche" : m.video.type === "film" ? "films" : "series", { revenir: m.parent || m.video, video: m.video }); }
     if (m && m.reprise) A.jouerChaine(m.chaine);
     A.aller("guide");
   }
@@ -161,7 +164,7 @@ export function ecranLecture(A, racine) {
       if (t === "chaine+" && m.chaine) zapper(1);
       else if (t === "chaine-" && m.chaine) zapper(-1);
       else if (L.etat === "erreur" && t === "ok") L.relancer();
-      else if (iBtn >= 0 && barre) {
+      else if (iBtn >= 0 && barre && t !== "arret") {
         const b = boutons();
         if (t === "gauche" || t === "droite") { iBtn = borner(iBtn + (t === "gauche" ? -1 : 1), 0, b.length - 1); montrer(); }
         else if (t === "ok") { const x = b[iBtn]; montrer(); if (x) x.agir(); }

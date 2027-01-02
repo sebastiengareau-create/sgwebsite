@@ -18,7 +18,7 @@ const b64 = (t) => Buffer.from(t).toString("base64");
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", mp4: "video/mp4", webm: "video/webm", woff2: "font/woff2", m3u8: "application/vnd.apple.mpegurl", m4s: "video/mp4" };
 
 export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
-  const journal = [], panne = { flux: 0 };
+  const journal = [], panne = { flux: 0 }, ajouts = {}; // ajouts : épisodes de plus, { série: nombre }
   const flux = mkdtempSync(join(tmpdir(), "kt-flux-"));
   execFileSync("ffmpeg", ["-v", "error", "-i", join(racine, "src/demo.webm"), "-c", "copy", "-f", "hls", "-hls_time", "2", "-hls_segment_type", "fmp4", "-hls_playlist_type", "vod", join(flux, "v.m3u8")]);
   const morceaux = readdirSync(flux).filter((f) => f.endsWith(".m4s")).sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0]);
@@ -54,9 +54,9 @@ export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
         case "get_series_categories": return json(cats(4, "Séries"));
         case "get_live_streams": return json(chaines);
         case "get_vod_streams": return json(Object.fromEntries(Array.from({ length: q.get("category_id") ? 90 : 720 }, (_, i) => [i, { stream_id: i + 1, name: `Film ${i + 1}`, stream_icon: null, rating: "7.2", category_id: q.get("category_id") || String(i % 8 + 1), container_extension: "webm", added: String(1700000000 + (i * 37 % 90) * 86400), year: i % 5 ? String(2000 + i * 7 % 25) : null }])));
-        case "get_series": return json(Array.from({ length: 30 }, (_, i) => ({ series_id: i + 1, name: `Série ${i + 1}`, cover: "", rating: "", category_id: "1", releaseDate: i % 4 ? `20${10 + i % 15}-0${1 + i % 9}-15` : "", last_modified: String(1700000000 + (i * 11 % 30) * 86400) })));
+        case "get_series": return json(Array.from({ length: 30 }, (_, i) => ({ series_id: i + 1, name: `Série ${i + 1}`, cover: "", rating: "", category_id: "1", releaseDate: i % 4 ? `20${10 + i % 15}-0${1 + i % 9}-15` : "", last_modified: String(1700000000 + (i * 11 % 30) * 86400 + (ajouts[i + 1] || 0)) })));
         case "get_vod_info": return json({ info: { plot: "Une histoire d’essai.", releasedate: "2024-05-01", duration_secs: 5400, rating: 7.2, genre: "Drame", cast: "Une actrice, Un acteur", backdrop_path: [] }, movie_data: { stream_id: Number(q.get("vod_id")), container_extension: "webm" } });
-        case "get_series_info": return json({ info: { plot: "Une série d’essai.", releaseDate: "2020-01-01" }, episodes: { 2: [{ id: "9021", season: 2, episode_num: 1, title: "S2 E1", container_extension: "webm", info: [] }], 1: [2, 1].map((n) => ({ id: "901" + n, season: 1, episode_num: n, title: `Épisode ${n}`, container_extension: "webm", info: { duration_secs: 1500 } })) } });
+        case "get_series_info": { const sid = q.get("series_id"), ep = (s, n, plus) => ({ id: `${sid}90${s}${n}`, season: s, episode_num: n, title: `S${s} E${n}`, container_extension: "webm", info: [], ...plus }); return json({ info: { plot: "Une série d’essai.", releaseDate: "2020-01-01" }, episodes: { 2: Array.from({ length: 1 + (ajouts[sid] || 0) }, (_, i) => ep(2, i + 1)), 1: [2, 1].map((n) => ep(1, n, { title: `Épisode ${n}`, info: { duration_secs: 1500 } })) } }); }
         case "get_simple_data_table": return json(horaire(Number(q.get("stream_id"))));
         case "get_short_epg": return json({ epg_listings: [] });
         default: return json([]);
@@ -84,7 +84,7 @@ export function demarrerFauxServeur(port = 8099, { enTs = false } = {}) {
     res.writeHead(206, { "content-type": type, "content-range": `bytes ${a}-${z}/${corps.length}`, "content-length": z - a + 1, "accept-ranges": "bytes", "access-control-allow-origin": "*" });
     res.end(corps.subarray(a, z + 1));
   });
-  return new Promise((ok) => serveur.listen(port, () => ok({ port: serveur.address().port, journal, panne, fermer: () => serveur.close() })));
+  return new Promise((ok) => serveur.listen(port, () => ok({ port: serveur.address().port, journal, panne, ajouts, fermer: () => serveur.close() })));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

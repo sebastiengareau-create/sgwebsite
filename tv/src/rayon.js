@@ -17,10 +17,10 @@ export function creerRayon(A, type) {
   R.categories = () => demandees || (demandees = source.categories(type).then((l) => { R.cats = l; return l; }, (e) => { demandees = null; throw e; }));
   R.triees = () => classer(R.cats || [], "perso", A.ordres["cats:" + type]);
   R.vues = () => R.triees().filter((c) => R.perso.masquees.indexOf(c.id) < 0);
-  R.nomCategorie = (id) => (id === "favoris" ? "Ma liste" : id === "toutes" ? (serie ? "Toutes les séries" : "Tous les films") : ((R.cats || []).filter((c) => c.id === id)[0] || {}).nom || "");
+  R.nomCategorie = (id) => (id === "suivre" ? "À suivre" : id === "favoris" ? "Ma liste" : id === "toutes" ? (serie ? "Toutes les séries" : "Tous les films") : ((R.cats || []).filter((c) => c.id === id)[0] || {}).nom || "");
 
   // « toutes » : tout l'abonnement d'un coup, seulement quand on le demande
-  R.fraiche = (cat) => cat === "favoris" || (!!gardees[cat] && Date.now() - gardees[cat].quand < FRAIS);
+  R.fraiche = (cat) => cat === "favoris" || cat === "suivre" || (!!gardees[cat] && Date.now() - gardees[cat].quand < FRAIS);
   R.lire = (cat) => enCours[cat] || (enCours[cat] = source[serie ? "series" : "films"](cat === "toutes" ? "" : cat).then((l) => {
     delete enCours[cat];
     delete gardees[cat];
@@ -28,6 +28,7 @@ export function creerRayon(A, type) {
     if (cles.length >= GARDEES) delete gardees[cles[0]];
     gardees[cat] = { l, quand: Date.now() };
     rafraichirMaListe(l);
+    if (serie) A.suivi.listeLue(l);
   }, (e) => { delete enCours[cat]; throw e; }));
   // Dates de « Ma liste » : un nouvel épisode la fait remonter elle aussi
   function rafraichirMaListe(l) {
@@ -44,7 +45,7 @@ export function creerRayon(A, type) {
     const m = ids(cat === "toutes" ? R.perso.masquees : []), c = ids(tout || cat === "favoris" ? [] : R.perso.cachees);
     return l.filter((v) => !m[v.cat] && !c[v.id]);
   };
-  R.liste = (cat, tout) => classer(R.brute(cat, tout), R.triDe(cat), cat === "favoris" ? null : A.ordres[type + ":" + cat]);
+  R.liste = (cat, tout) => (cat === "suivre" ? A.suivi.liste() : classer(R.brute(cat, tout), R.triDe(cat), cat === "favoris" ? null : A.ordres[type + ":" + cat]));
 
   R.triDe = (cat) => R.perso.tris[cat] || (cat === "favoris" ? "perso" : R.perso.tri);
   R.trier = (cat, tri) => { R.perso.tris[cat] = tri; A.sauver(); };

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, lireFilms, lireSeries, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
 import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
 import { creerJumelage, boite, chiffrer, dechiffrer, cleValide } from "../src/jumelage.js";
+import { aPlat, prochain, restants } from "../src/suivi.js";
 import { classer, deplacer, reporter, creerPorteur } from "../src/classement.js";
 import { plusRecente, lireAnnonce } from "../src/versions.js";
 import { qualite, chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
@@ -167,6 +168,17 @@ await test("Connexion par téléphone : seule la télé qui montre le code peut 
   assert.match(boite(tele.cle), /^[0-9a-f]{32}$/); assert.notEqual(boite(tele.cle), boite(autre.cle));
   const long = (n) => chiffrer({ motDePasse: "a".repeat(n) }, tele.cle).length; // la longueur ne trahit rien
   assert.equal(long(4), long(40)); assert.ok(chiffrer({ serveur: "s".repeat(400), utilisateur: "é".repeat(400), motDePasse: "é".repeat(400), nom: "é".repeat(100) }, tele.cle).length < 4000);
+});
+await test("Suivi d’une série : à voir, prochain épisode, nouveau en ligne", () => {
+  const l = aPlat([{ episodes: [1, 2, 3].map((n) => ({ id: "a" + n, saison: 1, num: n })) }, { episodes: [{ id: "b1", saison: 2, num: 1 }] }]);
+  const vu = (le) => ({ vu: true, le }), dit = (p) => { const e = prochain(l, p); return [restants(l, p), e && e[0]]; };
+  assert.deepEqual([
+    {}, { episodea1: vu(1) }, { episodea1: vu(1), episodea2: { s: 60, d: 900, le: 2 } }, { episodea3: vu(1) },
+    { episodea1: vu(5), episodea2: vu(5), episodea3: vu(5) }, // marqués d'un coup
+    { episodea1: vu(1), episodea2: vu(2), episodea3: vu(3), episodeb1: vu(4) }, { episodeb1: vu(4) },
+    { episodea1: { vu: true, s: 60, d: 900, le: 9 }, episodea2: vu(2) }, { episodea1: vu(9), episodea2: vu(2) }, // un vieux qu'on réécoute
+  ].map(dit), [[4, "a1"], [3, "a2"], [3, "a2"], [3, "b1"], [1, "b1"], [0, null], [3, null], [2, "a1"], [2, "a3"]]);
+  assert.deepEqual([aPlat(undefined), prochain([], {}), restants([], {})], [[], null, 0]);
 });
 await test("Qualité de l’image", () => assert.deepEqual([[3840, 2160], [1920, 800], [1440, 1080], [1280, 720], [720, 576]].map(([a, b]) => qualite(a, b)), ["4K", "Full HD", "Full HD", "HD", "SD"]));
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

@@ -93,6 +93,12 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
   Réglages pour chacun. Classement : fournisseur, nom, date de sortie, date d'ajout
   (série : dernier épisode ajouté) ou « Mon ordre » ; la date paraît sous le titre.
   « Tous les films » ne se charge que si on appuie sur OK.
+- **Suivi des séries** : le nombre d'épisodes pas encore vus paraît sur la pochette
+  (en couleur pour une série suivie, un crochet quand tout est vu). Écouter un
+  épisode, ou « Suivre », met la série dans **À suivre** : son prochain épisode, et
+  la série disparaît quand on est à jour, pour revenir (« nouveau ») dès qu'un
+  épisode s'ajoute. OK tenu sur un épisode, une saison, la fiche
+  ou la pochette : vu, non vu, vu jusqu'ici ; sur « À suivre » : toutes les séries suivies.
 - **Plein écran** : haut et bas changent de chaîne, droite revient à la chaîne
   d'avant, gauche ouvre la liste, OK ouvre la barre (depuis le début, revoir,
   favoris, langue, sous-titres, image), avec l'heure en haut à droite et la
@@ -108,6 +114,13 @@ Flèches et OK partout ; **OK tenu** (ou Menu) ouvre les options de la chaîne.
   masqué. Dates du fournisseur : `added` (film), `last_modified` (série, bouge quand
   un épisode s'ajoute), `releaseDate` ou `year`, sinon l'année entre parenthèses
   dans le titre. Un titre sans date va à la fin.
+- **Suivi** (`src/suivi.js`) : `get_series` ne donne pas le nombre d'épisodes, il
+  faut `get_series_info` série par série. Demandé seulement pour les affiches à
+  l'écran, deux à la fois, puis gardé (IndexedDB, 800 séries et celles suivies) ;
+  redemandé quand `last_modified` avance, sinon après 7 jours (12 heures si le
+  fournisseur ne donne pas de date). Séries suivies : aux 3 heures, et en ouvrant
+  Séries après 30 minutes. Après quatre refus de suite, pause de 5 minutes. Le
+  prochain épisode est celui **après le dernier écouté**, pas le premier oublié.
 - **Connexion par téléphone** (`src/jumelage.js`) : le code QR de l'écran de
   connexion ouvre `kontrolshop.com/tv/#<clé publique de la télé>` ; la partie après
   le « # » n'est jamais envoyée au site. La page (`src/telephone/`) chiffre les accès

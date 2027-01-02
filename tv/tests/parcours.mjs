@@ -24,7 +24,7 @@ const php = spawn("php", ["-S", SITE.slice(7, -1), "-t", fileURLToPath(new URL("
 php.on("error", () => { console.error("PHP est nécessaire (relais du téléphone)."); process.exit(1); });
 process.on("exit", () => php.kill());
 
-// Six parcours indépendants, menés en même temps : chacun a son serveur et
+// Sept parcours indépendants, menés en même temps : chacun a son serveur et
 // son navigateur (ses propres données).
 async function parcours(groupe, etapes) {
   const s = await demarrerFauxServeur(0);
@@ -244,6 +244,51 @@ const rayons = async ({ s, page, etape, touche, long, choisir, voir, photo }) =>
     await page.reload(); await voir(".g-chaines", "Chaîne 1"); assert.deepEqual(await noms(), ["Groupe 3", "Groupe 1", "Groupe 2"]);
   });
 };
+const suivi = async ({ s, contexte, page, etape, touche, long, choisir, voir, etat, joue, photo }) => {
+  const rangs = () => page.$$eval(".v-cats .rangee", (l) => l.map((e) => e.textContent));
+  const carte = (nom) => page.$$eval(".v-carte", (l, nom) => l.map((e) => [e.querySelector("span").textContent, (e.querySelector(".v-nb") || {}).textContent, e.querySelector("small").textContent]).filter((x) => x[0] === nom)[0], nom);
+  const attendre = (nom, nb) => page.waitForFunction(([nom, nb]) => [...document.querySelectorAll(".v-carte")].some((e) => e.querySelector("span").textContent === nom && (e.querySelector(".v-nb") || {}).textContent === nb), [nom, nb], { timeout: 8000 });
+  const details = () => s.journal.filter((u) => u.includes("get_series_info")).length;
+  const auxSeries = async () => { await touche("ArrowLeft", 2); await touche("ArrowDown", 2); await touche("Enter"); await voir(".v-titre", "Séries"); };
+  await etape("Suivi : épisodes à voir sur les pochettes à l’écran seulement", async () => {
+    s.ajouts[2] = 3; await auxSeries(); await attendre("Série 1", "3"); await attendre("Série 2", "6"); await attendre("Série 18", "3");
+    await page.waitForTimeout(600); assert.equal(details(), 18); assert.deepEqual((await rangs()).slice(0, 2), ["Toutes les séries", "Séries 1"]); await photo("suivi-pochettes");
+  });
+  await etape("Suivi : un épisode écouté, le nombre baisse et la série paraît dans À suivre", async () => {
+    await touche("ArrowRight"); await touche("Enter"); await voir(".v-fiche", "Regarder S1 É1"); await touche("Enter"); await joue();
+    await touche("ArrowDown"); await voir(".l-boutons", "Épisode suivant"); await touche("ArrowRight"); await touche("Enter"); await page.waitForTimeout(300); assert.equal((await etat()).video, "Épisode 2"); await joue();
+    await page.evaluate(() => window.KT_TOUCHE("arret")); await voir(".v-fiche", "Regarder S1 É2"); await voir(".v-fiche", "Suivie"); await photo("suivi-fiche");
+    await touche("Backspace"); await attendre("Série 1", "2"); assert.equal((await rangs())[0], "À suivre");
+    await touche("Backspace"); await touche("ArrowUp", 3); await voir(".v-carte small", "S1 É2"); assert.equal(await page.locator(".v-carte").count(), 1); await photo("suivi-a-suivre");
+  });
+  await etape("Suivi : marquer des épisodes comme vus, puis à jour", async () => {
+    await touche("ArrowRight"); await touche("Enter"); await voir(".v-fiche", "Regarder S1 É2"); await touche("ArrowDown"); await touche("ArrowRight"); await touche("ArrowDown"); await long(); await photo("suivi-episode"); await choisir("Vu jusqu’ici");
+    assert.equal(await page.locator(".v-ep .ic").count(), 1); await touche("Backspace"); await voir(".v-message", "Tu es à jour"); await photo("suivi-a-jour");
+    await touche("ArrowDown", 2); await page.waitForTimeout(400); assert.equal((await carte("Série 1"))[1], "");
+  });
+  await etape("Suivi : nouvel épisode en ligne, l’appli rouverte", async () => {
+    s.ajouts[1] = 1; await page.waitForTimeout(2200); await page.reload(); await voir(".g-chaines", "Chaîne 1");
+    const avant = details(); await auxSeries(); await attendre("Série 1", "1"); await page.waitForTimeout(600);
+    assert.equal(details() - avant, 1, "une seule série redemandée"); // les autres étaient gardées
+    await touche("ArrowUp", 3); await voir(".v-carte small", "S2 É2 · nouveau"); await photo("suivi-nouveau");
+  });
+  await etape("Suivi : suivre à la main, liste des séries suivies, ne plus suivre", async () => {
+    await touche("ArrowDown", 2); await touche("ArrowRight", 2); await long(); await photo("suivi-options"); await choisir("Suivre cette série");
+    await touche("ArrowRight"); await long(); await choisir("série comme vue"); await attendre("Série 3", "");
+    await touche("ArrowLeft", 3); await touche("ArrowUp", 2); await voir(".v-carte small", "S1 É1"); assert.deepEqual([(await carte("Série 2"))[1], await carte("Série 3")], ["6", undefined]);
+    await long(); await voir(".panneau", "Série 3À jour"); await photo("suivi-liste"); await choisir("Série 1"); await touche("Backspace");
+    assert.equal(await page.locator(".v-carte").count(), 1);
+    await touche("ArrowRight"); await long(); await choisir("Ne plus suivre"); await voir(".v-message", "Tu es à jour");
+  });
+  await etape("Suivi : vu et non vu, de la pochette et de la fiche", async () => {
+    await touche("ArrowDown", 2); await touche("ArrowRight", 3); await long(); await photo("suivi-non-vue"); await choisir("série comme non vue"); await attendre("Série 3", "3");
+    await touche("Enter"); await voir(".v-fiche", "Regarder S1 É1"); const vus = () => page.locator(".v-ep .ic").count();
+    await touche("ArrowDown"); await long(); await photo("suivi-saison"); await choisir("saison comme vue"); assert.equal(await vus(), 2);
+    await touche("ArrowDown"); await long(); await choisir("Marquer comme non vu"); assert.equal(await vus(), 1);
+    await touche("ArrowUp", 2); await long(); await choisir("série comme vue"); await voir(".v-fiche", "Revoir S1 É1"); await long(); await choisir("série comme non vue"); await voir(".v-fiche", "Regarder S1 É1"); assert.equal(await vus(), 0);
+    await touche("Backspace"); await attendre("Série 3", "3");
+  });
+};
 const telephone = async ({ s, page, etape, touche, voir, photo }) => {
   const mobile = await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const tel = await mobile.newPage(), defauts = [];
@@ -292,7 +337,7 @@ const telephone = async ({ s, page, etape, touche, voir, photo }) => {
   });
   await mobile.close();
 };
-const PARCOURS = { direct, videos, reste, classement, rayons, telephone };
+const PARCOURS = { direct, videos, reste, classement, rayons, suivi, telephone };
 const seul = process.argv.includes("--seul") ? process.argv[process.argv.indexOf("--seul") + 1] : null;
 const fins = await Promise.allSettled(Object.keys(PARCOURS).filter((n) => !seul || n === seul).map((n) => parcours(n, PARCOURS[n])));
 await nav.close();

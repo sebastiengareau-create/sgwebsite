@@ -10,6 +10,7 @@ import { creerLecteur, formatsAEssayer } from "./lecteur.js";
 import { esc, maintenant, borner, heure, accorder, fenetre } from "./outils.js";
 import { classer, reporter } from "./classement.js";
 import { creerRayon } from "./rayon.js";
+import { creerSuivi } from "./suivi.js";
 import { creerMaj } from "./maj.js";
 import { IC, MARQUE } from "./icones.js";
 import { ecranConnexion } from "./ecrans/connexion.js";
@@ -151,6 +152,7 @@ A.ouvrirCompte = async (c) => {
   A.perso = stockage.perso(c.id);
   A.ordres = stockage.ordres(c.id);
   listesPretes = {};
+  A.suivi = creerSuivi(A, () => { if (A.ecran && A.ecran.suiviRecu) A.ecran.suiviRecu(); });
   A.rayons = { film: creerRayon(A, "film"), serie: creerRayon(A, "serie") };
   A.guide = creerGuide(A.source, (id) => { if (A.ecran && A.ecran.guideRecu) A.ecran.guideRecu(id); });
   stockage.choisirCompte(c.id);
@@ -325,7 +327,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (m) { reprendre = Object.assign({}, m, { position: A.lecteur.pos }); if (A.ecran.garderPosition) A.ecran.garderPosition(); A.lecteur.arreter(); } }
   else if (reprendre) { A.lecteur.jouer(reprendre); reprendre = null; }
 });
-setInterval(() => { if (A.ecran && A.ecran.minute) A.ecran.minute(); verifierRappels(); A.maj.minute(); }, 20000);
+setInterval(() => { if (A.ecran && A.ecran.minute) A.ecran.minute(); verifierRappels(); if (A.perso) A.suivi.minute(); A.maj.minute(); }, 20000);
 
 mesurer();
 preparerPlateforme();
