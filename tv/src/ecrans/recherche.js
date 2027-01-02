@@ -7,24 +7,19 @@ const TOUCHES = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat(["espace
 const COLS = 6;
 
 export function ecranRecherche(A, racine) {
-  let texte = "", k = 0, zone = "clavier", i = 0, deb = 0, res = [], films = null, series = null, pret = false;
+  let texte = "", k = 0, zone = "clavier", i = 0, deb = 0, res = [], pret = false;
   const q = (s) => racine.querySelector(s);
   const rang = (n) => (n < 36 ? Math.floor(n / COLS) : 6);
 
-  // Toute la liste des films et des séries n'est demandée qu'ici, une fois
-  function charger() {
-    if (films) return;
-    films = []; series = [];
-    A.source.films().then((l) => { films = l; trouver(); }, () => { films = null; });
-    A.source.series().then((l) => { series = l; trouver(); }, () => {});
-  }
+  // Toute la liste des films et des séries, demandée en ouvrant la recherche
+  const charger = () => ["film", "serie"].forEach((t) => { const R = A.rayons[t]; if (!R.fraiche("toutes")) R.lire("toutes").then(() => { if (pret) trouver(); }, () => {}); });
   function trouver() {
     const m = A.perso.masquees;
     res = [];
     const ajouter = (titre, l, genre) => { if (l.length) { res.push({ section: titre }); l.forEach((x) => res.push({ genre, x })); } };
     ajouter("Chaînes", chercher(A.chaines.filter((c) => m.indexOf(c.cat) < 0 && !A.estCachee(c)), texte, 20), "chaine");
-    ajouter("Films", chercher(films || [], texte, 20), "video");
-    ajouter("Séries", chercher(series || [], texte, 20), "video");
+    ajouter("Films", texte ? chercher(A.rayons.film.brute("toutes"), texte, 20) : [], "video");
+    ajouter("Séries", texte ? chercher(A.rayons.serie.brute("toutes"), texte, 20) : [], "video");
     i = res.length ? 1 : 0; deb = 0;
     if (!res.length && zone === "res") zone = "clavier";
     dessiner();

@@ -1,59 +1,129 @@
 // Films et séries : catégories à gauche, affiches à droite, puis la fiche.
-import { esc, duree, borner, fenetre, accorder } from "../outils.js";
+import { esc, duree, dateCourte, borner, fenetre, accorder } from "../outils.js";
 import { IC } from "../icones.js";
-import { affiche } from "./commun.js";
+import { TRIS_VIDEOS, creerPorteur } from "../classement.js";
+import { affiche, panneauTri, panneauMontrer, lignesCategorie } from "./commun.js";
 
-const COLS = 6, RANGS = 3, CATS = 13, EPISODES = 6;
+const COLS = 6, RANGS = 3, CATS = 12, EPISODES = 6;
 
 export function ecranVideos(A, racine, type) {
-  const serie = type === "serie";
+  const serie = type === "serie", R = A.rayons[type], TRIS = TRIS_VIDEOS[type], NOMS = serie ? "séries" : "films";
   let cats = null, iCat = 0, debCat = 0, videos = null, i = 0, debR = 0, zone = "cats", erreur = "", tour = 0, minuterie = null, pret = false;
+  let invite = false, porte = null, avant = null; // invite : « Tous les films » attend un OK
   let fiche = null, iBtn = 0, iSaison = 0, iEp = 0, debEp = 0, zoneF = "btn", venuDe = null;
-  const gardees = {};
   const q = (s) => racine.querySelector(s);
   const position = (v) => A.perso.positions[A.cleVideo(v)];
-  const estFav = (v) => A.perso.videos.some((x) => x.id === v.id && x.type === v.type);
+  const estFav = R.dansMaListe;
+  const horsRang = (c) => c.id === "favoris" || c.id === "toutes";
 
-  function chargerVideos(tarde) {
+  const listeCats = () => (A.perso.videos.some((v) => v.type === type) ? ["favoris", "toutes"] : ["toutes"]).map((id) => ({ id, nom: R.nomCategorie(id) })).concat(R.vues());
+  // tarde : en parcourant les catégories, on ne demande que celle où on s'arrête
+  function chargerVideos(tarde, voulu) {
     const c = cats[iCat], moi = ++tour;
     clearTimeout(minuterie);
-    erreur = ""; i = 0; debR = 0;
-    if (c.id === "favoris") { videos = A.perso.videos.filter((v) => v.type === type); return dessiner(); }
-    if (gardees[c.id]) { videos = gardees[c.id]; return dessiner(); }
+    erreur = ""; i = 0; debR = 0; invite = false;
+    if (R.fraiche(c.id)) { videos = R.liste(c.id); return dessiner(); }
     videos = null;
+    // Tout l'abonnement peut peser lourd : seulement si on le demande
+    if (c.id === "toutes" && !voulu) { invite = true; return dessiner(); }
     dessiner();
-    minuterie = setTimeout(() => A.source[serie ? "series" : "films"](c.id).then((l) => {
-      const cles = Object.keys(gardees);
-      if (cles.length > 12) delete gardees[cles[0]];
-      gardees[c.id] = l;
-      if (moi === tour) { videos = l; dessiner(); }
+    minuterie = setTimeout(() => R.lire(c.id).then(() => {
+      if (moi !== tour) return;
+      videos = R.liste(c.id);
+      if (voulu && videos.length && zone === "cats") zone = "grille";
+      dessiner();
     }, () => { if (moi === tour) { videos = []; erreur = "Cette catégorie n’a pas pu être chargée. Appuie sur OK pour réessayer."; dessiner(); } }), tarde ? 350 : 0);
   }
   async function charger() {
     try {
-      const l = await A.source.categories(type);
-      cats = (A.perso.videos.some((v) => v.type === type) ? [{ id: "favoris", nom: "Ma liste" }] : []).concat(l);
-      if (!cats.length) erreur = serie ? "Ton abonnement n’a pas de séries." : "Ton abonnement n’a pas de films.";
-      else return chargerVideos();
+      const l = await R.categories();
+      if (l.length) { cats = listeCats(); iCat = cats[0].id === "toutes" && cats.length > 1 ? 1 : 0; return chargerVideos(); }
+      cats = []; erreur = serie ? "Ton abonnement n’a pas de séries." : "Ton abonnement n’a pas de films.";
     } catch (e) { cats = []; erreur = "Le fournisseur ne répond pas. Appuie sur OK pour réessayer."; }
     dessiner();
+  }
+  // Après un changement : même catégorie et même film s'ils sont encore là.
+  // haut : revenir au début de la liste (nouveau classement)
+  function recharger(haut) {
+    if (!cats || !cats.length) return dessiner();
+    const vise = cats[iCat].id, id = videos && videos[i] && videos[i].id;
+    cats = listeCats();
+    const n = cats.map((c) => c.id).indexOf(vise);
+    iCat = n < 0 ? Math.min(iCat, cats.length - 1) : n;
+    if (n < 0) { zone = "cats"; return chargerVideos(); }
+    if (videos && !erreur) {
+      videos = R.liste(vise);
+      const k = videos.map((v) => v.id).indexOf(id);
+      if (haut === true) { i = 0; debR = 0; } else i = k >= 0 ? k : borner(i, 0, Math.max(0, videos.length - 1));
+      if (!videos.length && zone === "grille") zone = "cats";
+    }
+    dessiner();
+  }
+
+  // --- Options : OK tenu sur une affiche ou une catégorie ---
+  function choisirTri(c) {
+    panneauTri(A, {
+      titre: "Classer les " + NOMS, sous: c.nom, noms: TRIS, tri: R.triDe(c.id),
+      cles: Object.keys(TRIS).filter((t) => (c.id === "favoris" ? t !== "fournisseur" : t !== "perso" || R.aMonOrdre(c.id))),
+      aide: c.id === "toutes" ? "" : "Pour faire ton propre ordre, tiens OK sur une affiche, puis choisis Déplacer.",
+      choisir(t) {
+        R.trier(c.id, t); recharger(true);
+        if ((t === "sortie" || t === "ajout") && videos && videos.length && !videos.some((v) => v[t])) A.avis("Ton fournisseur ne donne pas cette date ici : l’ordre ne change pas.", "", 6000);
+      },
+    });
+  }
+  const ligneTri = (c) => ({ nom: "Classer les " + NOMS, detail: TRIS[R.triDe(c.id)], icone: IC.trier, agir: () => choisirTri(c) });
+  function optionsCategorie() {
+    const c = cats[iCat], l = [ligneTri(c)];
+    if (!horsRang(c)) {
+      if (videos && !erreur) l.push({ nom: "Choisir les " + NOMS + " à montrer", icone: IC.coche, agir: () => panneauMontrer(A, { titre: c.nom, sous: "Coche les " + NOMS + " à montrer", liste: R.liste(c.id, true), estCache: R.estCache, cacher: R.cacher, fermer: recharger }, 0) });
+      l.push.apply(l, lignesCategorie(A, c, R.perso, () => { avant = cats; porte = creerPorteur(cats, iCat, { page: CATS, min: cats.filter(horsRang).length }); zone = "ranger"; dessiner(); }, recharger));
+    }
+    A.panneau({ titre: c.nom, lignes: l });
+  }
+  function optionsVideo() {
+    const v = videos[i], c = cats[iCat], dans = estFav(v);
+    const l = [{ nom: dans ? "Retirer de ma liste" : "Ajouter à ma liste", icone: dans ? IC.etoileVide : IC.etoile, agir() { R.basculerMaListe(v); recharger(); A.avis(v.nom + (dans ? " : hors de ta liste" : " : dans ta liste"), dans ? IC.etoileVide : IC.etoile); } }];
+    // Pas dans « Tous les films » : un ordre de 50 000 titres à garder sur la télé
+    if (c.id !== "toutes") l.push({ nom: "Déplacer", detail: "Dans " + c.nom, icone: IC.deplacer, agir() { avant = videos; porte = creerPorteur(videos, i, { page: 2 * COLS, colonnes: COLS }); zone = "deplacer"; dessiner(); } });
+    if (c.id !== "favoris") l.push({ nom: serie ? "Masquer cette série" : "Masquer ce film", icone: IC.masquer, agir() { R.cacher([v], true); recharger(); A.avis(v.nom + (serie ? " masquée. Pour la revoir : Réglages, Séries masquées" : " masqué. Pour le revoir : Réglages, Films masqués"), IC.masquer, 6000); } });
+    A.panneau({ titre: v.nom, sousTitre: R.nomCategorie(v.cat), lignes: l.concat(ligneTri(c)) });
+  }
+  function toucherPorte(t) {
+    const r = porte.touche(t), id = porte.liste[porte.i].id, film = zone === "deplacer";
+    if (r !== "porte") zone = film ? "grille" : "cats";
+    const l = r === "annule" ? avant : porte.liste, rang = r === "annule" ? avant.map((x) => x.id).indexOf(id) : porte.i;
+    if (film) { videos = l; i = rang; } else { cats = l; iCat = rang; }
+    if (r === "depose") {
+      if (film) R.garderOrdre(cats[iCat].id, videos); else A.ordonnerCategories(type, cats.filter((c) => !horsRang(c)));
+      return recharger();
+    }
+    dessiner();
+  }
+  // Sous le titre : la date selon laquelle la liste est classée, sinon la note
+  function sousTitre(v) {
+    const t = R.triDe(cats[iCat].id);
+    if (t === "ajout" && v.ajout) return dateCourte(v.ajout);
+    if (t === "sortie" && v.sortie) return Math.floor(v.sortie / 10000);
+    return v.note ? "★ " + v.note.toFixed(1).replace(".", ",") : "";
   }
   function dessinerListe() {
     const actif = !A.dansMenu;
     racine.querySelector(".v-titre").textContent = serie ? "Séries" : "Films";
     debCat = fenetre(iCat, CATS, (cats || []).length, debCat);
     accorder(q(".v-cats"), (cats || []).slice(debCat, debCat + CATS).map((c, k) => ({
-      cle: c.id, data: "cat:" + (debCat + k), classe: "rangee" + (debCat + k === iCat ? (zone === "cats" && actif ? " vise" : " ici") : ""), html: "<span>" + esc(c.nom) + "</span>",
+      cle: c.id, data: "cat:" + (debCat + k), classe: "rangee" + (debCat + k === iCat ? (zone === "ranger" ? " porte" : zone === "cats" && actif ? " vise" : " ici") : ""), html: "<span>" + esc(c.nom) + "</span>",
     })));
+    q(".v-pied").innerHTML = zone === "ranger" ? "<b>Haut et bas pour déplacer.<br>OK dépose, Retour annule.</b>" : zone === "deplacer" ? "<b>Place " + (i + 1) + " sur " + videos.length + "<br>OK dépose, Retour annule.</b>" : cats && cats.length ? "Tiens OK pour classer,<br>déplacer ou masquer." : "";
     const g = q(".v-grille"), m = q(".v-message");
-    m.innerHTML = erreur ? esc(erreur) : !cats || !videos ? '<div class="cadran"></div>' : !videos.length ? "Rien dans cette catégorie." : "";
+    m.innerHTML = erreur ? esc(erreur) : invite ? "Appuie sur OK pour charger " + (serie ? "toutes les séries." : "tous les films.") : !cats || !videos ? '<div class="cadran"></div>' : !videos.length ? "Rien dans cette catégorie." : "";
     const l = videos || [], r = Math.floor(i / COLS);
     debR = fenetre(r, 2, Math.ceil(l.length / COLS), debR);
     accorder(g, l.slice(debR * COLS, (debR + RANGS) * COLS).map((v, k) => {
       const n = debR * COLS + k, p = position(v);
       return {
-        cle: v.id, data: "video:" + n, classe: "v-carte" + (zone === "grille" && n === i && actif ? " vise" : ""), style: "left:" + (k % COLS) * 14.6 + "rem;top:" + Math.floor(k / COLS) * 25.5 + "rem",
-        html: affiche(v) + (p && p.d ? '<div class="jauge"><i style="width:' + p.s / p.d * 100 + '%"></i></div>' : "") + "<span>" + esc(v.nom) + "</span>" + (v.note ? "<small>★ " + v.note.toFixed(1).replace(".", ",") + "</small>" : "<small></small>"),
+        cle: v.id, data: "video:" + n, classe: "v-carte" + (n !== i ? "" : zone === "deplacer" ? " porte" : zone === "grille" && actif ? " vise" : ""), style: "left:" + (k % COLS) * 14.6 + "rem;top:" + Math.floor(k / COLS) * 25.5 + "rem",
+        html: affiche(v) + (p && p.d ? '<div class="jauge"><i style="width:' + p.s / p.d * 100 + '%"></i></div>' : "") + "<span>" + esc(v.nom) + "</span>" + "<small>" + sousTitre(v) + "</small>",
       };
     }));
   }
@@ -84,11 +154,7 @@ export function ecranVideos(A, racine, type) {
       if (p && p.s) { b.push({ nom: "Reprendre à " + duree(p.s), icone: IC.lecture, agir: () => jouer(fiche, p.s) }); b.push({ nom: "Depuis le début", icone: IC.debut, agir: () => jouer(fiche, 0) }); }
       else b.push({ nom: "Regarder", icone: IC.lecture, agir: () => jouer(fiche, 0) });
     }
-    b.push({ nom: estFav(fiche) ? "Dans ma liste" : "Ma liste", icone: estFav(fiche) ? IC.coche : IC.plus, agir() {
-      if (estFav(fiche)) A.perso.videos = A.perso.videos.filter((x) => !(x.id === fiche.id && x.type === type));
-      else A.perso.videos.push({ id: fiche.id, type, nom: fiche.nom, image: fiche.image, cat: fiche.cat, note: fiche.note, ext: fiche.ext });
-      A.sauver(); dessiner();
-    } });
+    b.push({ nom: estFav(fiche) ? "Dans ma liste" : "Ma liste", icone: estFav(fiche) ? IC.coche : IC.plus, agir() { R.basculerMaListe(fiche); dessiner(); } });
     return b;
   }
   function jouer(v, pos) { A.jouerVideo(v, pos || 0, serie ? fiche : null); A.aller("lecture"); }
@@ -109,7 +175,7 @@ export function ecranVideos(A, racine, type) {
   }
   function toucheFiche(t) {
     const b = fiche.charge ? boutons() : [], s = serie && fiche.saisons && fiche.saisons[iSaison];
-    if (t === "retour") { fiche = null; if (venuDe) { const d = venuDe; venuDe = null; A.aller(d); return; } }
+    if (t === "retour") { fiche = null; if (venuDe) { const d = venuDe; venuDe = null; A.aller(d); return; } return recharger(); }
     else if (zoneF === "btn") {
       if (t === "gauche" || t === "droite") iBtn = borner(iBtn + (t === "gauche" ? -1 : 1), 0, b.length - 1);
       else if (t === "ok" || t === "lecture") { if (b[iBtn]) b[iBtn].agir(); return; }
@@ -129,22 +195,26 @@ export function ecranVideos(A, racine, type) {
   return {
     dessiner,
     ouvrir(p) {
-      racine.innerHTML = '<div class="v-gauche"><h2 class="v-titre"></h2><div class="v-cats"></div></div><div class="v-grille"></div><div class="v-message"></div><div class="v-fiche"></div>';
+      racine.innerHTML = '<div class="v-gauche"><h2 class="v-titre"></h2><div class="v-cats"></div><div class="v-pied"></div></div><div class="v-grille"></div><div class="v-message"></div><div class="v-fiche"></div>';
       pret = true;
       if (p.revenir) { if (!fiche || fiche.id !== p.revenir.id) fiche = Object.assign({ charge: true }, p.revenir); }
       else if (p.fiche) { venuDe = "recherche"; ouvrirFiche(p.fiche); }
       else { fiche = null; venuDe = null; }
-      if (!cats || (!cats.length && erreur)) { cats = null; erreur = ""; charger(); }
-      dessiner();
+      if (!cats || (!cats.length && erreur)) { cats = null; erreur = ""; charger(); dessiner(); }
+      else { recharger(); if (videos && !fiche && !R.fraiche(cats[iCat].id)) chargerVideos(); }
     },
-    fermer() { pret = false; },
+    fermer() { pret = false; if (porte && (zone === "deplacer" || zone === "ranger")) toucherPorte("retour"); },
     touche(t) {
       if (t === "chiffre" || t === "lettre") return true;
       if (fiche) { toucheFiche(t); return true; }
-      if (t === "ok" && erreur) { erreur = ""; if (cats && cats.length) chargerVideos(); else { cats = null; charger(); dessiner(); } return true; }
+      if (zone === "deplacer" || zone === "ranger") { toucherPorte(t); return true; }
+      if (t === "ok" && erreur) { erreur = ""; if (cats && cats.length) chargerVideos(false, true); else { cats = null; charger(); dessiner(); } return true; }
       if (!cats || !cats.length) return false;
       if (zone === "cats") {
         if (t === "haut" || t === "bas") { const n = borner(iCat + (t === "haut" ? -1 : 1), 0, cats.length - 1); if (n !== iCat) { iCat = n; chargerVideos(true); } }
+        else if (t === "chaine+" || t === "chaine-") { const n = borner(iCat + (t === "chaine+" ? -CATS : CATS), 0, cats.length - 1); if (n !== iCat) { iCat = n; chargerVideos(true); } }
+        else if (t === "options") { optionsCategorie(); return true; }
+        else if (t === "ok" && invite) chargerVideos(false, true);
         else if ((t === "droite" || t === "ok") && videos && videos.length) zone = "grille";
         else if (t === "gauche" || t === "retour" || t === "guide") return false;
       } else {
@@ -155,6 +225,7 @@ export function ecranVideos(A, racine, type) {
         else if (t === "bas") { if (Math.floor(i / COLS) < Math.floor((l - 1) / COLS)) i = Math.min(i + COLS, l - 1); }
         else if (t === "chaine+" || t === "chaine-") i = borner(i + (t === "chaine+" ? -2 : 2) * COLS, 0, l - 1);
         else if (t === "ok") { ouvrirFiche(videos[i]); return true; }
+        else if (t === "options" || t === "info") { optionsVideo(); return true; }
         else if (t === "retour") zone = "cats";
         else if (t === "guide") return false;
       }
@@ -164,7 +235,8 @@ export function ecranVideos(A, racine, type) {
     clic(a) {
       if (!a) return;
       const m = a.split(":"), n = Number(m[1]);
-      if (m[0] === "cat") { iCat = n; zone = "cats"; chargerVideos(); }
+      if (zone === "deplacer" || zone === "ranger") { if ((m[0] === "cat") === (zone === "ranger")) porte.aller(n); return toucherPorte("ok"); }
+      if (m[0] === "cat") { iCat = n; zone = "cats"; chargerVideos(false, true); }
       else if (m[0] === "video") { zone = "grille"; i = n; ouvrirFiche(videos[n]); }
       else if (m[0] === "btn") { const b = boutons()[n]; if (b) b.agir(); }
       else if (m[0] === "saison") { iSaison = n; iEp = 0; debEp = 0; dessiner(); }

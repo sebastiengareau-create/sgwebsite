@@ -12,13 +12,31 @@ export const affiche = (v) => { const h = teinte(v.nom); return '<div class="aff
 
 // Ordre des chaînes d'une catégorie
 export function choisirTri(A, cat, apres) {
-  const tri = A.triDe(cat), l = Object.keys(TRIS).filter((t) => (cat === "favoris" ? t !== "fournisseur" : t !== "perso" || A.ordres[cat]));
-  A.panneau({
-    titre: "Classer les chaînes", sousTitre: A.nomCategorie(cat), choisi: l.indexOf(tri),
-    lignes: l.map((t) => ({ nom: TRIS[t], coche: t === tri, agir() { A.trier(cat, t); apres(); } }))
-      .concat({ nom: "Pour faire ton propre ordre, tiens OK sur une chaîne du guide, puis choisis Déplacer.", texte: true }),
+  panneauTri(A, {
+    titre: "Classer les chaînes", sous: A.nomCategorie(cat), noms: TRIS, tri: A.triDe(cat),
+    cles: Object.keys(TRIS).filter((t) => (cat === "favoris" ? t !== "fournisseur" : t !== "perso" || A.ordres[cat])),
+    aide: "Pour faire ton propre ordre, tiens OK sur une chaîne du guide, puis choisis Déplacer.",
+    choisir(t) { A.trier(cat, t); apres(); },
   });
 }
+export const panneauTri = (A, o) => A.panneau({
+  titre: o.titre, sousTitre: o.sous, choisi: o.cles.indexOf(o.tri),
+  lignes: o.cles.map((t) => ({ nom: o.noms[t], coche: t === o.tri, agir: () => o.choisir(t) })).concat(o.aide ? { nom: o.aide, texte: true } : []),
+});
+// Cocher ce qu'on veut voir, plusieurs d'un coup. cacher(liste, oui)
+export function panneauMontrer(A, o, choisi) {
+  const toutes = o.liste.every((x) => !o.estCache(x));
+  A.panneau({
+    titre: o.titre, sousTitre: o.sous, choisi, fermer: o.fermer,
+    lignes: [{ nom: toutes ? "Tout masquer" : "Tout montrer", agir() { o.cacher(o.liste, toutes); panneauMontrer(A, o, 0); } }]
+      .concat(o.liste.map((x, n) => ({ nom: o.nom ? o.nom(x) : x.nom, coche: !o.estCache(x), agir() { o.cacher([x], !o.estCache(x)); panneauMontrer(A, o, n + 1); } }))),
+  });
+}
+// Déplacer et masquer une catégorie : pareil pour le guide, les films et les séries
+export const lignesCategorie = (A, c, perso, porter, apres) => [
+  { nom: "Déplacer cette catégorie", icone: IC.deplacer, agir: porter },
+  { nom: "Masquer cette catégorie", detail: "Pour la revoir : Réglages, Catégories", icone: IC.masquer, agir() { perso.masquees.push(c.id); A.sauverListes(); apres(); } },
+];
 
 // cat : la catégorie ouverte ; deplacer : commence le déplacement dans le guide
 export function optionsChaine(A, ch, cat, deplacer, apres) {

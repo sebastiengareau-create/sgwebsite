@@ -2,9 +2,9 @@
 // fournisseurs, horaire, grille, adresses des flux, recherche.
 //   npm run test:tv (à la racine) ou npm test (dans tv/)
 import assert from "node:assert/strict";
-import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
+import { lireAdresse, decoder64, lireCompte, lireChaines, lireGuide, lireDetailSerie, lireFilms, lireSeries, debutReprise, decalageServeur, creerXtream } from "../src/xtream.js";
 import { casesGrille, caseA, emissionA, creerGuide } from "../src/guide.js";
-import { classer, deplacer, reporter } from "../src/classement.js";
+import { classer, deplacer, reporter, creerPorteur } from "../src/classement.js";
 import { plusRecente, lireAnnonce } from "../src/versions.js";
 import { qualite, chercher, fenetre, duree, chrono, heure, jourRelatif, maintenant } from "../src/outils.js";
 // lecteur.js touche à l'écran : on lui en donne un faux
@@ -135,6 +135,28 @@ await test("Classement : numéro, nom, mon ordre, chaînes masquées gardées à
   assert.equal(ids(l), "abcd");
   assert.deepEqual([deplacer([1, 2, 3, 4], 3, 0), deplacer([1, 2, 3, 4], 0, 2)], [[4, 1, 2, 3], [2, 3, 1, 4]]);
   assert.deepEqual(reporter(["a", "x", "b", "c", "n"], ["c", "a", "b", "disparue", "n"]), ["c", "x", "a", "b", "n"]);
+});
+await test("Films et séries : dates de sortie et d’ajout, peu importe le fournisseur", () => {
+  const sortie = (x) => lireFilms([Object.assign({ stream_id: 1 }, x)])[0].sortie;
+  assert.deepEqual([
+    { releaseDate: "2024-05-01", year: "2023" }, { year: 2022 }, { name: "Le film (2019)" }, { name: "Le film - 2018" }, { name: "FR: 1917 [2020]", year: "0" }, { name: "Blade Runner 2049" }, { name: "Wonder Woman 1984", releasedate: null }, {},
+  ].map(sortie), [20240501, 20220000, 20190000, 20180000, 20200000, 0, 0, 0]);
+  const s = lireSeries([{ series_id: 1, name: "S", last_modified: "1700000000", releaseDate: "2020-01-15" }, { series_id: 2, name: "T" }]);
+  assert.deepEqual(s.map((x) => [x.ajout, x.sortie]), [[1700000000, 20200115], [0, 0]]);
+});
+await test("Classement : dates récentes d’abord, sans date à la fin, autres alphabets", () => {
+  const l = [["a", 0, 5], ["b", 20200000, 0], ["c", 20210501, 9], ["d", 20210000, 5]].map(([id, sortie, ajout]) => ({ id, sortie, ajout, nom: id }));
+  const ids = (x) => x.map((c) => c.id).join("");
+  assert.deepEqual([ids(classer(l, "sortie")), ids(classer(l, "ajout"))], ["cdba", "cadb"]);
+  assert.deepEqual(classer(["ب", "Été 10", "L’ami", "ete 9", "ا"].map((nom) => ({ nom })), "nom").map((x) => x.nom), ["ete 9", "Été 10", "L’ami", "ا", "ب"]);
+});
+await test("Déplacer : liste, affiches, premières places gardées", () => {
+  const p = creerPorteur(["fav", "a", "b", "c"], 3, { min: 1, page: 12 });
+  p.touche("haut"); assert.deepEqual(p.liste, ["fav", "a", "c", "b"]);
+  p.touche("gauche"); p.touche("haut"); assert.deepEqual([p.liste, p.i], [["fav", "c", "a", "b"], 1]);
+  const g = creerPorteur([0, 1, 2, 3, 4], 0, { page: 4, colonnes: 2 });
+  g.touche("bas"); g.touche("droite"); assert.deepEqual([g.liste, g.i], [[1, 2, 3, 0, 4], 3]);
+  g.touche("bas"); assert.equal(g.i, 3); assert.deepEqual([g.touche("ok"), g.touche("retour")], ["depose", "annule"]);
 });
 await test("Qualité de l’image", () => assert.deepEqual([[3840, 2160], [1920, 800], [1440, 1080], [1280, 720], [720, 576]].map(([a, b]) => qualite(a, b)), ["4K", "Full HD", "Full HD", "HD", "SD"]));
 console.log(process.exitCode ? "Des vérifications ont échoué." : n + " vérifications réussies.");

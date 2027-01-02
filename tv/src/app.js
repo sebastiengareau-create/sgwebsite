@@ -8,7 +8,8 @@ import { creerDemo } from "./demo.js";
 import { creerGuide } from "./guide.js";
 import { creerLecteur, formatsAEssayer } from "./lecteur.js";
 import { esc, maintenant, borner, heure, accorder, fenetre } from "./outils.js";
-import { classer } from "./classement.js";
+import { classer, reporter } from "./classement.js";
+import { creerRayon } from "./rayon.js";
 import { creerMaj } from "./maj.js";
 import { IC, MARQUE } from "./icones.js";
 import { ecranConnexion } from "./ecrans/connexion.js";
@@ -150,6 +151,7 @@ A.ouvrirCompte = async (c) => {
   A.perso = stockage.perso(c.id);
   A.ordres = stockage.ordres(c.id);
   listesPretes = {};
+  A.rayons = { film: creerRayon(A, "film"), serie: creerRayon(A, "serie") };
   A.guide = creerGuide(A.source, (id) => { if (A.ecran && A.ecran.guideRecu) A.ecran.guideRecu(id); });
   stockage.choisirCompte(c.id);
   const garde = c.demo ? null : await cache.lire(c.id);
@@ -177,7 +179,8 @@ A.actualiser = async () => {
 };
 
 // --- Chaînes ---
-A.categoriesVues = () => A.categories.filter((c) => A.perso.masquees.indexOf(c.id) < 0);
+A.categoriesTriees = () => classer(A.categories, "perso", A.ordres["cats:direct"]);
+A.categoriesVues = () => A.categoriesTriees().filter((c) => A.perso.masquees.indexOf(c.id) < 0);
 A.estCachee = (ch) => A.perso.cachees.indexOf(ch.id) >= 0;
 A.triDe = (cat) => A.perso.tris[cat] || (cat === "favoris" ? "perso" : A.perso.tri);
 // Les chaînes d'une catégorie, classées, sans les masquées (avec : tout = true).
@@ -194,10 +197,16 @@ A.chainesDe = (cat, tout) => {
   return l;
 };
 A.trier = (cat, tri) => { A.perso.tris[cat] = tri; A.sauverListes(); };
+A.sauverOrdre = (cle, ids) => { if (ids) A.ordres[cle] = ids; else delete A.ordres[cle]; stockage.garderOrdres(A.compte.id, A.ordres); };
+// Nouvel ordre des catégories (genre : direct, film ou serie) ; sans liste, celui du fournisseur
+A.ordonnerCategories = (genre, vues) => {
+  const l = genre === "direct" ? A.categoriesTriees() : A.rayons[genre].triees();
+  A.sauverOrdre("cats:" + genre, vues && reporter(l.map((c) => c.id), vues.map((c) => c.id)));
+};
 // Nouvel ordre d'une catégorie, en identifiants
 A.garderOrdre = (cat, ids) => {
   if (cat === "favoris") A.perso.favoris = ids.concat(A.perso.favoris.filter((id) => ids.indexOf(id) < 0));
-  else { A.ordres[cat] = ids; stockage.garderOrdres(A.compte.id, A.ordres); }
+  else A.sauverOrdre(cat, ids);
   A.trier(cat, "perso");
 };
 A.cacher = (ch, oui) => {

@@ -40,7 +40,9 @@ CATS.forEach((cat, c) => NOMS[cat].forEach((nom, i) => chaines.push({
 const FILMS = [["L’hiver des géants", "Drame"], ["Dernier traversier", "Suspense"], ["La nuit du phare", "Suspense"], ["Les heures creuses", "Drame"], ["Un été à Kamouraska", "Romance"], ["Le dossier Mercier", "Policier"], ["Deux trains", "Drame"], ["La promesse du fleuve", "Aventure"], ["Sous la poudrerie", "Action"], ["Rang 7", "Horreur"], ["Cap au nord", "Aventure"], ["Mémoire vive", "Science-fiction"], ["Le chalet d’à côté", "Comédie"], ["Mon oncle Gérard", "Comédie"], ["Noces de sucre", "Comédie"], ["Orbite basse", "Science-fiction"], ["Le silence des érables", "Drame"], ["Route 138", "Aventure"], ["La draveuse", "Historique"], ["Zone blanche", "Action"]];
 const SERIES = [["Les Îles", "Drame"], ["Brigade de nuit", "Policier"], ["Chez Ginette", "Comédie"], ["Station Arctique", "Science-fiction"], ["La traversée", "Historique"], ["Quartier Sud", "Policier"], ["Les petits matins", "Comédie"]];
 const genres = (l) => l.map((x) => x[1]).filter((g, i, t) => t.indexOf(g) === i).map((g) => ({ id: g, nom: g }));
-const video = (l, type) => l.map((x, i) => ({ id: String(i + 1), type, nom: x[0], image: "", cat: x[1], note: Math.round((6 + hasard(i + 5) * 3) * 10) / 10, ext: "mp4" }));
+const sortie = { film: (id) => 2015 + Math.floor(hasard(id * 3) * 11), serie: (id) => 2017 + Math.floor(hasard(id * 4) * 8) };
+const video = (l, type) => l.map((x, i) => ({ id: String(i + 1), type, nom: x[0], image: "", cat: x[1], note: Math.round((6 + hasard(i + 5) * 3) * 10) / 10, ext: "mp4",
+  sortie: sortie[type](i + 1) * 10000 + 100 * (1 + i % 12) + 5, ajout: Math.floor(Date.now() / 1000) - Math.floor(hasard(i * 7 + 2) * 90) * JOUR }));
 const films = video(FILMS, "film"), series = video(SERIES, "serie");
 const SUJET = "Dans un village où tout le monde se connaît, une arrivée inattendue vient brouiller les cartes. Une histoire de loyauté, de secrets et de deuxièmes chances.";
 const donner = (v) => new Promise((ok) => setTimeout(() => ok(v), 120));
@@ -52,9 +54,9 @@ export function creerDemo() {
     chaines: () => donner(chaines),
     films: (cat) => donner(films.filter((f) => !cat || f.cat === cat)),
     series: (cat) => donner(series.filter((s) => !cat || s.cat === cat)),
-    detailFilm: (f) => donner(Object.assign({}, f, { resume: SUJET, annee: String(2015 + Math.floor(hasard(f.id * 3) * 11)), duree: 5400 + Math.floor(hasard(f.id * 9) * 40) * 60, genre: f.cat, acteurs: "", fond: "" })),
+    detailFilm: (f) => donner(Object.assign({}, f, { resume: SUJET, annee: String(sortie.film(f.id)), duree: 5400 + Math.floor(hasard(f.id * 9) * 40) * 60, genre: f.cat, acteurs: "", fond: "" })),
     detailSerie: (s) => donner(Object.assign({}, s, {
-      resume: SUJET, annee: String(2017 + Math.floor(hasard(s.id * 4) * 8)), genre: s.cat, acteurs: "", fond: "",
+      resume: SUJET, annee: String(sortie.serie(s.id)), genre: s.cat, acteurs: "", fond: "",
       saisons: [1, 2].map((n) => ({ num: n, episodes: [1, 2, 3, 4, 5, 6, 7, 8].map((e) => ({ id: s.id * 1000 + n * 100 + e + "", type: "episode", serie: s.id, saison: n, num: e, nom: ["Le retour", "Marée basse", "Ce qu’on ne dit pas", "L’invité", "Panne générale", "Les absents", "Sur la glace", "Dernière chance"][(e + n * 3) % 8], ext: "mp4", duree: 2640, resume: SUJET, image: "" })) })),
     })),
     // Le même horaire toute la journée : il se calcule, chaîne par chaîne

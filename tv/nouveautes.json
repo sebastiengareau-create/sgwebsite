@@ -1,4 +1,10 @@
 {
+  "0.4.0": [
+    "Classe les films par date de sortie ou d’ajout, les séries par dernier épisode ajouté",
+    "Films et séries : déplace et masque des titres ou des catégories",
+    "Tous les films et toutes les séries dans une seule liste",
+    "Déplace aussi les catégories du guide"
+  ],
   "0.3.0": [
     "Classe les chaînes par numéro ou par nom, de A à Z",
     "Déplace une chaîne : tiens OK sur son nom, puis Déplacer",

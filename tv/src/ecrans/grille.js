@@ -3,8 +3,8 @@
 import { esc, heure, jourRelatif, duree, maintenant, fenetre, accorder, borner, MIN, HEURE } from "../outils.js";
 import { casesGrille, caseA, avancement } from "../guide.js";
 import { IC } from "../icones.js";
-import { TRIS, deplacer, reporter } from "../classement.js";
-import { logo, optionsChaine, choisirTri, ouvrirReprises } from "./commun.js";
+import { TRIS, creerPorteur, reporter } from "../classement.js";
+import { logo, optionsChaine, choisirTri, panneauMontrer, lignesCategorie, ouvrirReprises } from "./commun.js";
 
 const LARGE = 2 * HEURE, REM = 94 / LARGE, LIGNES = 9, CATS = 13;
 const demie = (t) => Math.floor(t / (30 * MIN)) * 30 * MIN;
@@ -12,7 +12,7 @@ const demie = (t) => Math.floor(t / (30 * MIN)) * 30 * MIN;
 const COIN = [1 - 42.667 / 120, 0, 42.667 / 120, 24 / 67.5];
 
 export function ecranGuide(A, racine) {
-  let zone = "grille", avantDeplacer = 0, cats = [], iCat = 0, debCat = 0, cat = null;
+  let zone = "grille", porte = null, avant = null, cats = [], iCat = 0, debCat = 0, cat = null;
   let chaines = [], iCh = 0, debCh = 0;
   let t0 = demie(maintenant()), curseur = 0; // curseur 0 : suit l'heure qu'il est
   let pret = false, attente = null;
@@ -45,33 +45,32 @@ export function ecranGuide(A, racine) {
     if (zone === "cats") iCat = Math.max(0, cats.map((c) => c.id).indexOf(vise));
     dessiner();
   }
-  // Déplacer : la chaîne suit les flèches, OK la dépose, Retour annule
-  const commencerDeplacement = () => { avantDeplacer = chaines; zone = "deplacer"; maintenantDirect(); dessiner(); };
-  const porter = (a) => { a = borner(a, 0, chaines.length - 1); chaines = deplacer(chaines, iCh, a); iCh = a; };
-  function deposer() {
-    zone = "grille";
-    A.garderOrdre(cat, reporter(A.chainesDe(cat, true).map((c) => c.id), chaines.map((c) => c.id)));
-    recharger();
+  // Déplacer une chaîne (zone deplacer) ou une catégorie (zone ranger)
+  const deplacerChaine = () => { avant = chaines; porte = creerPorteur(chaines, iCh, { page: LIGNES }); zone = "deplacer"; maintenantDirect(); dessiner(); };
+  const deplacerCategorie = () => { avant = cats; porte = creerPorteur(cats, iCat, { page: CATS, min: cats.filter(horsRang).length }); zone = "ranger"; dessiner(); };
+  const horsRang = (c) => c.id === "favoris" || c.id === "toutes";
+  function toucherPorte(t) {
+    const r = porte.touche(t), id = porte.liste[porte.i].id, chaine = zone === "deplacer";
+    if (r !== "porte") zone = chaine ? "grille" : "cats";
+    const l = r === "annule" ? avant : porte.liste, rang = r === "annule" ? avant.map((x) => x.id).indexOf(id) : porte.i;
+    if (chaine) { chaines = l; iCh = rang; } else { cats = l; iCat = rang; }
+    if (r === "depose") {
+      if (chaine) A.garderOrdre(cat, reporter(A.chainesDe(cat, true).map((c) => c.id), chaines.map((c) => c.id)));
+      else A.ordonnerCategories("direct", cats.filter((c) => !horsRang(c)));
+      return recharger();
+    }
+    dessiner();
   }
-  function annulerDeplacement() { const id = chaines[iCh].id; zone = "grille"; chaines = avantDeplacer; iCh = Math.max(0, chaines.map((c) => c.id).indexOf(id)); }
-  const options = () => optionsChaine(A, chaines[iCh], cat, commencerDeplacement, recharger);
-  // Cocher les chaînes à montrer, plusieurs d'un coup
-  function chainesMontrees(c, choisi) {
-    const l = A.chainesDe(c.id, true), toutes = l.every((x) => !A.estCachee(x));
-    A.panneau({
-      titre: c.nom, sousTitre: "Coche les chaînes à montrer", choisi, fermer: recharger,
-      lignes: [{ nom: toutes ? "Tout masquer" : "Tout montrer", agir() {
-        const ids = {}; l.forEach((x) => { ids[x.id] = true; });
-        A.perso.cachees = A.perso.cachees.filter((id) => !ids[id]).concat(toutes ? l.map((x) => x.id) : []);
-        A.sauverListes(); chainesMontrees(c, 0);
-      } }].concat(l.map((x, n) => ({ nom: x.num + " " + x.nom, coche: !A.estCachee(x), agir() { A.cacher(x, !A.estCachee(x)); chainesMontrees(c, n + 1); } }))),
-    });
-  }
+  const options = () => optionsChaine(A, chaines[iCh], cat, deplacerChaine, recharger);
+  const cacherChaines = (l, oui) => {
+    const ids = {}; l.forEach((x) => { ids[x.id] = true; });
+    A.perso.cachees = A.perso.cachees.filter((id) => !ids[id]).concat(oui ? l.map((x) => x.id) : []);
+    A.sauverListes();
+  };
   function optionsCategorie(c) {
     const l = [{ nom: "Classer les chaînes", detail: TRIS[A.triDe(c.id)], icone: IC.trier, agir: () => choisirTri(A, c.id, recharger) }];
-    if (c.id !== "favoris") l.push({ nom: "Choisir les chaînes à montrer", icone: IC.coche, agir: () => chainesMontrees(c, 0) });
-    if (c.id !== "favoris" && c.id !== "toutes") l.push({ nom: "Masquer cette catégorie", detail: "Pour la revoir : Réglages, Catégories", icone: IC.masquer, agir() { A.perso.masquees.push(c.id); A.sauverListes(); recharger(); } });
-    A.panneau({ titre: c.nom, lignes: l });
+    if (c.id !== "favoris") l.push({ nom: "Choisir les chaînes à montrer", icone: IC.coche, agir: () => panneauMontrer(A, { titre: c.nom, sous: "Coche les chaînes à montrer", liste: A.chainesDe(c.id, true), nom: (x) => x.num + " " + x.nom, estCache: A.estCachee, cacher: cacherChaines, fermer: recharger }, 0) });
+    A.panneau({ titre: c.nom, lignes: horsRang(c) ? l : l.concat(lignesCategorie(A, c, A.perso, deplacerCategorie, recharger)) });
   }
   function demander() {
     clearTimeout(attente);
@@ -81,6 +80,10 @@ export function ecranGuide(A, racine) {
 
   function dessinerInfo() {
     const ch = chaines[iCh], n = q(".g-info");
+    if (zone === "ranger") {
+      n.innerHTML = '<div class="g-chaine">Déplacer la catégorie</div><h1>' + esc(cats[iCat].nom) + "</h1><p>Haut et bas pour la déplacer, gauche pour la mettre en premier.</p><p><b>OK la dépose. Retour annule.</b></p>";
+      return;
+    }
     if (zone === "cats") {
       const c = cats[iCat];
       n.innerHTML = '<div class="g-chaine">Catégories</div><h1>' + esc(c.nom) + "</h1><p class=\"g-quand\">" + c.nb + (c.nb > 1 ? " chaînes" : " chaîne") + "</p>"
@@ -134,12 +137,12 @@ export function ecranGuide(A, racine) {
   }
   function dessinerCats() {
     const n = q(".g-cats");
-    const ouvert = zone === "cats" && !A.dansMenu;
+    const ouvert = (zone === "cats" || zone === "ranger") && !A.dansMenu;
     n.className = "g-cats" + (ouvert ? " ouvert" : "");
     if (!ouvert) return;
     debCat = fenetre(iCat, CATS, cats.length, debCat);
     accorder(n, cats.slice(debCat, debCat + CATS).map((c, k) => ({
-      cle: c.id, data: "cat:" + (debCat + k), classe: "rangee" + (debCat + k === iCat ? " vise" : "") + (c.id === cat ? " ici" : ""), html: "<span>" + esc(c.nom) + "</span><small>" + c.nb + "</small>",
+      cle: c.id, data: "cat:" + (debCat + k), classe: "rangee" + (debCat + k === iCat ? (zone === "ranger" ? " porte" : " vise") : "") + (c.id === cat ? " ici" : ""), html: "<span>" + esc(c.nom) + "</span><small>" + c.nb + "</small>",
     })));
   }
   function dessinerCoin() {
@@ -216,22 +219,13 @@ export function ecranGuide(A, racine) {
       if (p.depart && A.reglages.demarrage === "chaine" && d && A.parId[d.id]) A.aller("lecture");
     },
     fermer() { pret = false; clearTimeout(attente); },
-    listesRecues() { if (zone === "deplacer") return; const id = chaines[iCh] && chaines[iCh].id; chargerCats(); choisirCat(cats.some((c) => c.id === cat) ? cat : "toutes", id); dessiner(); },
+    listesRecues() { if (zone === "deplacer" || zone === "ranger") return; const id = chaines[iCh] && chaines[iCh].id; chargerCats(); choisirCat(cats.some((c) => c.id === cat) ? cat : "toutes", id); dessiner(); },
     guideRecu(id) { if (pret && chaines.slice(debCh, debCh + LIGNES).some((c) => c.id === id)) { dessinerInfo(); dessinerGrille(); } },
     lecteurChange(t) { if (pret && t === "etat") { dessinerCoin(); dessinerGrille(); } },
     minute() { if (!curseur) t0 = demie(maintenant()); dessiner(); },
     numero(ch) { chargerCats(); choisirCat("toutes", ch.id); if (chaines[iCh] !== ch) return; regarder(); },
     touche(t) {
-      if (zone === "deplacer") {
-        if (t === "haut" || t === "bas") porter(iCh + (t === "haut" ? -1 : 1));
-        else if (t === "chaine+" || t === "arriere") porter(iCh - LIGNES);
-        else if (t === "chaine-" || t === "avance") porter(iCh + LIGNES);
-        else if (t === "gauche") porter(0);
-        else if (t === "ok") deposer();
-        else if (t === "retour") annulerDeplacement();
-        dessiner();
-        return true;
-      }
+      if (zone === "deplacer" || zone === "ranger") { toucherPorte(t); return true; }
       if (zone === "cats") {
         if (t === "haut" || t === "bas") iCat = borner(iCat + (t === "haut" ? -1 : 1), 0, cats.length - 1);
         else if (t === "chaine+" || t === "chaine-") iCat = borner(iCat + (t === "chaine+" ? -CATS : CATS), 0, cats.length - 1);
@@ -259,7 +253,7 @@ export function ecranGuide(A, racine) {
       return true;
     },
     clic(a) {
-      if (zone === "deplacer") { const x = a && a.split(":"); if (x && x[0] !== "cat") porter(Number(x[1])); return deposer(); }
+      if (zone === "deplacer" || zone === "ranger") { const x = a && a.split(":"); if (x && (x[0] === "cat") === (zone === "ranger")) porte.aller(Number(x[1])); return toucherPorte("ok"); }
       if (!a) { if (zone === "cats") { zone = "grille"; dessiner(); } else if (A.lecteur.media && A.lecteur.media.direct) A.aller("lecture"); return; }
       const m = a.split(":"), n = Number(m[1]);
       if (m[0] === "cat") { iCat = n; entrerCat(); return dessiner(); }

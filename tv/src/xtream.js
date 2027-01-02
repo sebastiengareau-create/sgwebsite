@@ -95,11 +95,26 @@ export const lireChaines = (rep) => enListe(rep)
     reprise: nombre(c.tv_archive) ? nombre(c.tv_archive_duration) || 1 : 0, // en jours
   }));
 
+// Date de sortie en nombre (20240501), pour classer : la date, sinon l'année,
+// sinon celle du titre — « Le film (2024) », « Le film - 2024 », mais pas
+// « Blade Runner 2049 ». 0 : inconnue.
+export function dateSortie(x, titre) {
+  const dates = [x.releaseDate, x.release_date, x.releasedate, x.year];
+  for (let i = 0; i < dates.length; i++) {
+    const m = /((?:19|20)\d\d)(?:-(\d\d)-(\d\d))?/.exec(String(dates[i] || ""));
+    if (m) return m[1] * 10000 + (m[2] || 0) * 100 + Number(m[3] || 0);
+  }
+  const t = /[([]((?:19|20)\d\d)[)\]]|\s[-–|]\s*((?:19|20)\d\d)\s*$/.exec(titre);
+  return t ? (t[1] || t[2]) * 10000 : 0;
+}
+const moment = (v) => nombre(v) || secondes(v);
+
 export const lireFilms = (rep) => enListe(rep)
   .filter((f) => f && f.stream_id != null)
   .map((f) => ({
     id: String(f.stream_id), type: "film", nom: String(f.name || "Sans titre").trim(), image: image(f.stream_icon),
     cat: String(f.category_id == null ? "" : f.category_id), note: nombre(f.rating), ext: f.container_extension || "mp4",
+    sortie: dateSortie(f, String(f.name || "")), ajout: moment(f.added),
   }));
 
 export const lireSeries = (rep) => enListe(rep)
@@ -107,6 +122,8 @@ export const lireSeries = (rep) => enListe(rep)
   .map((s) => ({
     id: String(s.series_id), type: "serie", nom: String(s.name || "Sans titre").trim(), image: image(s.cover),
     cat: String(s.category_id == null ? "" : s.category_id), note: nombre(s.rating),
+    // last_modified bouge quand un épisode est ajouté
+    sortie: dateSortie(s, String(s.name || "")), ajout: moment(s.last_modified || s.added),
   }));
 
 const annee = (v) => { const m = /(19|20)\d\d/.exec(String(v || "")); return m ? m[0] : ""; };

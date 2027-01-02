@@ -1,6 +1,7 @@
 // Tout reste sur la télé : rien n'est envoyé à kontrolshop.
 const P = "kontrolshoptv:";
 const lire = (c, d) => { try { const v = localStorage.getItem(P + c); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const rayon = () => ({ masquees: [], cachees: [], tri: "fournisseur", tris: {} });
 const ecrire = (c, v) => { try { localStorage.setItem(P + c, JSON.stringify(v)); } catch (e) { /* mémoire pleine : on continue sans garder */ } };
 
 export const REGLAGES = { format: "auto", demarrage: "guide", decalageGuide: 0 };
@@ -25,8 +26,9 @@ export const stockage = {
   // Dernière version de l'appli déjà offerte (src/maj.js)
   majVue: () => lire("maj", null),
   garderMajVue: (v) => ecrire("maj", v),
-  // Par abonnement : favoris, catégories masquées, chaînes masquées (cachees), classement, reprises, rappels
-  perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], cachees: [], tri: "fournisseur", tris: {}, positions: {}, rappels: [], derniere: null }, lire("perso:" + id, {})),
+  // Par abonnement : favoris, catégories masquées, chaînes masquées (cachees), classement, reprises, rappels ;
+  // film et serie : ce qui est masqué et le classement de chacun (src/rayon.js)
+  perso: (id) => Object.assign({ favoris: [], videos: [], masquees: [], cachees: [], tri: "fournisseur", tris: {}, positions: {}, rappels: [], derniere: null, film: rayon(), serie: rayon() }, lire("perso:" + id, {})),
   garderPerso: (id, p) => ecrire("perso:" + id, p),
   // Ordre fait à la main, par catégorie : à part, car perso s'écrit à chaque chaîne
   ordres: (id) => lire("ordres:" + id, {}),

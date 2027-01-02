@@ -2,6 +2,7 @@
 // faux fournisseur : connexion, guide, direct, zapping, reprise, films,
 // séries, recherche, réglages, panne de flux.
 //   npm run test:parcours          (photos : --photos <dossier>)
+//   npm run test:parcours -- --seul rayons      un seul parcours
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { demarrerFauxServeur } from "./faux-serveur.mjs";
@@ -12,7 +13,7 @@ const photos = process.argv.includes("--photos") ? process.argv[process.argv.ind
 const nav = await chromium.launch();
 let reussies = 0;
 
-// Quatre parcours indépendants, menés en même temps : chacun a son serveur et
+// Cinq parcours indépendants, menés en même temps : chacun a son serveur et
 // son navigateur (ses propres données).
 async function parcours(groupe, etapes) {
   const s = await demarrerFauxServeur(0);
@@ -22,6 +23,12 @@ async function parcours(groupe, etapes) {
   page.on("pageerror", (e) => erreurs.push(e.stack || e.message));
   const touche = async (t, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(t); await page.waitForTimeout(40); } };
   const long = async () => { await page.keyboard.down("Enter"); await page.waitForTimeout(650); await page.keyboard.up("Enter"); };
+  // Choisit dans le panneau ouvert la ligne qui contient ce texte
+  const choisir = async (texte) => {
+    await touche("ArrowUp", 8);
+    for (let n = 0; n < 14; n++) { if (await page.evaluate((x) => { const v = document.querySelector(".panneau .vise"); return !!v && v.textContent.includes(x); }, texte)) return touche("Enter"); await touche("ArrowDown"); }
+    throw new Error("Absent du panneau : " + texte);
+  };
   const voir = (sel, texte) => page.waitForFunction(([a, b]) => [...document.querySelectorAll(a)].some((e) => e.textContent.includes(b)), [sel, texte], { timeout: 8000 });
   const etat = () => page.evaluate(() => { const A = window.KT_APPLI, m = A.lecteur.media; return { nom: A.nom, etat: A.lecteur.etat, ch: m && m.chaine && m.chaine.num, direct: !!(m && m.direct), video: m && m.video && m.video.nom, pos: A.lecteur.pos }; });
   const joue = () => page.waitForFunction(() => window.KT_APPLI.lecteur.etat === "lecture" && window.KT_APPLI.lecteur.pos > 0, null, { timeout: 15000 });
@@ -33,10 +40,10 @@ async function parcours(groupe, etapes) {
     await page.evaluate((port) => window.KT_APPLI.ajouterCompte({ id: "c1", nom: "Maison", serveur: `http://localhost:${port}`, utilisateur: "essai", motDePasse: "1234" }), s.port);
     await voir(".g-chaines", "Chaîne 1");
   }
-  try { await etapes({ s, page, etape, touche, long, voir, etat, joue, photo }); } finally { await contexte.close(); s.fermer(); }
+  try { await etapes({ s, page, etape, touche, long, choisir, voir, etat, joue, photo }); } finally { await contexte.close(); s.fermer(); }
 }
 
-const direct = async ({ s, page, etape, touche, long, voir, etat, joue, photo }) => {
+const direct = async ({ s, page, etape, touche, long, choisir, voir, etat, joue, photo }) => {
   await etape("Connexion : mot de passe refusé, puis accepté", async () => {
     await photo("connexion");
     await touche("Enter"); await page.keyboard.type(`localhost:${s.port}`); await touche("Enter");
@@ -96,7 +103,7 @@ const direct = async ({ s, page, etape, touche, long, voir, etat, joue, photo })
     await touche("ArrowLeft"); await voir(".g-cats", "Favoris"); await photo("categories");
     await touche("PageUp", 3); await touche("Enter"); await voir(".g-ch", "Chaîne 22");
     assert.equal(await page.locator(".g-ch").count(), 1);
-    await touche("ArrowLeft"); await touche("ArrowDown", 2); await long(); await voir(".panneau", "Masquer cette"); await touche("ArrowDown", 2); await touche("Enter");
+    await touche("ArrowLeft"); await touche("ArrowDown", 2); await long(); await choisir("Masquer cette");
     assert.equal(await page.evaluate(() => window.KT_APPLI.perso.masquees.length), 1);
   });
 };
@@ -136,13 +143,8 @@ const reste = async ({ page, etape, touche, voir, etat, joue, photo }) => {
     await page.reload(); await voir(".avis", "expiré");
   });
 };
-const classement = async ({ page, etape, touche, long, voir, joue, photo }) => {
+const classement = async ({ page, etape, touche, long, choisir, voir, joue, photo }) => {
   const noms = () => page.$$eval(".g-ch .nom", (l) => l.map((e) => e.textContent));
-  const choisir = async (texte) => {
-    await touche("ArrowUp", 8);
-    for (let n = 0; n < 14; n++) { if (await page.evaluate((x) => { const v = document.querySelector(".panneau .vise"); return !!v && v.textContent.includes(x); }, texte)) return touche("Enter"); await touche("ArrowDown"); }
-    throw new Error("Absent du panneau : " + texte);
-  };
   await etape("Déplacer une chaîne, annuler, déposer", async () => {
     const avant = await noms();
     await touche("ArrowDown", 3); await long(); await choisir("Déplacer"); await voir(".g-info h1", "Place 4 sur 3000");
@@ -183,7 +185,56 @@ const classement = async ({ page, etape, touche, long, voir, joue, photo }) => {
     await touche("Enter"); await touche("ArrowRight", 9); await touche("Enter"); await voir(".panneau", "Format de l’image"); await photo("plein-ecran-panneau");
   });
 };
-const fins = await Promise.allSettled([parcours("direct", direct), parcours("videos", videos), parcours("reste", reste), parcours("classement", classement)]);
+const rayons = async ({ s, page, etape, touche, long, choisir, voir, photo }) => {
+  const cartes = () => page.$$eval(".v-carte > span", (l) => l.map((e) => e.textContent));
+  const petits = () => page.$$eval(".v-carte > small", (l) => l.map((e) => e.textContent));
+  const rangs = () => page.$$eval(".v-cats .rangee", (l) => l.map((e) => e.textContent));
+  const jour = (film) => (Number(film.slice(5)) - 1) * 37 % 90;
+  await etape("Films : classer par date d’ajout, de sortie, par nom", async () => {
+    await touche("ArrowLeft", 2); await touche("ArrowDown"); await touche("Enter"); await voir(".v-carte", "Film 1");
+    await photo("films"); await long(); await photo("films-categorie"); await choisir("Classer les films"); await photo("films-classer"); await choisir("Date d’ajout");
+    const l = await cartes(); assert.equal(jour(l[0]), 89); assert.deepEqual(l.map(jour), l.map((x, i) => 89 - i)); assert.match((await petits())[0], /^\d+(er)? \S+ 20\d\d$/); await photo("films-ajout");
+    await long(); await choisir("Classer"); await choisir("Date de sortie"); const an = await petits(); assert.equal(an[0], "2024"); assert.deepEqual(an, an.slice().sort().reverse());
+    await long(); await choisir("Classer"); await choisir("Par nom"); assert.deepEqual((await cartes()).slice(0, 3), ["Film 1", "Film 2", "Film 3"]);
+  });
+  await etape("Films : déplacer, masquer, ajouter à ma liste", async () => {
+    await touche("ArrowRight", 2); await long(); await photo("film-options"); await choisir("Déplacer"); await voir(".v-pied", "Place 2 sur 90");
+    await touche("ArrowDown"); await photo("film-deplacer"); await touche("Backspace"); assert.equal((await cartes())[1], "Film 2");
+    await long(); await choisir("Déplacer"); await touche("ArrowLeft"); await touche("Enter"); assert.deepEqual((await cartes()).slice(0, 3), ["Film 2", "Film 1", "Film 3"]);
+    await touche("ArrowRight"); await long(); await choisir("Masquer ce film"); assert.deepEqual((await cartes()).slice(0, 2), ["Film 2", "Film 3"]);
+    await long(); await choisir("Ajouter à ma liste"); assert.equal((await rangs())[0], "Ma liste");
+  });
+  await etape("Films : tout l’abonnement, seulement sur demande, sans le film masqué", async () => {
+    await touche("ArrowLeft", 2); await touche("ArrowUp"); await voir(".v-message", "Appuie sur OK"); await page.waitForTimeout(500);
+    const tous = () => s.journal.filter((u) => /get_vod_streams$/.test(u)).length; assert.equal(tous(), 0);
+    await touche("Enter"); await voir(".v-carte", "Film 2"); assert.equal(tous(), 1); assert.ok(!(await cartes()).includes("Film 1")); await photo("films-tous"); await touche("Backspace");
+  });
+  await etape("Films : déplacer et masquer une catégorie", async () => {
+    await touche("ArrowDown", 2); await long(); await choisir("Déplacer cette"); await touche("ArrowDown"); await photo("films-ranger"); await touche("Enter");
+    assert.deepEqual((await rangs()).slice(2, 5), ["Films 1", "Films 3", "Films 2"]);
+    await long(); await choisir("Masquer cette"); assert.deepEqual((await rangs()).slice(2, 5), ["Films 1", "Films 3", "Films 4"]);
+  });
+  await etape("Séries : dernier épisode ajouté ; puis les Réglages", async () => {
+    await touche("ArrowLeft"); await touche("ArrowDown"); await touche("Enter"); await voir(".v-carte", "Série 1");
+    await long(); await photo("series-options"); await choisir("Classer"); await photo("series-classer"); await choisir("Dernier épisode"); assert.equal((await cartes())[0], "Série 20"); await photo("series-episode");
+    await touche("ArrowRight"); await long(); await choisir("Masquer cette série"); assert.notEqual((await cartes())[0], "Série 20");
+    await page.reload(); await voir(".g-chaines", "Chaîne 1");
+    await touche("ArrowLeft", 2); await touche("ArrowDown", 3); await touche("Enter"); await voir(".s-lignes", "Abonnements"); await touche("ArrowDown", 7); await voir(".s-lignes", "7 sur 8"); await photo("reglages-films");
+    await touche("Enter"); await voir(".panneau", "Remettre l’ordre"); await photo("reglages-films-categories"); await choisir("Remettre"); await voir(".panneau", "Films 2"); await choisir("Tout montrer"); await touche("Backspace"); await voir(".s-lignes", "8 sur 8");
+    await touche("ArrowDown"); await touche("Enter"); await voir(".panneau", "Film 1"); await choisir("Tout remettre");
+    await touche("ArrowDown", 3); await touche("Enter"); await choisir("Série 20"); await touche("ArrowDown"); await touche("Enter"); await choisir("Dernier épisode");
+    assert.deepEqual(await page.evaluate(() => { const p = window.KT_APPLI.perso; return [p.film.cachees.length, p.serie.cachees.length, p.film.masquees.length, p.serie.tri]; }), [0, 0, 0, "ajout"]);
+  });
+  await etape("Guide : déplacer une catégorie, gardée en rouvrant", async () => {
+    await touche("ArrowLeft"); await touche("ArrowUp", 3); await touche("Enter"); await voir(".g-chaines", "Chaîne 1"); await touche("ArrowLeft"); await touche("ArrowDown", 3); await long(); await photo("guide-categorie"); await choisir("Déplacer cette");
+    await touche("ArrowLeft"); await photo("guide-ranger"); await touche("Enter");
+    const noms = () => page.evaluate(() => window.KT_APPLI.categoriesVues().slice(0, 3).map((c) => c.nom)); assert.deepEqual(await noms(), ["Groupe 3", "Groupe 1", "Groupe 2"]);
+    await page.reload(); await voir(".g-chaines", "Chaîne 1"); assert.deepEqual(await noms(), ["Groupe 3", "Groupe 1", "Groupe 2"]);
+  });
+};
+const PARCOURS = { direct, videos, reste, classement, rayons };
+const seul = process.argv.includes("--seul") ? process.argv[process.argv.indexOf("--seul") + 1] : null;
+const fins = await Promise.allSettled(Object.keys(PARCOURS).filter((n) => !seul || n === seul).map((n) => parcours(n, PARCOURS[n])));
 await nav.close();
 const rates = fins.filter((f) => f.status === "rejected");
 rates.forEach((f) => console.error("✗ " + f.reason.message));

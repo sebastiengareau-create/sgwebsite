@@ -37,6 +37,12 @@ export function jourRelatif(ts, ref = maintenant()) {
   const nom = JOURS[d.getDay()];
   return nom[0].toUpperCase() + nom.slice(1) + " " + (d.getDate() === 1 ? "1er" : d.getDate()) + " " + MOIS[d.getMonth()];
 }
+const COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
+// « 5 janv. 2027 »
+export function dateCourte(ts) {
+  const d = new Date(ts * 1000);
+  return (d.getDate() === 1 ? "1er" : d.getDate()) + " " + COURTS[d.getMonth()] + " " + d.getFullYear();
+}
 // « 1 h 42 », « 42 min »
 export function duree(s) {
   const m = Math.max(0, Math.round(s / 60));
